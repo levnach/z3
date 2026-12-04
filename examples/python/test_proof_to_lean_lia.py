@@ -1622,6 +1622,41 @@ class TestIntegerValidation(unittest.TestCase):
         self.assertIsNone(proof_to_lean._combination_sum([bound], [Fraction(-1)]))
         self.assertIsNotNone(proof_to_lean._combination_sum([bound[:4] + (True,) + bound[5:]], [Fraction(-1)]))
 
+    def test_lattice_lemmas_no_split_refutes_get_a_bounded_tree_of_splits(self):
+        # The cut of test_a_cut_no_single_split_refutes_verifies: no single
+        # split is found for its 26 bounds, so the lemma is proved by branch
+        # and bound over its atoms (_split_tree), a combination at each leaf.
+        source = (_EXAMPLES / "data" / "QF_LIA_cut_lemma_03_012_cut.smt2").read_text()
+        certificate, lemma = cut_refutation(source)
+        graph = proof_to_lean._validate_graph(source, certificate)
+        lines = proof_to_lean._split_combination(graph, lemma)
+        self.assertIsNotNone(lines)
+        identities, term = lines[:-1], lines[-1]
+        self.assertTrue(all(line.startswith("have _sum%d : " % position) for position, line in enumerate(identities)))
+        self.assertTrue(term.startswith("exact Classical.byContradiction fun _hn => ((Int.lt_or_le "), term[:200])
+        # One leaf more than splits, within the bound, and not a single split.
+        self.assertEqual(term.count("Int.lt_or_le"), len(identities) - 1)
+        self.assertGreater(len(identities), 2)
+        self.assertLessEqual(len(identities), proof_to_lean._SPLIT_TREE_LEAVES)
+        # Past the bound there is no tree, and the lemma keeps the omega and grind fallbacks.
+        with patch.object(proof_to_lean, "_SPLIT_TREE_LEAVES", len(identities) - 1):
+            self.assertIsNone(proof_to_lean._split_combination(graph, lemma))
+        # Bounds no tree refutes: 2x = 2y + 1 has rational solutions all along
+        # a line, so each split leaves both sides open; the bound on the
+        # splits stops the search.
+        premises, bounds = proof_to_lean._lemma_bounds(graph, lemma)
+        x, y = sorted({key for bound in bounds for key in bound[5][0]})[:2]
+        equality = ("_", "_", False, "_h", True, ({x: Fraction(2), y: Fraction(-2)}, Fraction(-1)), set())
+        self.assertIsNone(proof_to_lean._split_tree(graph, 0, [equality]))
+        # Nor is there one with an integer point (x = 0 or 1).
+        self.assertIsNone(proof_to_lean._split_tree(graph, 0, [
+            ("_", "_", False, "_h", False, ({x: Fraction(1)}, Fraction(0)), set()),
+            ("_", "_", False, "_h", False, ({x: Fraction(-1)}, Fraction(1)), set())]))
+        # A combination z3 offers that does not refute the facts is not used.
+        self.assertFalse(proof_to_lean._refutes([({x: 2}, -1), ({x: -2}, 1)], [False, False], [1, 1]))
+        self.assertFalse(proof_to_lean._refutes([({x: 1}, -1), ({x: -1}, 0)], [False, False], [-1, 0]))
+        self.assertTrue(proof_to_lean._refutes([({x: 1}, -1), ({x: -1}, 0)], [False, False], [1, 1]))
+
     def test_lattice_lemmas_over_twenty_variables_get_a_split(self):
         # QF_LIA cut_lemma_02_002 (z3test smtlib-sample, 2.6 KB): 188 cut,
         # coefficient-free bound, and farkas lemmas over twenty variables,
