@@ -152,17 +152,14 @@ _LEGACY_NONLINEAR = "^th-lemma without a replayable theory hint: arith (unsuppor
 
 _REAL_PRODUCT = "^nonlinear multiplication is supported over Int only: a product of Real terms is not certified$"
 _NONLINEAR_LEMMA = "^the refutation uses a lemma of the nonlinear solver, which is not certified: %s$"
-# Inputs Z3 refutes that the exporter rejects, each with its message: one
-# that rests on a lemma of the nonlinear solver without a polynomial
-# refutation the pipeline finds (m = -1 is stated as two bounds, and the
-# lemma concludes an equality: m n + n = 0), products of Real terms (Real is
+# Inputs Z3 refutes that the exporter rejects, each with its message:
+# products of Real terms (Real is
 # Rat in Lean: (= (* x x) 2.0) has a real solution and no rational one, so a
 # theorem over Rat would not say the input is unsatisfiable), and divisions
 # by a product.
 REJECTED_INPUTS = {
-    "equality_as_two_bounds": (_INTS + "(assert (> (+ (* m n) k) 0))\n(assert (<= m (- 1)))\n"
-                               "(assert (>= m (- 1)))\n(assert (>= n k))\n(assert (<= n k))\n",
-                               _NONLINEAR_LEMMA % "nla-unsupported"),
+    # equality_as_two_bounds (m = -1 stated as two bounds) moved to
+    # test_proof_to_lean_nla_bounds.py, where it must verify.
     "real_product": (_REALS + "(assert (> (* x y) 2.0))\n(assert (< (* x y) 1.0))\n", _REAL_PRODUCT),
     "real_square": (_REALS + "(assert (< (* x x) 0.0))\n", _REAL_PRODUCT),
     "real_product_under_a_function": ("(declare-fun f (Real) Real)\n" + _REALS
@@ -172,8 +169,8 @@ REJECTED_INPUTS = {
     "real_product_behind_false": (_REALS + "(assert false)\n(assert (> (* x y) 2.0))\n", _REAL_PRODUCT),
     "division_by_a_product": ("(declare-const x Real)\n" + _INTS + "(assert (> (/ x (to_real (* m n))) 1.0))\n"
                               "(assert (< x 0.0))\n", "^division is supported only by a nonzero constant$"),
-    "modulus_by_a_product": (_INTS + "(assert (> (mod k (* m n)) 1))\n(assert (< k 0))\n",
-                             "^integer mod is supported only by a nonzero constant$"),
+    # modulus_by_a_product moved to test_proof_to_lean_division.py, where
+    # a modulus by a term is accepted.
     "power": (_INTS + "(assert (< (^ m 2) 0))\n", r"^unsupported arithmetic operator: \*\*$"),
 }
 REJECTED_INPUTS = {name: (source + _CHECK, message) for name, (source, message) in REJECTED_INPUTS.items()}
@@ -189,11 +186,10 @@ PRODUCT_AND_ITS_REAL_IMAGE = ("(declare-const x Real)\n" + _INTS + "(assert (> (
                               "(assert (> x 2.5))\n(assert (< (* n m) 3))\n" + _CHECK)
 
 # Positive factors with a negative product: Z3's nlsat refutes it and the
-# log assumes its clause without a hint the replay could check. The replay
-# ties an assumed clause to the assertions by a cnf lemma, whatever assumed
-# it, so the certificate states (m > 0 and n > 0 and m n < 0) -> false as a
-# lemma for Lean (proved from the product of the two bounds:
-# test_proof_to_lean_nla.py).
+# log assumes its clause on an nlsat-assumed hint. With the hint's facts the
+# clause is a lemma about the product of the two bounds, an nla th-lemma
+# (test_proof_to_lean_nlsat_assumed.py), rather than a cnf lemma tying it to
+# the assertions.
 ASSUMED_BY_NLSAT = _INTS + "(assert (> m 0))\n(assert (> n 0))\n(assert (< (* m n) 0))\n" + _CHECK
 # No square is 2: every refutation rests on the nonlinear solver, and on the
 # integers (the reals have a root).
@@ -406,8 +402,15 @@ class TestProductValidation(unittest.TestCase):
         # Lean's alone.
         self.assertTrue(proof_clause_log.check_linear_hint("farkas", [(1, m * n > 2), (1, m * n < 3)]))
         self.assertFalse(proof_clause_log.check_linear_hint("farkas", [(1, m * n > 2), (1, n * m < 3)]))
-        with self.assertRaisesRegex(proof_certificate.ProofExportError, "integer div is supported only by"):
-            proof_clause_log._linear(k / (m * n))
+        # A div or mod by a term is an atom as well (proof_to_lean renders it
+        # with SMT-LIB's unspecified value at a zero divisor); a rem by one is
+        # not supported.
+        for term in (k / (m * n), k % (m * n)):
+            with self.subTest(term=term):
+                self.assertEqual(proof_clause_log._linear(term), ({term.get_id(): 1}, 0))
+        remainder = z3.ArithRef(z3.Z3_mk_rem(k.ctx_ref(), k.as_ast(), (m * n).as_ast()), k.ctx)
+        with self.assertRaisesRegex(proof_certificate.ProofExportError, "integer rem is supported only by"):
+            proof_clause_log._linear(remainder)
 
     def test_linear_lemmas_over_products_keep_their_coefficients(self):
         certificate = _certificate("scaled_products")
@@ -529,7 +532,7 @@ class TestProductValidation(unittest.TestCase):
 
     def test_a_clause_assumed_by_nlsat_is_a_lemma_for_lean(self):
         certificate = _export(ASSUMED_BY_NLSAT)
-        self.assertIn(("cnf",), _hints(certificate))
+        self.assertEqual(_hints(certificate), {("nla",)})
         text = proof_to_lean.reconstruct(ASSUMED_BY_NLSAT, certificate)
         self.assertNotIn("sorry", text)
         self.assertEqual(text.count("\ntheorem unsat "), 1)

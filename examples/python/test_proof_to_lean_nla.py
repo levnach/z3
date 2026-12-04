@@ -107,14 +107,25 @@ NLA_INPUTS = {name: (fragment, source + _CHECK) for name, (fragment, source) in 
 # lemmas with a polynomial proof. Both are exported, and Lean rejects both.
 # A square of a sum is no product of two facts of the lemma nor the square
 # of an atom: Z3's rewriter settles the input, in a rewrite Lean does not
-# prove. That no square is 2 needs the integers: the nonlinear solver's own
-# lemma has a refutation, and the clause the log assumes ((* m m) = 2
-# implies m <= -2, which lost the literals nlsat split on) is tied to the
-# assertion by a cnf lemma that has none.
+# prove. That no fifth power of m + 1 is 2 needs the integers: the
+# nonlinear solver's own lemma has a refutation, and the clause the log
+# assumes on nlsat's word is over the fifth power of a sum, which no product
+# of the search reaches (its squares are of an atom's powers plus a
+# constant), so it is tied to the assertion by a cnf lemma that has none.
+# (That no square is 2 or 3 is certified: the clause nlsat assumes is a
+# polynomial lemma with the facts of its hint,
+# test_squares_without_an_integer_root_verify; so is that no odd power of
+# an atom is 2, by a bound times squares of the atom's powers,
+# test_proof_to_lean_nla_cubes.py and test_proof_to_lean_nla_powers.py.)
 NOT_CERTIFIED = {
     "square_of_a_sum": (_INTS + "(assert (< (+ (* m m) (* 2 m n) (* n n)) 0))\n" + _CHECK, set(), 0),
-    "square_is_two": (SQUARE_IS_TWO, {"cnf", "nla"}, 1),
+    "fifth_power_of_a_sum_is_two": (
+        _INTS + "(assert (= (* (+ m 1) (+ m 1) (+ m 1) (+ m 1) (+ m 1)) 2))\n" + _CHECK, {"cnf", "nla"}, 1),
 }
+# Squares no integer has, which every refutation rests on the nonlinear
+# solver for: certified, with no cnf lemma.
+SQUARES_WITHOUT_A_ROOT = {"square_is_two": SQUARE_IS_TWO,
+                          "square_is_three": _INTS + "(assert (= (* m m) 3))\n" + _CHECK}
 
 # Seeds of test_proof_to_lean_nonlinear.random_product_instance that failed
 # in Lean before (a cut, a bound, or an assumed clause over products) and
@@ -238,10 +249,11 @@ def _not_certified(name):
     """The certificate of an input that stays outside, as the exporter writes it: none is rejected there."""
     source, _, _ = NOT_CERTIFIED[name]
     with warnings.catch_warnings():
-        # The nonlinear solver's last lemma on square_is_two is the empty clause, a theory axiom
-        # without premises, which Z3's trimmer refuses: the replay then reads the untrimmed log,
-        # with a warning. Nowhere else is a fallback expected.
-        warnings.simplefilter("ignore" if name == "square_is_two" else "error", RuntimeWarning)
+        # No other warning than the fallback to the untrimmed log (the
+        # trimmed log of fifth_power_of_a_sum_is_two drops the hints of the
+        # clauses nlsat assumes) is expected.
+        warnings.simplefilter("error", RuntimeWarning)
+        warnings.filterwarnings("ignore", "replaying the untrimmed log", RuntimeWarning)
         return _export(source)
 
 
@@ -258,6 +270,13 @@ def _derived(facts, derivation):
         return None, {(derivation[1],): Fraction(1)}
     if derivation[0] == "square":
         return False, {(derivation[1], derivation[1]): Fraction(1)}
+    if derivation[0] == "shifted-square":
+        _, atom, a, b = derivation  # (a atom + b)^2
+        return False, {(atom, atom): Fraction(a * a), (atom,): Fraction(2 * a * b), (): Fraction(b * b)}
+    if derivation[0] == "power-square":
+        _, atom, power, p, q = derivation  # (p atom^power + q atom^(power + 1))^2
+        base = {(atom,) * power: Fraction(p), (atom,) * (power + 1): Fraction(q)}
+        return False, proof_certificate.multiply_polynomials(base, base)
     (left_equality, left), (right_equality, right) = (_derived(facts, part) for part in derivation[1:])
     # An atom is no fact: it may only multiply an equality.
     assert (left_equality or right_equality) or None not in (left_equality, right_equality), derivation
@@ -338,10 +357,9 @@ class TestPolynomialRefutation(unittest.TestCase):
                 # Unsatisfiable over the integers only: m m = 2 with -1 <= m.
                 ("integers", [(True, {(m, m): one, (): -2 * one}), (False, {(m,): one, (): one})]),
                 # (m + n)^2 <= -1: the square of a sum is not among the products.
-                ("square of a sum", [(False, {(m, m): -one, (m, n): -2 * one, (n, n): -one, (): -one})]),
-                # m = -1 as two bounds is no equality to multiply n by: m n + n >= 1.
-                ("two bounds", [(False, {(m,): one, (): one}), (False, {(m,): -one, (): -one}),
-                                (False, {(m, n): one, (n,): one, (): -one})])]:
+                ("square of a sum", [(False, {(m, m): -one, (m, n): -2 * one, (n, n): -one, (): -one})])]:
+                # m = -1 as two bounds (m n + n >= 1) moved to
+                # test_proof_to_lean_nla_bounds.py, where it must be refuted.
             with self.subTest(name=name):
                 self.assertIsNone(proof_certificate.polynomial_refutation(facts))
 
@@ -356,8 +374,10 @@ class TestPolynomialRefutation(unittest.TestCase):
                                  (True, {(n.get_id(),): -1, (): 5})])
         self.assertEqual(proof_clause_log.polynomial_facts([z3.Not(m * n * 2 <= 5)]),
                          [(False, {tuple(sorted((m.get_id(), n.get_id()))): -2, (): 5})])
-        # No facts: an equality's complement, a Real bound, a Boolean literal, a division by a term.
-        for literals in ([m * n == 1], [x * x < 0], [z3.Bool("p")], [z3.Not(m >= 2), m / n > 1]):
+        # No facts: an equality's complement, a Real bound, a Boolean literal, a remainder by a term
+        # (a div or mod by a term is an atom of the linear forms, as a product is).
+        remainder = z3.ArithRef(z3.Z3_mk_rem(m.ctx_ref(), m.as_ast(), n.as_ast()), m.ctx)
+        for literals in ([m * n == 1], [x * x < 0], [z3.Bool("p")], [z3.Not(m >= 2), remainder > 1]):
             with self.subTest(literals=literals):
                 self.assertIsNone(proof_clause_log.polynomial_facts(literals))
 
@@ -483,8 +503,7 @@ class TestNonlinearLemmaValidation(unittest.TestCase):
                 self.assertEqual(_product_proofs(text), proofs)
                 self.assertNotIn("sorry", text)
         # A lemma of the nonlinear solver without a refutation, used, is rejected by the exporter:
-        # test_proof_to_lean_nonlinear (equality_as_two_bounds, and the pinned logs over the
-        # square of a sum).
+        # test_proof_to_lean_nonlinear (the pinned logs over the square of a sum).
 
     def test_tampered_lemmas_are_rejected(self):
         source = NLA_INPUTS["square_below_its_root"][1]
@@ -549,6 +568,25 @@ class TestNonlinearLemmaLeanIntegration(unittest.TestCase):
         lean_test_support.prefetch(checks)
         for position, (source, certificate) in enumerate(checks):
             with self.subTest(log=position):
+                _, report = lean_test_support.check(self, source, certificate)
+                self.assertTrue(_STANDARD_AXIOMS in report or "does not depend on any axioms" in report, report)
+
+    def test_squares_without_an_integer_root_verify(self):
+        # The clause nlsat assumes ((* m m) = 2 implies m <= -2, which lost
+        # the literals of its hint's facts) is an nla lemma with them.
+        checks = []
+        for name, source in SQUARES_WITHOUT_A_ROOT.items():
+            with warnings.catch_warnings():
+                # The nonlinear solver's last lemma is the empty clause, a theory axiom without
+                # premises, which Z3's trimmer refuses: the replay reads the untrimmed log.
+                warnings.simplefilter("ignore", RuntimeWarning)
+                certificate = _export(source)
+            with self.subTest(name=name):
+                self.assertEqual({hint[0] for hint in _hints(certificate)}, {"nla"})
+            checks.append((source, certificate))
+        lean_test_support.prefetch(checks)
+        for name, (source, certificate) in zip(SQUARES_WITHOUT_A_ROOT, checks):
+            with self.subTest(name=name):
                 _, report = lean_test_support.check(self, source, certificate)
                 self.assertTrue(_STANDARD_AXIOMS in report or "does not depend on any axioms" in report, report)
 

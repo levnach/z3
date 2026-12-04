@@ -30,9 +30,10 @@ import z3
 from proof_certificate import (
     DagBuilder, ProofExportError, _ARITH_PREDICATES, _CNF_HINT, _COEFFICIENT_HINTS, _LITERAL_HINTS,
     _NO_PREPROCESSING, _TOKEN, _real_counterpart, array_leaf_sorts, bound_combination_refutes, constant_value,
-    expand_polynomial, integer_divisor, integer_tightened, is_array_sort, is_carrier_sort, is_enumeration_sort,
+    expand_polynomial, integer_tightened, require_divisor, is_array_sort, is_carrier_sort, is_uninterpreted_sort,
     linear_combination_refutes, numeral_value, polynomial_refutation, RECOGNIZER_KINDS, SET_OPERATORS,
-    enumeration_constructors, map_parameters, require_subset,
+    carrier_sort_name, datatype_closure, datatype_fields, enumeration_constructors, is_datatype_instance,
+    map_parameters, require_subset,
 )
 
 
@@ -61,13 +62,17 @@ _NUMERAL = re.compile(r"^[0-9]+(\.[0-9]+)?$")
 # operator passes its own on, div, mod, rem, and to_real take Int arguments,
 # to_int and is_int Real ones (see _Terms.build).
 _SAME_SORT_HEADS = ("+", "-", "*", "/", "abs")
-_INT_ARGUMENT_HEADS = ("div", "mod", "rem", "to_real")
+_INT_ARGUMENT_HEADS = ("div", "mod", "rem", "to_real", "div0", "mod0")
 _REAL_ARGUMENT_HEADS = ("to_int", "is_int")
 # Z3's own functions for a division by zero (of /, of div, and of mod and
 # rem), and the operators whose application to a zero numeral is one (see
-# _Terms.divides_by_zero).
+# _Terms.divides_by_zero). Of an input that divides by a term, Int div and
+# mod by zero are terms instead: Lean reads them as SMT-LIB's unspecified
+# functions of the dividend (proof_to_lean's _div0 and _mod0), and Z3's div0
+# and mod0 as div and mod (_Terms._apply).
 _DIVISION_BY_ZERO_HEADS = ("/0", "div0", "mod0")
 _DIVISION_HEADS = ("/", "div", "mod", "rem")
+_INTEGER_DIVISION_HEADS = ("div0", "mod0", "div", "mod")
 _ZERO = re.compile(r"^0+(\.0+)?$")
 # Z3's set operators by the name the log prints: z3py's constructor and the
 # number of sets it takes (proof_certificate.SET_OPERATORS).
@@ -193,11 +198,39 @@ def run_clause_log(z3_executable, assertion_text, timeout=None, memory=None):
             raise ProofExportError("the solver did not report unsat: %s" % detail)
         if not os.path.exists(log):
             raise ProofExportError("the solver did not write a clause log")
-        return Path(log).read_text(encoding="utf-8")
+        return _without_predeclared_list(Path(log).read_text(encoding="utf-8"))
 
 
-def _sexpressions(text):
-    """Parse the log into nested lists of tokens, one per top-level command."""
+# Z3's declaration of its predeclared (List T) as the clause log prints it.
+# A script cannot declare List itself (Z3 reports "sort already defined"), so
+# the line is always that of the predeclared sort, which a Z3 process reading
+# the log back, the trimmer (trim_clause_log), rejects as such.
+_PREDECLARED_LIST = "(declare-datatypes ((List 1)) ((par (k!00)((nil) (insert (head k!00) (tail (List k!00)))))))"
+
+
+def _without_predeclared_list(text):
+    """The clause log without its declaration of Z3's predeclared List.
+
+    Z3 reads the log's (List Int) as its own List again, so nothing the log
+    states changes; the replay reads datatypes from the input, and checks a
+    declaration only for being one of the input's.
+    """
+    return "".join(line for line in text.splitlines(keepends=True) if line.rstrip("\r\n") != _PREDECLARED_LIST)
+
+
+# The comment Z3 writes before a clause it assumes on a solver's word,
+# naming the hint ("; assumed $31"), kept by _sexpressions as the command
+# [_ASSUMED, "$31"] when asked.
+_ASSUMED_COMMENT = re.compile(r"^;\s*assumed\s+(\S+)\s*$")
+_ASSUMED = ";assumed"
+
+
+def _sexpressions(text, assumed=False):
+    """Parse the log into nested lists of tokens, one per top-level command.
+
+    Comments are skipped, except, with assumed, a top-level "; assumed $h"
+    comment, which becomes the command [_ASSUMED, "$h"].
+    """
     stack, position = [[]], 0
     while position < len(text):
         match = _TOKEN.match(text, position)
@@ -205,7 +238,12 @@ def _sexpressions(text):
             raise ProofExportError("unsupported token in the clause log at character %d" % position)
         position = match.end()
         token = match.group()
-        if token.isspace() or token.startswith(";"):
+        if token.startswith(";"):
+            comment = _ASSUMED_COMMENT.match(token) if assumed and len(stack) == 1 else None
+            if comment is not None:
+                stack[0].append([_ASSUMED, comment.group(1)])
+            continue
+        if token.isspace():
             continue
         if token == "(":
             stack.append([])
@@ -296,6 +334,28 @@ def _dependency_core(text):
     return "\n".join(result) + "\n"
 
 
+def _trimmer_input(text):
+    """The clause log as Z3's trimmer reads it.
+
+    The hint a "; assumed $h" comment names for the clause assumed after it
+    (an nlsat-assumed hint) becomes the last argument of that assume
+    command, which the trimmer keeps with the clause when the clause is in
+    the core (the replay reads it there, _Replay.run); the trimmer drops
+    comments. Nothing the log proves changes.
+    """
+    lines, result, pending = text.split("\n"), [], None
+    for line in lines:
+        match = _ASSUMED_COMMENT.match(line)
+        if match is not None:
+            pending = match.group(1)
+            continue
+        if pending is not None and line.startswith("(assume ") and line.endswith(")"):
+            line = line[:-1] + " " + pending + ")"
+        pending = None
+        result.append(line)
+    return "\n".join(result)
+
+
 def trim_clause_log(z3_executable, text, timeout=None, memory=None):
     """Reduce large logs with untrusted native dependencies; replay checks every retained step.
 
@@ -314,7 +374,7 @@ def trim_clause_log(z3_executable, text, timeout=None, memory=None):
         return text
     with tempfile.TemporaryDirectory(prefix="z3_clause_trim_") as directory:
         source = Path(directory) / "proof.smt2"
-        source.write_text(text, encoding="utf-8")
+        source.write_text(_trimmer_input(text), encoding="utf-8")
         run = _run_limited(z3_executable, ["-smt2", "solver.proof.trim=true", str(source)], timeout, memory,
                            "native proof trimming")
         if run.returncode or "(error" in run.stdout:
@@ -380,6 +440,31 @@ def _sort_text(sexpr):
     raise ProofExportError("unsupported sort in the clause log")
 
 
+def _datatype_symbol_key(name, sort):
+    """A constructor, accessor, or recognizer in a structural key: its name, and its datatype's if an instance's."""
+    return "%s %s" % (name, sort.sexpr()) if is_datatype_instance(sort) else str(name)
+
+
+def _instance_text(sexpr):
+    """A part of a logged instance sort, as Z3 writes the sort expression."""
+    if isinstance(sexpr, str):
+        return sexpr
+    return "(%s)" % " ".join(_instance_text(part) for part in sexpr)
+
+
+def _sort_rendering(sort):
+    """The rendering of a sort of the input that _sort_text gives a logged one: z3py's, an instance's expression.
+
+    An array's components are rendered the same way: (Array Int (Option Int))
+    and (Array Int (Option Real)), which z3py writes alike, stay apart.
+    """
+    if is_datatype_instance(sort):
+        return sort.sexpr()
+    if sort.kind() == z3.Z3_ARRAY_SORT and z3.Z3_get_array_arity(sort.ctx.ref(), sort.ast) == 1:
+        return "Array(%s, %s)" % (_sort_rendering(sort.domain()), _sort_rendering(sort.range()))
+    return str(sort)
+
+
 class _Terms:
     """Build z3 expressions for log terms inside the context of the parsed input."""
 
@@ -389,10 +474,19 @@ class _Terms:
         self.hints = {}
         self.constants = {}
         self.functions = {}  # uninterpreted functions and predicates of the input, by name
-        self.sorts = set()   # names of the input's uninterpreted sorts and enumerations
-        self.enumerations = set()  # names of the input's enumerations
-        self.recognizers = {}  # the recognizer of each enumeration constructor, by the constructor's name
-        self.array_sorts = {}  # the input's array sorts, by z3py's rendering
+        self.sorts = set()   # names of the input's uninterpreted sorts and datatypes
+        self.datatypes = set()  # names of the input's datatypes and of the datatypes of their fields
+        self.datatype_names = set()  # their names as the log declares them, an instance's by its datatype's
+        self.recognizers = {}  # the recognizers of each datatype constructor, by the constructor's name
+        # The constructors and accessors of the instances of a parametric
+        # datatype share their names ((Option Int) and (Option Real) both have
+        # some and val): the declarations of each name, of which the log's
+        # term picks one by the sorts of its arguments or of its position
+        # (_overloaded). A name with one declaration is in constants or
+        # functions as well.
+        self.overloads = {}
+        self.carriers = {}  # the input's uninterpreted sorts and datatypes, by their rendering (_sort_rendering)
+        self.array_sorts = {}  # the input's array sorts, by their rendering (_sort_rendering)
         # Whether the log takes a default value over an index sort other than
         # Int and Real, which Lean's _default does not cover (_Replay.run).
         self.uncertified_defaults = False
@@ -406,6 +500,9 @@ class _Terms:
         self.integer = self.real = False
         # Names of the definitions that divide by zero (divides_by_zero).
         self.zero_divisions = set()
+        # Whether the input has an Int div or mod by a term, whose divisor may
+        # be 0: the clauses over div and mod by zero are then terms.
+        self.term_divisions = False
         pending, seen = list(assertions), set()
         while pending:
             expr = pending.pop()
@@ -415,7 +512,7 @@ class _Terms:
             if is_carrier_sort(expr.sort()):
                 self._add_carrier(expr.sort())
             elif is_array_sort(expr.sort()):
-                self.array_sorts[str(expr.sort())] = expr.sort()
+                self.array_sorts[_sort_rendering(expr.sort())] = expr.sort()
                 # The log declares an array's uninterpreted index and element
                 # sorts (and an enumeration of its elements) even when no
                 # term of them occurs (QF_AX), through nested arrays.
@@ -424,6 +521,8 @@ class _Terms:
                         self._add_carrier(component)
             if z3.is_int(expr):
                 self.integer = True
+                if expr.decl().kind() in (z3.Z3_OP_IDIV, z3.Z3_OP_MOD) and constant_value(expr.arg(1)) is None:
+                    self.term_divisions = True
             elif z3.is_real(expr):
                 self.real = True
             if expr.decl().kind() == z3.Z3_OP_UNINTERPRETED:
@@ -437,15 +536,85 @@ class _Terms:
             pending.extend(expr.children())
 
     def _add_carrier(self, sort):
-        """Record an uninterpreted sort or enumeration of the input, with an enumeration's constructors."""
+        """Record an uninterpreted sort or datatype of the input, with a datatype's constructors and accessors."""
         self.sorts.add(sort.name())
-        if is_enumeration_sort(sort) and sort.name() not in self.enumerations:
-            # The log names every constructor of an enumeration, used by the
-            # input or not (the datatype solver's case splits).
-            self.enumerations.add(sort.name())
-            for index, constructor in enumerate(enumeration_constructors(sort)):
-                self.constants[str(constructor.name())] = constructor()
-                self.recognizers[str(constructor.name())] = sort.recognizer(index)
+        self.carriers[_sort_rendering(sort)] = sort
+        if sort.kind() != z3.Z3_DATATYPE_SORT or carrier_sort_name(sort) in self.datatypes:
+            return
+        # The log names every constructor and accessor of a datatype and of
+        # the datatypes of its fields, used by the input or not (the datatype
+        # solver's case splits and eta), and the sorts of the fields.
+        for name, datatype in datatype_closure(sort).items():
+            if name in self.datatypes:
+                continue  # reached before, as a leaf or through another datatype's fields
+            self.sorts.add(datatype.name())
+            self.datatypes.add(name)
+            self.datatype_names.add(datatype.name())
+            self.carriers[_sort_rendering(datatype)] = datatype
+            for index, (constructor, accessors) in enumerate(zip(enumeration_constructors(datatype),
+                                                                 datatype_fields(datatype))):
+                self._add_symbol(constructor)
+                recognizers = self.recognizers.setdefault(str(constructor.name()), [])
+                if not any(recognizer.eq(datatype.recognizer(index)) for recognizer in recognizers):
+                    # One per instance: build picks the one of its argument's sort.
+                    recognizers.append(datatype.recognizer(index))
+                for accessor in accessors:
+                    self._add_symbol(accessor)
+                    if is_uninterpreted_sort(accessor.range()):
+                        self.sorts.add(accessor.range().name())
+                        self.carriers[_sort_rendering(accessor.range())] = accessor.range()
+
+    def _add_symbol(self, decl):
+        """Record a datatype's constructor or accessor (a nullary constructor as a constant) by name (overloads)."""
+        name = str(decl.name())
+        candidates = self.overloads.setdefault(name, [])
+        if any(candidate.eq(decl) for candidate in candidates):
+            return
+        candidates.append(decl)
+        if len(candidates) > 1:
+            self.constants.pop(name, None)
+            self.functions.pop(name, None)
+        elif decl.arity():
+            self.functions[name] = decl
+        else:
+            self.constants[name] = decl()
+
+    def _ambiguous(self, sexpr):
+        """Whether a log term is a nullary constructor that several instances have (its sort is its position's)."""
+        return (isinstance(sexpr, str) and sexpr not in self.defined
+                and len(self.overloads.get(_symbol(sexpr), ())) > 1
+                and all(candidate.arity() == 0 for candidate in self.overloads[_symbol(sexpr)]))
+
+    def sort_text(self, sexpr):
+        """_sort_text, and an instance of an input's parametric datatype, (Option Int), by its sort expression.
+
+        That is how _sort_rendering renders the input's instances: z3py names
+        every instance by its datatype's name alone.
+        """
+        if (isinstance(sexpr, list) and len(sexpr) >= 2 and isinstance(sexpr[0], str)
+                and _symbol(sexpr[0]) in self.datatype_names):
+            return _instance_text(sexpr)
+        if isinstance(sexpr, list) and len(sexpr) == 3 and sexpr[0] == "Array":
+            return "Array(%s, %s)" % (self.sort_text(sexpr[1]), self.sort_text(sexpr[2]))
+        return _sort_text(sexpr)
+
+    def _log_sort(self, sexpr):
+        """The input's sort a logged sort names, or None."""
+        try:
+            return self.carriers.get(self.sort_text(sexpr))
+        except ProofExportError:
+            return None
+
+    def _overloaded(self, name, arguments, expected):
+        """The one declaration of an overloaded name that applies to arguments (None: not yet built) at expected."""
+        candidates = [candidate for candidate in self.overloads[name]
+                      if candidate.arity() == len(arguments)
+                      and (expected is None or candidate.range().eq(expected))
+                      and all(argument is None or argument.sort().eq(candidate.domain(index))
+                              for index, argument in enumerate(arguments))]
+        if len(candidates) != 1:
+            raise ProofExportError("ambiguous or ill-sorted constructor or accessor in the clause log: %s" % name)
+        return candidates[0]
 
     def _subtract(self, arguments):
         if len(arguments) == 2:
@@ -453,8 +622,12 @@ class _Terms:
         array = (z3.Ast * len(arguments))(*[argument.as_ast() for argument in arguments])
         return z3.ArithRef(z3.Z3_mk_sub(self.context.ref(), len(arguments), array), self.context)
 
-    def build(self, sexpr, integer=None):
+    def build(self, sexpr, integer=None, expected=None):
         """Build a log term; integer, when known, is whether it is Int-valued (for its numerals).
+
+        expected, when known, is the term's sort: a nullary constructor that
+        several instances of a parametric datatype have is the one of that
+        sort ((= o none), (insert 1 nil); see _overloaded).
 
         Definitions of an arithmetic sort pass it down (define). Once an
         assertion folds to false, Z3 logs the remaining assertions
@@ -486,10 +659,18 @@ class _Terms:
             name = _symbol(sexpr)
             if name in self.constants:
                 return self.constants[name]
+            if self._ambiguous(sexpr) and expected is not None:
+                return self._overloaded(name, [], expected)()
             raise ProofExportError("the clause log uses an undeclared or fresh symbol: %s" % sexpr)
         if not sexpr:
             raise ProofExportError("empty application in the clause log")
         head = sexpr[0]
+        if head == "as" and len(sexpr) == 3 and isinstance(sexpr[1], str) and _symbol(sexpr[1]) in self.overloads:
+            # (as nil (List Int)), a constructor qualified by its sort.
+            sort = self._log_sort(sexpr[2])
+            if sort is None:
+                raise ProofExportError("constructor of an unknown sort in the clause log: %s" % sexpr[1])
+            return self._overloaded(_symbol(sexpr[1]), [], sort)()
         if head in ("forall", "exists", "lambda"):
             # Z3's rewriter expands an equality between stores over constant
             # arrays whose index sort may be finite into a quantified
@@ -506,7 +687,7 @@ class _Terms:
                 and isinstance(head[2], list) and len(head[2]) == 3 and head[2][0] == "Array"):
             # A constant array ((as const (Array I E)) v), z3py's K, of an
             # array sort of the input (the exporter rejects array indices).
-            sort = self.array_sorts.get(_sort_text(head[2]))
+            sort = self.array_sorts.get(self.sort_text(head[2]))
             element = head[2][2]  # a sort name, or an array sort of nested arrays
             value = self.build(sexpr[1], {"Int": True, "Real": False}.get(element) if isinstance(element, str)
                                else None)
@@ -547,11 +728,29 @@ class _Terms:
             return result
         if (isinstance(head, list) and len(head) == 3 and head[:2] == ["_", "is"] and isinstance(head[2], str)
                 and _symbol(head[2]) in self.recognizers and len(sexpr) == 2):
-            # ((_ is c) t), the recognizer of an enumeration constructor.
-            try:
-                return self.recognizers[_symbol(head[2])](self.build(sexpr[1]))
-            except z3.Z3Exception:
-                raise ProofExportError("ill-sorted recognizer application in the clause log") from None
+            # ((_ is c) t), the recognizer of a datatype constructor (of the
+            # instance of t's sort).
+            argument = self.build(sexpr[1])
+            recognizers = [recognizer for recognizer in self.recognizers[_symbol(head[2])]
+                           if recognizer.domain(0).eq(argument.sort())]
+            if len(recognizers) != 1:
+                raise ProofExportError("ill-sorted recognizer application in the clause log")
+            return recognizers[0](argument)
+        if (isinstance(head, list) and len(head) == 3 and head[:2] == ["_", "update-field"]
+                and isinstance(head[2], str) and len(sexpr) == 3):
+            # ((_ update-field a) x v), the update of field a of x (of the
+            # instance of x's sort), its value of the field's sort.
+            value = self.build(sexpr[1])
+            accessors = [accessor for accessor in self.overloads.get(_symbol(head[2]), ())
+                         if accessor.kind() == z3.Z3_OP_DT_ACCESSOR and accessor.domain(0).eq(value.sort())]
+            if len(accessors) != 1:
+                raise ProofExportError("ill-sorted field update in the clause log")
+            field = self.build(sexpr[2], {z3.Z3_INT_SORT: True, z3.Z3_REAL_SORT: False}.get(
+                accessors[0].range().kind()), accessors[0].range())
+            if not field.sort().eq(accessors[0].range()):
+                raise ProofExportError("ill-sorted field update in the clause log")
+            return z3.ExprRef(z3.Z3_datatype_update_field(self.context.ref(), accessors[0].ast, value.as_ast(),
+                                                          field.as_ast()), self.context)
         if (isinstance(head, list) and len(head) == 3 and head[0] == "as" and isinstance(head[1], str)
                 and head[1] in _SET_HEADS):
             # A set operator printed with its sort, ((as union (Array I Bool))
@@ -564,7 +763,7 @@ class _Terms:
                 result = self._apply(head[1], len(arguments), arguments)
             except z3.Z3Exception:
                 raise ProofExportError("ill-sorted application of %s in the clause log" % head[1]) from None
-            sort = self.array_sorts.get(_sort_text(head[2]))
+            sort = self.array_sorts.get(self.sort_text(head[2]))
             if sort is None or not sort.eq(result.sort()):
                 raise ProofExportError("set operator of another sort in the clause log: %s" % head[1])
             return result
@@ -579,11 +778,44 @@ class _Terms:
             sorts = [False] * len(sorts)
         elif head == "ite":
             sorts = [None] + [integer] * (len(sorts) - 1)
-        arguments = [self.build(argument, sort) for argument, sort in zip(sexpr[1:], sorts)]
-        count = len(arguments)
-        function = self.functions.get(_symbol(head))
-        if function is not None and function.arity() != count:
+        elif (self.functions.get(_symbol(head)) is not None
+              and self.functions[_symbol(head)].kind() == z3.Z3_OP_DT_CONSTRUCTOR
+              and self.functions[_symbol(head)].arity() == len(sorts)):
+            # A constructor's numeral fields take the sorts of its domain.
+            constructor = self.functions[_symbol(head)]
+            sorts = [{z3.Z3_INT_SORT: True, z3.Z3_REAL_SORT: False}.get(constructor.domain(index).kind())
+                     for index in range(len(sorts))]
+        overloaded = _symbol(head) in self.overloads and _symbol(head) not in self.functions \
+            and _symbol(head) not in self.constants
+        deferred = {position for position, argument in enumerate(sexpr[1:]) if self._ambiguous(argument)}
+        if overloaded and expected is not None:
+            # A constructor of the instance of its position's sort: its
+            # numeral fields take the sorts of that instance's domain.
+            candidates = [candidate for candidate in self.overloads[_symbol(head)]
+                          if candidate.range().eq(expected) and candidate.arity() == len(sorts)]
+            if len(candidates) == 1:
+                sorts = [{z3.Z3_INT_SORT: True, z3.Z3_REAL_SORT: False}.get(candidates[0].domain(index).kind())
+                         for index in range(len(sorts))]
+        arguments = [None if position in deferred else self.build(argument, sort)
+                     for position, (argument, sort) in enumerate(zip(sexpr[1:], sorts))]
+        function = (self._overloaded(_symbol(head), arguments, expected) if overloaded
+                    else self.functions.get(_symbol(head)))
+        if function is not None and function.arity() != len(arguments):
             raise ProofExportError("wrong number of arguments for %s in the clause log" % head)
+        if deferred:
+            # Nullary constructors several instances have: of the sort their
+            # position takes, in the function's domain or as the other
+            # arguments of an equality, a distinct, or an ite's branches.
+            known = [argument for position, argument in enumerate(arguments)
+                     if argument is not None and (head != "ite" or position > 0)]
+            for position in deferred:
+                sort = (function.domain(position) if function is not None
+                        else known[0].sort() if head in ("=", "distinct", "ite") and known
+                        else expected if head == "ite" else None)
+                if sort is None:
+                    raise ProofExportError("ambiguous constructor in the clause log: %s" % sexpr[1 + position])
+                arguments[position] = self.build(sexpr[1 + position], expected=sort)
+        count = len(arguments)
         try:
             return function(*arguments) if function is not None else self._apply(head, count, arguments)
         except (z3.Z3Exception, AttributeError):
@@ -672,6 +904,13 @@ class _Terms:
             return self._subtract(arguments)
         if head == "/" and count == 2:
             return arguments[0] / arguments[1]
+        if head in ("div0", "mod0") and count == 2 and all(z3.is_int(argument) for argument in arguments):
+            # Z3's functions for div and mod by zero ((= (div x y) (div0 x
+            # y)) when y is 0): div and mod themselves, whose value at a zero
+            # divisor is SMT-LIB's unspecified one. Read so, every clause Z3
+            # states over them holds (the input cannot declare functions of
+            # these names over two Int arguments: Z3 rejects them).
+            return arguments[0] / arguments[1] if head == "div0" else arguments[0] % arguments[1]
         if head in ("div", "mod") and count == 2 and all(z3.is_int(argument) for argument in arguments):
             # z3py builds the integer operators for Int operands: div for /, mod for %.
             return arguments[0] / arguments[1] if head == "div" else arguments[0] % arguments[1]
@@ -701,7 +940,10 @@ class _Terms:
         (= (mod t 0) (mod0 t 0)), and the rem axioms of (rem t 0). A divisor
         the input writes as a constant expression, (- 3) or (+ 1 2), is not
         a numeral in the assertions Z3 logs unsimplified, those after an
-        assertion that folds to false.
+        assertion that folds to false. Of an input with an Int div or mod by
+        a term (term_divisions), whose refutation can need Z3's clauses for
+        a zero divisor, Int div and mod by zero and div0 and mod0 are terms
+        instead (_apply), which Lean reads as SMT-LIB's unspecified values.
         """
         pending, hints = [sexpr], set()
         while pending:
@@ -714,7 +956,8 @@ class _Terms:
                     pending.append(self.hints[part])
             elif part:
                 head = part[0]
-                if isinstance(head, str) and len(part) == 3:
+                if isinstance(head, str) and len(part) == 3 and not (
+                        self.term_divisions and head in _INTEGER_DIVISION_HEADS):
                     if head in _DIVISION_HEADS and isinstance(part[2], str) and _ZERO.match(part[2]):
                         return True
                     if head in _DIVISION_BY_ZERO_HEADS and not self._applies_input_function(part):
@@ -755,8 +998,9 @@ class _Terms:
         if sort == "Proof":
             self.hints[name] = sexpr
             return
-        expr = self.build(sexpr, {"Int": True, "Real": False}.get(sort) if isinstance(sort, str) else None)
-        if str(expr.sort()) != _sort_text(sort):  # The log quotes sort names the way it quotes symbols.
+        expr = self.build(sexpr, {"Int": True, "Real": False}.get(sort) if isinstance(sort, str) else None,
+                          self._log_sort(sort))
+        if _sort_rendering(expr.sort()) != self.sort_text(sort):  # The log quotes sort names the way it quotes symbols.
             raise ProofExportError("definition %s has sort %s, declared %s" % (name, expr.sort(), sort))
         self.defined[name] = expr
 
@@ -809,6 +1053,26 @@ class _Terms:
             if not z3.is_bool(literal):
                 raise ProofExportError("%s hint literal is not Boolean" % name)
         return name, pairs
+
+    def assumed_hint(self, name):
+        """The coefficient-literal pairs of an nlsat-assumed hint named by a "; assumed" comment, or None.
+
+        The literals are the facts the nonlinear solver (nlsat) rests an
+        assumed clause on. None for any other hint, a malformed one, one over
+        a division by zero, or literals the replay does not build: the
+        clause is then tied to the assertions as any assumed clause.
+        """
+        sexpr = self.hints.get(name) if isinstance(name, str) else None
+        if (not isinstance(sexpr, list) or sexpr[:1] != ["nlsat-assumed"] or len(sexpr) < 3 or len(sexpr) % 2 == 0
+                or self.divides_by_zero(sexpr)):
+            return None
+        arguments = sexpr[1:]
+        try:
+            pairs = [(_number(arguments[index]), self.build(arguments[index + 1]))
+                     for index in range(0, len(arguments), 2)]
+        except ProofExportError:
+            return None
+        return pairs if all(z3.is_bool(literal) for _, literal in pairs) else None
 
     def dependencies(self, sexpr):
         if isinstance(sexpr, str) and sexpr in self.hints:
@@ -936,6 +1200,15 @@ def _complement(literal):
     return literal.arg(0) if z3.is_not(literal) else z3.Not(literal)
 
 
+def _reversed_equality(literal):
+    """The literal with its equality written the other way round ((= b a) for (= a b)), or None if it has none."""
+    atom = literal.arg(0) if z3.is_not(literal) else literal
+    if not z3.is_eq(atom) or atom.num_args() != 2:
+        return None
+    reversed_atom = atom.arg(1) == atom.arg(0)
+    return z3.Not(reversed_atom) if z3.is_not(literal) else reversed_atom
+
+
 def _distinct_gate(literals):
     """Whether a clause is a gate clause of a distinct over terms, valid on its own.
 
@@ -988,11 +1261,14 @@ def _linear(expr, terms=None, scale=Fraction(1)):
 
     An ite term is an opaque variable here, as in Z3's arithmetic solver: the
     clause log relates it to its branches through explicit gate clauses. So
-    are an integer div, mod, or rem by a nonzero numeral, which the solver's
-    arith axioms relate to their operands, abs, a read of an array, and an
-    array's default value. So is a product of two or more nonconstant
-    factors, the term as it is written: Z3's simplex solver has one
-    variable for it, and its linear lemmas never use what a product is of
+    are an integer div, mod, or rem by a nonzero numeral, and a div or mod
+    by a term or zero, which the solver's arith axioms relate to their
+    operands (Lean renders the latter with SMT-LIB's unspecified value at
+    zero: proof_to_lean's _division), abs, a read of an array, an
+    array's default value, and a datatype's field read by its accessor. So
+    is a product of two or more nonconstant factors, the term as it is
+    written: Z3's simplex solver has one variable for it, and its linear
+    lemmas never use what a product is of
     ((* x y) and (* y x) are two atoms here; Z3's rewriter orders the
     factors before the solver sees them). The input has such products over
     Int only (proof_certificate._require_linear_arithmetic); the log may
@@ -1003,10 +1279,10 @@ def _linear(expr, terms=None, scale=Fraction(1)):
     value = constant_value(expr)
     if value is not None:
         return terms, scale * value
-    if kind in (z3.Z3_OP_IDIV, z3.Z3_OP_MOD, z3.Z3_OP_REM):
-        integer_divisor(expr)
+    if kind == z3.Z3_OP_REM:
+        require_divisor(expr)  # div and mod by any divisor are atoms, zero included (proof_to_lean's _division)
     if kind in (z3.Z3_OP_UNINTERPRETED, z3.Z3_OP_ITE, z3.Z3_OP_IDIV, z3.Z3_OP_MOD, z3.Z3_OP_REM, z3.Z3_OP_ABS,
-                z3.Z3_OP_TO_INT, z3.Z3_OP_SELECT, z3.Z3_OP_ARRAY_EXT, z3.Z3_OP_ARRAY_DEFAULT):
+                z3.Z3_OP_TO_INT, z3.Z3_OP_SELECT, z3.Z3_OP_ARRAY_EXT, z3.Z3_OP_ARRAY_DEFAULT, z3.Z3_OP_DT_ACCESSOR):
         terms[expr.get_id()] = terms.get(expr.get_id(), Fraction(0)) + scale
         return terms, Fraction(0)
     constant = Fraction(0)
@@ -1201,6 +1477,36 @@ def polynomial_facts(literals):
     return facts
 
 
+def polynomial_cases(literals):
+    """The cases of facts that hold when every literal of a clause over Int atoms is false, or None.
+
+    One case, polynomial_facts, for a clause without an equality literal.
+    The complement of an equality (= t u) is the disequality t != u, no fact
+    of that kind, but over Int it is t < u or t > u: a clause with one
+    equality literal has two cases, the facts of the clause with the
+    equality replaced by (>= t u) and by (<= t u), each refuted on its own
+    (the reconstructor splits the same way, proof_to_lean._polynomial_certificate).
+    A clause with more than one equality literal has none.
+    """
+    positions = [position for position, literal in enumerate(literals) if z3.is_eq(literal)]
+    if not positions:
+        facts = polynomial_facts(literals)
+        return None if facts is None else [facts]
+    if len(positions) > 1:
+        return None
+    position = positions[0]
+    equality = literals[position]
+    if equality.num_args() != 2 or not z3.is_int(equality.arg(0)):
+        return None
+    cases = []
+    for bound in (equality.arg(0) >= equality.arg(1), equality.arg(0) <= equality.arg(1)):
+        facts = polynomial_facts(literals[:position] + [bound] + literals[position + 1:])
+        if facts is None:
+            return None
+        cases.append(facts)
+    return cases
+
+
 def _same_constraint(first, second):
     """Whether two literals state one linear constraint: an equality either way round, a bound and its tightening."""
     if first.get_id() == second.get_id():
@@ -1231,7 +1537,8 @@ def check_arith_hint(pairs):
     (is_int t) iff (= (to_real (to_int t)) t)). The literals are not a
     Farkas combination, so only their shape is checked (an arithmetic
     equality or inequality whose sides are linear, with div, mod, and rem by
-    a nonzero numeral and to_int as atoms, or is_int of a linear term); Lean
+    a nonzero numeral, div and mod by a term, and to_int as atoms, or is_int
+    of a linear term); Lean
     proves the clause. Each literal is
     checked as its atom, whatever its polarity: the equality axiom reaches
     the hint as a negated equality, which the combination paths (cut among
@@ -1464,14 +1771,18 @@ class _Normalizer:
         if kind == z3.Z3_OP_DISTINCT and z3.is_arith(expr.arg(0)) and expr.num_args() == 2:
             return self._atom(expr.arg(0) == expr.arg(1), not polarity)
         # Structural form: a numeral (as a function argument) is identified by
-        # its value, an uninterpreted symbol or an enumeration constructor by
-        # its name, a recognizer by its constructor's, a map by its function's
-        # signature, and a constant array by its sort.
+        # its value, an uninterpreted symbol or a datatype constructor or
+        # accessor by its name, a recognizer by its constructor's, a map by
+        # its function's signature, and a constant array by its sort.
         if kind in RECOGNIZER_KINDS:
             kind = z3.Z3_OP_DT_IS  # is-c and (_ is c) are one predicate
         positive = (kind, tuple(self._key(child, True) for child in expr.children()),
-                    str(expr.decl().name()) if kind in (z3.Z3_OP_UNINTERPRETED, z3.Z3_OP_DT_CONSTRUCTOR)
-                    else str(expr.decl().params()[0].name()) if kind == z3.Z3_OP_DT_IS
+                    str(expr.decl().name()) if kind == z3.Z3_OP_UNINTERPRETED
+                    else _datatype_symbol_key(expr.decl().name(), expr.sort()) if kind == z3.Z3_OP_DT_CONSTRUCTOR
+                    else _datatype_symbol_key(expr.decl().name(), expr.arg(0).sort())
+                    if kind == z3.Z3_OP_DT_ACCESSOR
+                    else _datatype_symbol_key(expr.decl().params()[0].name(), expr.arg(0).sort())
+                    if kind in (z3.Z3_OP_DT_IS, z3.Z3_OP_DT_UPDATE_FIELD)
                     else str(numeral_value(expr)) if kind == z3.Z3_OP_ANUM
                     else _parameter_names(expr.decl()) if kind in (z3.Z3_OP_ARRAY_MAP, z3.Z3_OP_CONST_ARRAY)
                     else "")
@@ -1746,7 +2057,7 @@ class _Replay:
 
     # -- assumptions -----------------------------------------------------
 
-    def assume(self, literals):
+    def assume(self, literals, assumed=None):
         """Tie an assumed clause to an original assertion.
 
         In order of preference: the identical formula, an equivalent formula
@@ -1757,6 +2068,10 @@ class _Replay:
         _CHECKED_CONJUNCTS), leaf conjuncts that imply the clause together
         (_implying_leaves), bridged with a cnf theory lemma too.
         Tautological clauses need no source and become def-axiom nodes.
+        A clause assumed on the nonlinear solver's word (assumed: the
+        coefficient-literal pairs of its nlsat-assumed hint) is first tried
+        as a polynomial lemma with the facts the hint lists
+        (_hinted_polynomial_lemma).
         """
         formula = self.clause_formula(literals)
         if _tautology(literals):
@@ -1775,7 +2090,13 @@ class _Replay:
             return self._derive_assumption(assertion, position, conjunct, formula)
         # A clause Z3 assumed on its nonlinear solver's word (nlsat) is no
         # assertion's: when its literals have a polynomial refutation it is a
-        # theorem about the products, an nla th-lemma as in infer.
+        # theorem about the products, an nla th-lemma as in infer. The logged
+        # clause may have lost the literals false at the base level, those of
+        # the facts its hint lists, as an nla lemma does (_nonlinear_lemma).
+        if assumed:
+            justified = self._hinted_polynomial_lemma(assumed, literals)
+            if justified is not None:
+                return justified[0]
         lemma = self._polynomial_lemma(literals)
         if lemma is not None:
             return lemma
@@ -2205,6 +2526,33 @@ class _Replay:
                 # The hint lists the equality the axiom propagates, like the
                 # axioms above; the node stands for the logged clause as it is.
                 lemma_literals = list(literals)
+            if name == "datatype":
+                # The logged clause may have lost hint literals false at
+                # the base level (the update axiom ((_ is c) x) -> ((_ is c)
+                # (upd x v)) under the unit ((_ is c) x) is logged as its
+                # conclusion alone): the lemma is then the logged clause and
+                # those complements, the logged clause derived from it by
+                # unit propagation. Where that fails, the lemma stays the
+                # logged clause, as before.
+                logged = {self.literal_key(literal) for literal in literals}
+                missing = []
+                for _, literal in pairs:
+                    complement = _complement(literal)
+                    reversed_complement = _reversed_equality(complement)
+                    if self.literal_key(complement) not in logged and (
+                            reversed_complement is None or self.literal_key(reversed_complement) not in logged):
+                        missing.append(complement)
+                if missing:
+                    extended = list(literals) + list({literal.get_id(): literal for literal in missing}.values())
+                    lemma_node = self.dag.node(self.dag.rule(z3.Z3_OP_PR_TH_LEMMA, "th-lemma", 0, ["datatype"]),
+                                               [self.dag.expression(self.clause_formula(extended))])
+                    entry = self.add_clause(lemma_node, extended)
+                    try:
+                        return self.rup(literals, None if dependencies is None else dependencies + [entry])
+                    except ProofExportError:
+                        pass
+                    finally:
+                        self.delete_clause(self.clauses[entry][1]) if entry in self.clauses else None
             declaration = self.dag.rule(z3.Z3_OP_PR_TH_LEMMA, "th-lemma", 0, parameters)
             lemma = self.dag.node(declaration, [self.dag.expression(self.clause_formula(lemma_literals))])
             if default_map:
@@ -2223,14 +2571,17 @@ class _Replay:
 
         The clause is then a theorem about the products of its Int terms:
         the reconstructor finds the refutation again and Lean proves the
-        clause from the products of the bounds it denies.
+        clause from the products of the bounds it denies. A clause with an
+        equality literal needs one refutation for each side of the
+        disequality it denies (polynomial_cases).
         """
-        facts = polynomial_facts(literals)
-        if facts is None:
+        cases = polynomial_cases(list(literals))
+        if cases is None:
             return None
-        self._check_deadline()
-        if polynomial_refutation(facts) is None:
-            return None
+        for facts in cases:
+            self._check_deadline()
+            if polynomial_refutation(facts) is None:
+                return None
         self.nonlinear = True
         declaration = self.dag.rule(z3.Z3_OP_PR_TH_LEMMA, "th-lemma", 0, [_POLYNOMIAL_HINT])
         return self.dag.node(declaration, [self.dag.expression(self.clause_formula(literals))])
@@ -2251,19 +2602,53 @@ class _Replay:
         of the certificate.
         """
         self.nonlinear = True
+        justified = self._hinted_polynomial_lemma(pairs, literals)
+        if justified is not None:
+            return justified
+        declaration = self.dag.rule(z3.Z3_OP_PR_TH_LEMMA, "th-lemma", 0, [name])
+        lemma = self.dag.node(declaration, [self.dag.expression(self.clause_formula(literals))])
+        self.uncertified[lemma] = ("the refutation uses a lemma of the nonlinear solver, "
+                                   "which is not certified: %s" % name)
+        return lemma, list(literals)
+
+    def _hinted_polynomial_lemma(self, pairs, literals):
+        """(node, literals) proving a clause of the nonlinear solvers from a polynomial lemma, or None.
+
+        The lemma is the logged clause, or the clause of the complements of
+        the hint's literals (pairs), with or without the logged literals,
+        whichever has a polynomial refutation first (_polynomial_lemma); the
+        logged clause is then derived from it by unit propagation. The hint
+        only proposes the lemma: the refutation is found again, and nothing
+        is made of a hint whose literals do not refute.
+        """
         candidates = [list(literals)]
         if pairs and all(z3.is_bool(literal) for _, literal in pairs):
             # A literal the lemma rests on twice (an equality, as its two
             # bounds) is listed twice, and one may be written another way
             # than in the logged clause ((= x 1) for (= 1 x)): the logged
-            # literal is kept, for the unit propagation.
-            complements = {}
+            # literal is kept, for the unit propagation. So is a unit clause's
+            # equality that the hint writes the other way round: a literal
+            # false at the base level, which the logged clause leaves out
+            # (all of them, when it is empty), is found false by the unit
+            # propagation only as the unit clause writes it.
+            complements, logged_ids = {}, {logged.get_id() for logged in literals}
             for _, literal in pairs:
                 complement = _complement(literal)
                 complement = next((logged for logged in literals if _same_constraint(logged, complement)),
                                   complement)
+                if complement.get_id() not in logged_ids and self.literal_key(complement)[0] not in self.units:
+                    reversed_complement = _reversed_equality(complement)
+                    if (reversed_complement is not None
+                            and self.literal_key(reversed_complement)[0] in self.units):
+                        complement = reversed_complement
                 complements[complement.get_id()] = complement
             candidates.append(list(complements.values()))
+            # The hint may list only the facts a lemma rests on, not what it
+            # concludes: from m <= -1 and m >= -1 (nl13) Z3 infers the clause
+            # (= (+ (* m n) n) 0), which is then a literal of the lemma too.
+            missing = [logged for logged in literals if logged.get_id() not in complements]
+            if missing:
+                candidates.append(list(complements.values()) + missing)
         for lemma_literals in candidates:
             lemma = self._polynomial_lemma(lemma_literals)
             if lemma is None:
@@ -2285,11 +2670,7 @@ class _Replay:
                         "(the untrimmed log has them): %s" % error) from None
             finally:
                 self.delete_clause(self.clauses[entry][1]) if entry in self.clauses else None
-        declaration = self.dag.rule(z3.Z3_OP_PR_TH_LEMMA, "th-lemma", 0, [name])
-        lemma = self.dag.node(declaration, [self.dag.expression(self.clause_formula(literals))])
-        self.uncertified[lemma] = ("the refutation uses a lemma of the nonlinear solver, "
-                                   "which is not certified: %s" % name)
-        return lemma, list(literals)
+        return None
 
     def rup(self, literals, dependencies=None):
         """Derive a clause by unit propagation, as hypotheses, resolutions, and a lemma."""
@@ -2427,11 +2808,16 @@ class _Replay:
         # inference is still justified, and any inference mentioning such a
         # literal is rejected when it is built.
         phantoms = set()
-        for command in _sexpressions(text):
+        assumed = None  # the hint named by a "; assumed" comment, for the assume after it
+        for command in _sexpressions(text, assumed=True):
             self._check_deadline()
             if not command or not isinstance(command[0], str):
                 raise ProofExportError("malformed clause log command")
             head = command[0]
+            hint_name, assumed = assumed, None
+            if head == _ASSUMED:
+                assumed = command[1]
+                continue
             annotation, dependencies = None, None
             if head in ("assume", "infer") and len(command) > 1:
                 annotation = terms.dependencies(command[-1])
@@ -2442,6 +2828,10 @@ class _Replay:
                         raise ProofExportError("duplicate or forward clause dependency")
                     dependencies = [self.logged_clauses[i] for i in ids]
                     command = command[:-1]
+            if head == "assume" and len(command) > 1 and isinstance(command[-1], str) and command[-1] in terms.hints:
+                # A trimmed log names an assumed clause's hint as its last
+                # argument (_trimmer_input), not in a comment before it.
+                hint_name, command = command[-1], command[:-1]
             if head == "declare-fun":
                 if len(command) != 4 or not isinstance(command[1], str) or not isinstance(command[2], list):
                     raise ProofExportError("malformed declaration in the clause log")
@@ -2466,15 +2856,19 @@ class _Replay:
                                            % command[1])
             elif head == "declare-datatypes":
                 # (declare-datatypes ((S 0) ...) (constructors ...)): only the
-                # input's enumerations, whose constructors _Terms already knows.
+                # input's datatypes and those of their fields, whose
+                # constructors and accessors _Terms already knows; a
+                # parametric one generically, ((Option 1)) ((par (k!00) ...)),
+                # and its terms at the input's instances.
                 if (len(command) != 3 or not isinstance(command[1], list)
                         or any(not isinstance(entry, list) or len(entry) != 2 or not isinstance(entry[0], str)
-                               or entry[1] != "0" for entry in command[1])):
+                               or not isinstance(entry[1], str) or not entry[1].isdecimal()
+                               for entry in command[1])):
                     raise ProofExportError("malformed datatype declaration in the clause log")
                 for entry in command[1]:
-                    if _symbol(entry[0]) not in terms.enumerations:
-                        raise ProofExportError("the clause log declares a datatype that is not an enumeration "
-                                               "of the input: %s" % entry[0])
+                    if _symbol(entry[0]) not in terms.datatypes | terms.datatype_names:
+                        raise ProofExportError("the clause log declares a datatype absent from the input: %s"
+                                               % entry[0])
             elif head == "define-const":
                 if len(command) != 4 or not isinstance(command[1], str) or not isinstance(command[2], (str, list)):
                     raise ProofExportError("malformed definition in the clause log")
@@ -2502,7 +2896,7 @@ class _Replay:
                         raise ProofExportError("the clause log assumes a clause over a division by zero: %s"
                                                % _text(part))
                 literals = [terms.build(part) for part in command[1:]]
-                node = self.assume(literals)
+                node = self.assume(literals, terms.assumed_hint(hint_name))
                 for literal in literals:
                     self.ensure_gates(literal)
                 entry = self.add_clause(node, literals)

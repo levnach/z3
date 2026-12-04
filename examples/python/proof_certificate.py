@@ -440,14 +440,10 @@ def query_snapshot(source, query=None):
                 raise ProofExportError("only uninterpreted sorts of arity 0 are supported")
             if name == "define-sort":
                 _check_sort_definition(tokens)
-            if name in ("declare-datatype", "declare-datatypes") and (
-                    "par" in tokens or (name == "declare-datatypes" and tokens[3:4] not in (["("], [")"]))):
-                # An instance of a parametric datatype keeps the datatype's own
-                # name, so (E Int) and (E Bool) would share one certificate sort.
-                # SMT-LIB 2.6 writes the parameters with par; 2.5 lists them
-                # first, (declare-datatypes (T) ((E A B))), where the
-                # non-parametric form starts with () and 2.6 with ((E 0) ...).
-                raise ProofExportError("parametric datatypes are not supported")
+            # Parametric datatypes (SMT-LIB 2.6's par, and 2.5's parameters
+            # first, (declare-datatypes (T) ((E A B)))) are accepted: each
+            # instance is a datatype of its own, named by its sort expression
+            # in the certificate (carrier_sort_name).
             scopes[-1].append((name, text))
         else:
             raise ProofExportError("unsupported SMT-LIB command: %s" % name)
@@ -601,16 +597,32 @@ def integer_divisor(expr):
     return divisor
 
 
+def require_divisor(expr):
+    """Check the divisor of an Int div, mod, or rem term: its nonzero constant value, or None for a term.
+
+    div and mod by an Int term are accepted: SMT-LIB's div and mod by a
+    nonzero divisor are Lean's Euclidean / and %, and by zero any function
+    of the dividend, which the Lean encoding quantifies over
+    (proof_to_lean's _div0 and _mod0), never Lean's x / 0 = 0. A divisor
+    that is the constant zero (a dead division the certificate would have
+    to state as such) and Z3's rem by a term stay rejected (integer_divisor).
+    """
+    if expr.decl().kind() in (z3.Z3_OP_IDIV, z3.Z3_OP_MOD) and constant_value(expr.arg(1)) is None:
+        return None
+    return integer_divisor(expr)
+
+
 def _require_linear_arithmetic(expr):
     """Reject Real or Int terms outside the arithmetic fragment: linear forms over atoms.
 
     A product by constants scales a linear form; one of several nonconstant
     factors is an atom over Int and rejected over Real, where the Rat
     encoding is faithful for linear constraints only (see the comment above
-    _ARITH_PREDICATES). Division by a term stays rejected (x / 0 is
+    _ARITH_PREDICATES). Real division by a term stays rejected (x / 0 is
     uninterpreted in SMT-LIB and 0 in Lean), and so does a power.
-    Real division is accepted by a nonzero constant, integer div, mod, and rem
-    by a nonzero constant, abs over Int or Real, to_real of an Int term
+    Real division is accepted by a nonzero constant, integer div and mod by
+    a nonzero constant or an Int term (require_divisor), rem by a nonzero
+    constant, abs over Int or Real, to_real of an Int term
     (the injection, linear in its argument), and to_int of a Real term (the
     floor, an atom of the linear forms like div). is_int, a predicate, is
     accepted by classify_fragment.
@@ -619,10 +631,11 @@ def _require_linear_arithmetic(expr):
     # abs over Real is accepted too: SMT-LIB defines abs on Int only, but Z3
     # reads a Real abs by the same definition, (ite (>= t 0) t (- t)), which
     # the reconstructor states over Rat.
-    if kind in (z3.Z3_OP_UNINTERPRETED, z3.Z3_OP_ANUM, z3.Z3_OP_ABS, z3.Z3_OP_SELECT):
+    if kind in (z3.Z3_OP_UNINTERPRETED, z3.Z3_OP_ANUM, z3.Z3_OP_ABS, z3.Z3_OP_SELECT, z3.Z3_OP_DT_ACCESSOR):
         # Variables, applications of uninterpreted functions, reads of arrays
-        # (their arrays are checked as they are visited), and abs are the
-        # atoms of linear forms.
+        # (their arrays are checked as they are visited), fields of a
+        # datatype read by their accessors, and abs are the atoms of linear
+        # forms.
         pass
     elif kind == z3.Z3_OP_MUL:
         if not z3.is_int(expr) and sum(1 for child in expr.children() if constant_value(child) is None) > 1:
@@ -633,7 +646,7 @@ def _require_linear_arithmetic(expr):
         if divisor is None or divisor == 0:
             raise ProofExportError("division is supported only by a nonzero constant")
     elif kind in (z3.Z3_OP_IDIV, z3.Z3_OP_MOD, z3.Z3_OP_REM):
-        integer_divisor(expr)
+        require_divisor(expr)
     elif kind in (z3.Z3_OP_TO_REAL, z3.Z3_OP_TO_INT):
         pass  # Its argument is checked like any other term.
     elif kind not in (z3.Z3_OP_ADD, z3.Z3_OP_SUB, z3.Z3_OP_UMINUS, z3.Z3_OP_ITE):
@@ -705,18 +718,101 @@ def is_enumeration_sort(sort):
 
 
 def is_carrier_sort(sort):
-    """Whether Lean renders a sort's values in the carrier _m.U: an uninterpreted sort or an enumeration.
+    """Whether Lean renders a sort's values in the carrier _m.U: an uninterpreted sort or a datatype.
 
-    An enumeration is one more sort of the disjoint union: its constructors
-    are distinct elements and every value is one of them, which the Lean
-    encoding states as fields of the interpretation (see proof_to_lean).
+    A datatype (an enumeration, or one whose constructors take fields) is
+    one more sort of the disjoint union: its constructors build distinct
+    values, its accessors read their fields back, and every value is built
+    by one of them, which the Lean encoding states as fields of the
+    interpretation (see proof_to_lean). Which datatypes are supported is
+    checked by datatype_closure as the input is classified.
     """
-    return is_uninterpreted_sort(sort) or is_enumeration_sort(sort)
+    return is_uninterpreted_sort(sort) or sort.kind() == z3.Z3_DATATYPE_SORT
+
+
+def is_datatype_instance(sort):
+    """Whether a sort is an instance of a parametric datatype, (Option Int) or Z3's (List Int)."""
+    return sort.kind() == z3.Z3_DATATYPE_SORT and sort.sexpr().startswith("(")
+
+
+def carrier_sort_name(sort):
+    """The certificate's name of an uninterpreted sort or a datatype: the input's name, or an instance's expression.
+
+    Every instance of a parametric datatype is a datatype of its own, whose
+    constructors and accessors share their names with the other instances'
+    but not their sorts: (Option Int) and (Option Real) are two sorts of the
+    certificate. z3py names both Option, so an instance is named by its sort
+    expression, (Option Int) (nested: (Pair (Option Int) Int)).
+    """
+    return sort.sexpr() if is_datatype_instance(sort) else sort.name()
 
 
 def enumeration_constructors(sort):
-    """The constructor declarations of an enumeration sort, in declaration order."""
+    """The constructor declarations of a datatype sort, in declaration order."""
     return [sort.constructor(i) for i in range(sort.num_constructors())]
+
+
+def datatype_fields(sort):
+    """The accessor declarations of each constructor of a datatype sort, in declaration order."""
+    return [[sort.accessor(i, j) for j in range(sort.constructor(i).arity())]
+            for i in range(sort.num_constructors())]
+
+
+def datatype_closure(sort):
+    """The datatype sorts a datatype's values are built from: itself and those of its fields, transitively.
+
+    Returns them by their certificate names (carrier_sort_name, an
+    instance's by its sort expression), or raises ProofExportError for a
+    field of a sort no fragment supports. A datatype may be recursive,
+    mutual recursion included: the Lean encoding states that every value of a
+    datatype is one constructor applied to its fields, that accessors read
+    the fields back, and that a constructor's value is deeper than its
+    arguments of recursive fields (acyclicity,
+    proof_to_lean._datatype_fields). A parametric datatype is taken at its
+    instances, whose fields have the parameters' sorts. Every sort reached,
+    field sorts included, has its name checked (_require_sort_name): an
+    instance's certificate name is its sort expression, which no other
+    sort's may imitate.
+    """
+    found, pending = {}, [sort]
+    while pending:
+        current = pending.pop()
+        if carrier_sort_name(current) in found:
+            continue
+        _require_sort_name(current)
+        found[carrier_sort_name(current)] = current
+        for accessors in datatype_fields(current):
+            for accessor in accessors:
+                field = accessor.range()
+                if field.kind() == z3.Z3_DATATYPE_SORT:
+                    pending.append(field)
+                elif is_uninterpreted_sort(field):
+                    _require_sort_name(field)
+                elif is_array_sort(field) and not any(leaf.kind() == z3.Z3_DATATYPE_SORT
+                                                      for leaf in array_leaf_sorts(field)):
+                    # An array field (a memory's cells, a heap): an array
+                    # sort of the array fragment over no datatype, so no
+                    # recursion runs through it (acyclicity is not stated of
+                    # an array's reads).
+                    if any(is_uninterpreted_sort(leaf) for leaf in array_index_leaf_sorts(field)):
+                        # Lean's constructor takes the array injected into
+                        # the carrier _m.U, and its accessor reads it back,
+                        # so the injection is one-to-one: a function type
+                        # whose index is (or reaches) _m.U itself injected
+                        # into _m.U would leave _m.U one element (Cantor),
+                        # and the theorem vacuous for every input whose
+                        # carrier has two values.
+                        raise ProofExportError("unsupported sort: %s (field %s of datatype %s; an array field is "
+                                               "not indexed by an uninterpreted sort)"
+                                               % (field, accessor.name(), current))
+                    for leaf in array_leaf_sorts(field):
+                        if is_uninterpreted_sort(leaf):
+                            _require_sort_name(leaf)
+                elif field.kind() not in (z3.Z3_BOOL_SORT, z3.Z3_INT_SORT, z3.Z3_REAL_SORT):
+                    raise ProofExportError("unsupported sort: %s (field %s of datatype %s; fields of datatypes are "
+                                           "Int, Real, Bool, uninterpreted sorts, datatypes, and arrays over "
+                                           "these but datatypes)" % (field, accessor.name(), current))
+    return found
 
 
 # The recognizer of a constructor: (_ is c) (OP_DT_IS) and SMT-LIB 2.5's is-c
@@ -765,9 +861,9 @@ def is_array_sort(sort):
     sort (Prop -> E; an index is a formula, and two indices are equal as
     propositions). Either may itself be such an array sort, at any depth
     (nested arrays: a read of (Array I (Array J E)) is an array, a function
-    I -> (J -> E) in Lean). The element sort may be an enumeration (_m.U
-    in Lean, whose interpretation states that every read is one of its
-    constructors, see is_enumeration_array_sort). Arrays of several indices
+    I -> (J -> E) in Lean). The element sort may be a datatype (_m.U
+    in Lean, whose interpretation states that every read is built by one
+    of its constructors, see is_datatype_array_sort). Arrays of several indices
     are not supported (see array_sort_name); default values need an
     infinite index sort (Int or Real), and constant arrays an index sort
     that is not an array.
@@ -775,28 +871,48 @@ def is_array_sort(sort):
     def component(candidate):
         return (_is_array_component(candidate) or candidate.kind() == z3.Z3_BOOL_SORT
                 or (candidate.kind() == z3.Z3_ARRAY_SORT and is_array_sort(candidate)
-                    and not is_enumeration_array_sort(candidate)))
+                    and not is_datatype_array_sort(candidate)))
 
     return (sort.kind() == z3.Z3_ARRAY_SORT and z3.Z3_get_array_arity(sort.ctx.ref(), sort.ast) == 1
-            and component(sort.domain()) and (component(sort.range()) or is_enumeration_sort(sort.range())))
+            and component(sort.domain())
+            and (component(sort.range()) or sort.range().kind() == z3.Z3_DATATYPE_SORT))
 
 
-def is_enumeration_array_sort(sort):
-    """Whether sort is an array sort whose element sort is an enumeration, (Array I Color).
+def is_datatype_array_sort(sort):
+    """Whether sort is an array sort whose element sort is a datatype, (Array I Color) or (Array Int Pair).
 
-    Lean's interpretation states, for every array constant and function into
-    such a sort, that each of its reads is one of the enumeration's
-    constructors (proof_to_lean's enumeration fields); a read of a store or
-    an ite of such arrays is one by the cases of the arrays and values below
-    it. So an enumeration is the element sort of an array only: not its index
-    sort (whose finitely many values extensionality would have to range
-    over), and such an array is not itself the index or element of another
-    array (whose rows and witnesses no field covers). Maps over them are
-    rejected too, and so is the default value of one unless the array is
-    built from constant arrays by store and ite (_require_default); a read
-    or the default value of a constant array is its value.
+    The datatype is an enumeration or one whose constructors take fields
+    (records, recursive datatypes, instances of parametric ones; checked by
+    datatype_closure as the array is classified). Lean's interpretation
+    states, for every array constant and function into such a sort, that
+    each of its reads is built by one of the datatype's constructors
+    (proof_to_lean's enumeration fields, an eta equation for a constructor
+    with fields); a read of a store or an ite of such arrays is one by the
+    cases of the arrays and values below it. So a datatype is the element
+    sort of an array only: not its index sort (whose values extensionality
+    would have to range over), and such an array is not itself the index or
+    element of another array (whose rows and witnesses no field covers).
+    Maps over them are rejected too, and so is the default value of one
+    unless the array is built from constant arrays by store and ite
+    (_require_default); a read or the default value of a constant array is
+    its value.
     """
-    return sort.kind() == z3.Z3_ARRAY_SORT and is_enumeration_sort(sort.range())
+    return sort.kind() == z3.Z3_ARRAY_SORT and sort.range().kind() == z3.Z3_DATATYPE_SORT
+
+
+def array_index_leaf_sorts(sort):
+    """The sorts that are not arrays in the index position of an array sort, at any depth.
+
+    That is every leaf of the index sort itself (an index that is an array
+    has its elements among them) and the index leaves of an element sort
+    that is an array: the sorts a Lean function of the array's type is a
+    function of, directly or through its values.
+    """
+    leaves = []
+    while sort.kind() == z3.Z3_ARRAY_SORT:
+        leaves.extend(array_leaf_sorts(sort.domain()))
+        sort = sort.range()
+    return leaves
 
 
 def array_leaf_sorts(sort):
@@ -870,8 +986,9 @@ def map_parameters(expr):
             arity, decl.name()))
     if any(element.kind() == z3.Z3_ARRAY_SORT for element in elements):
         raise ProofExportError("maps over arrays of arrays are not supported: %s" % expr.sexpr())
-    if any(is_enumeration_sort(element) for element in elements):
-        raise ProofExportError("maps over arrays of an enumeration are not supported: %s" % expr.sexpr())
+    if any(element.kind() == z3.Z3_DATATYPE_SORT for element in elements):
+        raise ProofExportError("maps over arrays of an enumeration or another datatype are not supported: %s"
+                               % expr.sexpr())
     if expr.sort().domain().kind() == z3.Z3_ARRAY_SORT:
         # A model's arrays over array indices embed in Lean as functions
         # fixed off the embedded indices, which a pointwise function does not
@@ -904,7 +1021,7 @@ def _require_default(expr):
     """
     if expr.arg(0).sort().domain().kind() not in (z3.Z3_INT_SORT, z3.Z3_REAL_SORT):
         raise ProofExportError("default values are supported over Int and Real indices only: %s" % expr.arg(0).sort())
-    if is_enumeration_array_sort(expr.arg(0).sort()):
+    if is_datatype_array_sort(expr.arg(0).sort()):
         # Lean proves the default value of an array of an enumeration a
         # constructor only through constant arrays (the value of one, the
         # default of a store is that of the array below, both branches of an
@@ -929,14 +1046,15 @@ def _require_default(expr):
 def array_sort_name(sort, sorts=None):
     """The certificate's name of a supported array sort, (Array I E); reject any other array sort.
 
-    With sorts (a set), the uninterpreted index and element sorts (and an
-    enumeration element sort) are checked and recorded as sorts of the
-    input. An index or element sort that is an array is named the same way,
-    (Array Int (Array Int Int)).
+    With sorts (a set), the uninterpreted index and element sorts (and a
+    datatype element sort) are checked and recorded as sorts of the input.
+    An index or element sort that is an array is named the same way,
+    (Array Int (Array Int Int)), and an instance of a parametric datatype by
+    its sort expression, (Array Int (Option Int)) (carrier_sort_name).
     """
     if not is_array_sort(sort):
         raise ProofExportError("unsupported sort: %s (only arrays over uninterpreted sorts, Int, Real, "
-                               "Bool, and such arrays, and arrays of an enumeration)" % sort)
+                               "Bool, and such arrays, and arrays of a datatype)" % sort)
     names = []
     for component in (sort.domain(), sort.range()):
         name = component.name()
@@ -950,7 +1068,7 @@ def array_sort_name(sort, sorts=None):
             raise ProofExportError("unsupported array index or element sort name: %s" % name)
         if sorts is not None:
             _require_uninterpreted_sort(component, sorts)
-        names.append(name)
+        names.append(carrier_sort_name(component))
     return "(Array %s %s)" % tuple(names)
 
 
@@ -968,6 +1086,18 @@ def mentions_arrays(assertions):
     return False
 
 
+def _require_sort_name(candidate):
+    """Reject an uninterpreted sort's or a datatype's name that the certificate could confuse with another sort's.
+
+    Its name must not be reserved nor have a parenthesis (a quoted symbol):
+    the certificate names an array sort (Array I E) and an instance of a
+    parametric datatype by its sort expression, (Option Bool), which such a
+    name could imitate. An instance is checked by its datatype's name.
+    """
+    if candidate.name() in _RESERVED_SORTS or "(" in candidate.name() or ")" in candidate.name():
+        raise ProofExportError("unsupported uninterpreted sort name: %s" % candidate.name())
+
+
 def _require_uninterpreted_sort(candidate, sorts):
     """Check an uninterpreted sort's name and record it in sorts.
 
@@ -975,11 +1105,9 @@ def _require_uninterpreted_sort(candidate, sorts):
     them all as one type, which is sound for unsatisfiability (see the
     exporter README), while the certificate keeps every sort name so the
     reconstructor can check that the proof is well-sorted. A name with a
-    parenthesis (a quoted symbol) is rejected: the certificate names an
-    array sort (Array I E), which such a name could imitate.
+    parenthesis (a quoted symbol) is rejected (_require_sort_name).
     """
-    if candidate.name() in _RESERVED_SORTS or "(" in candidate.name() or ")" in candidate.name():
-        raise ProofExportError("unsupported uninterpreted sort name: %s" % candidate.name())
+    _require_sort_name(candidate)
     sorts.add(candidate.name())
 
 
@@ -1031,16 +1159,55 @@ def _require_unique_symbol(decl, symbols):
         raise ProofExportError("symbol declared with several signatures: %s" % name)
 
 
+def update_field(decl):
+    """The name of the accessor a field update ((_ update-field a) x v) writes, a."""
+    parameters = decl.params()
+    if (decl.kind() != z3.Z3_OP_DT_UPDATE_FIELD or len(parameters) != 1
+            or not isinstance(parameters[0], z3.FuncDeclRef) or parameters[0].kind() != z3.Z3_OP_DT_ACCESSOR):
+        raise ProofExportError("unsupported field update: %s" % decl.name())
+    return str(parameters[0].name())
+
+
+def _require_update(expr):
+    """Check a field update: of an accessor of the value's datatype, with a value of the field's sort."""
+    update_field(expr.decl())
+    accessor = expr.decl().params()[0]
+    if (expr.num_args() != 2 or not accessor.domain(0).eq(expr.sort()) or not expr.arg(0).sort().eq(expr.sort())
+            or not expr.arg(1).sort().eq(accessor.range())):
+        raise ProofExportError("unsupported field update: %s" % expr.sexpr())
+
+
+def _require_datatype_symbol(decl, sort, symbols):
+    """Reject a constructor or accessor name that is another symbol's: an uninterpreted one, or another datatype's.
+
+    The instances of one parametric datatype share their constructor and
+    accessor names (some of (Option Int) and of (Option Real)); the
+    certificate tells them apart by their sorts, and the clause log by the
+    sorts of their arguments (or of their position, for a nullary
+    constructor). Any other sharing is rejected as for uninterpreted symbols
+    (_require_unique_symbol).
+    """
+    name = str(decl.name())
+    if name in symbols or symbols.setdefault(("datatype", name), sort.name()) != sort.name():
+        raise ProofExportError("symbol declared with several signatures: %s" % name)
+
+
 def classify_fragment(assertions):
     """Return the fragment name, rejecting everything else.
 
     The fragments are "propositional", "qf_lra", "qf_lia", "qf_lira", "qf_uf",
-    "qf_uflra", "qf_uflia", and "qf_uflira". An enumeration datatype counts as
-    an uninterpreted sort (with its constructors as elements), so an input
-    with one is in a UF fragment.
+    "qf_uflra", "qf_uflia", and "qf_uflira". A datatype counts as an
+    uninterpreted sort (with its constructors and accessors as functions), so
+    an input with one is in a UF fragment. The sorts of the terms decide the
+    arithmetic, and so do the Int and Real fields of the input's datatypes
+    (and of their fields' datatypes): the datatype solver reads them even
+    where the input does not ((leaf (val Int)) of a tree compared only as a
+    tree), and the Lean encoding states them. Datatypes may be recursive;
+    parametric datatypes, fields of other sorts (datatype_closure), and
+    field updates are rejected.
     """
     pending, seen, real, integer, sorts, symbols = list(assertions), set(), False, False, set(), {}
-    enumerations = {}  # the enumeration sorts of the input, by name
+    datatypes = {}  # the datatype sorts of the input and of their fields, by name
     functions = False  # whether any uninterpreted function or predicate is applied
     arrays = False  # whether any term has an array sort
     pseudo_boolean = False
@@ -1052,10 +1219,6 @@ def classify_fragment(assertions):
         if not z3.is_app(expr):
             raise ProofExportError("only quantifier-free expressions are supported")
         decl = expr.decl()
-        if decl.kind() in (z3.Z3_OP_DT_ACCESSOR, z3.Z3_OP_DT_UPDATE_FIELD):
-            # An enumeration has no fields, so this datatype is not one.
-            raise ProofExportError("only enumeration datatypes (nullary constructors) are supported: %s"
-                                   % expr.arg(0).sort())
         if decl.kind() == z3.Z3_OP_DISTINCT and is_enumeration_sort(expr.arg(0).sort()):
             _require_small_pigeonhole(expr)
         if decl.kind() == z3.Z3_OP_UNINTERPRETED:
@@ -1080,11 +1243,12 @@ def classify_fragment(assertions):
             elif decl.kind() == z3.Z3_OP_IS_INT:
                 # (is_int t) is (= (to_real (to_int t)) t) by SMT-LIB's definition.
                 real = integer = True
-            elif decl.kind() in RECOGNIZER_KINDS:
-                # ((_ is c) t) over an enumeration is (= t c).
-                if not is_enumeration_sort(expr.arg(0).sort()):
-                    raise ProofExportError("only enumeration datatypes (nullary constructors) are supported: %s"
-                                           % expr.arg(0).sort())
+            elif decl.kind() in RECOGNIZER_KINDS or decl.kind() == z3.Z3_OP_DT_ACCESSOR:
+                # ((_ is c) t) is (= t (c (a1 t) ... (an t))) for the
+                # accessors ai of c, (= t c) over an enumeration; a Bool
+                # field read by its accessor is an atom. The datatype of t
+                # is checked as t is visited.
+                pass
             elif decl.kind() in _PSEUDO_BOOLEAN:
                 _require_pseudo_boolean(expr)
                 pseudo_boolean = True
@@ -1098,32 +1262,36 @@ def classify_fragment(assertions):
             if decl.kind() == z3.Z3_OP_ARRAY_DEFAULT:
                 _require_default(expr)  # An atom of the linear forms, like a read.
             else:
-                _require_linear_arithmetic(expr)
+                _require_linear_arithmetic(expr)  # A field read by its accessor is an atom.
         elif is_uninterpreted_sort(expr.sort()):
             # Constants, function applications, and ite, whose branches are
             # terms of the sort and whose condition is any formula, and reads
             # of arrays (QF_AX, checked as the array is visited).
-            if decl.kind() in (z3.Z3_OP_UNINTERPRETED, z3.Z3_OP_ITE, z3.Z3_OP_SELECT, z3.Z3_OP_ARRAY_DEFAULT):
+            if decl.kind() in (z3.Z3_OP_UNINTERPRETED, z3.Z3_OP_ITE, z3.Z3_OP_SELECT, z3.Z3_OP_ARRAY_DEFAULT,
+                               z3.Z3_OP_DT_ACCESSOR):
                 if decl.kind() == z3.Z3_OP_ARRAY_DEFAULT:
                     _require_default(expr)
                 _require_uninterpreted_sort(expr.sort(), sorts)
             else:
                 raise ProofExportError("unsupported operator over an uninterpreted sort: %s" % decl.name())
-        elif is_enumeration_sort(expr.sort()):
+        elif expr.sort().kind() == z3.Z3_DATATYPE_SORT:
             # Constants, function applications, and ite of the sort, its
-            # constructors, and reads of arrays of the enumeration (checked
-            # as the array is visited) and default values of them.
+            # constructors, fields of it read by their accessors, and reads
+            # of arrays of an enumeration (checked as the array is visited)
+            # and default values of them.
+            datatypes.update(datatype_closure(expr.sort()))
+            # A field update ((_ update-field a) x v) is the value its
+            # constructor builds from x's fields with a's replaced by v when
+            # x is built by that constructor, and x otherwise (SMT-LIB).
+            if decl.kind() == z3.Z3_OP_DT_UPDATE_FIELD:
+                _require_update(expr)
             if decl.kind() in (z3.Z3_OP_UNINTERPRETED, z3.Z3_OP_ITE, z3.Z3_OP_DT_CONSTRUCTOR, z3.Z3_OP_SELECT,
-                               z3.Z3_OP_ARRAY_DEFAULT):
+                               z3.Z3_OP_ARRAY_DEFAULT, z3.Z3_OP_DT_ACCESSOR, z3.Z3_OP_DT_UPDATE_FIELD):
                 if decl.kind() == z3.Z3_OP_ARRAY_DEFAULT:
                     _require_default(expr)
                 _require_uninterpreted_sort(expr.sort(), sorts)
-                enumerations[expr.sort().name()] = expr.sort()
             else:
-                raise ProofExportError("unsupported operator over an enumeration: %s" % decl.name())
-        elif expr.sort().kind() == z3.Z3_DATATYPE_SORT:
-            raise ProofExportError("only enumeration datatypes (nullary constructors) are supported: %s"
-                                   % expr.sort())
+                raise ProofExportError("unsupported operator over a datatype: %s" % decl.name())
         elif expr.sort().kind() == z3.Z3_ARRAY_SORT:
             # Arrays over uninterpreted sorts, Int, and Real (QF_AX, QF_ALIA,
             # QF_AUFLIA): array constants, store, and ite; select is read
@@ -1137,8 +1305,8 @@ def classify_fragment(assertions):
             for component in array_leaf_sorts(expr.sort()):
                 real = real or component.kind() == z3.Z3_REAL_SORT
                 integer = integer or component.kind() == z3.Z3_INT_SORT
-                if is_enumeration_sort(component):
-                    enumerations[component.name()] = component
+                if component.kind() == z3.Z3_DATATYPE_SORT:
+                    datatypes.update(datatype_closure(component))
             if decl.kind() == z3.Z3_OP_CONST_ARRAY:
                 # ((as const (Array I E)) v), the constant function in Lean.
                 # Over Int and Real indices the array solver relates it to
@@ -1163,19 +1331,31 @@ def classify_fragment(assertions):
                     functions = True
                     signature_real, signature_integer = _require_uninterpreted_signature(function, sorts)
                     real, integer = real or signature_real, integer or signature_integer
-            elif decl.kind() not in (z3.Z3_OP_UNINTERPRETED, z3.Z3_OP_ITE, z3.Z3_OP_STORE, z3.Z3_OP_SELECT):
+            elif decl.kind() not in (z3.Z3_OP_UNINTERPRETED, z3.Z3_OP_ITE, z3.Z3_OP_STORE, z3.Z3_OP_SELECT,
+                                     z3.Z3_OP_DT_ACCESSOR):
                 # A read is an array only of an array whose elements are
-                # arrays (nested arrays, a function into functions in Lean).
+                # arrays (nested arrays, a function into functions in Lean);
+                # an accessor only of a datatype's array field.
                 raise ProofExportError("unsupported array operator: %s" % decl.name())
         else:
             raise ProofExportError("unsupported sort: %s" % expr.sort())
         pending.extend(expr.children())
-    for sort in enumerations.values():
-        # Every constructor is a symbol of the input, used or not: the
-        # certificate and the clause log name them, and the Lean encoding
-        # states that the sort has exactly these values.
-        for constructor in enumeration_constructors(sort):
-            _require_unique_symbol(constructor, symbols)
+    for sort in datatypes.values():
+        # Every constructor and accessor is a symbol of the input, used or
+        # not: the certificate and the clause log name them, and the Lean
+        # encoding states that the sort has exactly the values they build.
+        for constructor, accessors in zip(enumeration_constructors(sort), datatype_fields(sort)):
+            _require_datatype_symbol(constructor, sort, symbols)
+            for accessor in accessors:
+                _require_datatype_symbol(accessor, sort, symbols)
+                leaves = [accessor.range()]
+                if accessor.range().kind() == z3.Z3_ARRAY_SORT:
+                    # An array field (datatype_closure): its sort and its
+                    # components are the input's, as an array term's.
+                    array_sort_name(accessor.range(), sorts)
+                    arrays, leaves = True, array_leaf_sorts(accessor.range())
+                integer = integer or any(leaf.kind() == z3.Z3_INT_SORT for leaf in leaves)
+                real = real or any(leaf.kind() == z3.Z3_REAL_SORT for leaf in leaves)
     if pseudo_boolean and (integer or real or sorts or functions or arrays):
         raise ProofExportError("pseudo-Boolean constraints are supported in propositional input only")
     if integer:
@@ -1219,26 +1399,26 @@ def _require_legacy_fragment(assertions, integer=False):
         # rewrites the reconstructor has no encoding for; the sat.smt array
         # solver logs each axiom instance as an array clause.
         raise ProofExportError("arrays are certified through the clause log only")
-    if _mentions_enumeration(assertions):
+    if _mentions_datatype(assertions):
         # The legacy proof object's datatype steps (theory_datatype's case
         # splits and conflicts) are not encoded; the clause log's datatype
         # hints are.
-        raise ProofExportError("enumeration datatypes are certified through the clause log only")
+        raise ProofExportError("datatypes are certified through the clause log only")
     if fragment in _INTEGER_FRAGMENTS and not integer:
         raise ProofExportError("integer arithmetic (%s) is certified by Lean alone; "
                                "the consumer must accept the fragment explicitly" % fragment)
     return fragment
 
 
-def _mentions_enumeration(assertions):
-    """Whether any assertion has a subterm of an enumeration sort."""
+def _mentions_datatype(assertions):
+    """Whether any assertion has a subterm of a datatype sort."""
     pending, seen = list(assertions), set()
     while pending:
         expr = pending.pop()
         if expr.get_id() in seen or not z3.is_app(expr):
             continue
         seen.add(expr.get_id())
-        if is_enumeration_sort(expr.sort()):
+        if expr.sort().kind() == z3.Z3_DATATYPE_SORT:
             return True
         pending.extend(expr.children())
     return False
@@ -1430,8 +1610,8 @@ def _encode_proof(assertions, proof, integer=False):
             return "Int"
         if sort.eq(proof_sort):
             return "Proof"
-        if is_uninterpreted_sort(sort) and sort.name() not in _RESERVED_SORTS:
-            return sort.name()  # The certificate keeps the input's own sort name.
+        if is_carrier_sort(sort) and sort.name() not in _RESERVED_SORTS:
+            return carrier_sort_name(sort)  # The certificate keeps the input's own sort name.
         raise ProofExportError("unsupported native proof sort: %s" % sort)
 
     roots = list(assertions) + [proof]
@@ -1508,7 +1688,7 @@ class DagBuilder:
     def sort_name(self, sort):
         name = self._SORTS.get(sort.kind())
         if name is None and is_carrier_sort(sort) and sort.name() not in _RESERVED_SORTS:
-            name = sort.name()  # The certificate keeps the input's own sort name.
+            name = carrier_sort_name(sort)  # The certificate keeps the input's own sort name.
         if name is None and sort.kind() == z3.Z3_ARRAY_SORT:
             name = array_sort_name(sort)
         if name is None:
@@ -1567,8 +1747,12 @@ class DagBuilder:
                 map_parameters(expr)  # A parameter (union's) is the array sort, the declaration's range.
             elif decl.kind() in RECOGNIZER_KINDS:
                 name = str(decl.params()[0].name())  # A recognizer is named by its constructor.
-            elif decl.params() and decl.kind() != z3.Z3_OP_DT_CONSTRUCTOR:
-                # (A constructor's parameter is the constructor itself, named by the declaration.)
+            elif decl.kind() == z3.Z3_OP_DT_UPDATE_FIELD:
+                parameters = (update_field(decl),)  # the accessor of the updated field, by name
+            elif decl.params() and decl.kind() not in (z3.Z3_OP_DT_CONSTRUCTOR, z3.Z3_OP_DT_ACCESSOR):
+                # (A constructor's parameter is the constructor itself, an
+                # accessor's its field, both named by the declaration, whose
+                # name the frontend checks is one symbol of the input.)
                 raise ProofExportError("native declaration parameters are not supported: %s" % decl.name())
             domain = tuple(self.sort_name(decl.domain(i)) for i in range(decl.arity()))
             kind = z3.Z3_OP_DT_IS if decl.kind() in RECOGNIZER_KINDS else decl.kind()
@@ -1819,11 +2003,35 @@ def polynomial_refutation(facts):
     constant -1 with every monomial cancelled; nothing it returns is trusted:
     the sum is checked here.
 
+    Two given facts 0 <= p and 0 <= -p (one polynomial up to sign) state
+    the equality p = 0, derived as ("pinned", first, second) and used like a
+    given equality (z3test nl13: m <= -1 and m >= -1 make m + 1 = 0, which
+    times n is m n + n = 0).
+
+    A bound on one atom, x <= r or x >= r, bounds an odd power of x only
+    through a square of x plus a constant: r^3 - x^3 = (r - x) ((x + r/2)^2
+    + 3 r^2 / 4). So the square (a x + b)^2 of every atom x and root r of
+    such a fact, with a x + b = 2 q x + p for r = p / q, is a derived fact
+    too (_shifted_squares), nonnegative as every square is; a product of
+    the fact with it is then found as any product of two derived facts.
+
+    An odd power of degree n = 2 m + 1 >= 5 is bounded the same way by a
+    factor of higher degree: r^n - x^n = (r - x) P with P = sum r^(2m-k)
+    x^k (k = 0 .. 2m), and P = 1/2 sum r^(2m-2j-2) (r x^j + x^(j+1))^2 (j =
+    0 .. m-1) + 1/2 r^(2m) + 1/2 x^(2m), a sum of squares. So, for such a
+    degree, the squares (p x^j + q x^(j+1))^2 of every atom x and root r =
+    p / q of a fact over it (_power_squares) are derived facts too; their
+    products with the fact and x^(2m), a product of squares, are found by
+    the rounds.
+
     Returns the (multiplier, derivation) pairs of the sum. A derivation is
-    ("fact", position), ("square", atom), or ("product", derivation,
-    derivation), in which an equality may be multiplied by ("atom", atom).
-    Facts of degree one have no polynomial refutation that is not a linear
-    one, the business of the linear checks: None.
+    ("fact", position), ("pinned", position, position), ("square", atom),
+    ("shifted-square", atom, a, b) for (a atom + b)^2 with integers a and
+    b, ("power-square", atom, j, p, q) for (p atom^j + q atom^(j+1))^2, or
+    ("product", derivation, derivation), in which an equality may be
+    multiplied by ("atom", atom). Facts of degree one have no polynomial
+    refutation that is not a linear one, the business of the linear checks:
+    None.
     """
     degree = max((len(monomial) for _, polynomial in facts for monomial in polynomial), default=0)
     if degree < 2:
@@ -1831,10 +2039,21 @@ def polynomial_refutation(facts):
     atoms = sorted({atom for _, polynomial in facts for monomial in polynomial for atom in monomial})
     derived = [(("fact", position), equality, polynomial) for position, (equality, polynomial) in enumerate(facts)]
     derived += [(("square", atom), False, {(atom, atom): Fraction(1)}) for atom in atoms]
-    for position, (equality, polynomial) in enumerate(facts):
-        if equality:
-            derived += [(("product", ("fact", position), ("atom", atom)), True,
-                         multiply_polynomials(polynomial, {(atom,): Fraction(1)})) for atom in atoms]
+    derived += [((("shifted-square",) + shift), False, polynomial) for shift, polynomial in _shifted_squares(facts)]
+    derived += [((("power-square",) + shift), False, polynomial)
+                for shift, polynomial in _power_squares(facts, degree)]
+    equalities = [(("fact", position), polynomial) for position, (equality, polynomial) in enumerate(facts)
+                  if equality]
+    for first, (first_equality, first_polynomial) in enumerate(facts):
+        for second in range(first + 1, len(facts)):
+            second_equality, second_polynomial = facts[second]
+            if (not first_equality and not second_equality and first_polynomial
+                    and second_polynomial == {monomial: -value for monomial, value in first_polynomial.items()}):
+                derived.append((("pinned", first, second), True, first_polynomial))
+                equalities.append((("pinned", first, second), first_polynomial))
+    for derivation, polynomial in equalities:
+        derived += [(("product", derivation, ("atom", atom)), True,
+                     multiply_polynomials(polynomial, {(atom,): Fraction(1)})) for atom in atoms]
     derived = derived[:_POLYNOMIAL_FACTS]
     seen = {(equality, frozenset(polynomial.items())) for _, equality, polynomial in derived}
     seeds, begin = len(derived), 0
@@ -1860,6 +2079,64 @@ def polynomial_refutation(facts):
             return None
         begin = end
     return _polynomial_combination(derived)
+
+
+def _shifted_squares(facts):
+    """((atom, a, b), polynomial) for the squares (a atom + b)^2 polynomial_refutation derives from bounds on one atom.
+
+    For every fact a1 atom + a0 (>=, or =) 0 over the single atom, of root r
+    = -a0 / a1 = p / q in lowest terms, the square of 2 q atom + p, which is
+    4 q^2 (atom + r / 2)^2: the square that bounds atom^3 by r^3. Each
+    (atom, a, b) once, in the order of the facts.
+    """
+    squares, seen = [], set()
+    for _, polynomial in facts:
+        monomials = [monomial for monomial in polynomial if monomial]
+        if len(monomials) != 1 or len(monomials[0]) != 1 or not polynomial.get((), 0):
+            continue
+        atom = monomials[0][0]
+        root = -Fraction(polynomial[()]) / polynomial[monomials[0]]
+        shift = (atom, 2 * root.denominator, root.numerator)
+        if shift in seen:
+            continue
+        seen.add(shift)
+        _, a, b = shift
+        squares.append((shift, {(atom, atom): Fraction(a * a), (atom,): Fraction(2 * a * b), (): Fraction(b * b)}))
+    return squares
+
+
+def _single_atom_roots(facts):
+    """(atom, root) for every fact a1 atom + a0 (>=, or =) 0 over one atom with a0 != 0, root = -a0 / a1, once each."""
+    roots = []
+    for _, polynomial in facts:
+        monomials = [monomial for monomial in polynomial if monomial]
+        if len(monomials) != 1 or len(monomials[0]) != 1 or not polynomial.get((), 0):
+            continue
+        root = (monomials[0][0], -Fraction(polynomial[()]) / polynomial[monomials[0]])
+        if root not in roots:
+            roots.append(root)
+    return roots
+
+
+def _power_squares(facts, degree):
+    """((atom, j, p, q), polynomial) for the squares (p atom^j + q atom^(j+1))^2 polynomial_refutation derives.
+
+    For a degree of the facts n >= 5 (so m = (n - 1) // 2 >= 2) and every
+    root r = p / q of a fact over one atom (_single_atom_roots), j = 0 ..
+    m - 1: the squares of which, with the constant and atom^(2m), the factor
+    P of r^n - atom^n = (r - atom) P is a nonnegative sum (an odd power of
+    degree up to 2 m + 1).
+    """
+    m = (degree - 1) // 2
+    if m < 2:
+        return []
+    squares = []
+    for atom, root in _single_atom_roots(facts):
+        p, q = root.numerator, root.denominator
+        for j in range(m):
+            base = {(atom,) * j: Fraction(p), (atom,) * (j + 1): Fraction(q)}
+            squares.append(((atom, j, p, q), multiply_polynomials(base, base)))
+    return squares
 
 
 def _polynomial_combination(derived):

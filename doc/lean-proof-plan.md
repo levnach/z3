@@ -5386,6 +5386,48 @@ Lean there as before, and `square_against_its_root` is rejected by the
 exporter (`arith assumed nlsat`); of 24 probe inputs 11 fail at the base
 and verify, none that verified fails. No sweep of the legacy path was run.
 
+### Clauses assumed on nlsat's word with their hint's facts (2026-12-03)
+
+A clause Z3's nonlinear solver (nlsat) decides is logged as an assumption
+after an `nlsat-assumed` hint and a `; assumed $h` comment, and, like an
+`nla` lemma (round 4), it loses the literals false at the base level: nl37
+q2 assumes the unit `(<= x (- 2))` on the facts `(= (* x x) 2)` and
+`(<= x (- 1))`. The replay skipped the comment, so it tied the bare unit
+to the assertions with a `cnf` lemma, which Lean could not prove (the
+square, and in the other inputs congruence through a function). The
+replay now keeps that comment (`_sexpressions(text, assumed=True)`), reads
+the hint's pairs (`_Terms.assumed_hint`), and `_Replay.assume` first tries
+the lemmas `_nonlinear_lemma` tries (`_hinted_polynomial_lemma`): the
+logged clause, then with the complements of the hint's facts, the logged
+clause derived by unit propagation. The hint only proposes the lemma; the
+polynomial refutation is found again, the reconstructor re-derives it, and
+Lean proves it. Z3's trimmer dropped the hints and the comments, so a
+trimmed log that assumed a clause not given by an assertion while the log
+it was cut from had `nlsat-assumed` hints raised `TrimmedAwayError` and
+the untrimmed log was replayed (the trimmer keeps the hints since
+2026-12-03, see "Proof trimming of nonlinear and List logs"). Tests: `test_proof_to_lean_nlsat_assumed.py`
+(nl37 q2 and q5, now without a `cnf` lemma, and four inputs where a square
+or a product selects a function's branch, all verified in Lean; a hint
+without the fact the clause needs certifies nothing). Not covered: a cut
+over a cube (`cube_eight`).
+
+### Nonlinear lemmas whose hint reverses a unit's equality (2026-12-03)
+
+SBV's rationals, a record `(SBV.Rational num den)` compared by cross
+multiplication (z3test `regressions/smt2/10220.smt2`), failed at export
+with "nla-unsupported". Z3 logged the last nonlinear lemma as an empty
+clause, so every literal of the hint is false at the base level, and the
+hint wrote some equalities the other way round from the unit clauses that
+make them false ((= (* -1 d1) (numerator r)) against the unit (= (numerator
+r) (* -1 d1))). The polynomial refutation was found, but the replay keys an
+equality by its orientation, so the unit propagation from the lemma to the
+empty clause failed. `_Replay._nonlinear_lemma` now takes a complement that
+is neither a logged literal nor over a unit's atom as the unit writes it
+when only its reversed equality is a unit's; the lemma is the same
+constraint, still re-derived as an `nla` th-lemma and proved by Lean.
+Tests: `test_proof_to_lean_nla_records.py` (10220 and six SBV instances
+verified in Lean, and a flat Int control).
+
 ### Lemmas of the nonlinear solver by polynomial refutations (2026-11-13)
 
 A refutation that used a lemma of Z3's nonlinear solver was rejected by
@@ -5459,6 +5501,29 @@ Next: a lemma that concludes an equality (split the disequality, two
 refutations; nl17, nl18, and `nla-unsupported` lemmas like `m = -1 -> m n +
 n = 0`), an equality stated as two bounds (nl13), the literals of an
 `nlsat-assumed` hint (the assumed clause lost them; nl37), squares of sums.
+
+Done 2026-12-03 for one equality literal and a factor pinned by two
+bounds (z3test nl13, both queries): `polynomial_refutation` derives the
+equality p = 0 from two given facts 0 <= p and 0 <= -p (`("pinned", i, j)`)
+and multiplies it by the atoms like a given equality; a clause with one
+equality literal has two cases (`polynomial_cases`: the literal replaced
+by each of its two bounds), each refuted on its own; the replay also tries
+the hint's complements together with the logged clause, whose equality the
+hint does not list; and the reconstructor splits the disequality on
+`Int.lt_or_gt_of_ne`, proving each side by its own product combination and
+the pinned equality by omega from its two bounds and an identity proved
+like the sum's. Tests: `test_proof_to_lean_nla_bounds.py`. Still open:
+nl17, nl18 q2 (an implied equality over a square), nl19 (a unit false at
+the base level missing from the hint), nl37, squares of sums.
+
+Done 2026-12-03 for nl17 and nl18 q2: the simplex solver's `implied-eq`
+lemma over a square (x x = 1 and x >= 1 imply x = 1) exported but failed in
+Lean, where omega and grind do not multiply out the product; its split
+polynomial refutation was already found, and `_product_combination` now
+proves `implied-eq` lemmas by it as it does `nla`, `cnf`, and lattice ones.
+Tests: `test_proof_to_lean_nla_implied.py`. Still open: cnf lemmas that
+mix such a derived equality with congruence (x x = 4 and x >= -1 give f(x)
+= f(2)), and a cut over a cube (8 = x^3, x <= 1).
 
 ### Products of Int terms as atoms of the linear forms (2026-11-13)
 
@@ -6068,6 +6133,362 @@ Smaller inputs grow by up to 5% (the revert and intro lines). With arrays
 the facts stay written out, like the other facts (`fold` in
 `_grind_lemma`). Tests: `test_enumeration_cases_of_applications_are_stated_folded`,
 `test_enumeration_ite_chains_verify` (`test_proof_to_lean_enum.py`).
+
+### Array-term DAGs equal modulo Z3's rewriter (2026-12-03)
+
+A lemma relating an input's chain of stores and array ites to the chain
+Z3's rewriter makes of it ((ite c m m) to m, (store (store m i v) i w) to
+(store m i w), (ite (not c) x y) to (ite c y x)) was proved by grind over
+both chains' facts, which split every ite condition and index: a store
+chain of depth 32 or 64 and an equal-branches chain of depth 16 ran out of
+heartbeats. `_rewrite_equalities` now keys every term under the lemma by
+its rewritten form over its children's keys (numbered, so shared children
+are not repeated) and proves each term equal to the first term of its key,
+one `have` per node: congruence after unfolding the definition, `ite_self`,
+`_store_store`, or a case split on a negated condition. With the steps' own
+facts cleared, grind closes the lemma by congruence over the folded terms
+(`_rewrite_equalities_tactic`), an alternative of `_grind_lemma` with arrays
+and of a cnf lemma's theory clauses (`_theory_clause_proof`); when no two
+terms share a key nothing is added. Depth 64 of stores now checks in 15 s
+and depth 16 of equal branches in about a second. Tests:
+`test_proof_to_lean_array_rewrites.py`. Not covered: a read pushed through
+an ite (select of ite to ite of selects; the generator's negated-condition
+chain at depth 10, and dlx-regfile's `formula_400`, which these rules do
+not relate).
+
+### cnf lemmas over shared Boolean ites (2026-12-03)
+
+A chain of `let`-shared Boolean ites, each level (ite c L (ite d L T))
+over the level L below it (the shape of SMT-LIB QF_AUFLIA cvc/dlx-regfile),
+exported and failed in Lean from depth 8 (1.7 KB): its one cnf lemma's
+structural attempt was not found, and the fallback grind over the
+unfolded formula (2^n leaves) ran out of heartbeats. Two causes, fixed:
+
+- The theory clauses of a cnf lemma (`_theory_clauses`) came from an
+  oracle that left array terms free, so a leaf over a read through an ite
+  of a store had no clause and the search gave up. The oracle now reads
+  arrays as z3's (`_theory_sort`; select, store, constant arrays, functions
+  into and over arrays), and a theory clause the unfolded leaves do not
+  prove is proved next with the ite gates and array facts `_grind_lemma`
+  states, over the clause's leaves only (`_theory_fact_body`, at most
+  `_THEORY_FACT_FACTS` facts, as a grind that runs out of heartbeats is not
+  caught by `first`).
+- The prover settled a Boolean ite (c and a) or (not c and b) whose
+  branches both hold only by splitting on c, inside the splits above it:
+  over the shared chain every level was split again under every level
+  above (6.6 MB of tactics at depth 8). In classical mode
+  `_PropositionalProver.refutation` now evaluates every gate the facts
+  determine first (`_evaluated`, Kleene-style plus that ite rule by
+  `Classical.em`), one `have` per gate over its operands' names, and the
+  search starts from those values (2.9 KB at depth 8).
+
+Nothing new is trusted: the oracle only proposes clauses, and every fact
+and step is checked by Lean. Tests: `test_proof_to_lean_shared_ite.py`
+(depths 8 and 12 verify, each in seconds; depths 4 and 6 kept). Not
+covered: dlx-regfile itself (slow tier) still fails. Its cnf lemma rests on
+one theory fact over two reads of 570-gate processor-state array DAGs,
+which the rewriter rewrote. Proving that needs equivalence of term DAGs
+under the rewriter, not propositional reasoning.
+
+### Proof trimming of nonlinear and List logs (2026-12-03)
+
+The exporter trims every clause log above 4 KB with `z3 -smt2
+solver.proof.trim=true` and falls back to the untrimmed log, with a
+warning, when the trimmer fails or its output lacks what the replay needs.
+About 17 of 100 nonlinear and datatype test inputs, z3test nl37 q2/q5, and
+z3.16 q1 fell back, for three reasons, now fixed:
+
+- An empty clause inferred under a theory hint without a checker plugin
+  (`nla`, `nla-unsupported`, `arith`) lost the literals false at base
+  level, those the hint denies. The trimmer assumed the empty clause and
+  rejected it ("the empty clause is a theory axiom whose premises are
+  unknown"). `proof_cmds.cpp`'s trimmer now assumes the clause of the
+  hint's denied literals (`hint_clause`, an equality written the other way
+  round than its unit read as the unit's) and infers the empty clause from
+  it, as it already did for hints with a checker; the units are its core.
+  An empty clause whose hint has no literals stays rejected
+  (`tst_trim_assumed_empty_clauses`).
+- The trimmer dropped the `nlsat-assumed` hint of a clause nlsat assumed
+  (the log names it only in a `; assumed $h` comment). `trim_clause_log`
+  now passes the hint as the last argument of the `assume` command
+  (`_trimmer_input`); the trimmer assumes the clause with the complements
+  of the hint's facts, printed with the hint, and infers the logged clause
+  from it by `rup`, so the facts' units are in the core. The replay reads a
+  hint in that position (`_Replay.run`), and round 13's fallback for a
+  trimmed log without hints is gone.
+- A log over Z3's predeclared `(List T)` declares `List`, which a Z3
+  process reading the log back rejects ("sort already defined List"; a
+  script cannot declare `List` itself). `run_clause_log` leaves that
+  declaration out of the log (`_without_predeclared_list`); the replay
+  reads datatypes from the input.
+
+Nothing is trusted that was not: the trimmer only selects clauses, and the
+replay checks every one it keeps. Tests: `test_proof_to_lean_trimming.py`
+(seven inputs, one per defect group, trimmed without fallback and verified
+in Lean); C++ `tst_trim_hinted_empty_clause` and
+`tst_trim_keeps_assumed_hints` in `src/test/proof_replay.cpp`. The log
+printer still writes the `List` declaration (Z3's own reading of the log
+needs the strip).
+
+### Lemmas over odd powers: a bound times squares of powers (2026-12-03)
+
+Round 15's shifted square bounds a cube by a bound on its base; odd powers
+of degree five and more (x^5 = 2, 3, -2; x^7 = 2, -3; x^9 = 2) still
+exported and failed in Lean on the cnf lemma x^n = c, x <= 1 -> False. For
+n = 2 m + 1, r^n - x^n = (r - x) P with P = sum r^(2m-k) x^k = 1/2 sum
+r^(2m-2j-2) (r x^j + x^(j+1))^2 (j < m) + 1/2 r^(2m) + 1/2 x^(2m), a sum
+of squares. `polynomial_refutation` now derives, for facts of degree n >=
+5 and every root r = p / q of a fact over one atom x, the squares (p x^j
++ q x^(j+1))^2 for j < m (`_power_squares`, derivation `("power-square",
+x, j, p, q)`); the products with the fact, and x^(2m) as a product of
+squares, come from the existing rounds, and the LP finds the multipliers.
+Lean proves each square nonnegative by the sign of its base, as for the
+other squares, and the sum by grind as before; nothing new is trusted.
+Tests: `test_proof_to_lean_nla_powers.py` (four fact sets refuted, four
+satisfiable ones not; six odd-power inputs and four regressions verified
+in Lean). m^5 = 2, the uncertified placeholder of the nla and sign-split
+tests since round 15, is certified now; they use (m + 1)^5 = 2 instead,
+a power of a sum, which the squares of an atom's powers do not reach.
+
+### Lemmas over cubes: a bound times a shifted square (2026-12-03)
+
+Cube inputs (x^3 = 2, 3, 5, 26, -2; x^3 = 8, 27, 64 with x not the root;
+1 < x^3 < 8) exported and failed in Lean: a lemma whose literals deny x^3
+= c and x <= 1 (or a cut x >= 3 against x^3 = 8) was left to grind, as
+`polynomial_refutation` had no product that bounds a cube by a bound on
+its base. That takes a fact times the square of the atom plus a constant:
+r^3 - x^3 = (r - x) ((x + r/2)^2 + 3 r^2 / 4). The search now derives, for
+every fact over one atom x of root r = p / q, the square (2 q x + p)^2
+(`_shifted_squares`, a derivation `("shifted-square", x, 2q, p)`), and the
+products of facts with it are found as any other product of the rounds;
+in Lean the square is nonnegative by the case split on the sign of its
+base that proves the square of an atom. The sum is still checked in exact
+arithmetic and proved by grind's ring normalization; nothing new is
+trusted. Squares of one atom plus a constant leave the square of a sum
+(`(m + n)^2 <= -1`) unrefuted. Tests: `test_proof_to_lean_nla_cubes.py`
+(five fact sets refuted, four satisfiable ones not; nine cube inputs and
+four regressions verified in Lean). `cube_is_two`, which round 13 pinned
+as uncertified, is certified now; the uncertified placeholders of
+`test_proof_to_lean_nla.py` and `test_proof_to_lean_sign_split.py` are
+m^5 = 2 instead.
+
+### Datatypes with array fields (2026-12-03)
+
+A record with an array field (a memory of cells and a size, a program
+state with a heap, a tagged union with an array in one constructor) was
+rejected ("unsupported sort: Array(Int, Int) (field cells of datatype
+Mem; ...)", or "unsupported array operator: cells" in the replay), although
+Z3 refutes such inputs at once with `datatype`, `array`, `euf`, and
+`farkas` hints. `datatype_closure` now admits an array field of the array
+fragment over no datatype (so no recursion runs through it), the frontend
+takes an accessor into it as an array term, and in Lean the accessor is a
+function into the array's Lean type (`arrs_*_funs`), the constructor takes
+the array injected by `arrs_*_inj`, and `dt_select` and the eta cases are
+stated over the array type (`_field_type`, `_field_injection`).
+
+`dt_select` makes that injection one-to-one. Over an index in `_m.U` this
+is unsound: a one-to-one map from `U -> U` into `U` leaves `U` a single
+value (Cantor; checked in Lean), so every hypothesis that two values
+differ would be refutable. The generator's `(Array U U)` field input was
+therefore replaced by an `(Array Bool U)` one, and an array field whose
+index sorts, at any depth (`array_index_leaf_sorts`), include an
+uninterpreted sort is rejected by the frontend and by the reconstructor
+(`_array_index_leaves`). Over Int, Real, and Bool indices a model is an
+instance whose `_m.U` is large enough to hold a copy of every function of
+the field's Lean type (`U^N` has `U`'s cardinality when that is some
+`K^N`). Tests: `test_proof_to_lean_array_field.py` (nine inputs verified in
+Lean, the legacy core's explicit rejection, recursion through an array
+field and sort-indexed array fields rejected). Not covered: array fields
+indexed by an uninterpreted sort (they would need that sort as a Lean type
+of its own, `_index_sorts`, which datatype fields do not support yet).
+
+### Integer div and mod by a term (2026-12-03)
+
+`(div x y)` and `(mod x y)` with a divisor that is not a constant were
+rejected ("integer div is supported only by a nonzero constant"), because
+Lean's `x / 0 = 0` and `x % 0 = x` are not SMT-LIB's unspecified values. A
+div or mod by a term is now rendered by its SMT-LIB definition,
+`ite (y = 0) (_div0 x) (x / y)` (`_mod0` and `%` for mod), and the theorem
+quantifies over the functions `_div0 _mod0 : Int -> Int` like over the
+valuation, so it holds whatever a model divides by zero to; away from zero,
+SMT-LIB's div and mod are Lean's Euclidean `/` and `%`. Lemmas get the
+library facts per dividend and divisor (`Int.mul_ediv_add_emod`,
+`Int.emod_nonneg`, `Int.emod_lt` under `y != 0`, plus `Int.zero_ediv`,
+`Int.mul_ediv_cancel`, `Int.emod_neg` for Z3's zero-dividend, factor-
+cancelling, and negated-divisor axioms), and grind proves Z3's `arith`
+axioms from them. For such an input the replay keeps Z3's clauses over a
+division by zero instead of leaving them out, reading its `div0` and `mod0`
+as div and mod (any lemma Z3 states for an arbitrary `div0` holds for this
+one, and Lean proves each). A divisor that is the constant zero and `rem` by
+a term stay rejected; inputs with constant divisors keep the old filter.
+Tests: `test_proof_to_lean_division.py` (nl41, nl43, issue-1683, and eight
+constructed inputs verified in Lean; two certificates hand-built from
+satisfiable inputs, `y = 0` with `div x y = 1` and with `mod x y != x`,
+fail in Lean).
+
+### Arrays of datatypes with fields (2026-12-03)
+
+Arrays whose element sort is a datatype with fields (records, tagged
+unions, recursive datatypes, instances of parametric ones) were rejected
+("unsupported sort: Array(Int, Pair)"), although Z3 refutes such inputs at
+once with `array`, `datatype`, `euf`, and `farkas` hints. They now take the
+path of arrays of enumerations (`is_datatype_array_sort`): an element
+datatype is checked by `datatype_closure`, an instance is named by its sort
+expression in the array's name, `(Array Int (Option Int))`, and the
+restrictions stay those of enumerations (no datatype index sort, no
+nesting in another array, no maps, defaults over constant arrays only).
+`enum_acases_i` and `enum_afcases_j` already stated each read's cases in
+the eta form datatypes with fields took (2026-12-02); the model's arrays
+are extended outside their index sort by a value of the element datatype,
+so the fields hold. The read cases of a store whose stored value is a
+constructor with fields are proved by rewriting with `dt_select`
+(`_construction_cases`), and each value's cases use its own sort. The
+replay renders array sorts with instance components by their expression,
+so `(Array Int (Option Int))` and `(Array Int (Option Real))` stay apart.
+Tests: `test_proof_to_lean_array_datatype.py`.
+
+### Datatype field updates through the clause log (2026-12-03)
+
+`((_ update-field a) x v)` was rejected by the frontend ("datatype field
+updates are not supported"), although Z3 refutes such inputs at once: its
+rewriter removes the update under an accessor or a recognizer, and keeps
+it otherwise with `datatype` hints of the update's axioms. The frontend
+accepts an update over any certified datatype (recursive ones and
+instances included) and writes its declaration with the accessor of the
+updated field as its one parameter; the replay builds the term
+(`Z3_datatype_update_field`, the accessor chosen by the value's sort) and
+keys it by accessor and instance; the reconstructor checks the accessor
+against the input's datatype. In Lean the update is SMT-LIB's definition
+written out, no field of the interpretation added: `if x = c (a1 x) ... (an
+x) then c (a1 x) ... v ... (an x) else x` over the input's constructor and
+accessors, which holds in the model of `_datatype_fields` as the
+recognizer's eta does. The lemma helpers state the cases of the fields an
+update reads that `dt_select`'s guard needs. A `datatype` hint whose logged
+clause lost literals false at the base level (the update axiom `((_ is c)
+x) -> ((_ is c) (upd x v))` under the unit `((_ is c) x)` is logged as its
+conclusion) is now the logged clause with those complements, from which
+the replay derives the logged clause by unit propagation (before, Lean was
+asked to prove the logged clause alone, and rightly failed). Hand-built
+certificates stating that an update writes the field of another
+constructor, or leaves every value unchanged, fail in Lean. Tests:
+`test_proof_to_lean_update_field.py`.
+
+### Parametric datatypes through the clause log (2026-12-03)
+
+Parametric datatypes were rejected by the frontend ("parametric datatypes
+are not supported"), and Z3's predeclared `(List T)`, which z3py reads as
+an instance, by the replay ("malformed datatype declaration in the clause
+log": the log declares the datatype generically, `(declare-datatypes
+((List 1)) ((par (k!00) ...)))`, and writes its terms at the instance).
+Each instance is now a datatype of its own: the certificate names it by its
+sort expression, `(Option Int)` (`carrier_sort_name`; z3py names every
+instance `Option`), the frontend admits a constructor or accessor name
+shared by the instances of one datatype only, and the replay picks a shared
+name's declaration by the sorts of its arguments, or for a nullary
+constructor (`(= o none)`, `(insert 1 nil)`) by the sort of its position
+(the other side of an equality, the function's domain, a definition's
+declared sort), keying the replay's atoms by name and instance. The
+reconstructor qualifies the names of an instance's constructors and
+accessors by the instance (`_qualified`) in its tables, its one-declaration
+rule, and the datatype fields, so the encoding and its soundness argument
+apply per instance unchanged. A certificate sort name belongs to one sort:
+the exporter rejects every other sort name with a parenthesis, field sorts
+the datatype closure reaches included (a quoted `|(Option Bool)|` could
+otherwise pose as the instance), and the reconstructor rejects an input
+in which two different sorts get one certificate name. The replay
+registers each datatype once, however often the input reaches it (as a
+term's sort and as another datatype's field), and so each recognizer once
+per instance. Arrays over an
+instance stay rejected ("unsupported sort"). Tests: `test_proof_to_lean_parametric.py` (Z3's
+List, records with one and two parameters, Option at Int, Real, and an
+uninterpreted sort, two Option instances sharing `val`, a recursive
+parametric stack, a nested instance, the four formerly rejected parametric
+inputs, all verified in Lean; swapped instances, a changed parameter, an
+instance renamed throughout, and a quoted enumeration posing as an
+instance rejected).
+
+### Recursive datatypes through the clause log (2026-12-03)
+
+Recursive datatypes (lists, trees, mutually recursive datatypes) were
+rejected by the frontend ("recursive datatypes are not supported"), although
+Z3 refutes them at once: its occurs check is a `datatype` lemma over the
+cycle's equalities, `(or (not (= x (cons 1 y))) (not (= y (cons 2 x))))`.
+`datatype_closure` now accepts them (parametric datatypes and field updates
+stay rejected). What the encoding lacked is acyclicity: the
+`Interpretation` gains `dt_depth : U -> Nat` and, per constructor and field
+whose sort is recursive with the constructor's (`_recursive_field`, mutual
+recursion included), `dt_acyclic_a_i`: the value the constructor builds is
+deeper than that argument, from any arguments. It holds in the model of
+`_datatype_fields` with the height of a datatype's value (a finite term) as
+its depth, one more than the largest argument's for an extra value, and 0
+for any other value. Nothing is stated of what an accessor reads in
+general: SMT-LIB leaves the tail of `nil` unspecified, so `(= x (tl x))`
+and `(= (tl x) (cons a x))` are satisfiable, and hand-built certificates
+of them (and of `(= x (cons a y))`) are rejected by Lean
+(`TestRecursiveDatatypeSoundness`), while one of the same shape with the
+true occurs check `(not (= x (cons a x)))` verifies. grind proves the
+occurs checks from the `dt_acyclic` fields (each documented input checks in
+under a second; the false lemmas of the soundness tests take Lean up to a
+minute to give up on). The fragment of an input with datatypes now also
+counts the Int and Real fields of its datatypes (a tree with Int leaves
+compared only as trees is `qf_uflia`): the datatype solver reads them where
+the input does not, which made such certificates fail with "qf_uf
+certificates cannot contain arithmetic". The reconstructor takes the label's
+arithmetic over the certificate's terms' only when the input, parsed again,
+is in that fragment. Tests: `test_proof_to_lean_recursive.py` (twelve
+documented inputs and three formerly rejected ones verified in Lean; the
+fragments; the legacy core's rejection; the soundness certificates).
+
+### Datatypes with fields through the clause log (2026-12-02)
+
+Records and tagged unions were rejected by the frontend ("only enumeration
+datatypes"), although Z3 refutes them at once and the clause log justifies
+them with `datatype`, `euf`, `farkas`, and `tseitin` hints. Non-recursive,
+non-parametric datatypes whose fields are Int, Real, Bool, uninterpreted
+sorts, or such datatypes are now sorts of the UF fragments, through the
+clause log only (the legacy core rejects every datatype, "through the
+clause log only"). The frontend's `datatype_closure` rejects a recursive
+datatype, mutual recursion included, with "recursive datatypes are not
+supported" (`(= x (cons 1 x))` is unsat by acyclicity, which nothing
+states), a field of another sort with "unsupported sort", and field updates
+explicitly; arrays of such datatypes stay rejected. Accessors are atoms of
+the linear forms, in the frontend as in the replay, whose structural keys
+name them; the replay reads a constructor's numerals by its domain and
+admits the log's `declare-datatypes` of the input's datatypes and of their
+fields'. In Lean the constructors with fields and the accessors are
+uninterpreted functions of the families of their result sorts (`funs`,
+`ifuns`, `rfuns`, `preds`), all of them whether the certificate names them
+or not (`_datatype_symbols`), so congruence, linear arithmetic, and the
+argument injections apply as they are. The `Interpretation` states, read
+from the input's declarations: `enum_cases_i` / `enum_fcases_j` for every
+constant and function (accessors included) of a datatype sort, now "equals
+one constructor applied to its own fields" (eta, `ctors k` for a nullary
+constructor); `dt_distinct_a_b`, two constructors of one datatype never
+build one value, from any argument lists; and `dt_select_a_i`, the accessor
+of field i reads back the argument of its constructor, for every value of
+the field's type (Int, Rat, Prop, `_m.U`) and, for a datatype field, every
+value that is one of its constructors'. A recognizer of a constructor with
+fields is its eta equation. Each field holds in a model extended by a value
+of its own for each constructor applied to arguments outside its fields'
+sorts (see `_datatype_fields`), so the theorem is not vacuous; the hint is
+never trusted: Python checks a `datatype` lemma's shape and grind proves it
+from those fields. The rewriter's `constructor_is_injective` (the input's
+`(= (mk a b) (mk c b))` assumed as `(= a c)`) needs no new step: the replay
+ties it by a rewrite and a cnf lemma, which Lean proves from `dt_select`.
+The reconstructor checks each constructor's name, sort, and domain and each
+accessor's name, datatype, and field sort against the input, and admits one
+declaration per constructor and accessor name; the renderers refuse a
+constructor node with arguments or an accessor node that was not made a
+function. Tests:
+`test_proof_to_lean_datatype.py` (thirteen documented inputs and the two
+record cases formerly rejected by `test_proof_to_lean_enum.py`, all verified
+in Lean through the clause log; fragments; rejections; tampered
+constructors and accessors; duplicated constructor and accessor
+declarations, swapped declaration kinds, and a changed accessor range in
+`TestDatatypeTampering`). Not covered: recursive datatypes (acyclicity;
+done 2026-12-03, see above), field updates, arrays of records, and a bound on a `distinct` over more
+records than a finite record sort has values (the enumeration pigeonhole
+bound does not apply to them).
 
 ### Enumeration datatypes through the clause log (2026-11-06)
 

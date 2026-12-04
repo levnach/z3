@@ -575,18 +575,12 @@ class TestEnumerationExport(unittest.TestCase):
 
     def test_other_datatypes_are_rejected(self):
         cases = {
-            "(declare-datatypes ((L 0)) (((nil) (cons (hd Int) (tl L)))))\n(declare-const x L)\n"
-            "(assert (not (= x nil)))\n(assert (= x nil))": "only enumeration datatypes",
-            "(declare-datatypes ((E 1)) ((par (T) ((e1) (e2)))))\n(declare-const x (E Int))\n"
-            "(assert (= x (as e1 (E Int))))": "parametric datatypes are not supported",
-            # SMT-LIB 2.5 lists the parameters first, without par.
-            "(declare-datatypes (T) ((E A B)))\n(declare-const x (E Int))\n"
-            "(assert (= x (as B (E Int))))": "parametric datatypes are not supported",
-            "(declare-datatypes ((P 0)) (((pair (fst Int) (snd Int)))))\n(declare-const x P)\n"
-            "(assert ((_ is pair) x))": "only enumeration datatypes",
-            # An accessor into an enumeration: the record is not one.
-            _COLOR + "(declare-datatypes ((P 0)) (((mk (fst Color)))))\n(declare-const p P)\n"
-            "(assert (= (fst p) red))": "only enumeration datatypes",
+            # A recursive list moved to test_proof_to_lean_recursive.py
+            # (FORMERLY_REJECTED, list_nil_clash).
+            # Parametric datatypes moved to test_proof_to_lean_parametric.py
+            # (FORMERLY_REJECTED: parametric_enumeration, parameters_first).
+            # Records and other non-recursive datatypes with fields are
+            # accepted (test_proof_to_lean_datatype.py, FORMERLY_REJECTED).
             # Arrays indexed by an enumeration (extensionality would have to
             # range over its finitely many values; the constant-array and
             # default-value axioms assume an infinite index sort).
@@ -677,7 +671,7 @@ class TestEnumerationExport(unittest.TestCase):
             _COLOR + "(declare-const a (Array Int Color))(declare-const b (Array Int Color))(assert (= a b))",
             ctx=context)
         terms = proof_clause_log._Terms(context, list(assertions))
-        self.assertEqual(terms.enumerations, {"Color"})
+        self.assertEqual(terms.datatypes, {"Color"})
         self.assertEqual(terms.build("blue").decl().kind(), z3.Z3_OP_DT_CONSTRUCTOR)
         self.assertEqual(str(terms.build([["_", "is", "red"], "blue"])), "is(red, blue)")
 
@@ -839,7 +833,7 @@ class TestEnumerationValidation(unittest.TestCase):
                     proof_to_lean.reconstruct(source, tampered)
         tampered = copy.deepcopy(certificate)
         next(d for d in tampered["declarations"] if d["kind"] == z3.Z3_OP_DT_IS)["domain"] = ["Bool"]
-        with self.assertRaisesRegex(proof_to_lean.ReconstructionError, "invalid enumeration recognizer"):
+        with self.assertRaisesRegex(proof_to_lean.ReconstructionError, "invalid datatype recognizer"):
             proof_to_lean.reconstruct(source, tampered)
 
     def test_a_constructor_cannot_change_its_sort(self):
@@ -888,7 +882,7 @@ class TestEnumerationValidation(unittest.TestCase):
                      if graph.decl(node).name == "th-lemma" and graph.decl(node).parameters == ("datatype",))
         proof_to_lean._check_th_lemma(graph, lemma)
         # The same lemma over an input whose sort is not an enumeration.
-        graph.enumerations.clear()
+        graph.datatypes.clear()
         with self.assertRaisesRegex(proof_to_lean.ReconstructionError, "not an enumeration equality"):
             proof_to_lean._check_th_lemma(graph, lemma)
 

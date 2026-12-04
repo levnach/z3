@@ -14,7 +14,7 @@ predicates over argument lists; grind's congruence closure proves euf lemmas.
 
 import argparse
 from collections import Counter, deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from fractions import Fraction
 import functools
 import hashlib
@@ -32,9 +32,10 @@ import tempfile
 import z3
 
 from proof_certificate import (
-    RECOGNIZER_KINDS, SET_OPERATORS, ProofExportError, _rounded, array_leaf_sorts, array_sort_name,
+    RECOGNIZER_KINDS, SET_OPERATORS, ProofExportError, update_field, _rounded, array_leaf_sorts, array_sort_name,
     bound_combination_refutes,
-    enumeration_constructors, expand_polynomial, integer_tightened, is_carrier_sort, is_enumeration_sort,
+    carrier_sort_name, datatype_closure, datatype_fields, enumeration_constructors, expand_polynomial,
+    integer_tightened, is_carrier_sort, is_enumeration_sort,
     linear_combination_refutes, numeral_value, parse_assertions, polynomial_refutation, pseudo_boolean_parameters,
     query_snapshot, MAP_ARITY, map_parameters,
 )
@@ -1038,7 +1039,11 @@ def _array_components(name):
     if depth != 0 or len(components) != 2:
         return None
     for component in components:
-        if not (_ARRAY_COMPONENT_NAME.fullmatch(component) or _array_components(component)):
+        # A sort name, an array sort's, or an instance of a parametric
+        # datatype's ((Array Int (Option Int)): bound against the input's
+        # sorts by _bind_input).
+        if not (_ARRAY_COMPONENT_NAME.fullmatch(component) or _array_components(component)
+                or _instance_sort_name(component)):
             return None
     return tuple(components)
 
@@ -1255,13 +1260,24 @@ def _array_type_code(graph, sort):
 def _array_injection(graph, name):
     """The interpretation's map injecting an array argument of a function or predicate into the carrier.
 
-    Like _m.real and _m.int, nothing states that it is injective and nothing
-    needs it: lemmas only use congruence, a = b -> inj a = inj b. No map
-    from U -> U or U -> Int into U is injective (Cantor), but a model is
-    still an instance: only finitely many array values are denoted by the
-    input's terms, so U is the model's carriers plus one fresh point per
-    such value, the injection sends each denoted array to its point, and
-    the functions and predicates read their array arguments back from them.
+    For an argument of a function or predicate, like _m.real and _m.int,
+    nothing states that it is injective and nothing needs it: lemmas only
+    use congruence, a = b -> inj a = inj b. No map from U -> U or U -> Int
+    into U is injective (Cantor), but a model is still an instance: only
+    finitely many array values are denoted by the input's terms, so U is the
+    model's carriers plus one fresh point per such value, the injection
+    sends each denoted array to its point, and the functions and predicates
+    read their array arguments back from them.
+
+    A datatype's array field is injected by it too, as the constructor's
+    argument, and the accessor reads it back from every array (dt_select),
+    so then the injection is one-to-one. That is why an array field is
+    never indexed by an uninterpreted sort, at any depth
+    (_array_index_leaves): its Lean type is then a function of Int, Rat,
+    and Prop values only, (Int -> U) at most, and a model is an instance
+    whose U is large enough to hold a copy of every such function (U^N has
+    U's cardinality when that is some K^N), with the model's carriers and
+    datatype values in it as before.
     """
     return _array_family(graph, name) + "_inj"
 
@@ -1322,6 +1338,12 @@ _UFLIA_BINDERS = " (_vars : Nat -> Int)" + _UF_BINDERS
 _UFLIA_ARGUMENTS = " _vars" + _UF_ARGUMENTS
 _UFLIRA_BINDERS = " (_vars : Nat -> Rat) (_ivars : Nat -> Int)" + _UF_BINDERS
 _UFLIRA_ARGUMENTS = " _vars _ivars" + _UF_ARGUMENTS
+# Int div and mod by a term or by zero: SMT-LIB leaves the value at a zero
+# divisor unspecified, any function of the dividend, so the theorem
+# quantifies over both functions (_division) like over the valuation; Lean's
+# total x / 0 = 0 and x % 0 = x are never read at a divisor that may be zero.
+_DIVISION_BINDERS = " (_div0 : Int -> Int) (_mod0 : Int -> Int)"
+_DIVISION_ARGUMENTS = " _div0 _mod0"
 # The injection of a numeric argument into the carrier and the family of
 # functions with a numeric result, by arithmetic sort.
 _INJECTIONS = {"Real": "_m.real", "Int": "_m.int"}
@@ -1429,13 +1451,29 @@ class _Graph:
     lemma_sorts: dict = field(default_factory=dict, compare=False, repr=False)
     # The polynomial refutation of each Int theory step over products, by node (_polynomial_certificate).
     polynomial_certificates: dict = field(default_factory=dict, compare=False, repr=False)
+    # The proof of the disequality a polynomial certificate splits on, by
+    # node, for a lemma with an equality literal: its certificate then has
+    # the bounds and the refutation of each side (_polynomial_certificate).
+    polynomial_splits: dict = field(default_factory=dict, compare=False, repr=False)
     # The family and index of each uninterpreted function a map applies, by
     # the map's declaration (_map_application), once the symbols are numbered.
     map_heads: dict = field(default_factory=dict, compare=False, repr=False)
-    # The input's enumeration sorts among the sorts, by name: their constructor
-    # names in declaration order (read from the input by _bind_input, never
-    # from the certificate).
-    enumerations: dict = field(default_factory=dict, compare=False, repr=False)
+    # The input's datatype sorts among the sorts (enumerations, and those
+    # whose constructors take fields), with the datatypes of their fields, by
+    # name: their constructor names in declaration order (read from the input
+    # by _bind_input, never from the certificate).
+    datatypes: dict = field(default_factory=dict, compare=False, repr=False)
+    # The fields of each constructor of those datatypes, by sort name, in the
+    # order of datatypes: a list of (accessor name, field sort name) per
+    # constructor, empty for a nullary one (read from the input as well).
+    datatype_fields: dict = field(default_factory=dict, compare=False, repr=False)
+    # The declarations of the constructors with fields and of the accessors,
+    # by name, once _datatype_symbols has made them functions of the
+    # interpretation's families (see there).
+    datatype_symbols: dict = field(default_factory=dict, compare=False, repr=False)
+    # Their family and index, by name, once the symbols are numbered
+    # (reconstruct): "funs 2", "ifuns 0", "preds 1".
+    datatype_heads: dict = field(default_factory=dict, compare=False, repr=False)
     # The value of each node evaluated by _numeral_expression_value, None if
     # it is not a numeral expression (a cache: the nodes form a shared DAG).
     numeral_values: dict = field(default_factory=dict, compare=False, repr=False)
@@ -1465,13 +1503,13 @@ class _Graph:
     swept: dict = field(default_factory=dict, compare=False, repr=False)
 
     def constructor_index(self, name, sort):
-        """The index of a constructor in _m.ctors: the enumerations by sort name, each in declaration order."""
+        """The index of a constructor in _m.ctors: the datatypes by sort name, each in declaration order."""
         index = 0
-        for enumeration in sorted(self.enumerations):
-            if enumeration == sort and name in self.enumerations[sort]:
-                return index + self.enumerations[sort].index(name)
-            index += len(self.enumerations[enumeration])
-        raise ReconstructionError("not a constructor of the input's enumeration %s: %s" % (sort, name))
+        for datatype in sorted(self.datatypes):
+            if datatype == sort and name in self.datatypes[sort]:
+                return index + self.datatypes[sort].index(name)
+            index += len(self.datatypes[datatype])
+        raise ReconstructionError("not a constructor of the input's datatype %s: %s" % (sort, name))
 
     @property
     def fragment(self):
@@ -1523,7 +1561,19 @@ class _Graph:
         """Extra Lean arguments of every formula: the numeric valuations, the uninterpreted interpretation, or both."""
         return {"qf_lra": " _vars", "qf_lia": " _vars", "qf_lira": " _vars _ivars", "qf_uf": _UF_ARGUMENTS,
                 "qf_uflra": _UFLRA_ARGUMENTS, "qf_uflia": _UFLIA_ARGUMENTS,
-                "qf_uflira": _UFLIRA_ARGUMENTS}.get(self.fragment, "")
+                "qf_uflira": _UFLIRA_ARGUMENTS}.get(self.fragment, "") + (_DIVISION_ARGUMENTS if self.divisions else "")
+
+    @functools.cached_property
+    def divisions(self):
+        """Whether some Int div or mod has a divisor that is a term or zero: its value at zero is _div0's, _mod0's."""
+        for node in range(len(self.nodes)):
+            if self.kind(node) in (z3.Z3_OP_IDIV, z3.Z3_OP_MOD):
+                try:
+                    if _integer_divisor(self, node) is None:
+                        return True
+                except ReconstructionError:
+                    continue  # a divisor the linear forms do not read, rejected where it is rendered
+        return False
 
     def is_int(self, node):
         """Whether an arithmetic term (or a linear form's atom) is Int-valued."""
@@ -1641,6 +1691,11 @@ def _parameters(kind, name, parameters):
         if any(re.fullmatch(r"-?(0|[1-9][0-9]*)", parameter) is None for parameter in parameters):
             raise ReconstructionError("pseudo-Boolean parameters must be integers: %s" % name)
         return tuple(parameters)
+    if kind == z3.Z3_OP_DT_UPDATE_FIELD:
+        # The accessor of the updated field, by name (_bind_input checks it).
+        if len(parameters) != 1 or not parameters[0]:
+            raise ReconstructionError("a field update takes one accessor: %s" % name)
+        return tuple(parameters)
     if kind != z3.Z3_OP_PR_TH_LEMMA:
         if parameters:
             raise ReconstructionError("invalid or parameterized native declaration")
@@ -1658,12 +1713,28 @@ def _parameters(kind, name, parameters):
     return tuple(parameters)
 
 
+def _instance_sort_name(name):
+    """Whether a sort name is that of an instance of a parametric datatype: a balanced (Name argument ...), no array."""
+    if (not (name.startswith("(") and name.endswith(")")) or name.startswith("(Array ")
+            or re.fullmatch(r"\([^\s()|]+ \S.*\)", name) is None):
+        return False  # (Name argument ...), at least one argument, single spaces after the name
+    depth = 0
+    for position, character in enumerate(name):
+        depth += {"(": 1, ")": -1}.get(character, 0)
+        if depth < 0 or depth > _ARRAY_NESTING or (depth == 0 and position != len(name) - 1):
+            return False
+    return depth == 0
+
+
 def _uninterpreted_sorts(raws):
     """Return the uninterpreted and array sort names used by the declarations, sorted.
 
     An array sort's index and element sorts are sorts of the certificate
-    even if no declaration names them otherwise; any other sort name with a
-    parenthesis is rejected, so an array name is never an uninterpreted one.
+    even if no declaration names them otherwise. An instance of a parametric
+    datatype is named by its sort expression, (Option Int)
+    (proof_certificate.carrier_sort_name), which _bind_input checks against
+    the input's sorts; any other sort name with a parenthesis is rejected,
+    so an array name is never an uninterpreted one.
     """
     sorts = set()
     for raw in raws:
@@ -1674,7 +1745,7 @@ def _uninterpreted_sorts(raws):
     while pending:
         sort = pending.pop()
         components = _array_components(sort)
-        if components is None and ("(" in sort or ")" in sort):
+        if components is None and ("(" in sort or ")" in sort) and not _instance_sort_name(sort):
             raise ReconstructionError("unsupported sort: %s" % sort)
         if components is not None:
             # Index and element sorts are uninterpreted, Int, Real, Bool (a
@@ -1690,6 +1761,12 @@ def _uninterpreted_sorts(raws):
     if "" in sorts:
         raise ReconstructionError("invalid uninterpreted sort name")
     return tuple(sorted(sorts))
+
+
+def _accessor_signature(name, domain, parameters, sorts):
+    """Whether an accessor declaration is well formed: named, of one argument of a sort that is not an array."""
+    return bool(name) and not parameters and len(domain) == 1 and domain[0] in sorts and \
+        _array_components(domain[0]) is None
 
 
 def _declaration(raw, sorts):
@@ -1757,6 +1834,10 @@ def _declaration(raw, sorts):
         elif kind == z3.Z3_OP_STORE:
             if name != "store" or domain != (raw["range"],) + array:
                 raise ReconstructionError("invalid store declaration")
+        elif kind == z3.Z3_OP_DT_ACCESSOR:
+            # An accessor into an array field (checked by _bind_input).
+            if not _accessor_signature(name, domain, parameters, sorts):
+                raise ReconstructionError("invalid datatype accessor declaration: %s" % name)
         elif kind != z3.Z3_OP_UNINTERPRETED or any(argument not in argument_sorts for argument in domain):
             raise ReconstructionError("unsupported array declaration: %s" % name)
     elif raw["range"] in sorts:
@@ -1767,10 +1848,22 @@ def _declaration(raw, sorts):
             if name != "if" or domain != ("Bool", raw["range"], raw["range"]):
                 raise ReconstructionError("invalid uninterpreted-sort ite declaration")
         elif kind == z3.Z3_OP_DT_CONSTRUCTOR:
-            # A constructor of an enumeration; _bind_input checks that the
-            # input declares it, nullary, for this sort.
-            if domain or not name or parameters:
-                raise ReconstructionError("invalid enumeration constructor declaration: %s" % name)
+            # A constructor of a datatype, nullary or over fields of any
+            # sort an argument may have, arrays included; _bind_input checks
+            # that the input declares it, with this signature, for this sort.
+            if not name or parameters or any(argument not in argument_sorts for argument in domain):
+                raise ReconstructionError("invalid datatype constructor declaration: %s" % name)
+        elif kind == z3.Z3_OP_DT_ACCESSOR:
+            # An accessor of a datatype into a field of a sort; _bind_input
+            # checks it against the input's declaration of the datatype.
+            if not _accessor_signature(name, domain, parameters, sorts):
+                raise ReconstructionError("invalid datatype accessor declaration: %s" % name)
+        elif kind == z3.Z3_OP_DT_UPDATE_FIELD:
+            # ((_ update-field a) x v): x of the datatype, v of a's field
+            # sort; _bind_input checks a against the input's datatype.
+            if (name != "update-field" or len(domain) != 2 or domain[0] != raw["range"]
+                    or domain[1] not in argument_sorts):
+                raise ReconstructionError("invalid datatype field update declaration")
         elif kind != z3.Z3_OP_UNINTERPRETED or any(argument not in argument_sorts for argument in domain):
             raise ReconstructionError("unsupported uninterpreted-sort declaration: %s" % name)
     elif raw["range"] in _ARITH_SORTS:
@@ -1778,6 +1871,11 @@ def _declaration(raw, sorts):
         if kind == z3.Z3_OP_ITE:
             if name != "if" or domain != ("Bool", numeric, numeric):
                 raise ReconstructionError("invalid arithmetic ite declaration")
+            return _Declaration(kind, name, domain, raw["range"], parameters)
+        if kind == z3.Z3_OP_DT_ACCESSOR:
+            # An accessor into an Int or Real field (checked by _bind_input).
+            if not _accessor_signature(name, domain, parameters, sorts):
+                raise ReconstructionError("invalid datatype accessor declaration: %s" % name)
             return _Declaration(kind, name, domain, raw["range"], parameters)
         if kind == z3.Z3_OP_ANUM:
             try:
@@ -1815,11 +1913,15 @@ def _declaration(raw, sorts):
             raise ReconstructionError("invalid arithmetic declaration arity: %s" % name)
     elif raw["range"] == "Bool":
         if kind == z3.Z3_OP_DT_IS:
-            # The recognizer ((_ is c) t) of an enumeration, named by its
+            # The recognizer ((_ is c) t) of a datatype, named by its
             # constructor c; _bind_input checks c against the input.
             if (len(domain) != 1 or domain[0] not in sorts or _array_components(domain[0]) is not None
                     or not name or parameters):
-                raise ReconstructionError("invalid enumeration recognizer declaration: %s" % name)
+                raise ReconstructionError("invalid datatype recognizer declaration: %s" % name)
+        elif kind == z3.Z3_OP_DT_ACCESSOR:
+            # An accessor into a Bool field (checked by _bind_input).
+            if not _accessor_signature(name, domain, parameters, sorts):
+                raise ReconstructionError("invalid datatype accessor declaration: %s" % name)
         elif kind == z3.Z3_OP_IS_INT:
             # (is_int t) is (= (to_real (to_int t)) t), qf_lira only.
             if name != "is_int" or domain != ("Real",):
@@ -2030,6 +2132,14 @@ def _validate_graph(source, certificate):
     # term of that sort occurs (the exporter classifies it so).
     numeric_sorts.update(component for sort in sorts for component in _array_components(sort) or ()
                          if component in _ARITH_SORTS)
+    # So do the Int and Real fields of the input's datatypes (the exporter
+    # classifies it so: the datatype solver reads them even where no term
+    # of the input does). The label then names more arithmetic than the
+    # certificate's terms show; it is taken only if the input itself, parsed
+    # here, is in that fragment (as _bind_input checks again).
+    label_sorts = _UF_FRAGMENT_SORTS.get(certificate["fragment"], frozenset())
+    if sorts and numeric_sorts < label_sorts and _input_fragment(source, certificate) == certificate["fragment"]:
+        numeric_sorts.update(label_sorts)
     if len(numeric_sorts) > 1 and certificate["fragment"] not in ("qf_lira", "qf_uflira"):
         raise ReconstructionError("%s certificates cannot mix Int and Real arithmetic" % certificate["fragment"])
     arithmetic = bool(numeric_sorts)
@@ -2068,8 +2178,11 @@ def _validate_graph(source, certificate):
     for assertion in assertions:
         stated |= _reachable(graph, assertion)[0]
     for index in sorted(stated):
-        if graph.kind(index) in _DIVISION_KINDS:
-            _integer_divisor(graph, index)
+        if graph.kind(index) in _DIVISION_KINDS and _integer_divisor(graph, index) is None:
+            terms = {}
+            if _linear_term(graph, graph.arguments(index)[1], Fraction(1), terms) == 0 and not terms:
+                raise ReconstructionError("integer %s by zero in an assertion at node %d" % (
+                    graph.decl(index).name, index))
     if graph.decl(root).range != "Proof" or graph.kind(graph.conclusion(root)) != z3.Z3_OP_FALSE:
         raise ReconstructionError("the root must be a proof concluding false")
     reported = certificate["rule_counts"]
@@ -2078,6 +2191,26 @@ def _validate_graph(source, certificate):
             or reported != dict(counts)):
         raise ReconstructionError("native rule counts do not match the proof graph")
     return graph
+
+
+# The arithmetic sorts of each UF fragment with arithmetic.
+_UF_FRAGMENT_SORTS = {"qf_uflia": frozenset({"Int"}), "qf_uflra": frozenset({"Real"}),
+                      "qf_uflira": frozenset({"Int", "Real"})}
+
+
+def _input_fragment(source, certificate):
+    """The fragment of the certificate's query of an input that declares a datatype, None for any other.
+
+    Only a datatype's fields make the input's fragment name arithmetic that
+    no term of the certificate has (_validate_graph); other inputs are not
+    parsed twice.
+    """
+    if "declare-datatype" not in source:
+        return None
+    try:
+        return parse_assertions(source, z3.Context(proof=False), integer=True, query=certificate["query"])[1]
+    except ProofExportError:
+        return None  # _bind_input reports it
 
 
 # Symbol tables of a certificate, by (range sort class, has arguments): Boolean
@@ -2113,7 +2246,28 @@ def _sort_name(sort):
         return "Int"
     if kind == z3.Z3_ARRAY_SORT:
         return array_sort_name(sort)
-    return sort.name()
+    return carrier_sort_name(sort)  # an instance of a parametric datatype by its sort expression
+
+
+def _single_declaration(declared, role, name, declaration):
+    """Record the declaration of a constructor or accessor by name; reject a second declaration of that name.
+
+    name is qualified by the instance of a parametric datatype (_qualified):
+    (Option Int) and (Option Real) each have their own some.
+    """
+    if declared.setdefault((role, name), declaration) != declaration:
+        raise ReconstructionError("%s declared more than once: %s" % (role, name))
+
+
+def _qualified(name, sort):
+    """A constructor's or accessor's name qualified by its datatype if that is an instance of a parametric one.
+
+    The instances of a parametric datatype share their constructor and
+    accessor names, (some 1) of (Option Int) and (some 2.5) of (Option
+    Real); each instance's are symbols of their own, named by name and
+    instance in the reconstructor's tables. Other datatypes' keep their names.
+    """
+    return "%s %s" % (name, sort) if sort.startswith("(") else name
 
 
 def _bind_input(source, graph, fragment=None, query=0):
@@ -2158,7 +2312,15 @@ def _bind_input(source, graph, fragment=None, query=0):
         tables[table].setdefault(name, declaration)
 
     maps = []  # map declarations of uninterpreted functions, registered after the applied symbols
-    constructors = {}  # certificate constructor name -> its sort
+    # By name, qualified by the instance of a parametric datatype (_qualified):
+    constructors = {}  # certificate constructor -> (its name, its sort)
+    signatures = {}  # certificate constructor -> the domains it is declared with
+    accessors = {}  # certificate accessor -> (its name, its datatype sort, its field's sort)
+    updates = set()  # (accessor name, datatype sort, field sort) of the certificate's field updates
+    # Each constructor and accessor has one declaration: the Lean encoding
+    # makes that declaration a function (_datatype_symbols), and a second
+    # one would be a symbol of its own, rendered by another encoding.
+    declared = {}  # ("constructor" or "accessor", name) -> its declaration index
     for index, node in enumerate(graph.nodes):
         decl = graph.decl(index)
         if decl.range == "Proof":
@@ -2181,15 +2343,49 @@ def _bind_input(source, graph, fragment=None, query=0):
             # of the input's (checked below).
             name = decl.name
             sort = decl.range if decl.kind == z3.Z3_OP_DT_CONSTRUCTOR else decl.domain[0]
-            if constructors.setdefault(name, sort) != sort:
+            qualified = _qualified(name, sort)
+            if constructors.setdefault(qualified, (name, sort)) != (name, sort):
                 raise ReconstructionError("constructor used with two sorts: %s" % name)
+            if any(other != sort and not (sort.startswith("(") and other.startswith("("))
+                   for other_name, other in constructors.values() if other_name == name):
+                raise ReconstructionError("constructor used with two sorts: %s" % name)
+            if decl.kind == z3.Z3_OP_DT_CONSTRUCTOR:
+                signatures.setdefault(qualified, set()).add(decl.domain)
+                _single_declaration(declared, "constructor", qualified, node.declaration)
+        elif decl.kind == z3.Z3_OP_DT_ACCESSOR:
+            # An accessor, told apart by name like a constructor.
+            name = decl.name
+            qualified = _qualified(name, decl.domain[0])
+            if accessors.setdefault(qualified, (name, decl.domain[0], decl.range)) != (
+                    name, decl.domain[0], decl.range):
+                raise ReconstructionError("accessor used with two signatures: %s" % name)
+            _single_declaration(declared, "accessor", qualified, node.declaration)
+        elif decl.kind == z3.Z3_OP_DT_UPDATE_FIELD:
+            # An update, told apart by the accessor of its field (checked below).
+            name = decl.parameters[0]
+            updates.add((name, decl.range, decl.domain[1]))
         terms[index] = intern(decl.kind, name, decl.range, (terms[arg] for arg in node.arguments))
     for declaration in maps:
         # The function a map applies is a symbol of the input like an
         # applied one; if it is applied too, both must agree on its signature.
         register(_map_symbol(graph, declaration)[0], declaration)
 
-    original_terms, original_sorts, enumerations = {}, set(), {}
+    original_terms, original_sorts, datatypes, fields, field_sorts = {}, set(), {}, {}, set()
+    named = {}  # certificate sort name -> the input's sort of that name
+
+    def bind_sort(sort):
+        """The certificate name of a sort of the input, which no other sort of the input may have.
+
+        An instance of a parametric datatype is named by its sort expression,
+        (Option Bool) (carrier_sort_name), and the exporter rejects other
+        names with a parenthesis; whatever the names look like, two sorts of
+        the input that share one would share the encoding of one of them.
+        """
+        name = carrier_sort_name(sort)
+        if not named.setdefault(name, sort).eq(sort):
+            raise ReconstructionError("two sorts of the input have the certificate name %s" % name)
+        return name
+
     original_symbols = {table: {} for table in tables}  # name -> (domain, range)
     pending = [(expr, False) for expr in reversed(list(original))]
     while pending:
@@ -2207,9 +2403,29 @@ def _bind_input(source, graph, fragment=None, query=0):
             leaves = array_leaf_sorts(expr.sort())  # an enumeration of the elements
         for leaf in leaves:
             if is_carrier_sort(leaf):
-                original_sorts.add(leaf.name())
+                original_sorts.add(bind_sort(leaf))
             if is_enumeration_sort(leaf):
-                enumerations[leaf.name()] = [str(constructor.name()) for constructor in enumeration_constructors(leaf)]
+                leaf_name = bind_sort(leaf)
+                datatypes[leaf_name] = [str(constructor.name()) for constructor in enumeration_constructors(leaf)]
+                fields[leaf_name] = [[] for _ in datatypes[leaf_name]]
+            elif leaf.kind() == z3.Z3_DATATYPE_SORT and carrier_sort_name(leaf) not in datatypes:
+                # The datatype and those of its fields (proof_certificate's
+                # datatype_closure, which classified the input): their
+                # constructors in declaration order, each with its accessors
+                # and their sorts. The certificate may use the field sorts
+                # without the assertions mentioning them.
+                for sort_name, sort in datatype_closure(leaf).items():
+                    bind_sort(sort)
+                    for row in datatype_fields(sort):
+                        for accessor in row:
+                            if is_carrier_sort(accessor.range()):
+                                bind_sort(accessor.range())
+                    datatypes[sort_name] = [str(constructor.name()) for constructor in enumeration_constructors(sort)]
+                    fields[sort_name] = [[(str(accessor.name()), _sort_name(accessor.range()))
+                                          for accessor in row] for row in datatype_fields(sort)]
+                    field_sorts.add(sort_name)
+                    field_sorts.update(field for row in fields[sort_name] for _, field in row
+                                       if field not in _RESERVED_SORTS)
         parameters = map_parameters(expr) if decl.kind() == z3.Z3_OP_ARRAY_MAP else ()
         function = decl if decl.kind() == z3.Z3_OP_UNINTERPRETED else (
             decl.params()[0] if parameters[:1] == (_DECLARED_MAP,) else None)
@@ -2227,33 +2443,52 @@ def _bind_input(source, graph, fragment=None, query=0):
             name = str(numeral_value(expr))
         elif decl.kind() in _PSEUDO_BOOLEAN:
             name = " ".join(pseudo_boolean_parameters(decl))
-        elif decl.kind() == z3.Z3_OP_DT_CONSTRUCTOR:
+        elif decl.kind() in (z3.Z3_OP_DT_CONSTRUCTOR, z3.Z3_OP_DT_ACCESSOR):
             name = str(decl.name())
         elif decl.kind() in RECOGNIZER_KINDS:
             name = str(decl.params()[0].name())
+        elif decl.kind() == z3.Z3_OP_DT_UPDATE_FIELD:
+            name = update_field(decl)
         if decl.kind() == z3.Z3_OP_ARRAY_MAP:
             name = " ".join(parameters)
         kind = z3.Z3_OP_DT_IS if decl.kind() in RECOGNIZER_KINDS else decl.kind()  # as the certificate writes it
         original_terms[expr.get_id()] = intern(
             kind, name, range_name, (original_terms[child.get_id()] for child in expr.children()))
-    if original_sorts != set(graph.sorts):
+    if not original_sorts <= set(graph.sorts) <= original_sorts | field_sorts:
         raise ReconstructionError("certificate sort does not match the original input")
-    for name, sort in constructors.items():
-        # The certificate may name constructors the assertions do not (the
-        # datatype solver splits over all of them), so each is looked up in
-        # the input's own declaration of its enumeration.
-        if name not in enumerations.get(sort, ()):
-            raise ReconstructionError("not a constructor of the input's enumeration %s: %s" % (sort, name))
+    for qualified, (name, sort) in constructors.items():
+        # The certificate may name constructors and accessors the assertions
+        # do not (the datatype solver splits over all of them), so each is
+        # looked up in the input's own declaration of its datatype (an
+        # instance's, at that instance), with the sorts of its fields.
+        if name not in datatypes.get(sort, ()):
+            raise ReconstructionError("not a constructor of the input's %s %s: %s" % (
+                "datatype" if any(fields.get(sort, ())) else "enumeration", sort, name))
+        domain = tuple(field for _, field in fields[sort][datatypes[sort].index(name)])
+        if any(signature != domain for signature in signatures.get(qualified, ())):
+            raise ReconstructionError("constructor signature does not match the input's datatype %s: %s"
+                                      % (sort, name))
         if any(name in table for table in tables.values()):
             raise ReconstructionError("symbol used with two sorts: %s" % name)
-    graph.enumerations.clear()
-    graph.enumerations.update(enumerations)
+    for name, sort, field in updates:
+        # The updated field is one of the input's datatype, of the value's sort.
+        if (name, field) not in (entry for row in fields.get(sort, ()) for entry in row):
+            raise ReconstructionError("not a field of the input's datatype %s: %s" % (sort, name))
+    for qualified, (name, sort, field) in accessors.items():
+        if (name, field) not in (entry for row in fields.get(sort, ()) for entry in row):
+            raise ReconstructionError("not an accessor of the input's datatype %s: %s" % (sort, name))
+        if any(name in table for table in tables.values()) or qualified in constructors:
+            raise ReconstructionError("symbol used with two sorts: %s" % name)
+    graph.datatypes.clear()
+    graph.datatypes.update(datatypes)
+    graph.datatype_fields.clear()
+    graph.datatype_fields.update(fields)
     for sort in graph.index_sorts:
-        if sort in enumerations:
+        if sort in datatypes:
             # Its constructors and case fields are stated over _m.U. (The
-            # exporter rejects arrays indexed by an enumeration.)
-            raise ReconstructionError("maps, set operators, and constant arrays over arrays indexed by an "
-                                      "enumeration are not supported: %s" % sort)
+            # exporter rejects arrays indexed by a datatype.)
+            raise ReconstructionError("maps, set operators, and constant arrays over arrays indexed by a "
+                                      "datatype are not supported: %s" % sort)
     if any(set(tables[table]) != set(original_symbols[table]) for table in tables):
         raise ReconstructionError("certificate assertions do not match the original input")
     for table, symbols in tables.items():
@@ -2263,6 +2498,85 @@ def _bind_input(source, graph, fragment=None, query=0):
     if [terms[arg] for arg in graph.assertions] != [original_terms[expr.get_id()] for expr in original]:
         raise ReconstructionError("certificate assertions do not match the original input")
     return terms, tables
+
+
+def _datatype_symbols(graph, tables):
+    """Make the constructors with fields and the accessors of the input's datatypes functions of the interpretation.
+
+    Each is an uninterpreted function of its signature in Lean, in the
+    family of its result sort like any other (funs, ifuns, rfuns, preds), so
+    the congruence, linear arithmetic, and argument injections of the UF
+    fragments apply to them as they are; what makes them a datatype's are the
+    interpretation's fields (_datatype_fields), which mention all of them.
+    The certificate's declarations (checked against the input by
+    _bind_input) become such functions, and the others are added; each is
+    entered into tables by name. Returns the graph with these declarations;
+    a field of a sort with a Lean type of its own (_index_sorts) is rejected,
+    as the fields are stated over _m.U.
+    """
+    if not any(any(rows) for rows in graph.datatype_fields.values()):
+        return graph
+    declarations = list(graph.declarations)
+    found = {}
+    for index, decl in enumerate(declarations):
+        if decl.kind == z3.Z3_OP_DT_ACCESSOR or (decl.kind == z3.Z3_OP_DT_CONSTRUCTOR and decl.domain):
+            # One declaration per name and instance (_bind_input): each becomes the function.
+            qualified = _qualified(decl.name, decl.range if decl.kind == z3.Z3_OP_DT_CONSTRUCTOR else decl.domain[0])
+            if found.setdefault(qualified, index) != index:
+                raise ReconstructionError("constructor or accessor declared more than once: %s" % decl.name)
+    symbols = {}
+    for sort in sorted(graph.datatypes):
+        for constructor, row in zip(graph.datatypes[sort], graph.datatype_fields[sort]):
+            if not row:
+                continue
+            for accessor, field in row:
+                if any(leaf not in _NONCARRIER_SORTS for leaf in _array_index_leaves(field)):
+                    # The constructor takes the array injected into _m.U and
+                    # the accessor reads it back (dt_select), so the
+                    # injection is one-to-one: over an index in _m.U (or a
+                    # function of it) that would leave _m.U one value
+                    # (Cantor), and the theorem vacuous.
+                    raise ReconstructionError("array field indexed by an uninterpreted sort: %s of %s"
+                                              % (accessor, sort))
+            signatures = [(constructor, tuple(field for _, field in row), sort)]
+            signatures.extend((accessor, (sort,), field) for accessor, field in row)
+            for name, domain, range_name in signatures:
+                if any(component in graph.index_sorts for component in domain + (range_name,)):
+                    raise ReconstructionError("datatypes over a sort that indexes maps, set operators, or "
+                                              "constant arrays are not supported: %s" % sort)
+                declaration = _Declaration(z3.Z3_OP_UNINTERPRETED, name, domain, range_name)
+                name = _qualified(name, sort)  # its key in the tables, among all instances' symbols
+                index = found.get(name)
+                if index is None:
+                    index = len(declarations)
+                    declarations.append(declaration)
+                else:
+                    declarations[index] = declaration
+                table = ("predicates" if range_name == "Bool" else "numeric_functions" if range_name in _ARITH_SORTS
+                         else "array_functions" if _array_components(range_name) else "functions")
+                if any(name in entries for entries in tables.values()):
+                    raise ReconstructionError("symbol used with two sorts: %s" % name)
+                tables[table][name] = symbols[name] = index
+    graph = replace(graph, declarations=tuple(declarations))
+    graph.datatype_symbols.update(symbols)
+    return graph
+
+
+# The sorts whose Lean types are not the carrier _m.U nor built from it.
+_NONCARRIER_SORTS = ("Int", "Real", "Bool")
+
+
+def _array_index_leaves(name):
+    """The sorts that are not arrays in the index position of an array sort name, at any depth (none for others).
+
+    As proof_certificate.array_index_leaf_sorts: every leaf of the index
+    sort, and the index leaves of an element sort that is an array.
+    """
+    leaves, components = [], _array_components(name)
+    while components:
+        leaves.extend(sort for sort in _array_sort_names(components[0]) if not _array_components(sort))
+        components = _array_components(components[1])
+    return leaves
 
 
 def _fold(operator, arguments, identity):
@@ -2286,7 +2600,7 @@ def _valuation_binder(graph):
     return {"qf_lra": " (_vars : Nat -> Rat)", "qf_lia": " (_vars : Nat -> Int)",
             "qf_lira": " (_vars : Nat -> Rat) (_ivars : Nat -> Int)", "qf_uf": _UF_BINDERS,
             "qf_uflra": _UFLRA_BINDERS, "qf_uflia": _UFLIA_BINDERS,
-            "qf_uflira": _UFLIRA_BINDERS}.get(graph.fragment, "")
+            "qf_uflira": _UFLIRA_BINDERS}.get(graph.fragment, "") + (_DIVISION_BINDERS if graph.divisions else "")
 
 
 def _interpretation_structure(graph, tables, variable_indices):
@@ -2297,13 +2611,29 @@ def _interpretation_structure(graph, tables, variable_indices):
     """
     if not graph.uninterpreted:
         return []
-    fields = _UF_FIELDS + (_NUMERIC_FIELDS[graph.numeric] if graph.arithmetic else ())
+    fields = _UF_FIELDS + _interpretation_numeric_fields(graph)
     fields += _index_sort_fields(graph) + _array_family_fields(graph)
     if _carrier_inhabited(graph):
         fields += _NONEMPTY_FIELDS
-    if graph.enumerations:
+    if graph.datatypes:
         fields += _enumeration_fields(graph, tables, variable_indices)
     return ["structure Interpretation where"] + ["  %s : %s" % field for field in fields] + [""]
+
+
+def _interpretation_numeric_fields(graph):
+    """The injections and function families of the numeric sorts: the certificate's, and its datatypes' fields'.
+
+    A datatype's Int or Real field is stated by its fields (_datatype_fields)
+    through the injection of its sort even if no term of the certificate has
+    that sort (the recognizer of a record over Int, whose eta expansion reads
+    the fields).
+    """
+    sorts = set() if not graph.arithmetic else set(_ARITH_SORTS) if graph.numeric == _MIXED else {graph.numeric}
+    sorts.update(field for rows in graph.datatype_fields.values() for row in rows for _, field in row
+                 if field in _ARITH_SORTS)
+    if not sorts:
+        return ()
+    return _NUMERIC_FIELDS[_MIXED if len(sorts) > 1 else sorts.pop()]
 
 
 def _carrier_inhabited(graph):
@@ -2323,30 +2653,35 @@ def _inhabited(graph, sort):
 
 
 def _enumeration_fields(graph, tables, variable_indices):
-    """The fields stating what an enumeration is: distinct constructors, and every value one of them.
+    """The fields stating what a datatype is: distinct constructors, and every value built by one of them.
 
-    The constructors of every enumeration of the input, in its declaration
-    order, are the family ctors (graph.constructor_index), all of them
-    whether the proof mentions them or not. enum_distinct states that two
-    constructors of one enumeration differ, and for every constant of an
-    enumeration sort (enum_cases_i, i its index in elems) and every
-    function with an enumeration result (enum_fcases_j, over every argument
-    list) that its value is one of the constructors of that sort, and for
-    every array constant and function into arrays of an enumeration
-    (enum_acases_i, enum_afcases_j) that each of its reads is. A model of
-    the input is still an instance (see _UF_FIELDS): the enumeration's values
-    join the disjoint union _m.U as the constructors' own values, a
-    function is valued outside its domain by a constructor of its range, and
-    an array outside its index sort by a constructor of its elements. The
-    statement is about the input's symbols only, so it is as strong as the
-    input's datatype declarations and no stronger.
+    The nullary constructors of every datatype of the input (an enumeration
+    has no others), in its declaration order, are the family ctors
+    (graph.constructor_index), all of them whether the proof mentions them or
+    not. enum_distinct states that two of one datatype differ, and for every
+    constant of a datatype sort (enum_cases_i, i its index in elems) and
+    every function with a datatype result (enum_fcases_j, over every
+    argument list) that its value is one of the constructors of that sort
+    (a constructor with fields applied to the value's fields,
+    _enumeration_cases), and for every array constant and function into
+    arrays of a datatype (enum_acases_i, enum_afcases_j) that each of its
+    reads is. A model of the input is still an instance (see
+    _UF_FIELDS): the datatype's values join the disjoint union _m.U as the
+    constructors' own values, a function is valued outside its domain by a
+    value of its range, and an array outside its index sort by a value of
+    its element datatype (each read of a model's array of a datatype, an
+    enumeration or one with fields, is that datatype's value, built by one
+    of its constructors). The statement is about the input's symbols only, so it
+    is as strong as the input's datatype declarations and no stronger. The
+    constructors with fields and the accessors have fields of their own
+    (_datatype_fields).
     """
     fields, offset, pairs = [("ctors", "Nat -> U")], 0, []
-    for sort in sorted(graph.enumerations):
-        count = len(graph.enumerations[sort])
-        pairs.extend("(Not (ctors %d = ctors %d))" % (offset + i, offset + j)
-                     for i in range(count) for j in range(i + 1, count))
-        offset += count
+    for sort in sorted(graph.datatypes):
+        nullary = [offset + position for position, row in enumerate(graph.datatype_fields[sort]) if not row]
+        pairs.extend("(Not (ctors %d = ctors %d))" % (first, second)
+                     for index, first in enumerate(nullary) for second in nullary[index + 1:])
+        offset += len(graph.datatypes[sort])
     if pairs:
         fields.append(("enum_distinct", _fold("And", pairs, "True")))
     for table, field in (("elements", "enum_cases"), ("functions", "enum_fcases"), ("arrays", "enum_acases"),
@@ -2364,24 +2699,197 @@ def _enumeration_fields(graph, tables, variable_indices):
                 binder += "forall _i : %s, " % _array_types(graph, sort)[0].replace("_m.", "")
                 applied, sort = "%s %d%s _i" % (family, index, " _args" if "_args" in binder else ""), \
                     _array_components(sort)[1]
-            elif sort in graph.enumerations:
+            elif sort in graph.datatypes and not _is_field_constructor(graph, declaration):
                 applied = "funs %d _args" % index if binder else "elems %d" % index
             else:
                 continue
-            fields.append(("%s_%d" % (field, index), binder + _enumeration_cases(graph, sort, applied, "ctors")))
+            fields.append(("%s_%d" % (field, index), binder + _enumeration_cases(graph, sort, applied, "")))
+    return tuple(fields) + _datatype_fields(graph)
+
+
+def _datatype_fields(graph):
+    """The fields of the constructors with fields: distinct from the other constructors, read back by the accessors.
+
+    The constructors with fields and the accessors of the input's datatypes
+    are functions of the interpretation (_datatype_symbols, the families
+    funs, ifuns, rfuns, and preds by the sort of the result), all of them
+    whether the proof mentions them or not. dt_distinct_a_b states that the
+    constructors a and b (indices as in ctors) of one datatype, at least one
+    with fields, never build the same value, from any arguments, and
+    dt_select_a_i that the accessor of field i reads back the i-th argument
+    of a: for every value of the field's sort, injected into _m.U as an
+    argument is (_m.int, _m.real, _m.bool, an array's _array_injection,
+    one-to-one then: see there for the arrays a field may hold), and, for a field whose sort is
+    a datatype, every value that is one of its constructors' (the field's
+    cases, _enumeration_cases). A model of the input is an instance: _m.U is
+    the disjoint union of its carriers and of a value c(u1, ..., un) of its
+    own for every constructor c and arguments u1, ..., un not all of the
+    sorts of c's fields; such a value is built by c, and its accessors read
+    back each ui, except one of a datatype field that is not a value of one
+    of its constructors (no field states what they read then), where they
+    read a value of the field's sort, as any accessor does on any other
+    argument. So every accessor into a datatype reads a value of its
+    constructors (enum_fcases_j), and the fields hold of the model's own
+    values (by induction on the extra values, which are finite terms, where
+    a field's sort is the datatype itself or one recursive with it).
+
+    A recursive datatype is acyclic besides ((= x (cons 1 x)) is unsat):
+    dt_depth maps _m.U to Nat, and dt_acyclic_a_i states that the value the
+    constructor a builds is deeper than its argument i, for every field i
+    whose sort is recursive with a's (_recursive_field), from any arguments.
+    In the model above, the depth of a datatype's value is the height of
+    the finite term it is, that of an extra value c(u1, ..., un) one more
+    than the largest of its arguments', and that of any other value 0. The
+    depth is stated of what a constructor builds only, never of what an
+    accessor reads: SMT-LIB leaves the tail of nil unspecified, so (= x (tl
+    x)) and (= (tl x) (cons a x)) are satisfiable (x = nil).
+    """
+    fields = [("dt_depth", "U -> Nat")] if any(
+        _recursive_field(graph, sort, field) for sort in graph.datatypes
+        for row in graph.datatype_fields[sort] for _, field in row) else []
+    for sort in sorted(graph.datatypes):
+        rows = graph.datatype_fields[sort]
+        indices = [graph.constructor_index(constructor, sort) for constructor in graph.datatypes[sort]]
+        for position, row in enumerate(rows):
+            for other in range(position + 1, len(rows)):
+                if not (row or rows[other]):
+                    continue  # enum_distinct
+                first, second = (position, other) if row else (other, position)
+                binders = "forall _xs : List U, " + ("forall _ys : List U, " if rows[second] else "")
+                values = ("(%s _xs)" % graph.datatype_heads[_qualified(graph.datatypes[sort][first], sort)],
+                          "(%s _ys)" % graph.datatype_heads[_qualified(graph.datatypes[sort][second], sort)]
+                          if rows[second]
+                          else "(ctors %d)" % indices[second])
+                fields.append(("dt_distinct_%d_%d" % (indices[first], indices[second]),
+                               "%s(Not (%s = %s))" % ((binders,) + values)))
+            if not row:
+                continue
+            binders = " ".join("(_x%d : %s)" % (field, _field_type(graph, sort_name))
+                               for field, (_, sort_name) in enumerate(row))
+            built = "(%s [%s])" % (graph.datatype_heads[_qualified(graph.datatypes[sort][position], sort)], ", ".join(
+                "(%s _x%d)" % (_field_injection(graph, sort_name), field) if _field_injection(graph, sort_name)
+                else "_x%d" % field for field, (_, sort_name) in enumerate(row)))
+            for field, (accessor, sort_name) in enumerate(row):
+                guard = ("%s -> " % _enumeration_cases(graph, sort_name, "_x%d" % field, "")
+                         if sort_name in graph.datatypes else "")
+                fields.append(("dt_select_%d_%d" % (indices[position], field), "forall %s, %s(%s [%s] = _x%d)" % (
+                    binders, guard, graph.datatype_heads[_qualified(accessor, sort)], built, field)))
+                if _recursive_field(graph, sort, sort_name):
+                    fields.append(("dt_acyclic_%d_%d" % (indices[position], field),
+                                   "forall %s, dt_depth _x%d < dt_depth %s" % (binders, field, built)))
     return tuple(fields)
+
+
+def _recursive_field(graph, sort, field):
+    """Whether a field of a datatype sort has a sort recursive with it: a datatype whose fields reach sort back."""
+    pending, seen = [field], set()
+    while pending:
+        current = pending.pop()
+        if current == sort:
+            return True
+        if current in seen or current not in graph.datatypes:
+            continue
+        seen.add(current)
+        pending.extend(name for row in graph.datatype_fields[current] for _, name in row)
+    return False
+
+
+# The Lean type of a datatype's field by its sort (_m.U for the others), and
+# the injection of an argument of that sort into _m.U, as the fields of the
+# interpretation write them (_datatype_fields).
+_FIELD_TYPES = {"Int": "Int", "Real": "Rat", "Bool": "Prop"}
+_FIELD_INJECTIONS = {"Int": "int", "Real": "real", "Bool": "bool"}
+
+
+def _field_type(graph, sort):
+    """The Lean type of a datatype's field of a sort, within the interpretation (no _m. prefix).
+
+    An array field is a function of its Lean array type ((Int -> Int) for
+    (Array Int Int)), whose index sorts are never uninterpreted (see
+    _array_field_sorts).
+    """
+    if _array_components(sort):
+        return _component_type(graph, sort).replace("_m.", "")
+    return _FIELD_TYPES.get(sort, "U")
+
+
+def _field_injection(graph, sort):
+    """The injection of a datatype's field of a sort into U, within the interpretation, or None for a sort in U.
+
+    An array field is injected by the map of its Lean array type
+    (_array_injection), as an array argument of a function is.
+    """
+    if _array_components(sort):
+        return _array_injection(graph, sort)
+    return _FIELD_INJECTIONS.get(sort)
+
+
+def _is_field_constructor(graph, declaration):
+    """Whether a declaration is a constructor with fields, made a function by _datatype_symbols."""
+    decl = graph.declarations[declaration]
+    return (decl.name in graph.datatypes.get(decl.range, ())
+            and graph.datatype_symbols.get(_qualified(decl.name, decl.range)) == declaration)
 
 
 def _enumeration_array(graph, sort):
     """Whether a certificate sort name is an array sort whose elements are one of the input's enumerations."""
     components = _array_components(sort)
-    return bool(components) and components[1] in graph.enumerations
+    return bool(components) and components[1] in graph.datatypes
 
 
-def _enumeration_cases(graph, sort, value, constructors="_m.ctors"):
-    """The Lean proposition that value is one of the constructors of the enumeration sort."""
-    return _fold("Or", ["(%s = %s %d)" % (value, constructors, graph.constructor_index(constructor, sort))
-                        for constructor in graph.enumerations[sort]], "False")
+def _enumeration_cases(graph, sort, value, prefix="_m."):
+    """The Lean proposition that value is built by one of the constructors of the datatype sort.
+
+    A nullary constructor is its element of ctors; one with fields is applied
+    to the value's fields, read by their accessors (eta): (= v (mk (fst v)
+    (snd v))). prefix qualifies the interpretation's fields ("" within the
+    structure itself).
+    """
+    return _fold("Or", ["(%s = %s)" % (value, _construction(graph, sort, constructor, value, prefix))
+                        for constructor in graph.datatypes[sort]], "False")
+
+
+def _construction(graph, sort, constructor, value, prefix="_m.", replaced=None):
+    """The value a constructor of a datatype sort builds from the fields of value: c, or (c (a1 value) ...).
+
+    replaced, (position, rendered), puts the rendered value in place of the
+    field at position (rendered as a Lean term of the field's type).
+    """
+    row = graph.datatype_fields[sort][graph.datatypes[sort].index(constructor)]
+    if not row:
+        return "%sctors %d" % (prefix, graph.constructor_index(constructor, sort))
+    reads = []
+    for position, (accessor, field) in enumerate(row):
+        read = "(%s%s [%s])" % (prefix, graph.datatype_heads[_qualified(accessor, sort)], value)
+        if replaced is not None and position == replaced[0]:
+            read = replaced[1]
+        injection = _field_injection(graph, field)
+        reads.append("(%s%s %s)" % (prefix, injection, read) if injection else read)
+    return "(%s%s [%s])" % (prefix, graph.datatype_heads[_qualified(constructor, sort)], ", ".join(reads))
+
+
+def _update(graph, node, term, formula):
+    """The Lean term of a field update ((_ update-field a) x v), by SMT-LIB's definition.
+
+    With c the constructor of the field a at position i: when x is built by
+    c (x = c (a1 x) ... (an x), as a recognizer of c states), c applied to
+    x's fields with the i-th replaced by v; otherwise x. Only the input's
+    constructor and accessors are used, so no field of the interpretation
+    is added: the update means in Lean what it means in every model.
+    """
+    sort, (value, field) = graph.decl(node).range, graph.arguments(node)
+    accessor = graph.decl(node).parameters[0]
+    for constructor, row in zip(graph.datatypes[sort], graph.datatype_fields[sort]):
+        positions = [position for position, (name, _) in enumerate(row) if name == accessor]
+        if positions:
+            break
+    else:
+        raise ReconstructionError("not a field of the input's datatype %s: %s" % (sort, accessor))
+    rendered = term(value)
+    replacement = term(field) if graph.is_term(field) else formula(field)
+    return "(@ite _m.U (%s = %s) (Classical.propDecidable _) %s %s)" % (
+        rendered, _construction(graph, sort, constructor, rendered),
+        _construction(graph, sort, constructor, rendered, replaced=(positions[0], replacement)), rendered)
 
 
 def _enumeration_helpers(graph, reachable, atom_indices, variable_indices, folded=False):
@@ -2394,12 +2902,33 @@ def _enumeration_helpers(graph, reachable, atom_indices, variable_indices, folde
     _folded_enumeration_cases.
     """
     nodes = [node for node in sorted(reachable)
-             if graph.is_term(node) and graph.decl(node).range in graph.enumerations]
+             if graph.is_term(node) and graph.decl(node).range in graph.datatypes]
     if not nodes:
         return []
     helpers = []
-    if any(len(constructors) > 1 for constructors in graph.enumerations.values()):
+    if any(sum(1 for row in rows if not row) > 1 for rows in graph.datatype_fields.values()):
         helpers.append("  have _ed := _m.enum_distinct")
+    # The fields of the constructors with fields of the sorts the step
+    # reaches and of their fields' sorts, for grind to instantiate (their
+    # arguments are the arguments of the constructors in the step, and the
+    # fields of its datatype values that their cases read).
+    sorts, pending = set(), [graph.decl(node).range for node in nodes]
+    while pending:
+        sort = pending.pop()
+        if sort in graph.datatypes and sort not in sorts:
+            sorts.add(sort)
+            pending.extend(field for row in graph.datatype_fields[sort] for _, field in row)
+    for sort in sorted(sorts):
+        rows = graph.datatype_fields[sort]
+        indices = [graph.constructor_index(constructor, sort) for constructor in graph.datatypes[sort]]
+        for position, row in enumerate(rows):
+            helpers.extend("  have _dd%d_%d := _m.dt_distinct_%d_%d" % ((indices[position], indices[other]) * 2)
+                           for other in range(len(rows)) if row and other != position
+                           and (other > position or not rows[other]))
+            helpers.extend("  have _ds%d_%d := _m.dt_select_%d_%d" % ((indices[position], field) * 2)
+                           for field in range(len(row)))
+            helpers.extend("  have _da%d_%d := _m.dt_acyclic_%d_%d" % ((indices[position], field) * 2)
+                           for field, (_, name) in enumerate(row) if _recursive_field(graph, sort, name))
 
     def child(sub):
         return "(%s)" % _inline(graph, sub, atom_indices, variable_indices)
@@ -2411,7 +2940,20 @@ def _enumeration_helpers(graph, reachable, atom_indices, variable_indices, folde
                 helpers.append("  have _ec%d : %s := %s" % (
                     node, _enumeration_cases(graph, graph.decl(node).range, child(node)), proof))
             continue
-        if graph.kind(node) != z3.Z3_OP_UNINTERPRETED:
+        if graph.kind(node) == z3.Z3_OP_DT_UPDATE_FIELD:
+            # An update reads the fields of its value (_update): the cases of
+            # those of a datatype sort, which dt_select's guard needs.
+            value, sort = graph.arguments(node)[0], graph.decl(node).range
+            for row in graph.datatype_fields[sort]:
+                if graph.decl(node).parameters[0] not in (accessor for accessor, _ in row):
+                    continue
+                for accessor, field in row:
+                    if field in graph.datatypes:
+                        helpers.append("  have _eu%d_%s := _m.enum_fcases_%d [%s]" % (
+                            node, len(helpers), variable_indices[graph.datatype_symbols[_qualified(accessor, sort)]],
+                            child(value)))
+            continue
+        if graph.kind(node) != z3.Z3_OP_UNINTERPRETED or _is_field_constructor(graph, graph.nodes[node].declaration):
             continue
         index = variable_indices[graph.nodes[node].declaration]
         if graph.arguments(node):
@@ -2441,7 +2983,8 @@ def _folded_enumeration_cases(graph, reachable, variable_indices):
     lines, names, nodes = [], [], set()
     for node in sorted(reachable):
         if (not graph.is_term(node) or graph.kind(node) != z3.Z3_OP_UNINTERPRETED or not graph.arguments(node)
-                or graph.decl(node).range not in graph.enumerations):
+                or graph.decl(node).range not in graph.datatypes
+                or _is_field_constructor(graph, graph.nodes[node].declaration)):
             continue
         lines.append("have _ec%d := _m.enum_fcases_%d %s" % (
             node, variable_indices[graph.nodes[node].declaration], _application_arguments(
@@ -2501,6 +3044,11 @@ def _read_cases(graph, node, child, variable_indices):
 def _read_cases_subgoals(graph, goal):
     """The goals whose proofs the proof of goal is built from (_read_cases)."""
     kind, arguments = graph.kind(goal[1]), graph.arguments(goal[1])
+    if goal[0] == "value" and kind == z3.Z3_OP_UNINTERPRETED and _is_field_constructor(
+            graph, graph.nodes[goal[1]].declaration):
+        # A constructor with fields: the cases of its datatype fields, which
+        # dt_select's guard needs (_construction_cases).
+        return [("value", argument) for argument in arguments if graph.decl(argument).range in graph.datatypes]
     if goal[0] == "value":
         if kind == z3.Z3_OP_ITE:
             return [("value", branch) for branch in arguments[1:]]
@@ -2518,17 +3066,48 @@ def _read_cases_subgoals(graph, goal):
     return []
 
 
+def _construction_cases(graph, node, parts, child):
+    """A proof that a constructor application with fields, c xs, is one of its datatype's cases: c xs = c (a1 (c xs)) ...
+
+    The disjunct of c, proved by rewriting each accessor of c applied to c
+    xs to its argument by dt_select, whose guard for a field of a datatype
+    sort is that argument's cases, parts in order (_read_cases_subgoals).
+    """
+    sort, name = graph.decl(node).range, graph.decl(node).name
+    position = graph.datatypes[sort].index(name)
+    index = graph.constructor_index(name, sort)
+    arguments = graph.arguments(node)
+    rendered = " ".join(child(argument) for argument in arguments)
+    guards = iter(parts)
+    rewrites = ", ".join("_m.dt_select_%d_%d %s%s" % (
+        index, field, rendered, " %s" % next(guards) if field_sort in graph.datatypes else "")
+        for field, (_, field_sort) in enumerate(graph.datatype_fields[sort][position]))
+    last = position == len(graph.datatypes[sort]) - 1
+    proof = "(by rw [%s])" % rewrites
+    return "(%s%s%s)" % ("Or.inr (" * position, proof if last else "Or.inl %s" % proof, ")" * position)
+
+
 def _read_cases_proof(graph, goal, parts, sort, child, variable_indices):
     """The proof of goal from the proofs parts of its subgoals, or None (_read_cases)."""
     node = goal[1]
     kind, arguments = graph.kind(node), graph.arguments(node)
+    if goal[0] == "value":
+        # A value's own sort: that of the read, or of a constructor's field.
+        sort = graph.decl(node).range
     cases = "(fun _x : _m.U => %s)" % _enumeration_cases(graph, sort, "_x")
     if goal[0] == "value":
         if kind == z3.Z3_OP_DT_CONSTRUCTOR:
-            position = graph.enumerations[sort].index(graph.decl(node).name)
-            last = position == len(graph.enumerations[sort]) - 1
+            if arguments:
+                # A constructor with fields is a function of the
+                # interpretation (_datatype_symbols), never an element of ctors.
+                raise ReconstructionError("constructor with fields not encoded as a function: %s"
+                                          % graph.decl(node).name)
+            position = graph.datatypes[sort].index(graph.decl(node).name)
+            last = position == len(graph.datatypes[sort]) - 1
             return "(%s%s%s)" % ("Or.inr (" * position, "rfl" if last else "Or.inl rfl", ")" * position)
         if kind == z3.Z3_OP_UNINTERPRETED:
+            if _is_field_constructor(graph, graph.nodes[node].declaration):
+                return _construction_cases(graph, node, parts, child)
             index = variable_indices[graph.nodes[node].declaration]
             if arguments:
                 return "(_m.enum_fcases_%d %s)" % (index, _application_arguments(graph, arguments, child, child))
@@ -2701,7 +3280,17 @@ def _term_body(graph, node, variable_indices, term=None, formula=None):
     if kind == z3.Z3_OP_ANUM:
         return _numeral(graph.decl(node).range, Fraction(graph.decl(node).name))
     if kind == z3.Z3_OP_DT_CONSTRUCTOR:
+        # A nullary constructor; one with fields is a function of the
+        # interpretation (_datatype_symbols), never a constant.
+        if arguments:
+            raise ReconstructionError("constructor with fields not encoded as a function: %s"
+                                      % graph.decl(node).name)
         return "_m.ctors %d" % graph.constructor_index(graph.decl(node).name, graph.decl(node).range)
+    if kind == z3.Z3_OP_DT_ACCESSOR:
+        # Accessors are functions of the interpretation (_datatype_symbols).
+        raise ReconstructionError("accessor not encoded as a function: %s" % graph.decl(node).name)
+    if kind == z3.Z3_OP_DT_UPDATE_FIELD:
+        return _update(graph, node, term, formula)
     if kind == z3.Z3_OP_ITE:
         # The instance's proposition is inferred from the condition.
         return "(@ite %s %s (Classical.propDecidable _) %s %s)" % (
@@ -2736,6 +3325,8 @@ def _term_body(graph, node, variable_indices, term=None, formula=None):
         zero = _numeral("Int", Fraction(0))
         return "(%s - (%s / (%s - %s)))" % (zero, args[0], zero, args[1])
     if kind in (z3.Z3_OP_IDIV, z3.Z3_OP_MOD):
+        if _integer_divisor(graph, node) is None:
+            return _division(graph, node, args[0], args[1])
         return "(%s %s %s)" % (args[0], "/" if kind == z3.Z3_OP_IDIV else "%", args[1])
     if kind == z3.Z3_OP_REM:
         # Z3's (ite (>= k 0) (mod t k) (- (mod t k))) at the numeral divisor k.
@@ -2756,9 +3347,15 @@ def _formula_body(graph, node, atom_indices, term=None, formula=None):
     if kind in (z3.Z3_OP_AND, z3.Z3_OP_DISTINCT):
         return _fold("And", _conjuncts(graph, node, term, formula), "True")
     if kind == z3.Z3_OP_DT_IS:
-        # SMT-LIB's recognizer of a nullary constructor c: (= t c).
-        return "(%s = _m.ctors %d)" % (term(arguments[0]),
-                                       graph.constructor_index(graph.decl(node).name, graph.decl(node).domain[0]))
+        # SMT-LIB's recognizer of a nullary constructor c: (= t c); of one
+        # with fields, the eta expansion (= t (c (a1 t) ... (an t))) over its
+        # accessors ai, which a value of the datatype satisfies exactly when
+        # c built it (dt_select, dt_distinct).
+        value = term(arguments[0])
+        return "(%s = %s)" % (value, _construction(graph, graph.decl(node).domain[0], graph.decl(node).name, value))
+    if kind == z3.Z3_OP_DT_ACCESSOR:
+        # Accessors are functions of the interpretation (_datatype_symbols).
+        raise ReconstructionError("accessor not encoded as a function: %s" % graph.decl(node).name)
     if kind == z3.Z3_OP_UNINTERPRETED and arguments:
         return "_m.preds %d %s" % (atom_indices[graph.nodes[node].declaration],
                                    _application_arguments(graph, arguments, term, formula))
@@ -3745,6 +4342,13 @@ def _grind_lemma(graph, node, prefix, atom_indices, variable_indices, opaque_tac
         "    : %s := by" % statement,
     ]
     alternatives = [] if structural is None else [structural]
+    if graph.arrays:
+        # Terms Z3's rewriter made equal (ite_self, a store over a store at
+        # its index, an ite of a negation), equated node by node: grind over
+        # the unfolded terms split every ite and index (_rewrite_equalities).
+        rewritten = _rewrite_equalities_tactic(graph, conclusions, variable_indices)
+        if rewritten is not None:
+            alternatives.append(rewritten)
     if atoms:
         # Outside the atoms first; the fallback unfolds the atoms and
         # everything under them (a child shared with the outside occurs
@@ -3782,7 +4386,7 @@ def _grind_lemma(graph, node, prefix, atom_indices, variable_indices, opaque_tac
     if fold and graph.uninterpreted:
         lines_b, names_b, nodes_b = _folded_boolean_arguments(graph, scope)
         gates, gate_names, gate_nodes = gates + lines_b, gate_names + names_b, gate_nodes | nodes_b
-    if fold and graph.enumerations:
+    if fold and graph.datatypes:
         lines_e, names_e, nodes_e = _folded_enumeration_cases(graph, scope, variable_indices)
         gates, gate_names, gate_nodes = gates + lines_e, gate_names + names_e, gate_nodes | nodes_e
     abs_facts, abs_values = _abs_value_facts(graph, scope, atom_indices, variable_indices)
@@ -4469,8 +5073,58 @@ def _theory_helpers(graph, reachable, atom_indices, variable_indices, folded_arg
     if graph.arithmetic and (graph.uninterpreted or graph.floors):
         helpers.extend(_real_argument_helpers(graph, reachable, atom_indices, variable_indices))
     helpers.extend(array_facts)
-    if graph.enumerations:
+    if graph.datatypes:
         helpers.extend(_enumeration_helpers(graph, reachable, atom_indices, variable_indices, folded_arguments))
+    if graph.divisions:
+        helpers.extend(_division_helpers(graph, reachable, atom_indices, variable_indices))
+    return helpers
+
+
+def _division_helpers(graph, reachable, atom_indices, variable_indices):
+    """The facts of Lean's Euclidean / and % for each div and mod by a term the step reaches (_division).
+
+    Away from a zero divisor they are SMT-LIB's: y * (x / y) + x % y = x,
+    and 0 <= x % y < |y| when y is not zero, the library's theorems
+    (Int.mul_ediv_add_emod, Int.emod_nonneg, Int.emod_lt) over the
+    dividend and divisor; at zero the step has the ite's other branch,
+    _div0 or _mod0, which nothing constrains.
+    """
+    def child(sub):
+        return "(%s)" % _inline(graph, sub, atom_indices, variable_indices)
+
+    helpers, seen = [], set()
+    for node in sorted(reachable):
+        if graph.kind(node) not in (z3.Z3_OP_IDIV, z3.Z3_OP_MOD) or _integer_divisor(graph, node) is not None:
+            continue
+        pair = tuple(graph.arguments(node))
+        if pair in seen:
+            continue
+        seen.add(pair)
+        dividend, divisor = (child(argument) for argument in pair)
+        nonzero = "Not (%s = ((0 : Int)))" % divisor
+        helpers += ["  have _dv%d_0 := Int.mul_ediv_add_emod %s %s" % (node, dividend, divisor),
+                    "  have _dv%d_1 := fun (_h : %s) => Int.emod_nonneg %s _h" % (node, nonzero, dividend),
+                    "  have _dv%d_2 := fun (_h : %s) => Int.emod_lt %s _h" % (node, nonzero, dividend)]
+        if graph.kind(pair[0]) == z3.Z3_OP_ANUM and Fraction(graph.decl(pair[0]).name) == 0:
+            # Z3's axioms of a zero dividend: (div 0 y) and (mod 0 y) are 0.
+            helpers += ["  have _dv%d_3 := Int.zero_ediv %s" % (node, divisor),
+                        "  have _dv%d_4 := Int.zero_emod %s" % (node, divisor)]
+        if graph.kind(pair[0]) == z3.Z3_OP_MUL and len(graph.arguments(pair[0])) == 2 \
+                and pair[1] in graph.arguments(pair[0]):
+            # Z3's rewriter cancels a factor: (div (* x y) y) is x when y is not 0, (mod (* x y) y) is 0.
+            first, second = graph.arguments(pair[0])
+            if second == pair[1]:
+                helpers += ["  have _dv%d_6 := fun (_h : %s) => Int.mul_ediv_cancel %s _h" % (node, nonzero, child(first)),
+                            "  have _dv%d_7 := Int.mul_emod_left %s %s" % (node, child(first), divisor)]
+            else:
+                helpers += ["  have _dv%d_6 := fun (_h : %s) => Int.mul_ediv_cancel_left %s _h" % (
+                    node, nonzero, child(second)), "  have _dv%d_7 := Int.mul_emod_right %s %s" % (
+                    node, divisor, child(second))]
+        if graph.kind(pair[1]) == z3.Z3_OP_UMINUS:
+            # Z3's axiom (= (mod x y) (mod x (- y))): the remainder by -y is that by y.
+            negated = child(graph.arguments(pair[1])[0])
+            helpers.append("  have _dv%d_5 : %s %% %s = %s %% %s := by rw [show %s = -%s by omega]; exact Int.emod_neg %s %s"
+                           % (node, dividend, divisor, dividend, negated, divisor, negated, dividend, negated))
     return helpers
 
 
@@ -5740,7 +6394,7 @@ def _mod_bound_facts(graph, atoms):
     """
     lines, names = [], []
     for position, atom in enumerate(atoms):
-        if graph.kind(atom) != z3.Z3_OP_MOD:
+        if graph.kind(atom) != z3.Z3_OP_MOD or _integer_divisor(graph, atom) is None:
             continue
         divisor = int(_integer_divisor(graph, atom))
         definitions = " ".join(_definition_names(graph, _reachable(graph, atom)[0]))
@@ -5932,19 +6586,34 @@ def _polynomial_certificate(graph, node):
         try:
             lemma = (_lemma_bounds(graph, node) if graph.integer_products and _lemma_numeric(graph, node) == "Int"
                      else None)
+            sides = [] if lemma is not None or not graph.integer_products or _lemma_numeric(graph, node) != "Int" \
+                else [_lemma_bounds(graph, node, side) for side in (0, 1)]
         except ReconstructionError:
-            lemma = None  # a cnf lemma over both sorts, or over a term the linear forms do not read
+            lemma, sides = None, []  # a cnf lemma over both sorts, or over a term the linear forms do not read
         if lemma is not None:
-            try:
-                facts = [(bound[4], expand_polynomial(bound[5][0], bound[5][1],
-                                                      lambda atom: _product_parts(graph, atom)))
-                         for bound in lemma[1]]
-            except (ProofExportError, ReconstructionError):
-                facts = []  # too many monomials, or a factor the linear forms do not read
-            refutation = polynomial_refutation(facts)
+            refutation = _bounds_refutation(graph, lemma[1])
             if refutation is not None:
                 graph.polynomial_certificates[node] = lemma + (refutation,)
+        elif sides and None not in sides:
+            # A clause with one equality literal: its negation, a
+            # disequality, is split on Int.lt_or_gt_of_ne into its two
+            # sides, each refuted on its own (proof_clause_log.polynomial_cases).
+            refutations = [_bounds_refutation(graph, bounds) for _, bounds, _ in sides]
+            if None not in refutations:
+                graph.polynomial_splits[node] = sides[0][2]
+                graph.polynomial_certificates[node] = (sides[0][0], tuple(bounds for _, bounds, _ in sides),
+                                                       tuple(refutations))
     return graph.polynomial_certificates[node]
+
+
+def _bounds_refutation(graph, bounds):
+    """The polynomial refutation of the facts of bounds (_lemma_bounds), or None."""
+    try:
+        facts = [(bound[4], expand_polynomial(bound[5][0], bound[5][1], lambda atom: _product_parts(graph, atom)))
+                 for bound in bounds]
+    except (ProofExportError, ReconstructionError):
+        return None  # too many monomials, or a factor the linear forms do not read
+    return polynomial_refutation(facts)
 
 
 def _product_parts(graph, atom):
@@ -5965,7 +6634,10 @@ def _product_combination(graph, node):
     For an nla th-lemma (_check_th_lemma requires the refutation), for a
     cut or a coefficient-free farkas or bound (_lattice_step) over products
     (a simplex conflict that rests on a bound the nonlinear solver
-    propagated, 0 <= (* m m) say, is logged as one), and for a cnf lemma
+    propagated, 0 <= (* m m) say, is logged as one), for an implied-eq
+    lemma over products (the simplex solver's equality x = 1 from x x = 1
+    and x >= 1, z3test nl17: the concluded equality is split into its two
+    sides, _polynomial_certificate), and for a cnf lemma
     whose literals are such bounds (_cnf_lemma). The proof is that of
     _farkas_combination with products among the summands: every fact 0 <=
     upper - lower of the lemma (_lemma_bounds) is proved by a core lemma,
@@ -5979,13 +6651,39 @@ def _product_combination(graph, node):
     to the caller's generalized and unfolded proofs.
     """
     parameters = graph.decl(node).parameters
-    if parameters[0] not in ("nla", "cnf") and not _lattice_step(graph, node):
+    if parameters[0] not in ("nla", "cnf", "implied-eq") and not _lattice_step(graph, node):
         return None
     certificate = _polynomial_certificate(graph, node)
     if certificate is None:
         return None
     premises, bounds, refutation = certificate
-    sides = set()
+    split = graph.polynomial_splits.get(node)
+    if split is None:
+        lines, absurd = _product_absurd(graph, bounds, refutation, "")
+    else:
+        # A clause with an equality literal: its negation's disequality is
+        # split into its two sides, each refuted by its own combination.
+        lines, first = _product_absurd(graph, bounds[0], refutation[0], "0")
+        more, second = _product_absurd(graph, bounds[1], refutation[1], "1")
+        lines += more
+        absurd = "(Int.lt_or_gt_of_ne %s).elim (fun _d => %s) (fun _d => %s)" % (split, first, second)
+    return lines + [
+        "exact %sClassical.byContradiction fun _hn => %s" % (
+            "".join("fun _p%d => " % position for position in range(premises)), absurd),
+    ]
+
+
+def _product_absurd(graph, bounds, refutation, suffix):
+    """The identities and the proof of False of one polynomial refutation of bounds (_product_combination).
+
+    Returns the tactic lines stating the identities, which hold without
+    hypotheses (named with suffix), and the term proving False from the
+    bounds' proofs, in the scope of the caller's premises and _hn (and _d).
+    Two bounds 0 <= e and 0 <= f with f = -e as polynomials make the
+    equality e = 0 of a ("pinned", i, j) derivation: the identity e + f = 0
+    is proved like the sum's, and e = 0 from it by omega.
+    """
+    sides, lines = set(), []
 
     def render(derivation):
         """(expression, proof, zero): the proof shows expression = 0 when zero, 0 <= expression otherwise."""
@@ -5996,10 +6694,39 @@ def _product_combination(graph, node):
             if equality:
                 return expression, "(Int.sub_eq_zero_of_eq (Eq.symm %s))" % proof, True
             return expression, "(Int.sub_nonneg_of_le %s)" % proof, False
+        if derivation[0] == "pinned":
+            first, first_proof, _ = render(("fact", derivation[1]))
+            second, second_proof, _ = render(("fact", derivation[2]))
+            identity = "_pin%s_%d_%d" % (suffix, derivation[1], derivation[2])
+            structure = bounds[derivation[1]][6] | bounds[derivation[2]][6]
+            line = "have %s : %s + %s = ((0 : Int)) := by %sgrind" % (
+                identity, first, second, "delta %s; " % " ".join(_definition_names(graph, structure))
+                if structure else "")
+            if line not in lines:
+                lines.append(line)
+            return first, "(show %s = ((0 : Int)) by have _a := %s; have _b := %s; have _c := %s; omega)" % (
+                first, first_proof, second_proof, identity), True
         if derivation[0] == "atom":
             return _term(graph, derivation[1]), None, False
-        if derivation[0] == "square":
+        if derivation[0] == "power-square":
+            # (p x^j + q x^(j+1))^2, a summand of the factor that bounds an
+            # odd power of x by a bound on x, nonnegative by its base's sign.
+            _, atom, power, p, q = derivation
+            atom = _term(graph, atom)
+
+            def monomial(exponent):
+                return "(%s)" % " * ".join([atom] * exponent) if exponent else "((1 : Int))"
+
+            base = "(((%d : Int)) * %s + ((%d : Int)) * %s)" % (p, monomial(power), q, monomial(power + 1))
+            return "(%s * %s)" % (base, base), (
+                "((Int.le_total ((0 : Int)) %s).elim (fun _s => Int.mul_nonneg _s _s) "
+                "(fun _s => Int.mul_nonneg_of_nonpos_of_nonpos _s _s))" % base), False
+        if derivation[0] in ("square", "shifted-square"):
+            # The square of an atom, or of a atom + b (a bound on the atom
+            # makes it one of an odd power's factors), by the sign of the base.
             atom = _term(graph, derivation[1])
+            if derivation[0] == "shifted-square":
+                atom = "(((%d : Int)) * %s + ((%d : Int)))" % (derivation[2], atom, derivation[3])
             return "(%s * %s)" % (atom, atom), (
                 "((Int.le_total ((0 : Int)) %s).elim (fun _s => Int.mul_nonneg _s _s) "
                 "(fun _s => Int.mul_nonneg_of_nonpos_of_nonpos _s _s))" % atom), False
@@ -6020,13 +6747,9 @@ def _product_combination(graph, node):
                       else "(Int.mul_nonneg (by decide) %s)" % proof)
     combination, nonnegative = _balanced_sum(summands, proofs)
     # The refutation sums to -1 (polynomial_refutation), so the scaled one to -scale.
-    return [
-        "have _sum : %s = ((%d : Int)) := by %sgrind" % (
-            combination, -scale, "delta %s; " % " ".join(_definition_names(graph, sides)) if sides else ""),
-        "exact %sClassical.byContradiction fun _hn => %s" % (
-            "".join("fun _p%d => " % position for position in range(premises)),
-            _combination_absurd(nonnegative, combination, "_sum")),
-    ]
+    lines.append("have _sum%s : %s = ((%d : Int)) := by %sgrind" % (
+        suffix, combination, -scale, "delta %s; " % " ".join(_definition_names(graph, sides)) if sides else ""))
+    return lines, _combination_absurd(nonnegative, combination, "_sum" + suffix)
 
 
 # The connectives a step proved by the signs of its factors may have around its comparisons (_sign_split).
@@ -6357,7 +7080,7 @@ def _combination_absurd(nonnegative, combination, identity):
         nonnegative, combination, identity)
 
 
-def _lemma_bounds(graph, node):
+def _lemma_bounds(graph, node, side=None):
     """The bounds an Int th-lemma's premises and negated clause literals state, or None.
 
     Returns the number of premises and the bounds, each a tuple (lower,
@@ -6368,7 +7091,11 @@ def _lemma_bounds(graph, node):
     form (terms, constant) of the fact 0 <= upper - lower (- 1 when
     tightened) over the atoms, and structure the term nodes above the
     atoms (_linear_structure). A disequality bounds nothing, so a lemma
-    with one, or with a literal outside the shapes below, gets None.
+    with one, or with a literal outside the shapes below, gets None; but
+    with side 0 or 1, one disequality left != right (proved by the evidence
+    of the literal, an equality of the clause) is taken for its side,
+    left < right or left > right, proved from the hypothesis _d of the
+    caller's split on Int.lt_or_gt_of_ne (_polynomial_certificate).
     """
     premises = [graph.conclusion(premise) for premise in graph.arguments(node)[:-1]]
     literals = graph.clause(graph.conclusion(node))
@@ -6377,6 +7104,7 @@ def _lemma_bounds(graph, node):
     for position, literal in enumerate(literals):
         evidence.append((literal, False, "(fun _h => _hn %s)" % _inject(position, len(literals), "_h")))
     bounds = []  # (lower, upper, tightened, proof of lower <= upper given the oriented evidence, equality)
+    split = None  # the proof of the disequality taken for side
     for atom, holds, proof in evidence:
         if graph.kind(atom) == z3.Z3_OP_NOT:
             atom, holds = graph.arguments(atom)[0], not holds
@@ -6392,7 +7120,12 @@ def _lemma_bounds(graph, node):
             left, right, kind = right, left, {z3.Z3_OP_GE: z3.Z3_OP_LE, z3.Z3_OP_GT: z3.Z3_OP_LT}[kind]
         if kind == z3.Z3_OP_EQ:
             if not holds:
-                return None  # A disequality bounds nothing.
+                if side is None or split is not None:
+                    return None  # A disequality bounds nothing, but on one side of a split.
+                split = "(show Not (%s = %s) from %s)" % (_term(graph, left), _term(graph, right), proof)
+                lower, upper = (left, right) if side == 0 else (right, left)
+                bounds.append((lower, upper, True, "(Int.lt_iff_add_one_le.mp _d)", False))
+                continue
             bounds.append((left, right, False, proof, True))
         elif holds and kind == z3.Z3_OP_LE:
             bounds.append((left, right, False, proof, False))
@@ -6410,6 +7143,8 @@ def _lemma_bounds(graph, node):
         rendered.append((_term(graph, lower), _term(graph, upper), tightened, proof, equality,
                          ({key: value for key, value in terms.items() if value}, constant),
                          _linear_structure(graph, lower) | _linear_structure(graph, upper)))
+    if side is not None:
+        return (len(premises), rendered, split) if split is not None else None
     return len(premises), rendered
 
 
@@ -8364,15 +9099,144 @@ class _PropositionalProver:
         return hypothesis, lines
 
     def refutation(self, structure, facts=()):
-        """Tactic lines proving the goal Not structure under the named facts (hypotheses in scope), or None."""
+        """Tactic lines proving the goal Not structure under the named facts (hypotheses in scope), or None.
+
+        In classical mode the gates whose values the facts determine, the
+        cases of a Boolean ite included, are evaluated first (_evaluated),
+        and the search starts from those values.
+        """
         hypothesis = self.name()
         self.stated = frozenset()
         self.names.update(name for _, name in facts)
+        evaluation, derived = self._evaluated(facts) if self.classical else ([], [])
         lines = self._prove(dict(), ("false",), self.constants + [(fact, True, name) for fact, name in facts]
-                            + [(structure, True, hypothesis)])
+                            + derived + [(structure, True, hypothesis)])
         if lines is None:
             return None
-        return self._bindings() + ["refine (fun (%s : %s) => ?_)" % (hypothesis, self._render(structure))] + lines
+        lines = ["refine (fun (%s : %s) => ?_)" % (hypothesis, self._render(structure))] + lines
+        if evaluation:
+            used = {name for line in lines for name in _PROVER_NAME.findall(line)}
+            lines, _ = _needed_lines(evaluation, (lines, used))
+        return self._bindings() + lines
+
+    def _evaluated(self, facts):
+        """The `have` steps evaluating the gates the facts determine, children first, and their values as facts.
+
+        Propagation in the search settles a gate from its operands' values,
+        but a Boolean ite (c and a) or (not c and b) whose branches a and b
+        both hold is true whatever c is, which the search finds only by
+        splitting on c, inside a branch: over a chain of ites sharing the
+        level below twice per level (SMT-LIB QF_AUFLIA dlx-regfile, its
+        lets), every level was split again under every split above it, and
+        a clause over 8 levels took 6.6 MB of tactics. Here every gate is
+        evaluated once from the facts (theory clauses of one leaf, the leaf
+        bridges), Kleene-style and with that ite case split on c by
+        Classical.em, each value a `have` over its operands' names; the
+        values are then facts of the search, which uses them as any other.
+        Returns the lines (the caller keeps those the proof uses) and the
+        (structure, truth, name) facts.
+        """
+        values = {}  # structure -> (truth, proof): a name or a constant's proof
+        for structure, name in facts:
+            if structure[0] == "not":
+                values.setdefault(structure[1], (False, name))
+            values.setdefault(structure, (True, name))
+        given = set(values)
+        for structure, truth, proof in self.constants:
+            values.setdefault(structure, (truth, proof))
+        lines, derived = [], []
+        for structure in self.order:
+            if structure in values or structure in self.tails:
+                continue
+            found = self._evaluation(structure, values)
+            if found is None:
+                continue
+            truth, proof = found
+            if not _PROVER_NAME.fullmatch(proof):
+                name = self.name()
+                statement = self._render(structure)
+                lines.append("have %s : %s := %s" % (name, statement if truth else "(Not %s)" % statement, proof))
+                proof = name
+            values[structure] = (truth, proof)
+            derived.append((structure, truth, proof))
+        return lines, [fact for fact in derived if fact[0] not in given]
+
+    def _evaluation(self, structure, values):
+        """The value of a gate from its operands' values (_evaluated) as (truth, proof), or None when open."""
+        kind = structure[0]
+        if kind not in ("not", "and", "or", "implies", "iff"):
+            return None
+        children = _structure_children(structure)
+        known = [values.get(child) for child in children]
+        if kind == "not":
+            if known[0] is None:
+                return None
+            truth, proof = known[0]
+            return (False, "(fun _h => _h %s)" % proof) if truth else (True, proof)
+        if kind == "and":
+            for position, value in enumerate(known):
+                if value is not None and not value[0]:
+                    path = ".2" * position + (".1" if position < len(children) - 1 else "")
+                    return False, "(fun _h => %s (_h%s))" % (value[1], path)
+            if all(known):
+                proof = known[-1][1]
+                for value in reversed(known[:-1]):
+                    proof = "(And.intro %s %s)" % (value[1], proof)
+                return True, proof
+            return None
+        if kind == "or":
+            for position, value in enumerate(known):
+                if value is not None and value[0]:
+                    last = position == len(children) - 1
+                    return True, "Or.inr (" * position + (value[1] if last else "Or.inl %s" % value[1]) \
+                        + ")" * position
+            if all(known):
+                return False, "(fun _h => %s)" % _eliminate_or("_h", [value[1] for value in known])
+            branches = self._ite_branches(structure)
+            if branches is None:
+                return None
+            condition, then_value, else_value = branches[0], values.get(branches[1]), values.get(branches[2])
+            if then_value is None or else_value is None or then_value[0] != else_value[0]:
+                return None
+            if then_value[0]:
+                return True, ("((Classical.em %s).elim (fun _h => Or.inl (And.intro _h %s)) "
+                              "(fun _h => Or.inr (And.intro _h %s)))" % (self._render(condition), then_value[1],
+                                                                         else_value[1]))
+            return False, "(fun _h => Or.elim _h (fun _x => %s (_x.2)) (fun _x => %s (_x.2)))" % (
+                then_value[1], else_value[1])
+        if None in known:
+            first, second = known
+            if kind == "implies" and first is not None and not first[0]:
+                return True, "(fun _h => (%s _h).elim)" % first[1]
+            if kind == "implies" and second is not None and second[0]:
+                return True, "(fun _ => %s)" % second[1]
+            return None
+        (first, first_proof), (second, second_proof) = known
+        if kind == "implies":
+            if not first:
+                return True, "(fun _h => (%s _h).elim)" % first_proof
+            if second:
+                return True, "(fun _ => %s)" % second_proof
+            return False, "(fun _h => %s (_h %s))" % (second_proof, first_proof)
+        if first and second:
+            return True, "(Iff.intro (fun _ => %s) (fun _ => %s))" % (second_proof, first_proof)
+        if not first and not second:
+            return True, "(Iff.intro (fun _h => (%s _h).elim) (fun _h => (%s _h).elim))" % (first_proof,
+                                                                                            second_proof)
+        if first:
+            return False, "(fun _h => %s (_h.mp %s))" % (second_proof, first_proof)
+        return False, "(fun _h => %s (_h.mpr %s))" % (first_proof, second_proof)
+
+    @staticmethod
+    def _ite_branches(structure):
+        """(c, a, b) of a Boolean ite's structure (or (and c a) (and (not c) b)), as _boolean_structure reads it, or None."""
+        children = _structure_children(structure)
+        if len(children) != 2 or any(child[0] != "and" or len(_structure_children(child)) != 2 for child in children):
+            return None
+        (condition, then_branch), (negated, else_branch) = (_structure_children(child) for child in children)
+        if negated[0] != "not" or negated[1] is not condition:
+            return None
+        return condition, then_branch, else_branch
 
     def _negatable(self, structure):
         """Whether a double negation of structure can be cancelled: any structure classically, else an atom."""
@@ -8874,7 +9738,8 @@ def _cnf_lemma(graph, node, atom_indices, variable_indices):
     # The theory clauses come after the leaf bridges.
     bridged = len(bridges) - len(clauses or ())
     attempt = _stated_facts([(name, _render_structure(bridge), "eq_comm" if definitions is None else
-                              _theory_clause_proof(graph, bridge, definitions, position >= bridged))
+                              _theory_clause_proof(graph, bridge, definitions, position >= bridged, atom_indices,
+                                                   variable_indices))
                              for position, ((bridge, definitions), name) in enumerate(zip(bridges, names))],
                             _formula(graph, conclusion))
     attempt.append("refine Classical.byContradiction ?_")
@@ -8950,17 +9815,233 @@ def _unfolded_theory_tactic(graph, definitions):
     return "unfold %s; %s" % (" ".join(definitions), _theory_tactic(graph))
 
 
-def _theory_clause_proof(graph, structure, definitions, clause):
+def _rewrite_equalities(graph, nodes, variable_indices):
+    """`have` lines equating the terms under nodes that Z3's rewriter makes equal, one rule per node, and their names.
+
+    Two array-term DAGs can be equal only modulo Z3's rewriting: (ite c m
+    m) is m, (store (store m i v) i w) is (store m i w), and (ite (not c) x
+    y) is (ite c y x). A lemma relating them (an input's chain of stores and
+    ites read against the chain the rewriter made of it; SMT-LIB QF_AUFLIA
+    dlx-regfile's processor state) was handed to grind, which split every
+    ite condition and every index, exponentially in the depth. Here every
+    term reachable from nodes gets a key, its rewritten form over its
+    children's keys, and each term whose key a term before it has (ids are
+    topological) is proved equal to that term, its representative, from
+    its children's equalities: congruence after unfolding its definition,
+    ite_self, _store_store, or a case split on the condition for a negated
+    one. Each step is one `have` over definition names; nothing is case
+    split over the DAG, and the facts let grind close the lemma by
+    congruence over the folded terms. Formulas are keyed by node, Boolean
+    ites and other theories' terms by their operator and children.
+    Returns ([], []) when no two terms share a key.
+    """
+    terms = sorted(node for node in _reachable(graph, *sorted(nodes))[0] if graph.is_term(node))
+    keys, representative, forms, interned = {}, {}, {}, {}
+
+    def key(node):
+        return keys[node] if graph.is_term(node) else ("node", node)
+
+    def intern(structure):
+        # Keys are numbered: a key spelling out its children's keys would
+        # repeat a shared child at every use, exponentially in the depth.
+        return interned.setdefault(structure, len(interned))
+
+    for node in terms:
+        kind, arguments = graph.kind(node), graph.arguments(node)
+        form = None
+        if kind == z3.Z3_OP_ITE:
+            condition, then_branch, else_branch = arguments
+            if key(then_branch) == key(else_branch):
+                form = ("self",)
+                keys[node] = key(then_branch)
+            elif graph.kind(condition) == z3.Z3_OP_NOT:
+                form = ("not", graph.arguments(condition)[0])
+                keys[node] = intern(("ite", ("node", form[1]), key(else_branch), key(then_branch)))
+            else:
+                keys[node] = intern(("ite", ("node", condition), key(then_branch), key(else_branch)))
+        elif (kind == z3.Z3_OP_STORE and graph.kind(arguments[0]) == z3.Z3_OP_STORE
+              and key(graph.arguments(arguments[0])[1]) == key(arguments[1])):
+            inner = graph.arguments(arguments[0])
+            form = ("store",)
+            keys[node] = intern(("app", graph.nodes[node].declaration, key(inner[0]), key(arguments[1]),
+                                 key(arguments[2])))
+        else:
+            keys[node] = intern(("app", graph.nodes[node].declaration) + tuple(key(argument)
+                                                                              for argument in arguments))
+        forms[node] = form
+        representative.setdefault(keys[node], node)
+    if all(representative[keys[node]] == node for node in terms):
+        return [], []
+    members = {}
+    for node in terms:
+        members.setdefault(keys[node], []).append(node)
+    shared = {node for nodes_ in members.values() if len(nodes_) > 1 for node in nodes_}
+    equal = {}  # a term that is not its key's representative -> the name of term = representative
+
+    def name_of(node):
+        return "term_%d" % node
+
+    def rep_term(child):
+        if graph.is_term(child) and child in equal:
+            return _term(graph, representative[keys[child]])
+        return _term(graph, child) if graph.is_term(child) else _formula(graph, child)
+
+    def rewrites(*children):
+        names = []
+        for child in children:
+            if child in equal and equal[child] not in names:
+                names.append(equal[child])
+        return names
+
+    def rewrite_tactic(names, *extra):
+        names = list(names) + list(extra)
+        return "; rw [%s]" % ", ".join(names) if names else ""
+
+    lines, names, canonical = [], [], {}  # canonical: the proof name of term = its key's expression, by node
+
+    def canonical_proof(node):
+        """The name of a proof of term = the key's expression (the representative's body over representatives)."""
+        if node in canonical:
+            return canonical[node]
+        kind, arguments, form = graph.kind(node), graph.arguments(node), forms[node]
+        if form == ("store",):
+            inner = graph.arguments(arguments[0])
+            expression = "(_store %s %s %s)" % (rep_term(inner[0]), rep_term(arguments[1]), rep_term(arguments[2]))
+            tactic = "by unfold %s %s%s" % (
+                name_of(node), name_of(arguments[0]),
+                rewrite_tactic(rewrites(inner[0], inner[1], arguments[1], arguments[2]), "_store_store"))
+        elif form is not None and form[0] == "not":
+            condition = form[1]
+            expression = "(@ite %s %s (Classical.propDecidable _) %s %s)" % (
+                graph.lean_type(node), _formula(graph, condition), rep_term(arguments[2]), rep_term(arguments[1]))
+            tactic = "by unfold %s formula_%d%s; by_cases _h : %s <;> simp [_h]" % (
+                name_of(node), arguments[0], rewrite_tactic(rewrites(arguments[1], arguments[2])),
+                _formula(graph, condition))
+        else:
+            expression = _term_body(graph, node, variable_indices, rep_term, rep_term)
+            changed = rewrites(*arguments)
+            tactic = "by unfold %s%s" % (name_of(node), rewrite_tactic(changed)) if changed else "rfl"
+        proof = "_ec%d" % node
+        lines.append("have %s : %s = %s := %s" % (proof, _term(graph, node), expression, tactic))
+        canonical[node] = proof
+        return proof
+
+    for node in terms:
+        if node not in shared or representative[keys[node]] == node:
+            continue
+        target = representative[keys[node]]
+        proof = "_ek%d" % node
+        if forms[node] == ("self",):
+            arguments = graph.arguments(node)
+            tactic = "by unfold %s%s" % (name_of(node), rewrite_tactic(rewrites(arguments[1], arguments[2]),
+                                                                        "ite_self"))
+            lines.append("have %s : %s = %s := %s" % (proof, _term(graph, node), _term(graph, target), tactic))
+        else:
+            lines.append("have %s : %s = %s := (%s).trans (%s).symm" % (
+                proof, _term(graph, node), _term(graph, target), canonical_proof(node), canonical_proof(target)))
+        equal[node] = proof
+        names.append(proof)
+    return lines, names
+
+
+def _rewrite_equalities_tactic(graph, nodes, variable_indices):
+    """Tactic lines closing a goal over nodes by the equalities of _rewrite_equalities, or None when there are none.
+
+    The goal's formula definitions are unfolded (each by itself, as the
+    caller may have unfolded some), the terms stay folded, and the theory
+    tactic closes it by congruence over the stated equalities.
+    """
+    lines, names = _rewrite_equalities(graph, nodes, variable_indices)
+    if not names:
+        return None
+    formulas = [name for name in _definition_names(graph, _reachable(graph, *sorted(nodes))[0], sorted(nodes))
+                if name.startswith("formula_")]
+    # The steps' own facts (a term equal to its key's expression) are
+    # cleared: over ites and stores, grind would split them all again.
+    steps = [line.split()[1] for line in lines if line.startswith("have _ec")]
+    return (lines + (["clear " + " ".join(reversed(steps))] if steps else [])
+            + ["try unfold %s" % name for name in formulas] + [_theory_tactic(graph)])
+
+
+def _theory_clause_proof(graph, structure, definitions, clause, atom_indices=None, variable_indices=None):
     """The proof of a bridge or theory clause as a fact of a cnf lemma: the theory tactic over the unfolded leaves.
 
     A theory clause (_theory_clauses) over products of Int terms is first
     proved by the signs of their factors (_sign_split_clause), which the
-    theory tactic does not find. An argument of _stated_facts: the tactics
-    fail when they do not prove the fact (_fact_tactics).
+    theory tactic does not find. With arrays, a theory clause the unfolded
+    leaves do not prove (a read through an ite of a store: the unfold
+    leaves array terms folded) is proved next with the facts _grind_lemma
+    states, the ite gates and the array axioms' instances over its leaves
+    (_theory_fact_body). An argument of _stated_facts: the tactics fail
+    when they do not prove the fact (_fact_tactics).
     """
     unfolded = [_unfolded_theory_tactic(graph, definitions)]
+    alternatives = [unfolded]
+    if clause and graph.arrays and atom_indices is not None:
+        leaves = _structure_leaf_nodes(structure)
+        rewritten = _rewrite_equalities_tactic(graph, leaves, variable_indices) if leaves else None
+        if rewritten is not None:
+            alternatives.append(rewritten)
+        body = _theory_fact_body(graph, structure, atom_indices, variable_indices)
+        if body is not None:
+            alternatives.append(body)
     split = _sign_split_clause(graph, structure) if clause else None
-    return _fact_tactics(unfolded) if split is None else _fact_tactics(split, unfolded)
+    return _fact_tactics(*alternatives) if split is None else _fact_tactics(split, *alternatives)
+
+
+def _structure_leaf_nodes(structure):
+    """The nodes of a structure's leaves, or None when one is a synthetic pair leaf of a distinct (no node)."""
+    nodes, pending = set(), [structure]
+    while pending:
+        current = pending.pop()
+        if current[0] == "leaf":
+            if current[1] < 0:
+                return None
+            nodes.add(current[1])
+        pending.extend(_structure_children(current))
+    return nodes
+
+
+# The most facts (gates and array facts) a theory clause of a cnf lemma is
+# proved with (_theory_fact_body).
+_THEORY_FACT_FACTS = 64
+
+
+def _theory_fact_body(graph, structure, atom_indices, variable_indices):
+    """Tactic lines proving a theory clause over its leaves as _grind_lemma's unfolded body does, or None.
+
+    The term ite gates (_folded_ite_gates) and the array facts
+    (_array_helpers) of the nodes under the clause's leaves are stated
+    folded and reverted, the definitions unfolded, and the theory tactic
+    runs with the facts stated after the unfold (_theory_helpers).
+    """
+    nodes = _structure_leaf_nodes(structure)
+    if not nodes:
+        return None
+    reachable = _reachable(graph, *sorted(nodes))[0]
+    gates, names, mentioned = (_folded_ite_gates(graph, reachable) if graph.arithmetic else ([], [], set()))
+    lines_a, names_a, nodes_a, array_facts, _ = _array_helpers(graph, reachable, atom_indices, variable_indices)
+    gates, names, mentioned = gates + lines_a, names + names_a, mentioned | nodes_a
+    if len(gates) + len(array_facts) > _THEORY_FACT_FACTS:
+        # A clause over a large ite DAG (SMT-LIB dlx-regfile: one read of
+        # each of two processor states, 570 gates): its grind runs out of
+        # the lemma's heartbeats, which `first` does not catch, where the
+        # failing attempt without the facts leaves the lemma its fallback.
+        return None
+    remaining = reachable | (_reachable(graph, *sorted(mentioned))[0] if mentioned else set())
+    body = list(gates)
+    if names:
+        body.append("revert " + " ".join(names))
+    roots = sorted(nodes) + sorted(mentioned)
+    definitions = _definition_names(graph, remaining, roots)
+    if definitions:
+        body.append("unfold " + " ".join(definitions))
+    if names:
+        body.append("intro " + " ".join(names))
+    body.extend(helper.strip() for helper in _theory_helpers(graph, reachable, atom_indices, variable_indices,
+                                                              array_facts=array_facts))
+    body.append(_theory_tactic(graph))
+    return body
 
 
 def _cnf_refutation(graph, memo, structure, bridges, budget=1, sweep=None):
@@ -9163,7 +10244,22 @@ _THEORY_EXPRESSIONS = {
     z3.Z3_OP_ITE: lambda args: z3.If(args[0], args[1], args[2]), z3.Z3_OP_AND: lambda args: z3.And(args),
     z3.Z3_OP_OR: lambda args: z3.Or(args), z3.Z3_OP_NOT: lambda args: z3.Not(args[0]),
     z3.Z3_OP_IMPLIES: lambda args: z3.Implies(args[0], args[1]), z3.Z3_OP_XOR: lambda args: z3.Xor(args[0], args[1]),
+    z3.Z3_OP_SELECT: lambda args: z3.Select(args[0], args[1]),
+    z3.Z3_OP_STORE: lambda args: z3.Store(args[0], args[1], args[2]),
 }
+
+
+def _theory_sort(graph, name, context):
+    """The z3 sort of a certificate sort name in context: Bool, Int, Real, an input sort, or an array of these; else None."""
+    components = _array_components(name)
+    if components:
+        index, element = (_theory_sort(graph, component, context) for component in components)
+        return None if index is None or element is None else z3.ArraySort(index, element)
+    if name in ("Bool", "Int", "Real"):
+        return {"Bool": z3.BoolSort, "Int": z3.IntSort, "Real": z3.RealSort}[name](context)
+    if name in graph.carriers:
+        return z3.DeclareSort(name, context)
+    return None
 
 
 def _theory_expression(graph, node, context, atom_indices, memo):
@@ -9191,7 +10287,7 @@ def _theory_expression(graph, node, context, atom_indices, memo):
                 memo[current] = None
             elif decl.kind == z3.Z3_OP_XOR and len(children) != 2:
                 memo[current] = None
-            elif decl.kind == z3.Z3_OP_UNINTERPRETED:
+            elif decl.kind in (z3.Z3_OP_UNINTERPRETED, z3.Z3_OP_CONST_ARRAY):
                 memo[current] = functions[current](*children)
             else:
                 memo[current] = _THEORY_EXPRESSIONS[decl.kind](children)
@@ -9206,6 +10302,15 @@ def _theory_expression(graph, node, context, atom_indices, memo):
         elif decl.kind == z3.Z3_OP_UNINTERPRETED and not arguments and decl.range in ("Int", "Real"):
             sort = z3.IntSort(context) if decl.range == "Int" else z3.RealSort(context)
             memo[current] = z3.Const("v%d" % graph.nodes[current].declaration, sort)
+        elif decl.kind == z3.Z3_OP_CONST_ARRAY:
+            # ((as const (Array I E)) v): z3's constant array of the sort.
+            sort = _theory_sort(graph, decl.range, context)
+            if sort is None:
+                memo[current] = None
+            else:
+                functions[current] = lambda value, sort=sort: z3.K(sort.domain(), value)
+                pending.append((current, True))
+                pending.extend((argument, False) for argument in arguments)
         elif decl.kind == z3.Z3_OP_UNINTERPRETED:
             function = _theory_function(graph, current, context)
             if function is None:
@@ -9234,11 +10339,9 @@ def _theory_function(graph, node, context):
     does, never more). None over an array sort.
     """
     decl = graph.decl(node)
-    names = decl.domain + (decl.range,)
-    if any(name not in ("Bool", "Int", "Real") and name not in graph.carriers for name in names):
+    sorts = [_theory_sort(graph, name, context) for name in decl.domain + (decl.range,)]
+    if any(sort is None for sort in sorts):
         return None
-    sorts = [{"Bool": z3.BoolSort, "Int": z3.IntSort, "Real": z3.RealSort}[name](context)
-             if name in ("Bool", "Int", "Real") else z3.DeclareSort(name, context) for name in names]
     return z3.Function(("f%d" if decl.domain else "u%d") % graph.nodes[node].declaration, *sorts)
 
 
@@ -10407,20 +11510,38 @@ def _is_product(graph, node):
 
 
 def _integer_divisor(graph, node):
-    """Return the nonzero constant divisor of an Int div, mod, or rem node, rejecting any other.
+    """Return the nonzero constant divisor of an Int div, mod, or rem node, or None for div and mod by any other.
 
     Lean's Int / and % are total (x / 0 = 0) where SMT-LIB leaves div and mod
-    by zero uninterpreted, so a zero divisor would prove the input
-    unsatisfiable under one interpretation only; a nonconstant divisor is
-    nonlinear. _validate_graph applies this to every such node, not only to
-    those under theory lemmas.
+    by zero unspecified: any function of the dividend. A div or mod by a
+    term or by zero is rendered by SMT-LIB's definition instead (_division),
+    and gets None; a rem by one is rejected. _validate_graph applies this to
+    every such node, not only to those under theory lemmas, and rejects a
+    zero divisor in the assertions.
     """
     terms = {}
     divisor = _linear_term(graph, graph.arguments(node)[1], Fraction(1), terms)
     if terms or divisor == 0:
+        if graph.kind(node) in (z3.Z3_OP_IDIV, z3.Z3_OP_MOD):
+            return None
         raise ReconstructionError("integer %s by a nonconstant or zero divisor at node %d" % (
             graph.decl(node).name, node))
     return divisor
+
+
+def _division(graph, node, dividend, divisor):
+    """SMT-LIB's div or mod of rendered Int terms by a divisor that is a term or zero.
+
+    For a nonzero divisor, div and mod are Euclidean, Lean's / and % (whose
+    remainder is in [0, |divisor|)); at zero they are unspecified functions
+    of the dividend: _div0 and _mod0, arguments of every formula like the
+    valuation (_valuation_binder), so the theorem holds for whichever a
+    model has. Lean's own x / 0 = 0 and x % 0 = x never meet a divisor that
+    may be zero. Z3's div0 and mod0 are read as div and mod (the replay).
+    """
+    zero, operator = ("_div0", "/") if graph.kind(node) == z3.Z3_OP_IDIV else ("_mod0", "%")
+    return "(@ite Int (%s = ((0 : Int))) (Classical.propDecidable _) (%s %s) (%s %s %s))" % (
+        divisor, zero, dividend, dividend, operator, divisor)
 
 
 def _atom_constraint(graph, atom):
@@ -10517,17 +11638,27 @@ def _check_th_lemma(graph, node):
             raise ReconstructionError("the default value of a map is not certified at node %d" % node)
         return
     if parameters[0] == "datatype":
-        # The datatype solver's clauses over an enumeration: equalities
-        # between its terms (constructors included) and recognizers, proved
-        # by Lean from the enumeration fields.
+        # The datatype solver's clauses: equalities between terms of a
+        # datatype (constructors included) and recognizers, and equalities
+        # and Bool atoms that read a field (accessor of a constructor), proved
+        # by Lean from the datatype fields.
         if premises or not literals:
             raise ReconstructionError("datatype th-lemma must be a clause without premises at node %d" % node)
+
+        def reads_field(term):
+            return graph.nodes[term].declaration in graph.datatype_symbols.values() and not _is_field_constructor(
+                graph, graph.nodes[term].declaration)
+
         for literal in literals:
             atom = graph.arguments(literal)[0] if graph.kind(literal) == z3.Z3_OP_NOT else literal
-            if (graph.kind(atom) not in (z3.Z3_OP_EQ, z3.Z3_OP_DT_IS)
-                    or graph.decl(graph.arguments(atom)[0]).range not in graph.enumerations):
-                raise ReconstructionError("datatype th-lemma literal is not an enumeration equality at node %d"
-                                          % node)
+            if graph.kind(atom) in (z3.Z3_OP_EQ, z3.Z3_OP_DT_IS) and (
+                    graph.decl(graph.arguments(atom)[0]).range in graph.datatypes
+                    or any(reads_field(argument) for argument in graph.arguments(atom))):
+                continue
+            if graph.kind(atom) == z3.Z3_OP_UNINTERPRETED and reads_field(atom):
+                continue
+            raise ReconstructionError("datatype th-lemma literal is not an enumeration equality or a datatype "
+                                      "equality at node %d" % node)
         return
     if parameters[0] == "arith":
         # The arithmetic solver's own axioms (div and mod definitions), a
@@ -10565,7 +11696,9 @@ def _check_th_lemma(graph, node):
             raise ReconstructionError("nla th-lemma must be a clause over Int terms without premises at node %d"
                                       % node)
         for literal in literals:
-            _linear_constraint(graph, literal)
+            # An equality literal is a linear constraint too; the
+            # certificate splits the disequality its negation states.
+            (_atom_constraint if graph.kind(literal) == z3.Z3_OP_EQ else _linear_constraint)(graph, literal)
         if _polynomial_certificate(graph, node) is None:
             raise ReconstructionError("nla th-lemma without a polynomial refutation of its literals at node %d"
                                       % node)
@@ -11369,6 +12502,7 @@ def reconstruct(source, certificate):
     """Return Lean source; callers must check it before claiming verification."""
     graph = _validate_graph(source, certificate)
     terms, tables = _bind_input(source, graph, certificate["fragment"], certificate["query"])
+    graph = _datatype_symbols(graph, tables)
     _, query, queries = query_snapshot(source, certificate["query"])
     # Each symbol table is numbered from zero; a declaration belongs to one table,
     # so the Boolean-valued and term-valued tables can share one index map each.
@@ -11377,6 +12511,13 @@ def reconstruct(source, certificate):
     atom_indices = {**indices["atoms"], **indices["predicates"]}
     variable_indices = {**indices["variables"], **indices["elements"], **indices["functions"],
                         **indices["numeric_functions"], **indices["arrays"], **indices["array_functions"]}
+    for name, declaration in graph.datatype_symbols.items():
+        decl = graph.declarations[declaration]
+        graph.datatype_heads[name] = ("preds %d" % atom_indices[declaration] if decl.range == "Bool"
+                                      else "%s %d" % (_array_functions(graph, decl.range), variable_indices[declaration])
+                                      if _array_components(decl.range)
+                                      else "%s %d" % (_NUMERIC_FUNCTIONS.get(decl.range, "_m.funs")[len("_m."):],
+                                                      variable_indices[declaration]))
     for declaration, decl in enumerate(graph.declarations):
         symbol = _map_symbol(graph, declaration)
         if symbol is not None:
@@ -11414,6 +12555,10 @@ def reconstruct(source, certificate):
         lines.append("-- Real variables are encoded as Rat; see the exporter documentation.")
     if any(decl.kind in _INT_NAMES and decl.range == "Int" for decl in graph.declarations):
         lines.append("-- Int div and mod by a numeral are Lean's Euclidean / and %; abs is the ite SMT-LIB defines.")
+    if graph.divisions:
+        lines.append("-- Int div and mod by a term y are (ite (y = 0) (_div0 t) (t / y)) and (ite (y = 0) (_mod0 t) "
+                     "(t % y)): SMT-LIB leaves their value at zero unspecified, so the theorem holds for every _div0 "
+                     "and _mod0.")
     quotients = {node for node in range(len(graph.nodes)) if graph.is_term(node) and _negative_quotient(graph, node)}
     if quotients:
         lines.append("-- Int div by a negative constant d is written 0 - t / (0 - d), which is t / d: "
@@ -11446,7 +12591,7 @@ def reconstruct(source, certificate):
                          json.dumps(sort, ensure_ascii=True), _component_type(graph, sort), " and ".join(reasons),
                          _sort_family(graph, sort, "elems"), _sort_family(graph, sort, "funs"),
                          _sort_family(graph, sort, "inj")))
-    plain = [sort for sort in graph.carriers if sort not in graph.enumerations and sort not in graph.index_sorts]
+    plain = [sort for sort in graph.carriers if sort not in graph.datatypes and sort not in graph.index_sorts]
     if len(plain) == 1:
         lines.append("-- Uninterpreted sort %s is the type _m.U; functions and predicates take argument lists."
                      % json.dumps(plain[0], ensure_ascii=True))
@@ -11455,19 +12600,37 @@ def reconstruct(source, certificate):
         # of the theorem over the disjoint union of its carriers.
         lines.append("-- Uninterpreted sorts %s are the one type _m.U; functions and predicates take argument lists."
                      % ", ".join(json.dumps(sort, ensure_ascii=True) for sort in plain))
-    elif graph.uninterpreted and not graph.arrays and not graph.enumerations:
+    elif graph.uninterpreted and not graph.arrays and not graph.datatypes:
         lines.append("-- No uninterpreted sort: the type _m.U carries only the Boolean arguments of the predicates.")
-    elif graph.uninterpreted and not graph.enumerations:
+    elif graph.uninterpreted and not graph.datatypes:
         lines.append("-- No %suninterpreted sort: the type _m.U carries only the arguments of the functions, if any."
                      % ("other " if graph.index_sorts else ""))
-    for sort in sorted(graph.enumerations):
-        first = graph.constructor_index(graph.enumerations[sort][0], sort)
+    for sort in sorted(graph.datatypes):
+        first = graph.constructor_index(graph.datatypes[sort][0], sort)
         arrays = any(_array_components(array)[1] == sort for array in graph.arrays)
+        if any(graph.datatype_fields[sort]):
+            # A datatype whose constructors take fields: the constructors
+            # with fields and the accessors are functions, listed above.
+            lines.append("-- Datatype %s is part of _m.U with constructors %s (enum_cases_*, enum_fcases_*, "
+                         "dt_distinct_*, dt_select_*%s)." % (
+                             json.dumps(sort, ensure_ascii=True), ", ".join(
+                                 "%s as _m.ctors %d" % (json.dumps(name, ensure_ascii=True), first + position)
+                                 if not row else "%s(%s) as the function _m.%s" % (
+                                     json.dumps(name, ensure_ascii=True), ", ".join(
+                                         "%s: %s" % (json.dumps(accessor, ensure_ascii=True), field_sort)
+                                         for accessor, field_sort in row), graph.datatype_heads[_qualified(name, sort)])
+                                 for position, (name, row) in enumerate(zip(graph.datatypes[sort],
+                                                                            graph.datatype_fields[sort]))),
+                             (", enum_distinct" if sum(1 for row in graph.datatype_fields[sort] if not row) > 1
+                              else "") + (", dt_acyclic_* over dt_depth" if any(
+                                  _recursive_field(graph, sort, field) for row in graph.datatype_fields[sort]
+                                  for _, field in row) else "")))
+            continue
         lines.append("-- Enumeration %s is part of _m.U with constructors %s, _m.ctors %d to %d (enum_distinct, "
                      "enum_cases_*, enum_fcases_*%s)." % (
                          json.dumps(sort, ensure_ascii=True),
-                         ", ".join(json.dumps(name, ensure_ascii=True) for name in graph.enumerations[sort]),
-                         first, first + len(graph.enumerations[sort]) - 1,
+                         ", ".join(json.dumps(name, ensure_ascii=True) for name in graph.datatypes[sort]),
+                         first, first + len(graph.datatypes[sort]) - 1,
                          ", enum_acases_*, enum_afcases_* of its arrays" if arrays else ""))
     if graph.arrays:
         # An array sort's uninterpreted index and element sorts are
@@ -11533,9 +12696,11 @@ def reconstruct(source, certificate):
         definitions = late if graph.generic and node in defaults else lines
         if graph.is_term(node):
             if graph.kind(node) in (z3.Z3_OP_ITE, z3.Z3_OP_ABS, z3.Z3_OP_STORE, z3.Z3_OP_ARRAY_EXT,
+                                    z3.Z3_OP_DT_UPDATE_FIELD,
                                     z3.Z3_OP_ARRAY_DEFAULT) or any(
                     arg in classical for arg in graph.arguments(node)) or (
-                    graph.kind(node) == z3.Z3_OP_ARRAY_MAP and graph.decl(node).parameters[0] == "ite"):
+                    graph.kind(node) == z3.Z3_OP_ARRAY_MAP and graph.decl(node).parameters[0] == "ite") or (
+                    graph.kind(node) in (z3.Z3_OP_IDIV, z3.Z3_OP_MOD) and _integer_divisor(graph, node) is None):
                 classical.add(node)
             definitions.append("%sdef term_%d %s : %s := %s" % (
                 "noncomputable " if node in classical else "", node, signature,
