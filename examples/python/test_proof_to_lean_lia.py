@@ -717,6 +717,59 @@ def _parameters(certificate, node):
     return certificate["declarations"][certificate["nodes"][node]["declaration"]]["parameters"]
 
 
+def cut_refutation(source, hint="cut"):
+    """The clause-log certificate of source refuted by one th-lemma over all its asserted formulas.
+
+    The lemma (with the hint's single parameter, no coefficients) concludes
+    (or (not a1) ... (not an)) over the distinct asserted formulas, and one
+    unit resolution with their asserted steps derives false. Only the nodes
+    the assertions and that refutation reach are kept, renumbered in their
+    order, so the lemma is the certificate's only th-lemma. Returns the
+    certificate and the lemma's node.
+    """
+    certificate = proof_certificate.export_clause_log_certificate(source)
+    declarations, nodes = certificate["declarations"], certificate["nodes"]
+
+    def add(declaration, arguments):
+        if declaration not in declarations:
+            declarations.append(declaration)
+        nodes.append({"declaration": declarations.index(declaration), "arguments": arguments})
+        return len(nodes) - 1
+
+    asserted = {}
+    for index, raw in enumerate(nodes):
+        if declarations[raw["declaration"]]["name"] == "asserted":
+            asserted.setdefault(raw["arguments"][0], index)
+    formulas = sorted(asserted)
+    negations = [add({"kind": z3.Z3_OP_NOT, "name": "not", "domain": ["Bool"], "range": "Bool", "parameters": []},
+                     [formula]) for formula in formulas]
+    # Native associative declarations have a binary domain whatever their arity.
+    clause = add({"kind": z3.Z3_OP_OR, "name": "or", "domain": ["Bool", "Bool"], "range": "Bool", "parameters": []},
+                 negations)
+    lemma = add({"kind": z3.Z3_OP_PR_TH_LEMMA, "name": "th-lemma", "domain": ["Bool"], "range": "Proof",
+                 "parameters": [hint]}, [clause])
+    false = next(index for index, raw in enumerate(nodes) if declarations[raw["declaration"]]["kind"] == z3.Z3_OP_FALSE)
+    refutation = add({"kind": z3.Z3_OP_PR_UNIT_RESOLUTION, "name": "unit-resolution",
+                      "domain": ["Proof"] * (1 + len(formulas)) + ["Bool"], "range": "Proof", "parameters": []},
+                     [lemma] + [asserted[formula] for formula in formulas] + [false])
+    kept, pending = set(), [refutation] + list(certificate["assertions"])
+    while pending:
+        index = pending.pop()
+        if index not in kept:
+            kept.add(index)
+            pending.extend(nodes[index]["arguments"])
+    renumber = {old: new for new, old in enumerate(sorted(kept))}
+    certificate["nodes"] = [{"declaration": nodes[old]["declaration"],
+                             "arguments": [renumber[argument] for argument in nodes[old]["arguments"]]}
+                            for old in sorted(kept)]
+    certificate["assertions"] = [renumber[index] for index in certificate["assertions"]]
+    certificate["proof"] = renumber[refutation]
+    certificate["rule_counts"] = dict(collections.Counter(
+        declarations[raw["declaration"]]["name"] for raw in certificate["nodes"]
+        if declarations[raw["declaration"]]["range"] == "Proof"))
+    return certificate, renumber[lemma]
+
+
 class TestIntegerValidation(unittest.TestCase):
     """Certificate validation and Lean text generation, without running Lean."""
 
@@ -2800,6 +2853,59 @@ class TestIntegerLeanIntegration(unittest.TestCase):
             result = subprocess.run([str(proof_to_lean._CHECK_LEAN), str(output)], text=True, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stdout[-5000:] + result.stderr[-5000:])
         self.assertIn(".unsat' depends on axioms: " + _STANDARD_AXIOMS, " ".join(result.stdout.split()))
+
+    def test_a_cut_no_single_split_refutes_verifies(self):
+        # The bounds of one cut of QF_LIA cut_lemma_03_012 as z3 refutes it
+        # under its default search since upstream 04cb620f2
+        # (data/QF_LIA_cut_lemma_03_012_cut.smt2: 26 bounds over twenty Int
+        # atoms, up to 15 atoms to a bound), refuted here by that cut alone.
+        # The bounds have a rational solution, and no split of
+        # _split_combination is found for them (z3's search for one returns
+        # unknown at every limit tried, up to an rlimit of 500 million), so
+        # the lemma was left to `first | omega | grind` over the unfolded
+        # bounds, and omega ran Lean past 12 GB in about a minute: this 27 kB
+        # text was killed by the watchdog at 12.8 GB after 64 s (2026-12-04).
+        # Branch and bound over the atoms refutes the bounds: 51 nodes and 26
+        # rational leaves with strong branching (215 nodes branching on the
+        # first fractional atom), and a prototype writing each leaf as a
+        # combination (_combination_sum) under nested Int.lt_or_le splits
+        # checked in 8.5 s at 1.2 GB, with a text of 235 kB.
+        source = (_EXAMPLES / "data" / "QF_LIA_cut_lemma_03_012_cut.smt2").read_text()
+        certificate, lemma = cut_refutation(source)
+        graph = proof_to_lean._validate_graph(source, certificate)
+        self.assertEqual(_th_lemma_nodes(certificate), [lemma])
+        self.assertTrue(proof_to_lean._lattice_step(graph, lemma))
+        self.assertEqual(len(graph.clause(graph.conclusion(lemma))), 26)
+        text = self.checked_text(source, certificate)
+        # No more heartbeats than the lemma has today (1,000,000), and a text
+        # that keeps the check in the fast tier (the prototype's: 234,863).
+        budgets = [int(value) for value in re.findall(r"set_option maxHeartbeats (\d+)", text)]
+        self.assertLessEqual(max(budgets, default=0), 1000000)
+        self.assertLess(len(text), 600000)
+
+    @lean_test_support.slow("QF_LIA cut_lemma_03_012 under z3's default search, about 5 MB of Lean, about 100 s at 3 GB")
+    def test_cut_lemmas_under_the_default_search_verify(self):
+        # Since upstream made sat.branching.stale_lowest the default
+        # (04cb620f2), z3 refutes QF_LIA cut_lemma_03_012 (2.8 kB) with 379
+        # th-lemmas where it had a handful: 316 Farkas and bound lemmas get
+        # their combination, 20 of its 21 cuts a split, and one cut of 28
+        # literals none (see test_a_cut_no_single_split_refutes_verifies).
+        # Its text is 4.88 MB (0.10 MB, 1.1 s of Lean on 2026-11-13); Lean
+        # was killed by the watchdog at 14.7 GB after 68 s, and at 14.3 GB
+        # after 128 s with serial elaboration (2026-12-04). With that one
+        # lemma's proof cut out, the rest elaborates in 39.5 s at 3.4 GB; with
+        # the prototype split tree for it the file verifies in 99.6 s at 2.9
+        # GB (5.17 MB). The pins of the search before 04cb620f2 are under
+        # _branching_before_stale_lowest.
+        source = (_EXAMPLES / "data" / "QF_LIA_cut_lemma_03_012.smt2").read_text()
+        certificate = proof_certificate.export_clause_log_certificate(source)
+        graph = proof_to_lean._validate_graph(source, certificate)
+        lemmas = _th_lemma_nodes(certificate)
+        self.assertGreater(len(lemmas), 100)
+        self.assertTrue(any(proof_to_lean._lattice_step(graph, node) and len(graph.clause(graph.conclusion(node))) > 20
+                            for node in lemmas))
+        text = self.checked_text(source, certificate)
+        self.assertLess(len(text), 6500000)
 
     def test_arith_lemmas_over_real_atoms_verify(self):
         # The arith hint is accepted in Real certificates too, where grind
