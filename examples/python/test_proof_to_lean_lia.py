@@ -1641,10 +1641,13 @@ class TestIntegerValidation(unittest.TestCase):
         # Past the bound there is no tree, and the lemma keeps the omega and grind fallbacks.
         with patch.object(proof_to_lean, "_SPLIT_TREE_LEAVES", len(identities) - 1):
             self.assertIsNone(proof_to_lean._split_combination(graph, lemma))
+        # Nor when z3 runs out of its budget (each check took at most 71,000 here).
+        premises, bounds = proof_to_lean._lemma_bounds(graph, lemma)
+        with patch.object(proof_to_lean, "_SPLIT_TREE_RLIMIT", 1):
+            self.assertIsNone(proof_to_lean._split_tree(graph, premises, bounds))
         # Bounds no tree refutes: 2x = 2y + 1 has rational solutions all along
         # a line, so each split leaves both sides open; the bound on the
         # splits stops the search.
-        premises, bounds = proof_to_lean._lemma_bounds(graph, lemma)
         x, y = sorted({key for bound in bounds for key in bound[5][0]})[:2]
         equality = ("_", "_", False, "_h", True, ({x: Fraction(2), y: Fraction(-2)}, Fraction(-1)), set())
         self.assertIsNone(proof_to_lean._split_tree(graph, 0, [equality]))

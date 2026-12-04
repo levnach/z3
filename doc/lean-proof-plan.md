@@ -6298,6 +6298,22 @@ Still open: the cut of `lia_gomory` has no split over its listed bounds (a
 side needs the gcd rounding of a bound), so it keeps `grind`; each split
 costs Lean about 26 MB, mostly the two `omega` identities over dense forms.
 
+2026-12-04: a lattice lemma no single split is found for gets a tree of
+splits (`_split_tree`). Since upstream made `sat.branching.stale_lowest` the
+default, z3 refutes `cut_lemma_03_012` with 379 th-lemmas, one a cut of 26
+bounds over twenty atoms with no split up to an rlimit of 500 million;
+`omega` ran Lean past 12 GB on it. The tree is branch and bound over the
+lemma's atoms, z3 deciding each node over the rationals (a fresh solver per
+check, `_SPLIT_TREE_RLIMIT` each): a node without a rational solution is a
+leaf refuted by a combination Python checks, any other splits on the
+fractional atom whose two sides close most. Lean checks it as the single
+split: the leaves' identities first, then nested `(Int.lt_or_le k atom).elim`
+with a combination at each leaf. That cut takes 26 leaves (7.1 s at 1.18 GB
+alone, where it was killed at 12.8 GB), and the file verifies in 52.5 s at
+2.75 GB (5.09 MB). Past `_SPLIT_TREE_LEAVES` (64) leaves, which bounds the
+depth too, the lemma keeps the fallbacks. The cut of `lia_gomory` now gets a
+tree of three leaves; no other file of the sample changes.
+
 ### Int Farkas lemmas proved by their combination (2026-10-30)
 
 An Int `farkas` or `bound` th-lemma with coefficients was proved by `omega`
