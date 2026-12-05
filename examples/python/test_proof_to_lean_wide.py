@@ -1130,7 +1130,10 @@ class TestWideUnitResolution(_WideLeanIntegration):
         # kept bound was a case, injected at its position: a line of 13 kB
         # at 48 bounds, 192 kB at 200, 745 kB at 400.
         self.assertEqual(len(re.findall(r"^    \(_step_\d+\.neg_resolve_left _step_\d+\)$", text, flags=re.M)), 1)
-        self.assertEqual(max(line.count("(Or.elim ") for line in text.split("\n")), 1)
+        # No case split per literal. The one Or.elim left was the cnf lemma's
+        # elimination of the clause's true disjunct, point-free since iter-149
+        # (TestWideDisjunctionElimination).
+        self.assertLessEqual(max(line.count("(Or.elim ") for line in text.split("\n")), 1)
         self.assertNotIn("(fun _literal => (Or.inr (Or.inr ", text)
         self.assertLess(max(len(line) for line in text.split("\n")), 64 * count)
         return text
