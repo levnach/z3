@@ -1089,7 +1089,13 @@ class TestWideUnitResolution(_WideLeanIntegration):
 
     def check_clause_under_a_unit(self, count):
         source = wide_clause_under_a_unit(count)
-        certificate, axioms = self.check(source, "clause-log", "qf_lra", count)
+        # The resolution below follows a cnf lemma over the whole assertion.
+        # Above _LEAF_FIRST_SOURCES the replay ties the clause to the two
+        # leaves that imply it, (not b) and the clause with b, before it
+        # checks the and (at 400 bounds: no such resolution, 736 kB of Lean
+        # that verifies), so the ands are checked first here.
+        with patch.object(proof_clause_log, "_LEAF_FIRST_SOURCES", proof_clause_log._CHECKED_CONJUNCTS):
+            certificate, axioms = self.check(source, "clause-log", "qf_lra", count)
         self.assertLessEqual(axioms, _STANDARD_AXIOMS)
         text = proof_to_lean.reconstruct(source, certificate)
         # The resolution that cuts b: the clause's tail as it stands. Each
