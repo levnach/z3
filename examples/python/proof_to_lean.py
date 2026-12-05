@@ -3761,10 +3761,10 @@ def _congruence_proof(graph, node, variable_indices):
 
     def merge(left, right, reason):
         # left becomes the root of its tree, then a child of right.
-        child, edge = left, forest.pop(left, None)
-        while edge is not None:
-            parent, why = edge
-            edge = forest.pop(parent, None)
+        child, link = left, forest.pop(left, None)
+        while link is not None:
+            parent, why = link
+            link = forest.pop(parent, None)
             forest[parent] = (child, why)
             child = parent
         forest[left] = (right, reason)

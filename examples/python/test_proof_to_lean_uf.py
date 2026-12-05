@@ -2303,9 +2303,10 @@ class TestUninterpretedLeanIntegration(unittest.TestCase):
         self.assertGreater(len(text), 3 * proof_to_lean._MODULE_CHARS)
         # Its 3,335 `lemma` steps (clauses of up to 48 literals) are 1.5 MB as chains
         # (proof_to_lean._cases_lemma) where they were 4.75 MB through the negated clause: the
-        # text was 31.7 MB in 32 modules, 111 s of Lean. (Since iter-152 its 2,000 euf lemmas
+        # text was 31.7 MB in 32 modules, 111 s of Lean. (Since 2026-12-05 its 2,000 euf lemmas
         # are chains too, their congruence proofs (proof_to_lean._congruence_proof), written as
-        # their first alternative: 0.6 MB, not counted here; the text is 29.1 MB.)
+        # their first alternative: 0.45 MB, not counted here; the `lemma` chains are 1.50 MB and
+        # the text is 28.97 MB.)
         self.assertLess(len(text), 29500000)
         chains = [line for line in text.split("\n") if "(classical_or_intro " in line
                   and not line.startswith("    | (exact ")]
