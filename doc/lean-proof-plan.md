@@ -1777,7 +1777,10 @@ before, whose binders now take their types from `clause_N_r0`; unfolded,
 `clause_N_t0` is the clause's own definition. The step's statement, its
 premise, and every other declaration stay as they were, and no implicit
 argument holds more than a piece. The pieces' declarations are about 102
-bytes a literal (the chain was 33). Measured 2026-12-05, base and new texts
+bytes a literal (the chain was 33). The widest step's own declarations now
+need 2.2 thousand heartbeats a literal: 3,297 to 3,385 at 1,539 literals
+(14,140 to 14,901 before) and 10,405 to 10,945 at 4,949, whose cut verifies
+in 13.0 s (before: rejected after 186.6 s at 10.88 GB). Measured 2026-12-05, base and new texts
 one after the other (`scripts/check_lean.sh` through
 `state/iter-137/scratch/chain_one.py`, texts above 8 MB as chains of 1 MB
 modules; the base row at 100 terms is the test generator's of the same day):
