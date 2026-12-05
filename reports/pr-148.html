@@ -8,13 +8,13 @@
 <style>
   :root {
     --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --accent: #0969da;
-    --code-bg: #f6f8fa; --border: #d1d9e0; --badge-bg: #fff8c5; --badge-fg: #6a4b00;
+    --code-bg: #f6f8fa; --border: #d1d9e0; --badge-bg: #fbefff; --badge-fg: #8250df;
     --ok: #1a7f37; --bad: #cf222e;
   }
   @media (prefers-color-scheme: dark) {
     :root {
       --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --accent: #4493f8;
-      --code-bg: #161b22; --border: #3d444d; --badge-bg: #3b2e00; --badge-fg: #f2cc60;
+      --code-bg: #161b22; --border: #3d444d; --badge-bg: #2a1a3f; --badge-fg: #d2a8ff;
       --ok: #3fb950; --bad: #f85149;
     }
   }
@@ -49,40 +49,52 @@
 <header>
 <h1>Prove Int lattice lemmas no single split refutes by a tree of splits</h1>
 <p class="meta">Pull request <a href="https://github.com/levnach/z3/pull/148">levnach/z3#148</a>
- · State: <span class="badge">OPEN</span>, not merged · Date: 2026-12-05T01:03:44Z · Loop iteration 146</p>
-<p class="meta">The PR has not been merged. Its change is commit
-<a href="https://github.com/levnach/z3/commit/2a0f47c289a12edd66f0c0aae45b555d9428b521"><code>2a0f47c</code></a>.</p>
+ · State: <span class="badge">MERGED</span> · Date: 2026-12-05T01:23:43Z · Loop iteration 146</p>
+<p class="meta">Merged on 2026-12-05T01:23:43Z as commit
+<a href="https://github.com/levnach/z3/commit/a9f7b6d7fea831084f66282ffdebb7b51308d70a"><code>a9f7b6d</code></a>,
+which squashes the PR's four commits.</p>
 </header>
 
 <h2 id="summary">In one paragraph</h2>
-<p>This PR lets the exporter prove an integer <a href="#g-cut">cut</a> that no single
-<a href="#g-case-split">case split</a> refutes. It builds a <a href="#g-branch-and-bound">branch and bound</a>
-tree of splits over the lemma's <a href="#g-atom">atoms</a>. Each leaf is closed by a
-<a href="#g-farkas">Farkas combination</a> of <a href="#g-bound">bounds</a>. z3 only proposes the splits and
-multipliers. Python checks the multipliers, and Lean checks every split and leaf.
-Before, such a <a href="#g-lattice-lemma">lattice lemma</a> fell back to the omega <a href="#g-tactic">tactic</a>.
-On one cut of the <a href="#g-qf-lia">QF_LIA</a> benchmark <code>cut_lemma_03_012</code>, this ran Lean past
-12 GB of memory. Now that cut checks in about 7 seconds, and the whole <a href="#g-refutation">refutation</a> is
-accepted again. Nothing new has to be trusted.</p>
+<p>This PR lets the exporter prove an Int <a href="#g-cut">cut</a> for which no single
+<a href="#g-case-split">case split</a> is found. It builds a <a href="#g-branch-and-bound">branch and bound</a>
+tree of splits over the lemma's <a href="#g-atom">atoms</a>. A <a href="#g-farkas">Farkas combination</a> of
+<a href="#g-bound">bounds</a> closes each leaf. z3 only proposes the splits and multipliers. Python and Lean check
+them all, so nothing new is trusted. Before, such a <a href="#g-lattice-lemma">lattice lemma</a> was left to the
+omega <a href="#g-tactic">tactic</a>. On one cut of the <a href="#g-qf-lia">QF_LIA</a> benchmark
+<code>cut_lemma_03_012</code>, omega ran Lean past 12 GB, and the whole <a href="#g-refutation">refutation</a>
+failed. Now that cut checks in about 7 seconds.</p>
 
 <h2 id="background">Background</h2>
-<p>The exporter proves each <a href="#g-theory-lemma">theory lemma</a> of z3's
-<a href="#g-certificate">certificate</a> in Lean. Before this PR, it tried one case split for each lattice
-lemma. If none was found, omega or grind had to prove it. After an upstream change to z3's default search, z3 refutes <code>cut_lemma_03_012</code> with 379 theory
-lemmas. One of them is a cut over 26 bounds with no single split. So a benchmark that verified on 2026-11-13
-stopped verifying. The PR serves milestone 3 of the plan, linear arithmetic with checked certificates.</p>
+<p>The exporter turns each <a href="#g-theory-lemma">theory lemma</a> of z3's
+<a href="#g-certificate">certificate</a> into a Lean proof. Before this PR, it tried one case split per lattice
+lemma. If none was found, omega or grind had to prove the lemma. Then an upstream change to z3's default search
+changed the proof of <code>cut_lemma_03_012</code>. It now contains a cut over 26 bounds with no single split. So a
+benchmark certified on 2026-11-13 stopped being certified. The PR serves milestone 3 of the plan, equality and
+<a href="#g-linear-arithmetic">linear arithmetic</a>.</p>
 
 <h2 id="changes">What changed</h2>
 <ul>
-  <li>A lattice lemma with no single split can now be proved by a tree of splits.</li>
-  <li>Each split is chosen by <a href="#g-strong-branching">strong branching</a>, which keeps the problem cut at 26 leaves, against 108 with the first fractional atom.</li>
-  <li>Trees past 64 leaves, 300,000 characters, or one shared z3 <a href="#g-rlimit">resource limit</a> are given up, keeping the old fallback.</li>
-  <li>z3 now first looks for an <a href="#g-integer-point">integer point</a> of the bounds, since bounds with one can never be refuted.</li>
-  <li>New tests check the cut and the whole benchmark in Lean, and every limit of the tree without Lean.</li>
+  <li><strong>Exporter.</strong> A lattice lemma with no single split can now be proved by a tree of splits.</li>
+  <li><strong>Exporter.</strong> Splits are picked by <a href="#g-strong-branching">strong branching</a>, which keeps the tree small.</li>
+  <li><strong>Limits.</strong> A tree too large or too costly for z3 is given up, and the old fallback stays.</li>
+  <li><strong>Limits.</strong> If z3 finds an <a href="#g-integer-point">integer point</a> of the bounds, the search is skipped at once.</li>
+  <li><strong>Tests.</strong> Two pinned Lean tests now pass, and a new test checks every limit without Lean.</li>
+  <li><strong>Docs.</strong> The plan and the README describe the tree and its measured Lean costs.</li>
 </ul>
-<p>Branch and bound is like searching a building for a hidden key, an integer solution. Each split divides a room
-in two, such as x9 ≤ -3 and x9 ≥ -2. A leaf is a room whose <a href="#g-relaxation">rational relaxation</a> is
-empty.</p>
+<p>Branch and bound is like searching rooms for a hidden key, an integer solution. Each split divides a room in
+two, such as x9 ≤ -3 and x9 ≥ -2. A room whose <a href="#g-relaxation">rational relaxation</a> is empty is a
+leaf. No key can hide there.</p>
+
+<table>
+  <thead><tr><th>Limit of one tree</th><th class="num">Value</th></tr></thead>
+  <tbody>
+    <tr><td>Leaves</td><td class="num">64</td></tr>
+    <tr><td>Characters of Lean text</td><td class="num">300,000</td></tr>
+    <tr><td>z3 <a href="#g-rlimit">resource limit</a> per check</td><td class="num">1,000,000</td></tr>
+    <tr><td>z3 resource budget shared by all checks</td><td class="num">20,000,000</td></tr>
+  </tbody>
+</table>
 
 <table>
   <thead><tr><th>File</th><th>Component</th><th class="num">Added</th><th class="num">Removed</th></tr></thead>
@@ -97,9 +109,9 @@ empty.</p>
 </table>
 
 <h2 id="example">Worked example</h2>
-<p>The input is the PR's new test file, with 26 bounds over twenty constants of <a href="#g-sort">sort</a> Int.
-Its 57 lines are trimmed here. The smaller test input <code>lia_gomory</code> also reaches the tree, but it was
-accepted before too.</p>
+<p>No input of about ten lines works here. omega proves small cuts, so the old pipeline accepted them. So the
+example is the PR's new test file, with 26 bounds over twenty constants of <a href="#g-sort">sort</a> Int. Every
+output below comes from a run on the merged code.</p>
 
 <h3>(a) The input</h3>
 <pre><code>(set-logic QF_LIA)
@@ -115,22 +127,23 @@ accepted before too.</p>
 (assert (&gt;= (+ x0 x1 (* (- 1) x11) x12 x18 x19 (* (- 2) x2) x9) (- 1)))
 (check-sat)
 (exit)</code></pre>
-<p class="explain">The full file is
-<a href="https://github.com/levnach/z3/blob/2a0f47c289a12edd66f0c0aae45b555d9428b521/examples/python/data/QF_LIA_cut_lemma_03_012_cut.smt2">in the PR</a>.
-z3's own proof of this file needs no tree. So the example uses the fast pinned test's certificate, where one
-cut lemma, a <a href="#g-clause">clause</a> of 26 <a href="#g-literal">literals</a>, refutes all 26 bounds.
-Both exporters got it.</p>
+<p class="explain">The full 57-line file is
+<a href="https://github.com/levnach/z3/blob/a9f7b6d7fea831084f66282ffdebb7b51308d70a/examples/python/data/QF_LIA_cut_lemma_03_012_cut.smt2">in the repository</a>.
+z3's own proof of it needs only single splits. So, like the PR's fast pinned test, the example uses a certificate
+where one cut lemma refutes all 26 bounds. That lemma is a <a href="#g-clause">clause</a> of 26
+<a href="#g-literal">literals</a>.</p>
 
 <h3>(b) Before</h3>
-<p>The base exporter, run again here without Lean, proves the cut only by the fallback:</p>
+<p>The base exporter, rerun without Lean, gives the cut only the fallback:</p>
 <pre><code>set_option maxHeartbeats 1000000 in
 private theorem th_lemma_188 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int)
     : (formula_187 _atoms _vars) := by
   unfold formula_187 formula_186 formula_185 formula_184 formula_183 ...
   first | omega | grind (splits := 64)</code></pre>
-<p>Lean was not rerun, since earlier runs were killed at 12.8 to 16.2 GB. The loop's base run of the pinned
-test and the memory watchdog logged:</p>
-<pre><code>FAIL: test_a_cut_no_single_split_refutes_verifies (test_proof_to_lean_lia.TestIntegerLeanIntegration.test_a_cut_no_single_split_refutes_verifies)
+<p class="explain">omega must find the whole proof alone.</p>
+<p>Lean was not rerun, since earlier runs reached 12.8 to 16.2 GB. The loop's run of the pinned test on the base
+code ended like this:</p>
+<pre><code>test_a_cut_no_single_split_refutes_verifies (test_proof_to_lean_lia.TestIntegerLeanIntegration.test_a_cut_no_single_split_refutes_verifies) ... FAIL
 ...
 AssertionError: Lean rejected the certificate:
 
@@ -138,13 +151,16 @@ AssertionError: Lean rejected the certificate:
 Build completed successfully (4 jobs).
 Checking .../checked.lean
 
-2026-12-04 13:11:48 pid 59963 lean memory rss 14043 MB elapsed 00:54</code></pre>
-<p class="explain">Lean printed no error. The watchdog's line at the end shows it killed Lean at 14,043 MB.</p>
+----------------------------------------------------------------------
+Ran 1 test in 57.096s
+
+FAILED (failures=1)</code></pre>
+<p class="explain">Lean printed no error. The memory watchdog had stopped it at 14,043 MB:</p>
+<pre><code>2026-12-04 13:11:48 pid 59963 lean memory rss 14043 MB elapsed 00:54</code></pre>
 
 <h3>(c) After</h3>
-<p>The current exporter's 230,938-character file passed its built-in Lean check and
-<code>scripts/check_lean.sh</code>, so <span class="ok">Lean accepted it</span>. Long lines are broken into
-verbatim pieces, with "..." where text was cut.</p>
+<p>The exporter's built-in check and <code>scripts/check_lean.sh</code> both passed, so
+<span class="ok">Lean accepted the file</span>. Long lines are broken, with "..." where text was cut.</p>
 
 <pre><code>-- Variable 0: "x17"
 ...
@@ -159,8 +175,7 @@ def formula_2 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int) : Prop := ((term
 def term_15 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int) : Int := _vars 5
 ...
 def term_24 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int) : Int := _vars 11</code></pre>
-<p class="explain">Each constant becomes an Int value. In the tree, x9 is <code>term_24</code>. Likewise, x13 is
-<code>term_15</code>.</p>
+<p class="explain">Each constant becomes an Int value. In the tree, x9 is <code>term_24</code>.</p>
 
 <pre><code>theorem unsat (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int)
     (_h0 : (formula_2 _atoms _vars))
@@ -168,7 +183,7 @@ def term_24 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int) : Int := _vars 11<
     ...
     (_h25 : (formula_133 _atoms _vars))
     : False :=</code></pre>
-<p class="explain">The main theorem says that the 26 assertions imply False.</p>
+<p class="explain">The main theorem says the 26 assertions imply False.</p>
 
 <pre><code>set_option maxHeartbeats 1000000 in
 private theorem th_lemma_188 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int)
@@ -188,10 +203,10 @@ private theorem th_lemma_188 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int)
          ... (Int.le_of_eq _sum25)) (by decide))))))))
     | (unfold formula_187 formula_186 formula_185 ... term_1 term_0
        first | omega | grind (splits := 64))</code></pre>
-<p class="explain">Each <code>have</code> line states one leaf's weighted sum of bounds as an
-<a href="#g-identity">identity</a>. The first
-sum equals -13. The <code>exact</code> line is the tree. Its first split is -3 &lt; x9 or x9 ≤ -3. The first leaf
-reaches 0 ≤ -13, which is false. The old fallback stays behind the tree as a second alternative.</p>
+<p class="explain">Each <code>have</code> states one leaf's weighted sum of bounds as an
+<a href="#g-identity">identity</a>. The <code>exact</code> line is the tree. Its first split is -3 &lt; x9 or
+x9 ≤ -3. On the side x9 ≥ -2, the first leaf sums to 0 ≤ -13, which is false. The old fallback stays as a second
+choice.</p>
 
 <table>
   <thead><tr><th>Tree for this cut</th><th class="num">Value</th></tr></thead>
@@ -205,38 +220,46 @@ reaches 0 ≤ -13, which is false. The old fallback stays behind the tree as a s
 </table>
 
 <h2 id="verified">How it was verified</h2>
-<p>In plain terms, every test suite the integrator ran on the final commit passed. The two pinned tests failed on the base and
-pass now. Lean rejected all three trees the reviewer tampered with.</p>
+<p>In plain terms, every check passed on the final code. The pinned tests failed on the base and pass now. The
+fork runs no GitHub workflows, so the PR has no CI checks. Its local gate decided the merge. The gate passed, and
+the PR was merged.</p>
 <table>
-  <thead><tr><th>Check</th><th>Run by</th><th>Result</th></tr></thead>
+  <thead><tr><th>Local gate step</th><th>Result</th><th class="num">Time</th></tr></thead>
   <tbody>
-    <tr><td>Pinned tests on the base</td><td>Loop driver</td><td class="bad">2 of 2 failed, Lean killed by the memory watchdog</td></tr>
-    <tr><td>Pinned tests on the final commit</td><td>Loop driver</td><td class="ok">2 of 2 passed</td></tr>
+    <tr><td>Lean script tests</td><td class="ok">25 OK</td><td class="num">3 s</td></tr>
+    <tr><td>Python example tests: certificate exporter</td><td class="ok">128 OK</td><td class="num">28 s</td></tr>
+    <tr><td>Python example tests: Lean reconstruction</td><td class="ok">728 OK, 23 skipped</td><td class="num">1,132 s</td></tr>
+    <tr><td>z3test proof script tests</td><td class="ok">48 OK</td><td class="num">18 s</td></tr>
+    <tr><td>Lean-certified Boolean matrix (legacy proof object)</td><td class="ok">6 of 6 verified</td><td class="num">5 s</td></tr>
+    <tr><td>Lean-certified QF_LRA matrix (clause log)</td><td class="ok">8 of 8 verified</td><td class="num">7 s</td></tr>
+    <tr><th>Verdict</th><th class="ok" colspan="2">pass</th></tr>
+  </tbody>
+</table>
+<table>
+  <thead><tr><th>Other check</th><th>Run by</th><th>Result</th></tr></thead>
+  <tbody>
+    <tr><td>Pinned tests on the base code</td><td>Loop driver</td><td class="bad">2 of 2 failed, Lean stopped by the memory watchdog</td></tr>
+    <tr><td>Pinned tests on the final code</td><td>Loop driver</td><td class="ok">2 of 2 passed</td></tr>
     <tr><td>Pinned tests and the new test, slow tier on</td><td>Integrator</td><td class="ok">3 OK, 87.3 s</td></tr>
-    <tr><td><code>test_proof_to_lean*.py</code>, full suite</td><td>Integrator</td><td class="ok">728 OK, 23 skipped, 1,132.6 s</td></tr>
-    <tr><td><code>test_proof_certificate.py</code></td><td>Integrator</td><td class="ok">128 OK</td></tr>
-    <tr><td>z3test proof tests</td><td>Integrator</td><td class="ok">48 OK</td></tr>
     <tr><td><code>scripts/check_lean.sh</code></td><td>Integrator</td><td class="ok">passed</td></tr>
     <tr><td>Slow test on <code>cut_lemma_02_002</code></td><td>Integrator</td><td class="ok">OK, 67.3 s</td></tr>
     <tr><td>Three tampered trees</td><td>Reviewer</td><td class="ok">3 of 3 rejected by Lean</td></tr>
     <tr><td>Re-export of 118 sample files, no Lean</td><td>Integrator</td><td class="ok">118 export, 1 tree, other sizes unchanged</td></tr>
-    <tr><td><code>proof_matrix.py --lean</code></td><td>Integrator</td><td>skipped, its inputs never reach the Int-only code</td></tr>
+    <tr><td>This page's worked example</td><td>Reporter</td><td class="ok">accepted by Lean</td></tr>
   </tbody>
 </table>
 <table>
   <thead><tr><th>Input</th><th>Before</th><th>After</th></tr></thead>
   <tbody>
-    <tr><td>The 26-bound cut alone</td><td>26,540 chars, Lean killed at 12.8 to 16.2 GB after 64 to 108 s</td><td>230,938 chars, 7.1 s at 1.18 GB</td></tr>
-    <tr><td><code>cut_lemma_03_012</code>, z3 defaults</td><td>4,876,661 chars, Lean killed at 14.7 GB after 68 s</td><td>5,090,459 chars, 52.5 s at 2.75 GB</td></tr>
+    <tr><td>The 26-bound cut alone</td><td>26,540 chars, Lean stopped at 12.8 to 16.2 GB after 64 to 108 s</td><td>230,938 chars, 7.1 s at 1.18 GB</td></tr>
+    <tr><td><code>cut_lemma_03_012</code>, z3 defaults</td><td>4,876,661 chars, Lean stopped at 14.7 GB after 68 s</td><td>5,090,459 chars, 52.5 s at 2.75 GB</td></tr>
     <tr><td><code>lia_gomory</code></td><td>6,853 chars, 0.4 s at 0.40 GB</td><td>9,893 chars, 3-leaf tree, 0.4 s at 0.40 GB</td></tr>
   </tbody>
 </table>
-<p>The local gate was still running when this page was written. Its first two steps had passed, and its verdict
-is not known here. The PR is on the fork, which runs no GitHub workflows. So it has no CI checks, and the local
-gate decides the merge.</p>
 
 <h2 id="review">Review</h2>
-<p>The reviewer approved, with no blockers and no major findings.</p>
+<p>The reviewer approved, with no blockers or major findings. All three points were fixed, and the cut's tree
+stayed byte-identical.</p>
 <table>
   <thead><tr><th>Severity</th><th>Finding</th><th>Resolution</th></tr></thead>
   <tbody>
@@ -246,10 +269,9 @@ gate decides the merge.</p>
   </tbody>
 </table>
 <p><strong>A tree under the cap could run out of heartbeats.</strong> The reviewer built a 63-leaf tree for the
-same cut. Lean needed more than 600,000 <a href="#g-heartbeats">heartbeats</a> for it. The 26-leaf tree passes
-within 150,000. A heartbeat timeout is not an error that <code>first</code> catches. So a large tree would fail the
-lemma before the fallbacks ran. The fix also gives up trees above 300,000 characters, chosen from these
-measurements:</p>
+same cut. Lean needed over 600,000 <a href="#g-heartbeats">heartbeats</a> for it. <code>first</code> does not
+catch a heartbeat timeout. So a large tree would fail the lemma before the fallback ran. Trees above 300,000
+characters are now given up, based on these measurements:</p>
 <table>
   <thead><tr><th>Tree</th><th class="num">Size</th><th>Heartbeat limits that failed</th><th>Smallest limit tried that passed</th></tr></thead>
   <tbody>
@@ -259,75 +281,77 @@ measurements:</p>
     <tr><td>63 leaves, the reviewer's</td><td class="num">512 kB</td><td>300,000 and 600,000</td><td>1,000,000, 38.3 s, 2.77 GB</td></tr>
   </tbody>
 </table>
-<p><strong>A hopeless search could take a minute.</strong> The reviewer fed the tree random bounds with an
-integer solution, which no tree can refute. The search still ran 49 to 70 seconds. Now the whole tree shares
-one budget of 20 million rlimit. z3 also looks for an integer point first, which took 0.03 to 1.8 seconds on
-those cases.</p>
-<p><strong>A silent truncation.</strong> The reviewer saw that <code>_refutes</code> did not compare list
-lengths, so a short multiplier list was silently cut off. Such lists are now rejected. All fixes left the cut's
-tree byte-identical.</p>
+<p><strong>A hopeless search could take a minute.</strong> The reviewer gave the tree random bounds that have an
+integer solution. No tree can refute them, yet the search ran about a minute. Now one z3 budget covers the whole
+tree. z3 also looks for an integer point first, which took under two seconds there.</p>
+<p><strong>A silent truncation.</strong> <code>_refutes</code> did not compare list lengths, so a short multiplier
+list was silently cut off. Such lists are now rejected.</p>
+<p>The integrator also corrected one review note. CI runs these tests only on demand.</p>
 
 <h2 id="risks">Risks and open questions</h2>
 <ul>
-  <li>The character cap was calibrated on one lemma's trees. Denser leaves could cost more heartbeats and fail instead of falling back.</li>
-  <li>A change in z3's arithmetic could change the tree's shape, which the tests' size limits would reveal.</li>
-  <li>Bounds with no integer point and no small tree can still spend the whole budget, 22 to 33 seconds on random bounds.</li>
+  <li>The character cap was calibrated on one lemma. Denser leaves could fail instead of falling back.</li>
+  <li>A change in z3's arithmetic could change a tree's shape. The tests' size limits would catch it.</li>
+  <li>Bounds with no integer point and no small tree still spend the whole z3 budget.</li>
   <li>Sample files above 8 MB were not re-exported after the upstream change.</li>
-  <li>The local gate's verdict is unknown at the time of writing.</li>
+  <li>CI runs none of the new tests on a push.</li>
 </ul>
 
 <h2 id="next">What comes next</h2>
 <ul>
   <li>Re-export the sample files above 8 MB.</li>
   <li>If a tree runs out of heartbeats, move the identities out of the shared tactic block.</li>
-  <li>Try branching rules such as pseudo-costs if trees come near the limits.</li>
+  <li>Try other branching rules, such as pseudo-costs.</li>
   <li>Make the memory option of <code>check_lean.sh</code> stop a runaway tactic.</li>
+  <li>Ship the change upstream in a later, re-verified batch.</li>
 </ul>
 
 <h2 id="glossary">Glossary</h2>
 <dl>
   <dt id="g-atom">atom</dt>
-  <dd>A variable, or a term arithmetic treats as one, such as x9.</dd>
+  <dd>A variable, or a term the arithmetic treats as one, such as x9.</dd>
   <dt id="g-bound">bound</dt>
   <dd>A linear inequality over atoms, such as x17 ≥ 1.</dd>
   <dt id="g-branch-and-bound">branch and bound</dt>
-  <dd>A search for integer solutions. A node whose rational relaxation has no solution is a leaf. Any other node splits on an atom with a fractional value.</dd>
+  <dd>A search for integer solutions as a tree. Each node checks its bounds over the rationals. A node with no rational solution is a leaf. Any other node splits on an atom x with a fractional value, into x ≤ k and x ≥ k + 1.</dd>
   <dt id="g-case-split">case split</dt>
-  <dd>Proving a goal in cases that cover everything. For an integer x: x ≤ k, or x ≥ k + 1.</dd>
+  <dd>Proving a goal by cases that cover every possibility. For an integer x: either x ≤ k or x ≥ k + 1.</dd>
   <dt id="g-certificate">certificate</dt>
-  <dd>The proof data z3 exports so another tool can check its result.</dd>
+  <dd>The proof data z3 exports so that another tool can check its result.</dd>
   <dt id="g-clause">clause</dt>
-  <dd>A disjunction of literals, such as <code>(or (not a) b)</code>.</dd>
+  <dd>A disjunction, an "or", of literals, such as <code>(or (not a) b)</code>.</dd>
   <dt id="g-cut">cut</dt>
-  <dd>A theory lemma true over the integers but not over all rationals. Example: from 2x ≥ 1, x ≥ 1.</dd>
+  <dd>A theory lemma that holds over the integers but not over all rationals. Example: from 2x ≥ 1, conclude x ≥ 1.</dd>
   <dt id="g-farkas">Farkas combination</dt>
-  <dd>Nonnegative multipliers for inequalities whose sum cancels every atom and leaves a false fact, such as 0 ≤ -1.</dd>
+  <dd>Nonnegative multipliers for inequalities whose weighted sum cancels every atom and leaves a false fact, such as 0 ≤ -1. By Farkas' lemma, such multipliers exist whenever the bounds have no rational solution.</dd>
   <dt id="g-heartbeats">heartbeats</dt>
-  <dd>Lean's measure of work on one declaration. Each lemma here may use 1,000,000.</dd>
+  <dd>Lean's measure of work on one declaration. Each lemma here may use up to 1,000,000.</dd>
   <dt id="g-identity">identity</dt>
   <dd>An equation true for all values, such as 2(x + 1) - 2x = 2.</dd>
   <dt id="g-integer-point">integer point</dt>
-  <dd>Integer values for all atoms that satisfy every bound.</dd>
+  <dd>Integer values for all atoms that satisfy every bound. Bounds with one cannot be refuted.</dd>
   <dt id="g-lattice-lemma">lattice lemma</dt>
-  <dd>This project's name for an Int theory lemma whose hint has no coefficients, such as a cut.</dd>
+  <dd>This project's name for an Int theory lemma whose hint gives no coefficients, such as a cut.</dd>
+  <dt id="g-linear-arithmetic">linear arithmetic</dt>
+  <dd>Arithmetic with sums of numbers times variables, and no products of variables. Example: 2x + 3y ≤ 7.</dd>
   <dt id="g-literal">literal</dt>
   <dd>A basic formula or its negation, such as <code>x ≥ 1</code> or <code>not (x ≥ 1)</code>.</dd>
   <dt id="g-qf-lia">QF_LIA</dt>
   <dd>The SMT-LIB logic of quantifier-free linear integer arithmetic.</dd>
   <dt id="g-relaxation">rational relaxation</dt>
-  <dd>The same bounds over the rationals. No rational solution means no integer solution.</dd>
+  <dd>The same bounds read over the rationals. No rational solution means no integer solution either.</dd>
   <dt id="g-refutation">refutation</dt>
   <dd>A proof that a set of assertions implies False.</dd>
   <dt id="g-rlimit">resource limit (rlimit)</dt>
-  <dd>z3's deterministic work count. A check past its limit answers unknown.</dd>
+  <dd>z3's deterministic count of work. A check past its limit answers unknown.</dd>
   <dt id="g-sort">sort</dt>
   <dd>The type of a value in SMT-LIB, such as Int, Real, or Bool.</dd>
   <dt id="g-strong-branching">strong branching</dt>
-  <dd>Choosing the split by trying each candidate atom and keeping the one whose sides close most often.</dd>
+  <dd>A rule for choosing the split: try each candidate atom's two sides, and keep the atom with the most sides that close at once.</dd>
   <dt id="g-tactic">tactic</dt>
-  <dd>A command that builds part of a Lean proof. omega and grind search for a proof on their own.</dd>
+  <dd>A Lean command that builds part of a proof. omega and grind are tactics that search for a proof on their own.</dd>
   <dt id="g-theory-lemma">theory lemma</dt>
-  <dd>A clause that holds by a theory, such as integer arithmetic. z3 logs it as th-lemma.</dd>
+  <dd>A clause that holds because of a theory, such as integer arithmetic. z3 logs it as th-lemma.</dd>
 </dl>
 
 <footer>
