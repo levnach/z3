@@ -7,57 +7,48 @@
 <style>
 :root {
   color-scheme: light dark;
-  --bg: #ffffff;
-  --fg: #1d1f23;
-  --muted: #5b616b;
-  --border: #d6d9de;
-  --code-bg: #f4f5f7;
-  --link: #0b5cad;
-  --accent-bg: #eef4fb;
-  --ok: #1a7f37;
-  --bad: #b3261e;
+  --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --border: #d1d9e0;
+  --code-bg: #f6f8fa; --link: #0969da; --good: #1a7f37; --bad: #cf222e; --mark: #fff8c5;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #15171a;
-    --fg: #e3e5e8;
-    --muted: #a0a6b0;
-    --border: #3a3f46;
-    --code-bg: #1f2227;
-    --link: #7cb7f5;
-    --accent-bg: #1b2533;
-    --ok: #57c26d;
-    --bad: #f2867e;
+    --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --border: #3d444d;
+    --code-bg: #151b23; --link: #4493f8; --good: #3fb950; --bad: #f85149; --mark: #3b2e00;
   }
 }
-html { background: var(--bg); color: var(--fg); }
+* { box-sizing: border-box; }
 body {
-  font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
-  line-height: 1.55;
-  max-width: 52rem;
-  margin: 2rem auto;
-  padding: 0 1rem;
+  max-width: 54rem; margin: 2rem auto; padding: 0 1.1rem;
+  font: 16px/1.62 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg); color: var(--fg);
 }
+h1 { font-size: 1.6rem; line-height: 1.3; margin-bottom: .4rem; }
+h2 { font-size: 1.25rem; margin-top: 2.2rem; padding-bottom: .25rem; border-bottom: 1px solid var(--border); }
+h3 { font-size: 1.05rem; margin-top: 1.5rem; }
 a { color: var(--link); }
-h1 { font-size: 1.6rem; line-height: 1.25; margin-bottom: 0.4rem; }
-h2 { font-size: 1.25rem; margin-top: 2.2rem; border-bottom: 1px solid var(--border); padding-bottom: 0.2rem; }
-h3 { font-size: 1.05rem; margin-top: 1.4rem; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .9em; }
+pre {
+  background: var(--code-bg); border: 1px solid var(--border); border-radius: 6px;
+  padding: .7rem .85rem; font-size: .82rem; line-height: 1.45;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+pre code { font-size: inherit; }
 .meta { color: var(--muted); margin-top: 0; }
-.state { display: inline-block; padding: 0.05rem 0.5rem; border: 1px solid var(--border); border-radius: 0.8rem; font-weight: 600; }
-.note { background: var(--accent-bg); border-left: 4px solid var(--link); padding: 0.6rem 0.9rem; border-radius: 0.2rem; }
-code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 0.92em; background: var(--code-bg); padding: 0.05rem 0.25rem; border-radius: 0.2rem; }
-pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: 0.3rem; padding: 0.7rem 0.9rem; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.85rem; line-height: 1.4; }
-pre code { background: none; padding: 0; font-size: inherit; }
-.explain { margin-top: -0.4rem; color: var(--muted); }
-table { border-collapse: collapse; width: 100%; margin: 0.8rem 0; font-size: 0.93rem; }
-th, td { border: 1px solid var(--border); padding: 0.35rem 0.55rem; text-align: left; vertical-align: top; }
+.badge { display: inline-block; padding: .05rem .55rem; border-radius: 1rem; font-weight: 600;
+  font-size: .85rem; color: #ffffff; background: #8250df; }
+table { border-collapse: collapse; margin: .8rem 0; font-size: .92rem; }
+th, td { border: 1px solid var(--border); padding: .3rem .6rem; text-align: left; vertical-align: top; }
 th { background: var(--code-bg); }
-caption { caption-side: bottom; color: var(--muted); font-size: 0.85rem; text-align: left; padding-top: 0.3rem; }
-.pass { color: var(--ok); font-weight: 600; }
+td.num { text-align: right; white-space: nowrap; }
+.pass { color: var(--good); font-weight: 600; }
 .fail { color: var(--bad); font-weight: 600; }
-dl dt { font-weight: 600; margin-top: 0.6rem; }
-dl dd { margin-left: 1.2rem; }
-footer { margin-top: 2.5rem; border-top: 1px solid var(--border); padding-top: 0.6rem; color: var(--muted); font-size: 0.88rem; }
+.note { color: var(--muted); font-size: .92rem; }
+.explain { margin-top: -.3rem; }
+dl dt { font-weight: 600; margin-top: .7rem; }
+dl dd { margin-left: 1.3rem; }
+dt:target { background: var(--mark); }
+footer { margin: 3rem 0 2rem; padding-top: .8rem; border-top: 1px solid var(--border);
+  color: var(--muted); font-size: .9rem; }
 </style>
 </head>
 <body>
@@ -65,66 +56,75 @@ footer { margin-top: 2.5rem; border-top: 1px solid var(--border); padding-top: 0
 <header>
 <h1>Eliminate a wide true disjunction point-free, without nested binders</h1>
 <p class="meta">
-Pull request <a href="https://github.com/levnach/z3/pull/151">levnach/z3#151</a>
-· State: <span class="state">OPEN</span>
-· Opened 2026-12-05T11:22:42Z
-· Loop iteration 149
+<a href="https://github.com/levnach/z3/pull/151">Pull request #151</a> on levnach/z3 ·
+<span class="badge">MERGED</span> · 2026-12-05T11:42:51Z · loop iteration 149
 </p>
-<p class="note">This pull request is open and <strong>not merged</strong>.
-Its change ends at commit
-<a href="https://github.com/levnach/z3/commit/ae8a652f9eff6c82bc3dc1c9bfea26ac78480b32"><code>ae8a652f9</code></a>.</p>
+<p class="meta">
+Merge commit <a href="https://github.com/levnach/z3/commit/c8122de4e32e9f1d1c7f6d2df68ad28bf2197a1f"><code>c8122de4e</code></a>,
+merged on 2026-12-05T11:42:51Z into <code>master</code>.
+Base commit <a href="https://github.com/levnach/z3/commit/53efde59b182116476cdb32747c4cc4245108ffa"><code>53efde59b</code></a>.
+</p>
 </header>
 
-<h2 id="one-paragraph">In one paragraph</h2>
-<p>Inside a <a href="#g-cnf-lemma">cnf lemma</a>, the reconstructor often has a true
-<a href="#g-disjunction">disjunction</a> whose <a href="#g-disjunct">disjuncts</a> are all
-<a href="#g-refutation">refuted</a> but one.
-It must then conclude that last disjunct.
-Until now it wrote this step as a <a href="#g-disjunction-elimination">disjunction elimination</a> chain with one nested <a href="#g-binder">binder</a> per disjunct.
-The text grew linearly, but Lean's checking time grew much faster.
-Now a disjunction of more than 32 disjuncts is taken apart <a href="#g-point-free">point-free</a>, one <a href="#g-resolution">resolution</a> step per refuted disjunct.
-A <a href="#g-have"><code>have</code></a> closes each <a href="#g-stride">stride</a> of 32 steps.
-A small <a href="#g-helper-theorem">helper theorem</a> handles disjuncts after the kept one.
-On the widest test certificate, Lean's check fell from about six minutes to 43 seconds.
-The <code>unsat</code> statement is unchanged, and no <a href="#g-axiom">axiom</a> is added.</p>
+<h2 id="summary">In one paragraph</h2>
+<p>
+This PR changes how the reconstructor writes one step inside a <a href="#g-lemma">lemma</a>.
+The step takes a true <a href="#g-disjunction">disjunction</a> whose
+<a href="#g-disjunct">disjuncts</a> are all <a href="#g-refutation">refuted</a> but one, and
+concludes the one left. Before, the step was a chain of <a href="#g-case-split">case splits</a>,
+with one <a href="#g-binder">binder</a> per disjunct nested inside the previous one. Above 32
+disjuncts, the step is now
+<a href="#g-point-free">point-free</a>: one <a href="#g-resolution">resolution</a> step per refuted
+disjunct, with a <a href="#g-have"><code>have</code></a> every 32 steps. A test certificate whose
+<a href="#g-cnf-lemma">CNF lemma</a> holds a 1,601-disjunct step took Lean 357 s. It now takes 42.9 s.
+The final <a href="#g-theorem">theorem</a> keeps its statement, and no <a href="#g-axiom">axiom</a>
+is added.
+</p>
 
 <h2 id="background">Background</h2>
-<p>Before this PR, the pipeline already certified inputs of this shape.
-The problem was cost.
-The test family is one <a href="#g-qf-lra">QF_LRA</a> assertion.
-It joins a <a href="#g-unit">unit</a> <code>(not b)</code>, a wide <a href="#g-clause">clause</a> of <code>b</code> and bounds, and a refutation of each bound.
-At 1,600 bounds, Lean needed about six minutes and 5.3 GB, so a three-minute test deadline killed it.
-The step belongs to the <a href="#g-kernel-check">kernel-checked</a> Boolean slice of milestone 2, which every <a href="#g-fragment">fragment</a> reuses.
-The input comes from milestone 3, linear arithmetic, where each fragment must work end to end.</p>
+<p>
+The reconstructor already handled this step at any width, and Lean accepted the result. The
+problem was cost. The PR's test family is a wide <a href="#g-clause">clause</a> under a
+<a href="#g-unit-clause">unit clause</a> in <a href="#g-qf-lra">QF_LRA</a>. Its Lean text grows
+linearly with the number of <a href="#g-bound">bounds</a>, but Lean's time grows much faster. The
+<a href="#g-heartbeat">heartbeat</a> count misses this cost, so the tests measure shape and time.
+The work serves milestone 2 of the plan, the
+<a href="#g-kernel">kernel</a>-checked <a href="#g-boolean">Boolean</a> slice, here inside a
+milestone 3 certificate for linear arithmetic.
+</p>
 
-<h2 id="what-changed">What changed</h2>
+<h2 id="changes">What changed</h2>
 <ul>
-<li>A true disjunction of more than 32 disjuncts is now eliminated with no nested binders, wherever the kept disjunct sits.</li>
-<li>A certificate that needs it carries the axiom-free helper <code>resolve_second</code>, written once before the lemmas.</li>
-<li>Disjunctions of 32 disjuncts or fewer get the same Lean text as before.</li>
-<li>A test can give Lean a deadline, after which Lean and all its processes are killed.</li>
-<li>New tests pin the shape, the 1,600-bound deadline, and three positions of the kept disjunct.</li>
+<li><strong>Reconstructor.</strong> A true disjunction of over 32 disjuncts is now cut one resolution step at a time, without nested binders.</li>
+<li><strong>Helper theorem.</strong> Certificates that need it carry one axiom-free helper, written once before the lemmas.</li>
+<li><strong>Unchanged.</strong> Narrower disjunctions and the final theorem's statement keep their old text.</li>
+<li><strong>Test support.</strong> A Lean check in a test can have a deadline, after which all its processes are stopped.</li>
+<li><strong>Tests.</strong> New tests pin the text's shape, a 1,600-bound check within 180 s, and the kept disjunct at any position.</li>
+<li><strong>Documentation.</strong> The plan and the examples README describe the step.</li>
 </ul>
-<p>Think of nesting dolls: to reach the innermost one, Lean had to hold every outer doll open.
-The new step is a row of boxes checked one at a time, with a running result written every 32 boxes.
-Rows stay short because each step's <a href="#g-implicit-argument">implicit arguments</a> carry every disjunct still left.</p>
-
+<p>
+The old chain was like nesting dolls: Lean opened each case inside the previous one and kept them
+all open. The new form crosses names off a list, one at a time, saving the list every 32 names.
+Without the saving, each step's <a href="#g-implicit-argument">implicit arguments</a> spell out every
+disjunct left, and 1,600 bounds took 90.5 s.
+</p>
 <table>
-<thead><tr><th>File</th><th>What it does in this PR</th><th>Lines added</th><th>Lines removed</th></tr></thead>
+<thead><tr><th>File</th><th>Component</th><th>Lines added</th><th>Lines removed</th></tr></thead>
 <tbody>
-<tr><td><code>examples/python/proof_to_lean.py</code></td><td>The new elimination step and the helper theorem</td><td>58</td><td>3</td></tr>
-<tr><td><code>examples/python/test_proof_to_lean_wide.py</code></td><td>New test class, a position option for the generator, one stricter assertion</td><td>150</td><td>9</td></tr>
-<tr><td><code>examples/python/lean_test_support.py</code></td><td>Optional deadline for a Lean check</td><td>29</td><td>6</td></tr>
-<tr><td><code>doc/lean-proof-plan.md</code></td><td>Dated section on this step</td><td>29</td><td>0</td></tr>
-<tr><td><code>examples/python/README</code></td><td>Describes the third helper theorem</td><td>8</td><td>0</td></tr>
-<tr><th>Total, 5 files</th><th></th><th>274</th><th>18</th></tr>
+<tr><td><code>examples/python/proof_to_lean.py</code></td><td>Reconstructor and helper theorem</td><td class="num">58</td><td class="num">3</td></tr>
+<tr><td><code>examples/python/lean_test_support.py</code></td><td>Test support: deadline for a Lean check</td><td class="num">29</td><td class="num">6</td></tr>
+<tr><td><code>examples/python/test_proof_to_lean_wide.py</code></td><td>Tests</td><td class="num">150</td><td class="num">9</td></tr>
+<tr><td><code>examples/python/README</code></td><td>Documentation</td><td class="num">8</td><td class="num">0</td></tr>
+<tr><td><code>doc/lean-proof-plan.md</code></td><td>Documentation</td><td class="num">29</td><td class="num">0</td></tr>
+<tr><th colspan="2">Total, 5 files</th><th class="num">274</th><th class="num">18</th></tr>
 </tbody>
 </table>
 
-<h2 id="worked-example">Worked example</h2>
-<p>The input is the output of the PR's test generator <code>wide_clause_under_a_unit(33, position=16)</code>, laid out on fewer lines.
-Its clause has 34 disjuncts, just above the threshold, with <code>b</code> in the middle.
-All outputs below come from real runs.</p>
+<h2 id="example">Worked example</h2>
+<p>
+All code below comes from real runs. The input is the PR's test family with 33 bounds and
+<code>b</code> in the middle, so 34 disjuncts, just over the threshold.
+</p>
 
 <h3>(a) The input</h3>
 <pre><code>(set-logic QF_LRA)
@@ -136,53 +136,79 @@ All outputs below come from real runs.</p>
   (or (&lt;= 1.0 x0) (&lt;= 1.0 x1) (&lt;= 1.0 x2) (&lt;= 1.0 x3) (&lt;= 1.0 x4) (&lt;= 1.0 x5) (&lt;= 1.0 x6) (&lt;= 1.0 x7) (&lt;= 1.0 x8) (&lt;= 1.0 x9) (&lt;= 1.0 x10) (&lt;= 1.0 x11) (&lt;= 1.0 x12) (&lt;= 1.0 x13) (&lt;= 1.0 x14) (&lt;= 1.0 x15) b (&lt;= 1.0 x16) (&lt;= 1.0 x17) (&lt;= 1.0 x18) (&lt;= 1.0 x19) (&lt;= 1.0 x20) (&lt;= 1.0 x21) (&lt;= 1.0 x22) (&lt;= 1.0 x23) (&lt;= 1.0 x24) (&lt;= 1.0 x25) (&lt;= 1.0 x26) (&lt;= 1.0 x27) (&lt;= 1.0 x28) (&lt;= 1.0 x29) (&lt;= 1.0 x30) (&lt;= 1.0 x31) (&lt;= 1.0 x32))
   (&lt; x0 1.0) (&lt; x1 1.0) (&lt; x2 1.0) (&lt; x3 1.0) (&lt; x4 1.0) (&lt; x5 1.0) (&lt; x6 1.0) (&lt; x7 1.0) (&lt; x8 1.0) (&lt; x9 1.0) (&lt; x10 1.0) (&lt; x11 1.0) (&lt; x12 1.0) (&lt; x13 1.0) (&lt; x14 1.0) (&lt; x15 1.0) (&lt; x16 1.0) (&lt; x17 1.0) (&lt; x18 1.0) (&lt; x19 1.0) (&lt; x20 1.0) (&lt; x21 1.0) (&lt; x22 1.0) (&lt; x23 1.0) (&lt; x24 1.0) (&lt; x25 1.0) (&lt; x26 1.0) (&lt; x27 1.0) (&lt; x28 1.0) (&lt; x29 1.0) (&lt; x30 1.0) (&lt; x31 1.0) (&lt; x32 1.0)))
 (check-sat)</code></pre>
-<p class="explain">Here <code>b</code> is a Boolean and each <code>xi</code> has <a href="#g-sort">sort</a> Real.
-The unit <code>(not b)</code> rules out <code>b</code>, and each <code>(&lt; xi 1.0)</code> rules out one bound, so the clause cannot hold.</p>
+<p class="explain">
+It declares a Bool constant <code>b</code> and 33 constants of <a href="#g-sort">sort</a> Real. Each
+bound <code>1 &lt;= x</code> in the clause contradicts <code>x &lt; 1</code>, so only <code>b</code>
+can make the clause true. But <code>(not b)</code> rules that out.
+</p>
 
 <h3>(b) Before</h3>
-<p>This PR changes cost, not coverage.
-The base pipeline accepted this input, and Lean accepted its text, so there is no rejection to quote.
-Here is the old step, which nests 33 <code>fun</code> binders in one line.</p>
+<p>
+The base code also accepted this input, from the same certificate. Only one step's shape differs:
+</p>
 <pre><code>       have _f138 := _f136.2.1
-       have _f139 := (Or.elim _f138 (fun _g =&gt; absurd _g _f37) (fun _tail =&gt; Or.elim _tail (fun _g =&gt; absurd _g _f38) ... (fun _tail =&gt; Or.elim _tail (fun _g =&gt; _g) (fun _tail =&gt; Or.elim _tail (fun _g =&gt; absurd _g _f53) ... (fun _g =&gt; absurd _g _f69))...)
+       have _f139 := (Or.elim _f138 (fun _g =&gt; absurd _g _f37) (fun _tail =&gt; Or.elim _tail (fun _g =&gt; absurd _g _f38) (fun _tail =&gt; Or.elim _tail (fun _g =&gt; absurd _g _f39) ... (fun _tail =&gt; Or.elim _tail (fun _g =&gt; absurd _g _f52) (fun _tail =&gt; Or.elim _tail (fun _g =&gt; _g) (fun _tail =&gt; Or.elim _tail (fun _g =&gt; absurd _g _f53) ... (fun _tail =&gt; Or.elim _tail (fun _g =&gt; absurd _g _f68) (fun _g =&gt; absurd _g _f69))))))))))...)
        exact (False.elim (_f137 _f139)))</code></pre>
-<p>At larger widths the old chain fails the two pinned tests, here at 100 and 1,600 bounds on the base commit.</p>
-<pre><code>AssertionError: 100 not less than or equal to 64 : the cnf lemma of 100 bounds nests 100 `fun` binders in one term</code></pre>
-<pre><code>AssertionError: Lean rejected the certificate:
-error: Lean did not finish within 180 s; its processes were killed</code></pre>
+<p class="explain">
+Each <code>fun _tail =&gt;</code> opens a case inside the previous one, 33 levels deep.
+</p>
+<p>
+The failure shows only at scale, in the two pinned tests run before the fix:
+</p>
+<pre><code>FAIL: test_a_true_disjunction_is_eliminated_without_a_binder_per_disjunct (test_proof_to_lean_wide.TestWideDisjunctionElimination.test_a_true_disjunction_is_eliminated_without_a_binder_per_disjunct)
+AssertionError: 100 not less than or equal to 64 : the cnf lemma of 100 bounds nests 100 `fun` binders in one term</code></pre>
+<pre><code>FAIL: test_a_clause_of_sixteen_hundred_bounds_under_a_unit_verifies_within_three_minutes (test_proof_to_lean_wide.TestWideDisjunctionElimination.test_a_clause_of_sixteen_hundred_bounds_under_a_unit_verifies_within_three_minutes)
+AssertionError: Lean rejected the certificate:
+error: Lean did not finish within 180 s; its processes were killed
+Ran 1 test in 184.224s</code></pre>
+
+<table>
+<thead><tr><th>This example's Lean text</th><th>Before</th><th>After</th></tr></thead>
+<tbody>
+<tr><td>Deepest nesting of <code>fun</code> in one line</td><td class="num">33</td><td class="num">1</td></tr>
+<tr><td><code>fun _tail</code> binders</td><td class="num">32</td><td class="num">0</td></tr>
+<tr><td><code>Or.resolve_left</code> / <code>resolve_second</code> / <code>Or.resolve_right</code> steps</td><td class="num">0 / 0 / 0</td><td class="num">16 / 16 / 1</td></tr>
+<tr><td>Size of the text</td><td class="num">63,036 bytes</td><td class="num">62,099 bytes</td></tr>
+<tr><td>Lean check</td><td class="pass">accepted</td><td class="pass">accepted</td></tr>
+</tbody>
+</table>
 
 <h3>(c) After</h3>
-<p>The current reconstructor wrote this text, trimmed at each "...".</p>
-<pre><code>-- Atom 0: "b"
--- Variable 0: "x0"
-...
--- Variable 32: "x32"
--- Real variables are encoded as Rat; see the exporter documentation.
-...
-def formula_0 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Rat) : Prop := _atoms 0
+<p>
+Lean accepted the new file, also with the lemma's backup <a href="#g-tactic">tactic</a>,
+<code>grind</code>, removed. So the new chain is correct on its own.
+</p>
+<pre><code>def formula_0 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Rat) : Prop := _atoms 0
 def formula_1 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Rat) : Prop := (Not (formula_0 _atoms _vars))
 def term_2 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Rat) : Rat := ((1 : Rat))
 def term_3 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Rat) : Rat := _vars 0
 def formula_4 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Rat) : Prop := ((term_2 _atoms _vars) &lt;= (term_3 _atoms _vars))
 ...
-def formula_69 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Rat) : Prop := (Or (formula_4 _atoms _vars) (Or (formula_6 _atoms _vars) ... (Or (formula_34 _atoms _vars) (Or (formula_0 _atoms _vars) (Or (formula_36 _atoms _vars) ... (Or (formula_66 _atoms _vars) (formula_68 _atoms _vars))...)
+def formula_69 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Rat) : Prop := (Or (formula_4 _atoms _vars) (Or (formula_6 _atoms _vars) ... (Or (formula_34 _atoms _vars) (Or (formula_0 _atoms _vars) (Or (formula_36 _atoms _vars) ... (formula_68 _atoms _vars)...)
 def formula_70 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Rat) : Prop := ((term_3 _atoms _vars) &lt; (term_2 _atoms _vars))
 ...
-def formula_103 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Rat) : Prop := (And (formula_1 _atoms _vars) (And (formula_69 _atoms _vars) (And (formula_70 _atoms _vars) ... (formula_102 _atoms _vars))...)
+def formula_103 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Rat) : Prop := (And (formula_1 _atoms _vars) (And (formula_69 _atoms _vars) (And (formula_70 _atoms _vars) ... (formula_102 _atoms _vars)...)
 def formula_106 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Rat) : Prop := (Not (formula_103 _atoms _vars))
-def formula_107 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Rat) : Prop := (Or (formula_106 _atoms _vars) (Or (formula_4 _atoms _vars) ... (Or (formula_66 _atoms _vars) (formula_68 _atoms _vars))...)</code></pre>
-<p class="explain">Each atom and subformula becomes a definition, up to the whole assertion and the clause that the cnf lemma proves.</p>
-
+def formula_107 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Rat) : Prop := (Or (formula_106 _atoms _vars) (Or (formula_4 _atoms _vars) ... (formula_68 _atoms _vars)...)</code></pre>
+<p class="explain">
+Each definition names a subformula. The clause is <code>formula_69</code>, with <code>b</code> in
+its middle.
+</p>
 <pre><code>theorem unsat (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Rat)
     (_h0 : (formula_103 _atoms _vars))
     : False :=
+  ...
+  let _step_108 : (formula_107 _atoms _vars) :=
+    (th_lemma_108 _atoms _vars)
   ...</code></pre>
-<p class="explain">The theorem says that for every value of <code>b</code> and of the 33 rational variables, the assertion implies False.</p>
-
+<p class="explain">
+The final theorem says the assertion implies <code>False</code>. The CNF lemma is one of its steps.
+</p>
 <pre><code>private theorem resolve_second {p q r : Prop} (h : p \/ (q \/ r)) (n : Not q) : p \/ r :=
   Or.imp_right (fun t =&gt; t.resolve_left n) h</code></pre>
-<p class="explain">The new helper cuts a refuted disjunct <code>q</code> out of the middle of a disjunction.</p>
-
+<p class="explain">
+The new helper concludes <code>p \/ r</code> from <code>p \/ (q \/ r)</code> and <code>Not q</code>.
+</p>
 <pre><code>set_option maxHeartbeats 1000000 in
 private theorem th_lemma_108 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Rat)
     : (formula_107 _atoms _vars) := by
@@ -191,161 +217,166 @@ private theorem th_lemma_108 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Rat)
             (_f1 : (Iff (formula_4 _atoms _vars) (Not (formula_70 _atoms _vars))))
             ...
        refine Classical.byContradiction ?_
-       refine (fun (_f34 : (Not (formula_107 _atoms _vars))) =&gt; ?_)
        ...
        have _f136 : (formula_103 _atoms _vars) := (Classical.byContradiction (fun _g =&gt; _f36 _g))
        have _f137 := _f136.1
        have _f138 := _f136.2.1
-       have _f139 := (resolve_second (resolve_second ... (Or.resolve_left (Or.resolve_left ... (Or.resolve_left _f138 _f37) _f38) ... _f52) _f53) ... _f68)
+       have _f139 := (resolve_second (resolve_second ... (resolve_second (Or.resolve_left (Or.resolve_left ... (Or.resolve_left _f138 _f37) _f38) ... _f52) _f53) ... _f67) _f68)
        have _f140 := (Or.resolve_right _f139 _f69)
        exact (False.elim (_f137 _f140)))
-    | (unfold formula_107 formula_106 formula_103 formula_102 ...
+    | (unfold formula_107 formula_106 formula_103 ...
        grind (splits := 64))</code></pre>
-<p class="explain">Each application cuts one refuted bound, with a fresh <code>have</code> after 32 cuts, until only <code>b</code> is left, which contradicts <code>not b</code>.</p>
-
-<p><strong>Lean accepted the file.</strong> The check script printed "Lean checks passed."
-Lean also accepted a copy without the lemma's <code>grind</code> fallback, so the chain itself was verified.</p>
-<table>
-<thead><tr><th>This example</th><th>Before</th><th>After</th></tr></thead>
-<tbody>
-<tr><td>Lean text, bytes</td><td>63,036</td><td>62,099</td></tr>
-<tr><td>Deepest <code>fun</code> nesting in one line</td><td>33</td><td>1</td></tr>
-<tr><td>Lean check</td><td class="pass">accepted</td><td class="pass">accepted, also without the fallback</td></tr>
-</tbody>
-</table>
+<p class="explain">
+Earlier lines, cut here, prove each bound false. Sixteen <code>Or.resolve_left</code> steps cut the
+bounds before <code>b</code>, and sixteen helper steps cut most of those after it. A
+<code>have</code> stores the result, and <code>Or.resolve_right</code> cuts the last bound. What is
+left, <code>b</code>, contradicts <code>(not b)</code>. The part after the last <code>|</code> is the
+backup.
+</p>
 
 <h2 id="verification">How it was verified</h2>
-<p>Everything that was run passed.
-The two pinned tests failed on the base commit and pass now.
-The full reconstruction suite and the other suites passed.
-Only five tests reach the new step, and all five passed with slow tests on.
-A planted bug in the new step is now caught.</p>
+<p>
+Every local check passed, including the whole reconstruction suite and the two tests written to
+fail before the fix. The fork runs no GitHub workflows, so this PR has no CI checks. The local gate
+decided the merge.
+</p>
 <table>
-<thead><tr><th>Check</th><th>Result</th><th>Run by</th></tr></thead>
+<thead><tr><th>Local gate step</th><th>Result</th><th>Count</th><th>Time</th></tr></thead>
 <tbody>
-<tr><td>Pinned fast test, base commit</td><td class="fail">failed: 100 nested binders, limit 64</td><td>loop driver</td></tr>
-<tr><td>Pinned slow test, base commit</td><td class="fail">failed: Lean killed at 180 s, run took 184.2 s</td><td>loop driver</td></tr>
-<tr><td>Both pinned tests, PR head</td><td class="pass">passed in 2.2 s and 54.6 s</td><td>loop driver</td></tr>
-<tr><td>Both pinned tests, slow tier on</td><td class="pass">2 tests OK in 61.6 s</td><td>integrator</td></tr>
-<tr><td>The two affected test classes, slow tier on</td><td class="pass">9 tests OK in 94.0 s</td><td>integrator</td></tr>
-<tr><td>Full Lean reconstruction suite</td><td class="pass">736 tests OK, 26 skipped, 1,147 s</td><td>integrator</td></tr>
-<tr><td>Certificate exporter tests</td><td class="pass">129 tests OK</td><td>integrator</td></tr>
-<tr><td>Lean check script</td><td class="pass">58 build jobs, Lean checks passed</td><td>integrator</td></tr>
-<tr><td>z3test proof script tests</td><td class="pass">48 tests OK</td><td>integrator</td></tr>
-<tr><td>Proof matrix, legacy proof object, Boolean inputs</td><td class="pass">6 of 6 lean-verified</td><td>integrator</td></tr>
-<tr><td>Proof matrix, clause log without preprocessing, <code>lra_*.smt2</code></td><td class="pass">8 of 8 lean-verified</td><td>integrator</td></tr>
-<tr><td>Reviewer's "swap" mutant against the new position test</td><td class="pass">caught: <code>Application type mismatch</code></td><td>integrator</td></tr>
-<tr><td>Resolution chain alone, fallback removed, several positions and QF_UF <code>iso_brn043</code></td><td class="pass">all verified</td><td>reviewer</td></tr>
-<tr><td>This report's 34-disjunct example</td><td class="pass">accepted, with and without the fallback</td><td>reporter</td></tr>
+<tr><td>Lean script tests</td><td class="pass">pass</td><td>25 tests</td><td class="num">3 s</td></tr>
+<tr><td>Python example tests: certificate exporter</td><td class="pass">pass</td><td>129 tests</td><td class="num">28 s</td></tr>
+<tr><td>Python example tests: Lean reconstruction</td><td class="pass">pass</td><td>736 tests, 26 skipped</td><td class="num">1141 s</td></tr>
+<tr><td>z3test proof script tests</td><td class="pass">pass</td><td>48 tests</td><td class="num">17 s</td></tr>
+<tr><td>Lean-certified Boolean matrix, legacy proof object</td><td class="pass">pass</td><td>6 of 6 lean-verified</td><td class="num">5 s</td></tr>
+<tr><td>Lean-certified QF_LRA matrix, clause log</td><td class="pass">pass</td><td>8 of 8 lean-verified</td><td class="num">7 s</td></tr>
+</tbody>
+</table>
+<p class="note">The skipped tests are the slow tier, which the suite skips by default.</p>
+<table>
+<thead><tr><th>Pinned test</th><th>Before the fix</th><th>After the fix</th></tr></thead>
+<tbody>
+<tr><td>Fast: at most 64 nested <code>fun</code> per line, 100 and 400 bounds</td><td class="fail">fail: 100 nested</td><td class="pass">pass</td></tr>
+<tr><td>Slow: 1,600 bounds checked within 180 s</td><td class="fail">fail: stopped at the deadline, after 184.2 s</td><td class="pass">pass</td></tr>
 </tbody>
 </table>
 <table>
-<thead><tr><th>Bounds in <code>wide_clause_under_a_unit</code></th><th>100</th><th>400</th><th>800</th><th>1,600</th></tr></thead>
+<thead><tr><th>Further run</th><th>By</th><th>Result</th></tr></thead>
+<tbody>
+<tr><td>Both pinned tests, final head</td><td>integrator</td><td class="pass">2 tests OK in 61.6 s</td></tr>
+<tr><td>Two affected test classes, slow tier on</td><td>integrator</td><td class="pass">9 tests OK in 94.0 s</td></tr>
+<tr><td>Structural chain alone, backup removed: 6 widths and positions, 5 clause-log probes</td><td>reviewer</td><td class="pass">all verified, 0.8 to 1.3 s each</td></tr>
+<tr><td>Three tampered chains, backup removed</td><td>reviewer</td><td class="pass">all rejected by Lean</td></tr>
+<tr><td>Sample input QF_UF iso_brn043, backup removed</td><td>reviewer</td><td class="pass">verified in 22.9 s, 2.10 GB</td></tr>
+<tr><td>Reviewer's two <a href="#g-mutant">mutants</a> against the final position test</td><td>integrator</td><td class="pass">both fail, as they should</td></tr>
+</tbody>
+</table>
+<table>
+<thead><tr><th>Bounds in the test family</th><th>100</th><th>400</th><th>800</th><th>1,600</th></tr></thead>
 <tbody>
 <tr><td>Lean text, before → after</td><td>0.17 → 0.16 MB</td><td>0.74 → 0.72 MB</td><td>1.49 → 1.46 MB</td><td>3.00 → 2.94 MB</td></tr>
 <tr><td>Deepest <code>fun</code> nesting in a line</td><td>100 → 1</td><td>400 → 1</td><td>800 → 1</td><td>1,600 → 1</td></tr>
 <tr><td>Lean time and peak memory, before</td><td>1.2 s, 0.55 GB</td><td>6.4 s, 1.06 GB</td><td>34.9 s, 2.12 GB</td><td>357.0 s, 5.30 GB</td></tr>
 <tr><td>Lean time and peak memory, after</td><td>1.1 s, 0.54 GB</td><td>4.0 s, 0.95 GB</td><td>11.0 s, 1.69 GB</td><td>42.9 s, 3.61 GB</td></tr>
 </tbody>
-<caption>The implementer's measurements of 2026-12-04, one Lean process at a time. They were not repeated for this report.</caption>
 </table>
-<p><strong>CI.</strong> This PR is on the fork, which runs no GitHub workflows, so it has no CI checks.
-The local gate decides the merge.
-Its result had not been recorded when this page was written.</p>
+<p class="note">
+The implementer measured the last table on 2026-12-04. Upstream, the slow 1,600-bound test runs in
+no CI job. The change goes upstream later in a batch, whose status is not known here.
+</p>
 
 <h2 id="review">Review</h2>
 <p>The reviewer approved, with no blocker or major finding.</p>
-<ul>
-<li><strong>Minor, fixed.</strong>
-The reviewer planted a bug, a <a href="#g-mutant">mutant</a> that swaps the refutations of the first two disjuncts.
-Both new fast tests still passed.
-The cnf lemma has a backup <a href="#g-tactic">tactic</a>, <code>grind</code>, which proved the lemma anyway.
-So the tests checked the safety net, not the new chain.
-The position test now deletes that backup before Lean runs, and the mutant fails.
-Without this fix, a wrong index in the chain could have shipped unnoticed.</li>
-<li><strong>Two nits, fixed.</strong>
-The README now describes <code>resolve_second</code>.
-An older test that allowed one disjunction elimination per line now requires none.</li>
-<li><strong>Suggestion, deferred.</strong>
-The reconstructor's own <a href="#g-case-split">case split</a> still nests a binder per disjunct, for example on a wide <a href="#g-boolean">Boolean</a> clause.
-It is listed as follow-up work.</li>
-</ul>
+<h3>Minor: a wrong chain went unnoticed</h3>
+<p>
+The reviewer built a <a href="#g-mutant">mutant</a> that swapped two refutations in the new step.
+Lean would reject that chain, yet both fast tests passed. The lemma's backup, <code>grind</code>,
+proved the lemma anyway. That is still sound, but a broken chain would go unnoticed. The fix removes
+the backup in the position test before Lean checks the text. The swapped version now fails with
+&ldquo;Application type mismatch&rdquo;.
+</p>
+<h3>Nit: README</h3>
+<p>The README listed only two helper theorems. It now describes the third one.</p>
+<h3>Nit: a loose assertion</h3>
+<p>
+An older test allowed one <code>Or.elim</code> per line, though its texts now have none. It now
+requires none, which pins the new shape there too.
+</p>
+<h3>Suggestion</h3>
+<p>
+The prover's own case split still nests a binder per disjunct, 50 in one 51-disjunct clause. It is
+a follow-up.
+</p>
 
 <h2 id="risks">Risks and open questions</h2>
 <ul>
-<li>Of 150 saved sample texts, only QF_UF <code>iso_brn043</code> has such a step above 32 disjuncts.
-It was re-verified during the iteration, but other sample inputs were not re-exported.</li>
-<li>Lean's <a href="#g-heartbeat">heartbeat</a> limit does not see this cost.
-So the tests pin the text's shape and a wall-clock deadline, which depends on the machine.</li>
-<li>In the CI configuration, the slow test runs in no job, and the fast tests run only on demand.</li>
-<li>The new steps match operands by <a href="#g-unification">unification</a>, as the old chain did.
-The reviewer checked several shapes, including a <a href="#g-conjunction">conjunction</a> as the kept disjunct.</li>
-<li>The local gate's result is unknown to this report.</li>
+<li>Every certificate with this step over 32 disjuncts gets new text. Of 150 saved sample texts, only QF_UF iso_brn043 has one, and it verifies as before. The others were scanned, not exported again.</li>
+<li>Only the full reconstruction declares the helper. No current caller checks the prover's lines without it.</li>
+<li>The rules match the disjunction's parts by <a href="#g-unification">unification</a>, as before. The reviewer checked several shapes, such as a <a href="#g-conjunction">conjunction</a> as the kept disjunct.</li>
+<li>The family is still superlinear. With the step stubbed out, 1,600 bounds still take 41.7 s, and that cost is not traced.</li>
 </ul>
 
 <h2 id="next">What comes next</h2>
 <ul>
-<li>Three more places still write the nested chain: two gate-contradiction proofs and the reconstructor's own case split.
-They are in the backlog, unmeasured.</li>
-<li>Even with this step stubbed out, the family's cost grows faster than its size, and the cause is not traced yet.</li>
+<li>Two gate-contradiction steps and the prover's own case split still write nested <code>fun _tail</code> chains.</li>
+<li>Trace the rest of the wide-clause family's cost.</li>
 </ul>
 
 <h2 id="glossary">Glossary</h2>
 <dl>
+<dt id="g-atom">atom</dt>
+<dd>A formula with no Boolean connective inside, such as <code>b</code> or <code>(&lt;= 1.0 x0)</code>.</dd>
 <dt id="g-axiom">axiom</dt>
-<dd>A statement Lean accepts without proof. Certificates may use only Lean's standard axioms, such as <code>propext</code>.</dd>
+<dd>A statement Lean accepts without proof. The tests allow only Lean's standard axioms, such as <code>propext</code>.</dd>
 <dt id="g-binder">binder</dt>
-<dd>A name introduced by <code>fun x =&gt; ...</code> that stands for a value or an assumption inside a term. In <code>fun h =&gt; absurd h n</code>, <code>h</code> is a binder.</dd>
+<dd>A name introduced by <code>fun x =&gt; ...</code> for a value the term receives. It is in scope inside everything it encloses.</dd>
 <dt id="g-boolean">Boolean</dt>
-<dd>The sort of truth values, true and false. In the example, <code>b</code> is a Boolean constant.</dd>
+<dd>The sort of truth values, true and false. SMT-LIB calls it <code>Bool</code>.</dd>
+<dt id="g-bound">bound</dt>
+<dd>A <a href="#g-literal">literal</a> that compares a variable with a constant, such as <code>(&lt;= 1.0 x0)</code>.</dd>
 <dt id="g-case-split">case split</dt>
-<dd>A proof that handles each disjunct of a disjunction as a separate case.</dd>
+<dd>Proving a goal from a disjunction by handling each disjunct as a separate case. In Lean, <code>Or.elim</code> makes one split.</dd>
 <dt id="g-clause">clause</dt>
-<dd>A disjunction of <a href="#g-literal">literals</a>, such as <code>b or 1 &lt;= x0</code>.</dd>
-<dt id="g-cnf-lemma">cnf lemma</dt>
-<dd>A lemma proving one clause that comes from rewriting an assertion into conjunctive normal form, an "and" of clauses.</dd>
+<dd>A disjunction of literals, such as <code>(or b (&lt;= 1.0 x0))</code>.</dd>
+<dt id="g-cnf-lemma">CNF lemma</dt>
+<dd>A lemma that proves one clause of a formula's conjunctive normal form, an and of clauses. Here it proves &ldquo;the assertion is false, or some bound holds&rdquo;.</dd>
 <dt id="g-conjunction">conjunction</dt>
-<dd>An "and" of formulas. It is true when all of them are true.</dd>
+<dd>Formulas joined by and. It is true when all of them are true.</dd>
 <dt id="g-disjunct">disjunct</dt>
-<dd>One of the formulas joined by an "or".</dd>
+<dd>One of the formulas joined in a disjunction.</dd>
 <dt id="g-disjunction">disjunction</dt>
-<dd>An "or" of formulas. It is true when at least one disjunct is true.</dd>
-<dt id="g-disjunction-elimination">disjunction elimination</dt>
-<dd>Using <code>p or q</code> by proving the goal once from <code>p</code> and once from <code>q</code>. In Lean this is <code>Or.elim</code>.</dd>
-<dt id="g-fragment">fragment</dt>
-<dd>A class of inputs defined by the theories and operators they use, such as QF_LRA.</dd>
+<dd>Formulas joined by or, written <code>p \/ q</code> in Lean. It is true when at least one disjunct is true.</dd>
 <dt id="g-have"><code>have</code></dt>
-<dd>A Lean step that proves an intermediate fact and names it for later steps.</dd>
+<dd>A Lean step that proves an intermediate fact and names it. Later steps use the name instead of repeating the proof.</dd>
 <dt id="g-heartbeat">heartbeat</dt>
-<dd>Lean's unit of work, a count of small memory allocations. A limit on heartbeats stops a declaration that runs too long.</dd>
-<dt id="g-helper-theorem">helper theorem</dt>
-<dd>A small general theorem written once in a file and used by many proof steps.</dd>
+<dd>Lean's unit for counting the work spent on a declaration. A declaration fails if it uses more than its limit.</dd>
 <dt id="g-implicit-argument">implicit argument</dt>
-<dd>An argument Lean fills in by itself, written in braces, like <code>{p q r : Prop}</code>.</dd>
-<dt id="g-kernel-check">kernel check</dt>
-<dd>The final check by Lean's small trusted core. It accepts a proof only if every step is valid.</dd>
+<dd>An argument Lean fills in by itself, written in braces, such as <code>{p q r : Prop}</code>.</dd>
+<dt id="g-kernel">kernel</dt>
+<dd>The small core of Lean that checks every proof term. A proof counts only if the kernel accepts it.</dd>
+<dt id="g-lemma">lemma</dt>
+<dd>A proved statement used as a step toward a larger theorem.</dd>
 <dt id="g-literal">literal</dt>
-<dd>A Boolean variable or a comparison, or its negation. Examples: <code>b</code>, <code>not b</code>, <code>1 &lt;= x0</code>.</dd>
+<dd>An <a href="#g-atom">atom</a> or its negation, such as <code>b</code> or <code>(not b)</code>.</dd>
 <dt id="g-mutant">mutant</dt>
-<dd>A copy of the code with a small planted bug. Good tests should fail on it.</dd>
+<dd>A deliberately broken copy of the code. A good test fails on it.</dd>
 <dt id="g-point-free">point-free</dt>
-<dd>Written as direct applications of theorems to proofs, without <code>fun</code> binders that name intermediate values.</dd>
+<dd>Written as direct function applications, without <code>fun</code> binders for intermediate values.</dd>
 <dt id="g-qf-lra">QF_LRA</dt>
-<dd>The SMT-LIB logic of quantifier-free linear real arithmetic, with formulas like <code>x + 2y &lt;= 3</code>.</dd>
-<dt id="g-refutation">refutation, refuted</dt>
-<dd>A refutation of a formula is a proof that it is false. A refuted disjunct is one that has such a proof.</dd>
+<dd>The SMT-LIB logic of quantifier-free linear real arithmetic: Boolean structure over linear comparisons of Real values.</dd>
+<dt id="g-refutation">refutation</dt>
+<dd>A proof that a formula is false. A refuted disjunct is one that has been proved false.</dd>
 <dt id="g-resolution">resolution</dt>
-<dd>Combining <code>p or q</code> with <code>not p</code> to conclude <code>q</code>. Lean's <code>Or.resolve_left</code> does this.</dd>
+<dd>The rule that concludes <code>q</code> from <code>p \/ q</code> and <code>Not p</code>. Lean's <code>Or.resolve_left</code> is this rule.</dd>
 <dt id="g-sort">sort</dt>
-<dd>The type of a value, such as Real or Bool.</dd>
-<dt id="g-stride">stride</dt>
-<dd>A fixed-size group of steps. Here it is 32 resolution steps, closed by one <code>have</code>.</dd>
+<dd>The type of a value, such as Bool or Real.</dd>
 <dt id="g-tactic">tactic</dt>
-<dd>A Lean command that builds part of a proof automatically, such as <code>grind</code> or <code>omega</code>.</dd>
+<dd>A command in a Lean <code>by</code> block that builds part of a proof, such as <code>exact</code> or <code>grind</code>.</dd>
+<dt id="g-theorem">theorem</dt>
+<dd>A named statement together with its proof, which Lean checks.</dd>
 <dt id="g-unification">unification</dt>
-<dd>How Lean fills in unknown parts of a term by matching it against the type it expects.</dd>
-<dt id="g-unit">unit</dt>
-<dd>A clause with a single literal, such as <code>not b</code>. It forces that literal to be true.</dd>
+<dd>How Lean works out missing parts of a term, by matching the type it expects with the type it has.</dd>
+<dt id="g-unit-clause">unit clause</dt>
+<dd>A clause with a single literal, such as <code>(not b)</code>. It fixes that literal's value.</dd>
 </dl>
 
 <footer>
