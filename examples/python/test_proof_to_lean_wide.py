@@ -227,18 +227,20 @@ def wide_resolution_term(count, cuts, negated=(), false=()):
     return re.sub(r"_step_\d+", lambda match: names[match.group(0)], lets[count + 1][1])
 
 
-def wide_clause_under_a_unit(count):
+def wide_clause_under_a_unit(count, position=0):
     """One assertion: not b, b or 1 <= x0 or ... or 1 <= x(n-1), and every xi < 1.
 
     Z3 simplifies the clause under the unit before it logs it, so the
     refutation starts with a unit resolution that cuts b and keeps the count
-    bounds, which no unit complements as written.
+    bounds, which no unit complements as written. b is the clause's
+    disjunct at position (0, first, unless given).
     """
     lines = ["(set-logic QF_LRA)", "(declare-const b Bool)"]
     lines += ["(declare-const x%d Real)" % index for index in range(count)]
-    lines.append("(assert (and (not b) (or b %s) %s))" % (
-        " ".join("(<= 1.0 x%d)" % index for index in range(count)),
-        " ".join("(< x%d 1.0)" % index for index in range(count))))
+    disjuncts = ["(<= 1.0 x%d)" % index for index in range(count)]
+    disjuncts.insert(position, "b")
+    lines.append("(assert (and (not b) (or %s) %s))" % (
+        " ".join(disjuncts), " ".join("(< x%d 1.0)" % index for index in range(count))))
     return "\n".join(lines + ["(check-sat)", ""])
 
 
@@ -1225,6 +1227,33 @@ class TestWideDisjunctionElimination(_WideLeanIntegration):
         text, report = lean_test_support.check(self, source, certificate, timeout=180)
         self.assertNotIn("sorryAx", report)
         self.assertLessEqual(fun_nesting(text), self.NESTING)
+
+    @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
+    def test_the_true_disjunct_is_taken_at_any_position(self):
+        # The disjuncts before b are cut off the front (Or.resolve_left), those
+        # after it by resolve_second, and the last by Or.resolve_right, a
+        # `have` every _AND_ELIM_STRIDE cuts: b in the middle of 41 disjuncts,
+        # and last. The helper is declared once, before the lemmas, when used.
+        def uses(text):
+            return tuple(text.count("(%s " % name) for name in ("Or.resolve_left", "resolve_second",
+                                                                 "Or.resolve_right"))
+
+        for position, expected in ((20, (20, 19, 1)), (40, (40, 0, 0))):
+            source = wide_clause_under_a_unit(40, position)
+            certificate, axioms = self.check(source, "clause-log", "qf_lra", 40)
+            self.assertLessEqual(axioms, _STANDARD_AXIOMS)
+            text = proof_to_lean.reconstruct(source, certificate)
+            self.assertEqual(uses(text), expected, position)
+            self.assertNotIn("fun _tail", text)
+            self.assertEqual(text.count("\nprivate theorem resolve_second "), 1 if expected[1] else 0)
+            if expected[1]:
+                self.assertLess(text.index("\nprivate theorem resolve_second "), text.index("theorem th_lemma_"))
+        # Up to a stride of disjuncts the elimination is the Or.elim chain as
+        # before, and the helper is not declared.
+        narrow = wide_clause_under_a_unit(proof_to_lean._AND_ELIM_STRIDE - 1)
+        text = proof_to_lean.reconstruct(narrow, proof_certificate.export_clause_log_certificate(narrow))
+        self.assertIn("(fun _tail => Or.elim _tail", text)
+        self.assertNotIn("resolve_second", text)
 
 
 if __name__ == "__main__":
