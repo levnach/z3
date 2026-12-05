@@ -1471,11 +1471,16 @@ class TestDistinctGateClauses(_WideLeanIntegration):
           peak               0.42 GB                 0.54 GB     0.82 GB      1.35 GB
 
     The reconstruction (_distinct_pairs_chain, 2026-12-05) writes that chain
-    with its type ascribed, which spares Lean the metavariables of every
-    step's implicit arguments (the lemma of 3,160 pairs 10 s -> 0.3 s):
+    ascribed the type of its distinct side, `d -> _`, which spares Lean the
+    metavariables of every step's implicit arguments (the lemma of 3,160
+    pairs 10 s -> 0.3 s):
 
-        Lean                 0.5 s       0.7 s       0.9 s       1.8 s        3.3 s
-          peak               0.42 GB     0.46 GB     0.52 GB     0.69 GB      0.91 GB
+        Lean                 0.5 s       0.7 s       0.9 s       1.7 s        3.1 s
+          peak               0.42 GB     0.46 GB     0.52 GB     0.68 GB      0.89 GB
+
+    From 120 constants on the text fails in the or gate of some_eq instead
+    (its clause (or some_eq (not e)) for the last pair: e injected by as many
+    Or.inr as pairs, 1.0 s at 80 constants, out of heartbeats at 120).
 
     No smtlib-sample text has a def_axiom lemma over more than 30 literals
     (state/iter-153/scratch/defax_scan.py); the sample's wide distincts

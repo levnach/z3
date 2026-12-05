@@ -10631,10 +10631,14 @@ def _distinct_pairs_chain(matches, count, steps):
     pair projected from d's root, the lemma of a distinct of 40 constants
     under an or (distinct_under_an_or, 780 pairs) was one line of 3.74 MB
     and ran out of heartbeats from 30 constants on; as a chain, 15 kB.
-    The caller ascribes the chain its type, so each step's implicit
-    arguments are known from the step around it: elaborated from its head
-    with none, every step's are metavariables assigned to the next step's,
-    and the lemma of 3,160 pairs took Lean 10 s instead of 0.3 s.
+    The caller ascribes the chain the type of its d side only, `d -> _` or
+    `_ -> d`: each step's d operands are then known from the step around it
+    and each some_eq operand is a metavariable for the next step's, matched
+    against some_eq once, at the end. Unascribed (elaborated from its head,
+    every step's arguments metavariables for the next step's), the lemma of
+    3,160 pairs took Lean 10 s; ascribed some_eq too (each step's tail of
+    some_eq assigned to a metavariable, as long as the tail), 1.2 s, and
+    6.0 s at 7,140 pairs; ascribed its d side, 0.7 s at 7,140 pairs.
     """
     if len(matches) != count or any(position != index for index, (position, _) in enumerate(matches)):
         return None
@@ -10687,8 +10691,7 @@ def _distinct_gate_contradiction(graph, terms, distinct, truth, proof, facts, fo
             if truth:
                 chain = _distinct_pairs_chain(matches, len(pairs), _DISTINCT_REFUTE)
                 if chain is not None:
-                    return "((%s : %s -> Not %s) %s %s)" % (
-                        chain, _formula(graph, distinct), _formula(graph, some_eq), proof, other)
+                    return "((%s : %s -> _) %s %s)" % (chain, _formula(graph, distinct), proof, other)
                 refutations = ["(fun _eq => %s %s)" % (_project(position, len(pairs), proof),
                                                         "(Eq.symm _eq)" if flipped else "_eq")
                                for position, flipped in matches]
@@ -10698,8 +10701,7 @@ def _distinct_gate_contradiction(graph, terms, distinct, truth, proof, facts, fo
                 return "(%s %s)" % (branch, other)
             chain = _distinct_pairs_chain(matches, len(pairs), _DISTINCT_BUILD)
             if chain is not None:
-                return "(%s ((%s : Not %s -> %s) %s))" % (
-                    proof, chain, _formula(graph, some_eq), _formula(graph, distinct), other)
+                return "(%s ((%s : _ -> %s) %s))" % (proof, chain, _formula(graph, distinct), other)
             covering = {}  # pair position -> (first disjunct index equating it, flipped)
             for index, (position, flipped) in enumerate(matches):
                 covering.setdefault(position, (index, flipped))
