@@ -1750,6 +1750,51 @@ mapping and rejections, the live label on `_LIA_LATTICE`),
 
 ## Boolean and EUF proof infrastructure
 
+### A wide `lemma` step's clause is proved in pieces of 32 literals (2026-12-05)
+
+Scale, not breadth: a cost that grew faster than the clause. A `lemma` step
+of an outlined classical lemma proves its clause as one chain of
+`classical_or_intro` (`_cases_lemma`, see "A lemma step proves its clause
+literal by literal" below), and each level's implicit arguments are the rest
+of the clause and of the refutation's type, so Lean assigns terms the
+clause's size at every level. On `pinned_negated_distinct_source(n)`
+(QF_LIA; its widest learned clause has n(n-1)/2 - 1 literals) the widest
+step's own declarations needed 6.7, 9.4, and 16.3 thousand heartbeats a
+literal at 779, 1,539, and 3,159 literals, and at 100 terms (4,949 literals)
+the kernel stopped at its memory cap, "(kernel) excessive memory consumption
+detected". Over more than `_CHUNKED_OPERANDS` (256) literals the clause is
+now proved in pieces of `_AND_ELIM_STRIDE` (`_cases_lemma_pieces`):
+
+    private def clause_N_rK (_atoms ..) : Prop := (Not L32K) -> ... -> (Not L32K+31) -> (clause_N_r(K+1) _atoms ..)
+    private def clause_N_tK (_atoms ..) : Prop := (Or L32K (... (Or L32K+31 (clause_N_t(K+1) _atoms ..))))
+    private theorem clause_N_pK (_atoms ..) : (clause_N_rK _atoms ..) -> (clause_N_tK _atoms ..) :=
+      (classical_or_intro ... (classical_or_intro (clause_N_p(K+1) _atoms ..)) ...)
+
+the last piece ending in False, the clause's last literal, and
+`classical_by_contradiction`. The step is `(clause_N_p0 _atoms ..
+(fun _n0 ... => (_step_P ...)))`, the refutation it applied the chain to
+before, whose binders now take their types from `clause_N_r0`; unfolded,
+`clause_N_t0` is the clause's own definition. The step's statement, its
+premise, and every other declaration stay as they were, and no implicit
+argument holds more than a piece. The pieces' declarations are about 102
+bytes a literal (the chain was 33). Measured 2026-12-05, base and new texts
+one after the other (`scripts/check_lean.sh` through
+`state/iter-137/scratch/chain_one.py`, texts above 8 MB as chains of 1 MB
+modules; the base row at 100 terms is the test generator's of the same day):
+
+| terms (widest step) | 40 (779) | 56 (1,539) | 80 (3,159) | 100 (4,949) |
+| --- | --- | --- | --- | --- |
+| Lean text, before -> after | 1.36 -> 1.49 MB | 2.71 -> 2.97 MB | 5.58 -> 6.14 MB | 8.83 -> 9.70 MB |
+| Lean, before | 5.1 s, 1.41 GB | 20.2 s, 3.06 GB | 134.8 s, 5.79 GB | FAILS after 205.8 s, 10.02 GB (kernel memory) |
+| Lean, after | 3.3 s, 1.02 GB | 6.2 s, 1.62 GB | 27.1 s, 2.54 GB | verifies as 10 modules, 49.2 s, 1.06 GB |
+
+Narrower clauses keep the one chain: the widest `lemma` step of the saved
+sample texts has 146 literals, so no sample text changes. Tests:
+`test_proof_to_lean_wide_lemma.py` (the widest step's own declarations
+within 8 thousand heartbeats a literal at 1,539 and 4,949 literals, the
+100-term certificate, the pieces over clauses of 257, 288, and 319
+literals).
+
 ### The De Morgan rewrite of a negated distinct, one theorem per chunk (2026-12-04)
 
 Scale, not breadth. The rewrite of `(not (distinct x0 ... xn-1))` into the

@@ -15,6 +15,8 @@
 from pathlib import Path
 import re
 import sys
+import tempfile
+import types
 import unittest
 
 import z3
@@ -148,6 +150,62 @@ class TestWideLemmaSteps(unittest.TestCase):
         self.assertEqual(widest_lemma(graph)[2], 4949)
         _, report = lean_test_support.check(self, source, certificate, timeout=1500)
         self.assertIn(".unsat' depends on axioms: " + _STANDARD_AXIOMS, report)
+
+
+class TestLemmaStepPieces(unittest.TestCase):
+    """proof_to_lean._cases_lemma_pieces on its own, over clauses of propositions."""
+
+    def test_pieces_prove_their_clause_whatever_the_last_piece(self):
+        # Clauses one literal wider than _CHUNKED_OPERANDS (a last piece of
+        # one literal, a tail and a refutation of that literal alone), of a
+        # whole number of pieces, and with a last piece of all but one
+        # stride. Every other literal is a negation, whose hypothesis is its
+        # argument (proved by contradiction from the refutation), one
+        # literal discharges nothing, one discharges two hypotheses. Lean
+        # accepts each clause with the standard axioms, and rejects the
+        # pieces for a clause short of its last literal.
+        stride, base = proof_to_lean._AND_ELIM_STRIDE, proof_to_lean._CHUNKED_OPERANDS
+        graph = types.SimpleNamespace(valuation="", fragment="")  # declarations over _atoms alone
+        counts = (base + 1, base + stride, base + 2 * stride - 1)
+        # The recursion limit every reconstructed text raises for its wide
+        # connectives (proof_to_lean.reconstruct), here for the clauses.
+        lines = ["set_option maxRecDepth 100000"] + proof_to_lean._CLASSICAL_CONTRADICTION_LEMMA
+        lines += proof_to_lean._CLASSICAL_DISJUNCT_LEMMA + [""]
+        lines += ["def formula_%d (_atoms : Nat -> Prop) : Prop := %s" % (
+            index, "(Not (_atoms %d))" % index if index % 2 else "(_atoms %d)" % index)
+            for index in range(max(counts))]
+
+        def theorem(count, clause_count):
+            literals = list(range(count))
+            discharges = [(position, position % 2 == 1) for position in reversed(literals) if position != 5]
+            discharges.append((8, False))
+            hypotheses = ["(_atoms %d)" % position if negated else "(Not (formula_%d _atoms))" % position
+                          for position, negated in discharges]
+            clause = 10 ** 6 + count
+            pieces, term = proof_to_lean._cases_lemma_pieces(graph, clause, 1, literals, discharges)
+            self.assertEqual(sum(line.count("private theorem clause_") for line in pieces), -(-count // stride))
+            self.assertEqual(sum(line.count("(classical_or_intro ") for line in pieces), count - 1)
+            return pieces + [
+                "def formula_%d (_atoms : Nat -> Prop) : Prop := %s" % (
+                    clause, proof_to_lean._fold("Or", ["(formula_%d _atoms)" % index for index in range(clause_count)],
+                                                "False")),
+                "theorem wide_%d (_atoms : Nat -> Prop) (_step_1 : %s -> False) : (formula_%d _atoms) :=" % (
+                    count, " -> ".join(hypotheses), clause),
+                "  " + term, "#print axioms wide_%d" % count, ""]
+
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "accepted.lean"
+            path.write_text("\n".join(lines + [line for count in counts for line in theorem(count, count)]))
+            result = lean_test_support.run_check_lean(path, timeout=600)
+            self.assertEqual(result.returncode, 0, (result.stdout + result.stderr)[-3000:])
+            report = " ".join(result.stdout.split())
+            for count in counts:
+                self.assertIn("'wide_%d' depends on axioms: %s" % (count, _STANDARD_AXIOMS), report)
+            path = Path(directory) / "short.lean"
+            path.write_text("\n".join(lines + theorem(counts[0], counts[0] - 1)))
+            result = lean_test_support.run_check_lean(path, timeout=600)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("type mismatch", (result.stdout + result.stderr).lower())
 
 
 if __name__ == "__main__":

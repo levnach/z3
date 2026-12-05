@@ -11312,11 +11312,10 @@ def _cases_lemma_pieces(graph, node, premise, literals, discharges):
     assigns terms the clause's size at every level: on the negated distinct
     of 56 and 80 pinned Int terms the steps' own declarations needed 9.4 and
     16.3 thousand heartbeats a literal of their clauses of 1,539 and 3,159
-    literals, and at 100 terms (4,949 literals) the kernel stopped at the 8
-    GB cap after 187 s (iter-150). Here piece K of the clause L0 \\/ ... \\/
-    L(n-1) is the theorem clause_N_pK : clause_N_rK -> clause_N_tK over
-    two definitions, the refutation's type from L(32K) on and the clause's
-    tail from there,
+    literals, and at 100 terms (4,949 literals) the kernel ran out of memory
+    (iter-150). Here piece K of the clause L0 \\/ ... \\/ L(n-1) is the
+    theorem clause_N_pK : clause_N_rK -> clause_N_tK over two definitions,
+    the refutation's type from L(32K) on and the clause's tail from there,
 
         clause_N_rK := (Not L(32K)) -> ... -> (Not L(32K+31)) -> clause_N_r(K+1)
         clause_N_tK := (Or L(32K) (... (Or L(32K+31) clause_N_t(K+1))))
@@ -11326,27 +11325,30 @@ def _cases_lemma_pieces(graph, node, premise, literals, discharges):
     argument holds more than a piece. Unfolded, clause_N_t0 is the clause's
     own definition, and the step is clause_N_p0 applied to the refutation
     of _cases_refutation, whose binders take their types from clause_N_r0.
-    Returns the declarations and the step's term.
+    The declarations are about 102 bytes a literal (the chain's 33), and
+    the 56- and 80-term certificates verify in 6.2 and 27.1 s at 1.62 and
+    2.54 GB (20.2 and 134.8 s at 3.06 and 5.79 GB as chains). Returns the
+    declarations and the step's term.
     """
     binder = "(_atoms : Nat -> Prop)" + _valuation_binder(graph)
     applied = " _atoms" + graph.valuation
     rendered = [_formula(graph, literal) for literal in literals]
-    count = (len(rendered) + _AND_ELIM_STRIDE - 1) // _AND_ELIM_STRIDE
+    pieces = (len(rendered) + _AND_ELIM_STRIDE - 1) // _AND_ELIM_STRIDE
     lines = []
-    for piece in reversed(range(count)):  # each piece names the next one
+    for piece in reversed(range(pieces)):  # each piece names the next one
         parts = rendered[piece * _AND_ELIM_STRIDE:(piece + 1) * _AND_ELIM_STRIDE]
-        refutation, tail, inner = "False", parts, _CLASSICAL_CONTRADICTION
-        if piece + 1 < count:
-            refutation, tail, inner = ("(clause_%d_%s%d%s)" % (node, kind, piece + 1, applied)
-                                       for kind in ("r", "t", "p"))
-            tail = parts + [tail]
-        levels = len(tail) - 1
+        if piece + 1 < pieces:
+            refutation, tail, inner = ("(clause_%d_%s%d%s)" % (node, kind, piece + 1, applied) for kind in "rtp")
+            disjuncts = parts + [tail]
+        else:
+            refutation, disjuncts, inner = "False", parts, _CLASSICAL_CONTRADICTION
+        levels = len(disjuncts) - 1
         lines.extend([
             "",
             "private def clause_%d_r%d %s : Prop :=" % (node, piece, binder),
             "  %s" % " -> ".join(["(Not %s)" % part for part in parts] + [refutation]),
             "private def clause_%d_t%d %s : Prop :=" % (node, piece, binder),
-            "  %s" % _fold("Or", tail, "False"),
+            "  %s" % _fold("Or", disjuncts, "False"),
             "private theorem clause_%d_p%d %s" % (node, piece, binder),
             "    : (clause_%d_r%d%s) -> (clause_%d_t%d%s) :=" % (node, piece, applied, node, piece, applied),
             "  %s%s%s" % (("(%s " % _CLASSICAL_DISJUNCT) * levels, inner, ")" * levels),
