@@ -1773,7 +1773,10 @@ class TestIntegerValidation(unittest.TestCase):
     def test_negated_wide_distincts_are_reconstructed_linearly(self):
         # Every one of the 780 pairs of a negated 40-term distinct is
         # refuted. The rewrite into their disjunction went to grind, which
-        # ran out of heartbeats; it is now one De Morgan step per pair. The
+        # ran out of heartbeats; it is now one De Morgan step per pair, the
+        # steps of each of the distinct's 25 chunks a theorem of their own
+        # over the disjunction's tail defined at the same pair (iter-148: in
+        # one block Lean's cost was the square of the pairs). The
         # lemmas discharging the pairs' hypotheses projected each literal
         # with its own Or.inr chain (a 2.7 MB line), then from tails of the
         # negated clause, an Or.inr per literal since the tail (295 kB for
@@ -1786,10 +1789,17 @@ class TestIntegerValidation(unittest.TestCase):
         text = proof_to_lean.reconstruct(source, certificate)
         (rewrite,) = [node for node in range(len(graph.nodes)) if graph.kind(node) == z3.Z3_OP_PR_REWRITE
                       and graph.kind(graph.arguments(graph.conclusion(node))[0]) == z3.Z3_OP_NOT]
-        lemma = text.split("private theorem rewrite_%d " % rewrite, 1)[1].split("\n\n", 1)[0]
+        # The rewrite's own declarations: the tails, the chunks' theorems, and rewrite_N.
+        start = text.index("private def rewrite_%d_d" % rewrite)
+        end = text.index("\n\n", text.index("private theorem rewrite_%d " % rewrite))
+        lemma = text[start:end]
         self.assertNotIn("grind", lemma)
         self.assertEqual(lemma.count("refine Iff.trans Classical.not_and_iff_not_or_not"), 779)
         self.assertIn("  exact Classical.not_not", lemma)
+        parts = lemma.split("theorem rewrite_%d_p" % rewrite)[1:]
+        self.assertEqual(len(parts), 25)
+        self.assertLessEqual(max(part.count("refine ") for part in parts), proof_to_lean._AND_ELIM_STRIDE)
+        self.assertEqual(lemma.count("def rewrite_%d_d" % rewrite), 25)
         chains = [line for line in text.split("\n") if "(classical_or_intro " in line]
         widths = [line.count("(classical_or_intro ") + 1 for line in chains]
         self.assertGreater(max(widths), 700)
@@ -2243,6 +2253,23 @@ class TestIntegerLeanIntegration(unittest.TestCase):
                 self.assertLess(len(cut), len(text) // 2)
                 _, report = lean_test_support.check(self, source, text=cut, theorems=("rewrite_%d" % rewrite,))
                 self.assertIn("rewrite_%d' depends on axioms: %s" % (rewrite, _STANDARD_AXIOMS), report)
+
+    def test_negated_distinct_rewrite_with_a_one_pair_last_chunk_verifies(self):
+        # 63 terms have 1,953 pairs: 61 chunks of 32 and a last one of a
+        # single pair, whose definition and disjunction tail are that pair
+        # alone (no And, no Or), so that its theorem is the congruence.
+        source = pinned_negated_distinct_source(63)
+        certificate = proof_certificate.export_clause_log_certificate(source)
+        graph = proof_to_lean._validate_graph(source, certificate)
+        (rewrite,) = [node for node in range(len(graph.nodes)) if graph.kind(node) == z3.Z3_OP_PR_REWRITE
+                      and graph.kind(graph.arguments(graph.conclusion(node))[0]) == z3.Z3_OP_NOT]
+        cut = declaration_closure(proof_to_lean.reconstruct(source, certificate), "rewrite_%d" % rewrite, 5000)
+        self.assertEqual(cut.count("theorem rewrite_%d_p" % rewrite), 62)
+        last = cut.split("theorem rewrite_%d_p61 " % rewrite, 1)[1].split("\n\n", 1)[0]
+        self.assertNotIn("refine", last)
+        self.assertIn("\n  exact Classical.not_not", last)
+        _, report = lean_test_support.check(self, source, text=cut, theorems=("rewrite_%d" % rewrite,))
+        self.assertIn("rewrite_%d' depends on axioms: %s" % (rewrite, _STANDARD_AXIOMS), report)
 
     @lean_test_support.slow("a negated 80-term distinct, 5.4 MB of Lean, about 130 s at 5.8 GB")
     def test_a_negated_eighty_term_distinct_verifies(self):
