@@ -826,8 +826,9 @@ class TestUninterpretedValidation(unittest.TestCase):
         self.assertIn("structure Interpretation where\n  U : Type\n  elems : Nat -> U\n  funs : Nat -> List U -> U\n"
                       "  preds : Nat -> List U -> Prop\n  bool : Prop -> U\n\ndef ", text)
         signature = "(_atoms : Nat -> Prop) (_m : Interpretation)"
-        declarations = re.findall(r"^(?:private |noncomputable )?(?:def|theorem) (?!refute_with_decidable )\w+ (.*)$",
-                                  text, re.MULTILINE)
+        # The helpers over Prop alone (the euf lemmas' chains name classical_*) take no interpretation.
+        declarations = re.findall(r"^(?:private |noncomputable )?(?:def|theorem) (?!refute_with_decidable |classical_)"
+                                  r"\w+ (.*)$", text, re.MULTILINE)
         self.assertTrue(declarations)
         self.assertTrue(all(line.startswith(signature) for line in declarations), declarations)
         self.assertIn("theorem unsat " + signature + "\n", text)
@@ -1431,7 +1432,8 @@ class TestUninterpretedValidation(unittest.TestCase):
         self.assertIn("my sort", {d["range"] for d in certificate["declarations"]})
         text = proof_to_lean.reconstruct(source, certificate)
         self.assertIn('-- Uninterpreted sort "my sort" is the type _m.U', text)
-        self.assertNotIn("|", text)
+        # No quoting bar; the bars of first's alternatives (an euf lemma's congruence path, then grind) aside.
+        self.assertNotIn("|", text.replace("\n    | (", "\n"))
 
     def test_several_sorts_share_one_lean_carrier(self):
         # The certificate keeps every sort name, so the proof graph is checked
@@ -2500,7 +2502,9 @@ class TestUninterpretedLeanIntegration(unittest.TestCase):
         # a literal that negates them) are chains of classical_or_intro, linear in the clause:
         # 50 kB, where the refutations through the negated clause, an Or.inr per literal before
         # the hypothesis's own, were 92 kB.
-        chains = [line for line in text.split("\n") if "(classical_or_intro " in line]
+        # (Its euf lemmas' congruence paths are chains too, first alternatives of a first, not counted.)
+        chains = [line for line in text.split("\n")
+                  if "(classical_or_intro " in line and not line.startswith("    | (exact ")]
         self.assertGreater(len(chains), 100)
         self.assertGreater(max(line.count("(classical_or_intro ") for line in chains), 8)
         for line in chains:
