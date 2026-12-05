@@ -7666,7 +7666,11 @@ def _needed_lines(lines, rest=((), ()), inline=frozenset()):
     proof is written in that use, where Lean elaborates it against the type
     the use expects. Every `have` is checked under all the ones before it,
     so a block of n of them costs Lean about n squared (the refutations of
-    a wide false disjunction's disjuncts, _consequences).
+    a wide false disjunction's disjuncts, _consequences). The proof is
+    copied as text, so it may land under a binder of its use (the `fun _g`
+    of a contradiction): an inline proof must be parenthesized or a name,
+    and use no name other than block-level ones (prover names, hypotheses),
+    which no binder of a line rebinds.
     """
     needed = set(rest[1])
     uses = {}  # a name of inline: [how often the kept lines use it, the index in kept of the last that does]
@@ -7684,7 +7688,8 @@ def _needed_lines(lines, rest=((), ()), inline=frozenset()):
             use = uses.get(name)
             if use is not None and use[0] == 1 and name not in rest[1] and line.startswith(" := ", match.end()):
                 start, index = match.end() + len(" := "), use[1]
-                kept[index] = re.sub(r"\b%s\b" % name, lambda _: line[start:], kept[index], count=1)
+                found = next(found for found in _PROVER_NAME.finditer(kept[index]) if found.group() == name)
+                kept[index] = kept[index][:found.start()] + line[start:] + kept[index][found.end():]
             else:
                 start, index = match.end(), len(kept)
                 kept.append(line)
