@@ -238,15 +238,20 @@ class TestDeepClauseLog(_LeanChecked):
         # solver (_CHECKED_CONJUNCTS) lowered below the 407 sources of the
         # input: every link's clause is tied by an unsat core over the
         # leaf conjuncts, the link and its guard, each and-eliminated once.
-        # The lemma is over those two leaves; without the limit it is over
-        # the first and that implies the clause, the conjunction of
-        # everything from the guard on, and the certificate is more than
-        # four times the text.
+        # The lemma is over those two leaves, as below the limit, where the
+        # leaves are tried before an and above _LEAF_FIRST_SOURCES is
+        # checked: the default certificate is the same. With the ands
+        # checked first, the lemma is over the first and that implies the
+        # clause, the conjunction of everything from the guard on, and the
+        # certificate is more than four times the text.
         count = 100
         source = guarded_chain(count)
-        whole = proof_certificate.export_clause_log_certificate(source)
+        default = proof_certificate.export_clause_log_certificate(source)
+        with patch.object(proof_clause_log, "_LEAF_FIRST_SOURCES", proof_clause_log._CHECKED_CONJUNCTS):
+            whole = proof_certificate.export_clause_log_certificate(source)
         with patch.object(proof_clause_log, "_CHECKED_CONJUNCTS", 64):
             certificate = self.check(source, "propositional")
+        self.assertEqual(default, certificate)
         counts = certificate["rule_counts"]
         self.assertEqual((counts["th-lemma"], counts["asserted"]), (count, 1))
         self.assertEqual(counts["and-elim"], 4 * count + 6)  # every conjunct but the assertion, once

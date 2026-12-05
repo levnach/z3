@@ -517,18 +517,23 @@ class TestWidePropositionalClauseLog(_WideLeanIntegration):
 
     def test_wide_conjunction_is_checked(self):
         # The core splits the conjunction into its conjuncts, and the replay ties
-        # them to the assertion by and-elim steps and a th-lemma over the whole
-        # conjunction; grind fails on that lemma today.
+        # them to the assertion by and-elim steps, and the one clause no
+        # conjunct is by a th-lemma over the leaf conjunct that implies it
+        # (the conjunction is above _LEAF_FIRST_SOURCES; that lemma was over
+        # the whole conjunction): every conjunct is and-eliminated once.
         source = wide_conjunction(CLAUSE_LOG_CONJUNCTION_WIDTH)
         with patch.object(proof_clause_log, "_TRIM_THRESHOLD", float("inf")):
             certificate, axioms = self.check(source, "clause-log", "propositional", CLAUSE_LOG_CONJUNCTION_WIDTH)
-        self.assertEqual(certificate["rule_counts"]["and-elim"], CLAUSE_LOG_CONJUNCTION_WIDTH - 1)
+        self.assertEqual(certificate["rule_counts"]["and-elim"], CLAUSE_LOG_CONJUNCTION_WIDTH)
         self.assertLessEqual(axioms, _STANDARD_AXIOMS)
         # Trimmed, the default since 2026-10-27, the core is the empty clause
         # Z3 assumes once preprocessing reduces the conjunction against the
         # unit to false (until then the trimmer wrote a cyclic core for it).
+        # Its lemma is over the unit and the one conjunct it contradicts,
+        # and-eliminated from the assertion (over both whole assertions
+        # before the leaves came first).
         certificate, axioms = self.check(source, "clause-log", "propositional", CLAUSE_LOG_CONJUNCTION_WIDTH)
-        self.assertNotIn("and-elim", certificate["rule_counts"])
+        self.assertEqual((certificate["rule_counts"]["th-lemma"], certificate["rule_counts"]["and-elim"]), (1, 1))
         self.assertLessEqual(axioms, _STANDARD_AXIOMS)
 
     def test_wide_disjunction_is_checked(self):
