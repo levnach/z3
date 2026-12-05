@@ -86,12 +86,12 @@ footer { margin-top: 3rem; color: var(--muted); font-size: 0.9rem; border-top: 1
 <h1>Tie clauses to the leaves that imply them before checking a large and</h1>
 <p class="meta">
 Pull request <a href="https://github.com/levnach/z3/pull/149">levnach/z3#149</a>
-· opened 2026-12-05T05:38:58Z · loop iteration 147
+· merged 2026-12-05T05:59:20Z · loop iteration 147
 </p>
 <p class="status">
-State: <strong>OPEN</strong>. This pull request is <strong>not merged</strong>.
-This page describes its change commit
-<a href="https://github.com/levnach/z3/commit/3c97e40c9eedfc91197f5594b54657c91c505d95"><code>3c97e40c9</code></a>.
+State: <strong>MERGED</strong> on 2026-12-05T05:59:20Z.
+Merge commit <a href="https://github.com/levnach/z3/commit/8c8f51fecac37d3e9158fe7a2362937c7a1fba1d"><code>8c8f51fec</code></a>,
+a squash of the PR's four commits.
 </p>
 </header>
 
@@ -99,41 +99,42 @@ This page describes its change commit
 <p>
 This PR changes how the <a href="#g-replay">replay</a> of the <a href="#g-clause-log">clause log</a>
 ties an assumed <a href="#g-clause">clause</a> to an <a href="#g-assertion">assertion</a>.
-The tie is a <a href="#g-cnf-lemma">cnf lemma</a> that Lean must prove.
+Each tie is a <a href="#g-cnf-lemma">cnf lemma</a> that Lean proves.
 Before, the lemma was over the first <a href="#g-conjunction">conjunction</a> that
 <a href="#g-implication">implies</a> the clause, often the whole nested assertion.
-Now, before checking a conjunction of more than 64 parts, the replay looks for an
-<a href="#g-unsat-core">unsat core</a> among its <a href="#g-leaf">leaf conjuncts</a>.
-The lemma then names only those few leaves, each taken out by <a href="#g-and-elim">and-elimination</a>.
-Lean text for a deeply nested assertion now grows <a href="#g-growth">linearly</a>, not quadratically.
-A 2,000-link test input that the old code could not export is now certified.
-Nothing new is trusted: the core only picks premises, and Lean still proves every lemma.
+Now, before checking a conjunction of more than 64 <a href="#g-source">sources</a>,
+the replay looks for an <a href="#g-unsat-core">unsat core</a> among its <a href="#g-leaf">leaf conjuncts</a>.
+The lemma then names only those leaves, each taken out by <a href="#g-and-elim">and-elimination</a>.
+Lean text for a nested assertion now grows <a href="#g-growth">linearly</a>, not quadratically.
+A 2,000-link test chain now exports in seconds and passes Lean.
+The old code needed almost its whole default time limit to export it.
+Nothing new is trusted, because the core only picks premises and Lean still proves every lemma.
 </p>
 
 <h2 id="background">Background</h2>
 <p>
 Iteration 139 already tied clauses to leaf conjuncts through a core, but only in two cases.
-Either the conjunction was above the 8,192-source <a href="#g-solver">solver</a> limit,
-or its check was cut off at the <a href="#g-resource-limit">resource limit</a>.
-Below the limit, the replay checked the conjunction whole and wrote a lemma over all of it.
-On a test chain reduced from a real <a href="#g-logic">QF_IDL</a> benchmark, the Lean text grew quadratically.
-At 2,000 links the chain did not export at all.
-The work serves milestone 2 of the plan, the kernel-checked <a href="#g-boolean">Boolean</a> slice, at scale.
-The replay serves every logic, so some arithmetic and QF_UF sample certificates shrank too.
+In one, the conjunction had more than 8,192 sources, the <a href="#g-solver">solver</a> limit.
+In the other, its check was cut off at the <a href="#g-resource-limit">resource limit</a>.
+Below that limit, the replay wrote a lemma over the whole conjunction.
+On a test chain reduced from a <a href="#g-logic">QF_IDL</a> benchmark, the Lean text grew quadratically.
+At 2,000 links, the old export used almost its whole default time limit of 600 s.
+The work serves milestone 2 of the plan, the kernel-checked <a href="#g-boolean">Boolean</a> slice, on large inputs.
+The same replay serves the arithmetic logics of milestone 3, so some of their sample certificates shrank too.
 </p>
 
 <h2 id="changes">What changed</h2>
 <ul>
-<li><strong>Replay.</strong> A clause that a few leaf conjuncts imply now gets a cnf lemma over just those leaves, even below the limit.</li>
-<li><strong>Replay.</strong> A nested assertion of thousands of conjuncts now exports in seconds, with Lean text that grows linearly.</li>
-<li><strong>Replay.</strong> The step's check over all leaves uses its own solver, so the older search decides as before.</li>
+<li><strong>Replay.</strong> A clause that a few leaf conjuncts imply now gets a cnf lemma over just those leaves, even below the solver limit.</li>
+<li><strong>Replay.</strong> A nested assertion of thousands of conjuncts now exports in seconds, and its Lean text grows linearly.</li>
+<li><strong>Replay.</strong> The new step checks the leaves on a solver of its own, so files such as QF_IDL <code>qlock-4-10-9</code> still export.</li>
 <li><strong>Replay.</strong> Without a core, or once the older search has tried the leaves, the replay behaves exactly as before.</li>
-<li><strong>Tests and docs.</strong> New tests lock this in, nine updated tests still cover lemmas over a whole conjunction, and the plan describes the step.</li>
+<li><strong>Tests.</strong> New tests pin the step and its solver, and nine updated tests still cover lemmas over a whole conjunction.</li>
 </ul>
 <p>
 As an analogy, the replay used to cite a whole book to justify one line.
 Now it first looks for the two sentences that justify it.
-If the core holds more than a quarter of the assertion, the lemma still uses the whole assertion.
+If those sentences are more than a quarter of the assertion, the lemma still cites the whole assertion.
 </p>
 <table>
 <thead><tr><th>File</th><th>What changed</th><th class="num">Added</th><th class="num">Removed</th></tr></thead>
@@ -152,8 +153,10 @@ If the core holds more than a quarter of the assertion, the lemma still uses the
 
 <h2 id="example">Worked example</h2>
 <p>
-The input is the 2,000-link chain of the new slow pinned test, with 8,007 sources, just below the limit.
-All outputs come from real runs of the old and new code, with <code>--core clause-log</code>, the path this PR changes.
+The input is the 2,000-link chain of the new slow pinned test, with 8,007 sources.
+For purely Boolean input, the command line picks the legacy <a href="#g-proof-object">proof object</a> by default.
+This PR does not touch that path, and both versions give the same certificate there.
+So every run below passes <code>--core clause-log</code>, the path the PR changed.
 </p>
 
 <h3>(a) The input</h3>
@@ -168,51 +171,95 @@ All outputs come from real runs of the old and new code, with <code>--core claus
   (and (or (not b2000) d) (or (not b2000) (not d)))))))) ... )
 (check-sat)</code></pre>
 <p class="caption">
-Link i says b<sub>i</sub> implies b<sub>i+1</sub> unless w<sub>i</sub> holds, and its guard rules out w<sub>i</sub>.
+Link i says that b<sub>i</sub> implies b<sub>i+1</sub> unless w<sub>i</sub> holds, and its guard rules out w<sub>i</sub>.
 The last four conjuncts force b0 true and b2000 false.
 </p>
 
-<h3>(b) Before: the old code</h3>
+<h3>(b) Before: the base code</h3>
 <pre><code>$ python3 old/proof_certificate.py --core clause-log --timeout 120 example.smt2
 proof_certificate.py: error: the clause-log replay exceeded the time limit of 120 s</code></pre>
 <p class="caption">
-Base commit <code>687dc0392</code> ran with the slow pinned test's 120 s limit.
-The test generator saw no export within 600 s either.
+These are the scripts of base commit <code>687dc0392</code>.
+With the slow pinned test's 120 s limit, the replay gives up.
+Under the default 600 s limit, the base exporter just finishes. The runs table below has the times.
 </p>
 
-<h3>(c) After: the Lean the new code generates</h3>
+<pre><code>def formula_14012 (_atoms : Nat -&gt; Prop) : Prop := (And (formula_1 _atoms) (formula_14011 _atoms))
+def formula_18017 (_atoms : Nat -&gt; Prop) : Prop := (Not (formula_14012 _atoms))
+def formula_18018 (_atoms : Nat -&gt; Prop) : Prop := (Or (formula_18017 _atoms) (Or (formula_9998 _atoms) (formula_9999 _atoms)))
+...
+set_option maxHeartbeats 1000000 in
+private theorem th_lemma_18019 (_atoms : Nat -&gt; Prop)
+    : (formula_18018 _atoms) := by
+  first
+    | (refine Classical.byContradiction ?_
+       refine (fun (_f1 : (Not (formula_18018 _atoms))) =&gt; ?_)
+       have _f2 := (mt (@Or.inl _ _) _f1)
+       have _f3 := (mt (@Or.inl _ _) (mt (@Or.inr _ _) _f1))
+       have _f4 := (mt (@Or.inr _ _) (mt (@Or.inr _ _) _f1))
+       have _f10 : (formula_14012 _atoms) := (Classical.byContradiction (fun _g =&gt; _f2 _g))
+       have _f12 := _f10.2
+       have _f14 := _f12.2
+...
+       have _f8006 := _f8005.1
+       have _f8007 := _f8005.2
+       have _f8008 := _f8007.1
+       have _f8013 := (Or.elim _f8008 (fun _g =&gt; _g) (fun _tail =&gt; Or.elim _tail (fun _g =&gt; absurd _g _f3) (fun _g =&gt; absurd _g _f4)))
+       exact (False.elim (_f8006 _f8013)))
+    | (unfold formula_18018 formula_18017 formula_14012 formula_14011 formula_14010 ...
+       grind (splits := 64))</code></pre>
+<p class="caption">
+This is from the base reconstruction of that default-limit certificate, which this page did not check in Lean.
+The lemma ties the last link's clause <code>(or (not b1999) b2000)</code> to the whole assertion.
+Its proof projects 3,999 levels of nesting to reach the guard and the link.
+Every one of the 2,000 lemmas is built this way, so the text grows quadratically.
+</p>
+
+<h3>(c) After: the Lean the merged code generates</h3>
 <pre><code>$ python3 examples/python/proof_certificate.py --core clause-log example.smt2 &gt; example.json
 $ python3 examples/python/proof_to_lean.py example.smt2 example.json -o example.lean
 Lean checked the refutation; wrote .../example.lean
 $ ./scripts/check_lean.sh example.lean
 ...
+Checking .../example.lean
 Lean checks passed.</code></pre>
 <p class="caption">
-Lean accepted the 5.79 MB <a href="#g-refutation">refutation</a>, which has 2,000 cnf lemmas.
+Lean accepted the 5.79 MB <a href="#g-refutation">refutation</a>. It has 2,000 cnf lemmas and no <code>sorry</code> or axiom.
 </p>
 
 <pre><code>-- Atom 0: "w0"
 -- Atom 1: "b0"
 -- Atom 2: "b1"
 ...
+-- Atom 3998: "b1999"
+-- Atom 3999: "w1999"
+-- Atom 4000: "b2000"
+...
 def formula_0 (_atoms : Nat -&gt; Prop) : Prop := _atoms 0
 def formula_1 (_atoms : Nat -&gt; Prop) : Prop := (Not (formula_0 _atoms))
-def formula_2 (_atoms : Nat -&gt; Prop) : Prop := _atoms 1
-def formula_3 (_atoms : Nat -&gt; Prop) : Prop := (Not (formula_2 _atoms))
-def formula_4 (_atoms : Nat -&gt; Prop) : Prop := _atoms 2
-def formula_5 (_atoms : Nat -&gt; Prop) : Prop := (Or (formula_0 _atoms) (Or (formula_3 _atoms) (formula_4 _atoms)))
+...
+def formula_9994 (_atoms : Nat -&gt; Prop) : Prop := _atoms 3998
+def formula_9995 (_atoms : Nat -&gt; Prop) : Prop := (Or (formula_9991 _atoms) (Or (formula_9993 _atoms) (formula_9994 _atoms)))
+def formula_9996 (_atoms : Nat -&gt; Prop) : Prop := _atoms 3999
+def formula_9997 (_atoms : Nat -&gt; Prop) : Prop := (Not (formula_9996 _atoms))
+def formula_9998 (_atoms : Nat -&gt; Prop) : Prop := (Not (formula_9994 _atoms))
+def formula_9999 (_atoms : Nat -&gt; Prop) : Prop := _atoms 4000
+def formula_10000 (_atoms : Nat -&gt; Prop) : Prop := (Or (formula_9996 _atoms) (Or (formula_9998 _atoms) (formula_9999 _atoms)))
 ...
 def formula_14011 (_atoms : Nat -&gt; Prop) : Prop := (And (formula_5 _atoms) (formula_14010 _atoms))
 def formula_14012 (_atoms : Nat -&gt; Prop) : Prop := (And (formula_1 _atoms) (formula_14011 _atoms))</code></pre>
 <p class="caption">
-Each variable becomes a numbered <a href="#g-atom">atom</a>, each subformula a named definition, and the last line is the whole assertion.
+Each variable becomes a numbered <a href="#g-atom">atom</a>, and each subformula a named definition.
+The middle lines define the last link's guard <code>(not w1999)</code> and the link itself.
+The last line is the whole assertion.
 </p>
 
 <pre><code>theorem unsat (_atoms : Nat -&gt; Prop)
     (_h0 : (formula_14012 _atoms))
     : False :=
-  ...</code></pre>
-<p class="caption">The final theorem says the assertion leads to False, whatever the atoms mean.</p>
+  refute_with_decidable (formula_2 _atoms) fun _df2 =&gt;
+  @proof_step_36027 _atoms (Inputs.mk _h0) _df2</code></pre>
+<p class="caption">The final theorem says that the assertion leads to False, whatever the atoms mean.</p>
 
 <pre><code>private theorem proof_step_14013 {_atoms : Nat -&gt; Prop}
     (_inputs : Inputs _atoms)
@@ -226,43 +273,64 @@ private theorem proof_step_14014 {_atoms : Nat -&gt; Prop}
 ...</code></pre>
 <p class="caption">Each and-elimination step peels off one level of nesting once, and later steps reuse it.</p>
 
-<pre><code>def formula_34011 (_atoms : Nat -&gt; Prop) : Prop := (Not (formula_1 _atoms))
-def formula_34012 (_atoms : Nat -&gt; Prop) : Prop := (Not (formula_5 _atoms))
-def formula_34013 (_atoms : Nat -&gt; Prop) : Prop := (Or (formula_34011 _atoms) (Or (formula_34012 _atoms) (Or (formula_3 _atoms) (formula_4 _atoms))))
+<pre><code>def formula_18019 (_atoms : Nat -&gt; Prop) : Prop := (Not (formula_9997 _atoms))
+def formula_18020 (_atoms : Nat -&gt; Prop) : Prop := (Not (formula_10000 _atoms))
+def formula_18021 (_atoms : Nat -&gt; Prop) : Prop := (Or (formula_18019 _atoms) (Or (formula_18020 _atoms) (Or (formula_9998 _atoms) (formula_9999 _atoms))))
 ...
 set_option maxHeartbeats 1000000 in
-private theorem th_lemma_34014 (_atoms : Nat -&gt; Prop)
-    : (formula_34013 _atoms) := by
+private theorem th_lemma_18022 (_atoms : Nat -&gt; Prop)
+    : (formula_18021 _atoms) := by
   first
     | (refine Classical.byContradiction ?_
-       refine (fun (_f1 : (Not (formula_34013 _atoms))) =&gt; ?_)
+       refine (fun (_f1 : (Not (formula_18021 _atoms))) =&gt; ?_)
        have _f2 := (mt (@Or.inl _ _) _f1)
        have _f3 := (mt (@Or.inl _ _) (mt (@Or.inr _ _) _f1))
        have _f4 := (mt (@Or.inl _ _) (mt (@Or.inr _ _) (mt (@Or.inr _ _) _f1)))
        have _f5 := (mt (@Or.inr _ _) (mt (@Or.inr _ _) (mt (@Or.inr _ _) _f1)))
-       have _f7 : (formula_5 _atoms) := (Classical.byContradiction (fun _g =&gt; _f3 _g))
+       have _f7 : (formula_10000 _atoms) := (Classical.byContradiction (fun _g =&gt; _f3 _g))
        have _f8 := (Or.elim _f7 (fun _g =&gt; _g) (fun _tail =&gt; Or.elim _tail (fun _g =&gt; absurd _g _f4) (fun _g =&gt; absurd _g _f5)))
-       have _f9 : (Not (Not (_atoms 0))) := (fun _g =&gt; _g _f8)
+       have _f9 : (Not (Not (_atoms 3999))) := (fun _g =&gt; _g _f8)
        exact (False.elim (_f9 (Classical.byContradiction (fun _g =&gt; _f2 _g)))))
-    | (unfold formula_34013 formula_34012 formula_34011 formula_5 formula_4 formula_3 formula_2 formula_1 formula_0
+    | (unfold formula_18021 formula_18020 formula_18019 formula_10000 formula_9999 formula_9998 formula_9997 formula_9996 formula_9994
        grind (splits := 64))</code></pre>
 <p class="caption">
-This is the new feature: a cnf lemma that names only the guard and the first link.
-The old code named the whole conjunction here.
+This is the new feature. The lemma for the same clause <code>(or (not b1999) b2000)</code> names only two leaves.
+They are the guard and the last link, and together they imply the clause.
+The proof needs no projections at all.
 Lean tries a direct proof first and the <a href="#g-tactic">tactic</a> <code>grind</code> second.
 </p>
 
-<pre><code>  let _step_34009 : (formula_1 _atoms) :=
-    (proof_step_14013 _inputs).1
-  let _step_34010 : (formula_5 _atoms) :=
-    (proof_step_14014 _inputs).1
-  let _step_34014 : (formula_34013 _atoms) :=
-    (th_lemma_34014 _atoms)
-  let _step_34016 : (formula_34015 _atoms) :=
-    (Or.elim ((_step_34014.neg_resolve_left _step_34009).neg_resolve_left _step_34010) ...)</code></pre>
+<pre><code>private theorem proof_step_36024 {_atoms : Nat -&gt; Prop}
+    (_inputs : Inputs _atoms)
+    (_df2 : Decidable (formula_2 _atoms))
+    : (formula_9999 _atoms) :=
+  let _step_18017 : (formula_9997 _atoms) :=
+    (proof_step_18011 _inputs).1
+  let _step_18018 : (formula_10000 _atoms) :=
+    (proof_step_18012 _inputs).1
+  let _step_18022 : (formula_18021 _atoms) :=
+    (th_lemma_18022 _atoms)
+  let _step_18024 : (formula_18023 _atoms) :=
+    (Or.elim ((_step_18022.neg_resolve_left _step_18017).neg_resolve_left _step_18018) ...)
+  (_step_18024.neg_resolve_left (proof_step_36023 _inputs _df2))</code></pre>
 <p class="caption">
-<a href="#g-unit-resolution">Unit resolution</a> feeds the two leaves into the lemma and keeps the clause <code>(or (not b0) b1)</code>.
+The two leaves come from the shared and-elimination steps.
+<a href="#g-unit-resolution">Unit resolution</a> then feeds them into the lemma and keeps the clause.
 </p>
+
+<p>The runs behind this example, all with <code>--core clause-log</code>:</p>
+<table>
+<thead><tr><th>Run</th><th>Result</th><th class="num">Wall time</th></tr></thead>
+<tbody>
+<tr><td>Base exporter, <code>--timeout 120</code></td><td class="bad">error: replay exceeded the time limit of 120 s</td><td class="num">121.0 s</td></tr>
+<tr><td>Base exporter, default limit of 600 s</td><td>certificate with 2,000 cnf lemmas</td><td class="num">578.7 s</td></tr>
+<tr><td>Base reconstruction, Lean check skipped</td><td>496.4 MB of Lean, largest lemma 308.7 kB</td><td class="num">111.3 s</td></tr>
+<tr><td>New exporter, default limits</td><td>certificate with 2,000 cnf lemmas</td><td class="num">10.6 s</td></tr>
+<tr><td>New reconstruction, with its Lean check</td><td class="ok">5.79 MB of Lean, checked</td><td class="num">23.9 s</td></tr>
+<tr><td><code>scripts/check_lean.sh</code> on the new text</td><td class="ok">Lean checks passed, peak 2.74 GB</td><td class="num">22.3 s</td></tr>
+</tbody>
+</table>
+<p class="caption">Some of these runs overlapped on one machine, so the times are rough.</p>
 
 <p>The same family of inputs, measured by the implementer and the test generator on one build:</p>
 <table>
@@ -272,78 +340,99 @@ Lean tries a direct proof first and the <a href="#g-tactic">tactic</a> <code>gri
 <tr><td class="num">200</td><td class="num">5.01 MB</td><td class="num">0.57 MB</td><td class="num">29.5 kB</td><td class="num">1.0 kB</td><td class="num">1.2 + 1.1 s</td><td class="num">0.6 + 0.1 s</td></tr>
 <tr><td class="num">400</td><td class="num">19.67 MB</td><td class="num">1.14 MB</td><td class="num">60.0 kB</td><td class="num">1.0 kB</td><td class="num">6.0 + 4.4 s</td><td class="num">1.3 + 0.3 s</td></tr>
 <tr><td class="num">1,000</td><td class="num">122.2 MB</td><td class="num">2.88 MB</td><td class="num">151.8 kB</td><td class="num">1.0 kB</td><td class="num">76.8 + 26.9 s</td><td class="num">4.0 + 0.7 s</td></tr>
-<tr><td class="num">2,000</td><td class="num">no export in 600 s</td><td class="num">5.79 MB</td><td class="num">no export</td><td class="num">1.0 kB</td><td class="num">&gt; 600 s</td><td class="num">10.4 + 1.4 s</td></tr>
+<tr><td class="num">2,000</td><td class="num">496.4 MB *</td><td class="num">5.79 MB</td><td class="num">308.7 kB *</td><td class="num">1.0 kB</td><td class="num">578.7 + 111.3 s *</td><td class="num">10.4 + 1.4 s</td></tr>
 </tbody>
 </table>
+<p class="caption">
+* From this page's runs. The test generator's earlier export of the same input was stopped at 600 s.
+</p>
 
 <h2 id="verification">How it was verified</h2>
 <p>
 Both new pinned tests fail on the old code and pass on the new code.
+The local gate passed all six of its steps, and that decided the merge.
 The whole Lean reconstruction suite passed.
-Every sample file still exports, and every changed text verifies in Lean.
-Five slow tests fail, but they fail the same way on the old code and are listed for repinning.
+Every sample file still exports, and every changed sample text verifies in Lean.
+Five slow tests fail, but they fail the same way on the old code and wait for repinning.
 </p>
+<h3>Local gate</h3>
+<p>The gate ran on the loop machine against the Release build.</p>
+<table>
+<thead><tr><th>Step</th><th>Result</th><th class="num">Time</th></tr></thead>
+<tbody>
+<tr><td>Lean script tests</td><td class="ok">pass</td><td class="num">3 s</td></tr>
+<tr><td>Python example tests: certificate exporter</td><td class="ok">pass</td><td class="num">28 s</td></tr>
+<tr><td>Python example tests: Lean reconstruction</td><td class="ok">pass</td><td class="num">1,153 s</td></tr>
+<tr><td>z3test proof script tests</td><td class="ok">pass</td><td class="num">18 s</td></tr>
+<tr><td>Lean-certified Boolean matrix, legacy proof object</td><td class="ok">pass</td><td class="num">5 s</td></tr>
+<tr><td>Lean-certified QF_LRA matrix, clause log</td><td class="ok">pass</td><td class="num">7 s</td></tr>
+</tbody>
+</table>
+<h3>Other checks by the loop's agents</h3>
 <table>
 <thead><tr><th>Check</th><th>Result</th><th>Run by</th></tr></thead>
 <tbody>
-<tr><td>Fast pinned test, 200 links, old code</td><td class="bad">fails: <code>29498 not less than 4000</code></td><td>driver, implementer, reviewer</td></tr>
-<tr><td>Fast pinned test, new code</td><td class="ok">passes, about 3 s</td><td>driver, reviewer, integrator</td></tr>
-<tr><td>Slow pinned test, 2,000 links, old code</td><td class="bad">fails: replay exceeded the time limit of 120 s</td><td>driver</td></tr>
-<tr><td>Slow pinned test, new code</td><td class="ok">passes, 32.9 s</td><td>driver, integrator</td></tr>
+<tr><td>Fast pinned test, 200 links, base code</td><td class="bad">fails: <code>29498 not less than 4000</code></td><td>driver, implementer, reviewer</td></tr>
+<tr><td>Fast pinned test, new code</td><td class="ok">passes, 3 to 5 s</td><td>driver, reviewer, integrator</td></tr>
+<tr><td>Slow pinned test, 2,000 links, base code</td><td class="bad">fails after 120.9 s: replay exceeded the time limit of 120 s</td><td>driver</td></tr>
+<tr><td>Slow pinned test, new code</td><td class="ok">passes, about 32 s</td><td>driver, reviewer, integrator</td></tr>
 <tr><td><code>test_proof_certificate.py</code></td><td class="ok">129 tests OK</td><td>integrator</td></tr>
 <tr><td><code>test_proof_to_lean*.py</code></td><td class="ok">730 tests OK, 24 skipped</td><td>integrator, reviewer</td></tr>
-<tr><td>Slow tier, 24 tests</td><td>19 pass, 5 fail with the same messages as the old exporter</td><td>integrator, reviewer for 3 of the 5</td></tr>
-<tr><td><code>scripts/check_lean.sh</code></td><td class="ok">Lean checks passed</td><td>integrator</td></tr>
-<tr><td>z3test proof script tests</td><td class="ok">48 tests OK</td><td>integrator</td></tr>
+<tr><td>Slow tier, 24 tests</td><td>19 pass, 5 fail with the same messages as the base exporter</td><td>integrator, reviewer for 3 of the 5</td></tr>
+<tr><td><code>scripts/check_lean.sh</code></td><td class="ok">Lean checks passed</td><td>integrator, reviewer</td></tr>
+<tr><td>z3test proof script tests</td><td class="ok">48 tests OK</td><td>integrator, reviewer</td></tr>
 <tr><td>QF_LRA Lean matrix</td><td class="ok">8 of 8 lean-verified</td><td>integrator</td></tr>
 <tr><td>Sample re-export, 118 small and 33 large files</td><td class="ok">151 of 151 export, 18 texts smaller, 133 identical</td><td>integrator</td></tr>
 <tr><td>Changed sample texts in Lean</td><td class="ok">18 of 18 verify, in about the same time or less</td><td>implementer</td></tr>
-<tr><td>Worked example on this page</td><td class="ok">old code fails, new text passes Lean</td><td>reporter</td></tr>
-<tr><td>Local gate</td><td>not recorded when this page was written</td><td>driver</td></tr>
+<tr><td>Worked example on this page</td><td>base code fails at 120 s and needs 579 s at 600 s, <span class="ok">new text passes Lean</span></td><td>reporter</td></tr>
 </tbody>
 </table>
 <p>
-One changed text, QF_IDL <code>plan-21</code>, was checked in Lean only inside its slow test.
+The changed QF_IDL <code>plan-21</code> text was checked in Lean only inside its slow test.
 The fork runs no GitHub workflows, so this PR has no CI checks.
-Its local gate decides the merge, and the gate's result was not yet recorded.
+Upstream CI will run when the batch with this change goes upstream.
+No CI job runs the slow tier.
 </p>
 
 <h2 id="review">Review</h2>
-<p>The reviewer approved with no blockers or majors. Both minor findings and both nits were fixed.</p>
+<p>The reviewer approved with no blockers or majors. Both minor findings and both nits were fixed before the merge.</p>
 <h3>Minor: the leaves could be searched twice</h3>
 <p>
-The reviewer lowered the limit below an assertion's size, so the older search tried the leaves first and found no core.
-The new step then repeated that search, on a second solver holding every leaf.
-On huge assertions, that wastes memory and time. The fix skips the step once the older search has run.
+The reviewer lowered the solver limit below an existing test's assertion.
+The older search tried the leaves first and found no core.
+Then the new step searched the same leaves again, on a second solver over every leaf.
+On an assertion with tens of thousands of leaves, that repeat wastes memory and time.
+The fix skips the new step once the older search has run for the clause.
 </p>
 <h3>Minor: no test guarded the separate solver</h3>
 <p>
-The implementer's first version shared one solver between the step and the older search.
+The first version shared one solver between the new step and the older search.
 That changed the solver's history, and a check in QF_IDL <code>qlock-4-10-9</code> was cut off.
-The file stopped exporting, and no test would catch a later merge of the two solvers.
+The file stopped exporting, and a separate solver fixed it.
+No test exports that file, so merging the solvers again would break it silently.
 A new unit test now fails when they are merged. It also covers the fall-back when no core is found.
 </p>
 <h3>Nits and a suggestion</h3>
 <p>
-A dated note in the plan sat inside an older paragraph, and it was moved.
-A comment suggested lemmas had at most 64 premises, and it was corrected.
-As suggested, the slow 400-<a href="#g-literal">literal</a> test now also checks the default certificate in Lean. It passed.
+Two nits were fixed: a note misplaced in the plan, and a comment that implied a bound of 64 premises.
+As suggested, the slow 400-<a href="#g-literal">literal</a> test now also checks the default certificate in Lean, and it passed.
 </p>
 
 <h2 id="risks">Risks and open questions</h2>
 <ul>
 <li>A check near the resource limit still depends on what its solver checked before. The separate solver lowers this risk but does not remove it.</li>
-<li>A file that needs both the step and the older search holds two solvers over every leaf.</li>
-<li>When no core exists, a clause costs one extra leaf check.</li>
+<li>A file that needs both the new step and the older search holds two solvers over every leaf.</li>
+<li>When no core exists, a clause costs one extra leaf check. Replay totals on the sample did not change.</li>
 <li>Eighteen sample certificates changed shape. All verify, but inputs outside the sample were not measured.</li>
+<li>Lemmas over a whole conjunction are now rarer by default. Nine tests patch the threshold so they keep testing them.</li>
 </ul>
 
 <h2 id="next">What comes next</h2>
 <ul>
-<li>The local gate must pass before the PR is merged.</li>
 <li>Five older slow-tier shape pins, which fail without this PR too, need repinning.</li>
 <li>Export of the chain is much faster but still grows faster than the links, as the table above shows. The causes are the candidate list and one all-leaves check per clause.</li>
-<li>The threshold of 64 could be tuned on more inputs.</li>
+<li>The threshold of 64 was not tuned. Other values could be tried on more inputs.</li>
+<li>The new <code>plan-21</code> text could be timed in Lean on its own.</li>
 </ul>
 
 <h2 id="glossary">Glossary</h2>
@@ -357,13 +446,15 @@ As suggested, the slow 400-<a href="#g-literal">literal</a> test now also checks
 <dt id="g-boolean">Boolean</dt>
 <dd>A value that is either true or false. A purely Boolean, or propositional, input uses only such variables and connectives like and, or, not.</dd>
 <dt id="g-clause">clause</dt>
-<dd>A disjunction of literals, such as <code>(or (not b0) b1)</code>. It is true when at least one literal is true.</dd>
+<dd>A <a href="#g-disjunction">disjunction</a> of literals, such as <code>(or (not b0) b1)</code>. It is true when at least one literal is true.</dd>
 <dt id="g-clause-log">clause log</dt>
 <dd>A record of the clauses the solver assumed and derived while solving. The exporter rebuilds a proof from it.</dd>
 <dt id="g-cnf-lemma">cnf lemma</dt>
 <dd>A <a href="#g-theory-lemma">theory lemma</a> that ties a clause to the input by Boolean reasoning alone: its premises imply the clause. Z3 marks it with the hint <code>cnf</code>.</dd>
 <dt id="g-conjunction">conjunction, conjunct</dt>
 <dd>A formula <code>(and A B)</code>, true when both parts are true. A and B are its conjuncts. A nested conjunction looks like <code>(and A (and B C))</code>.</dd>
+<dt id="g-disjunction">disjunction</dt>
+<dd>A formula <code>(or A B)</code>, true when at least one part is true.</dd>
 <dt id="g-implication">implication</dt>
 <dd>A implies B when every assignment that makes A true also makes B true.</dd>
 <dt id="g-leaf">leaf conjunct</dt>
@@ -374,6 +465,8 @@ As suggested, the slow 400-<a href="#g-literal">literal</a> test now also checks
 <dd>A Boolean atom or its negation, such as <code>b1</code> or <code>(not b0)</code>.</dd>
 <dt id="g-logic">logic</dt>
 <dd>An SMT-LIB name for a class of inputs. QF_UF: quantifier-free formulas with uninterpreted functions. QF_IDL: integer difference constraints. QF_LRA: linear real arithmetic. QF_UFLIA: uninterpreted functions with linear integer arithmetic.</dd>
+<dt id="g-proof-object">proof object</dt>
+<dd>Z3's older proof format, a tree of proof steps built in memory while solving. The exporter uses it by default for purely Boolean input.</dd>
 <dt id="g-refutation">refutation</dt>
 <dd>A proof that a set of formulas is contradictory, ending in False.</dd>
 <dt id="g-replay">replay</dt>
@@ -382,6 +475,8 @@ As suggested, the slow 400-<a href="#g-literal">literal</a> test now also checks
 <dd>A cap on the work one solver check may do. A check that reaches it is cut off and answers unknown.</dd>
 <dt id="g-solver">solver</dt>
 <dd>Here, a Z3 solver object the replay asks small questions. It remembers earlier checks, which can change later answers near the resource limit.</dd>
+<dt id="g-source">source</dt>
+<dd>The exporter's word for an assertion or any conjunct inside it, at any depth, nested ands included. The test chain of n links has 4n + 7 sources.</dd>
 <dt id="g-tactic">tactic</dt>
 <dd>A Lean command that builds part of a proof automatically, such as <code>grind</code> in the lemma above.</dd>
 <dt id="g-theory-lemma">theory lemma</dt>
@@ -394,8 +489,8 @@ As suggested, the slow 400-<a href="#g-literal">literal</a> test now also checks
 
 <footer>
 Generated by the Lean certificate improvement loop on 2026-12-04.
-Source: <a href="https://github.com/levnach/z3/pull/149">levnach/z3#149</a>, change commit
-<a href="https://github.com/levnach/z3/commit/3c97e40c9eedfc91197f5594b54657c91c505d95"><code>3c97e40c9</code></a>.
+Source: <a href="https://github.com/levnach/z3/pull/149">levnach/z3#149</a>, merge commit
+<a href="https://github.com/levnach/z3/commit/8c8f51fecac37d3e9158fe7a2362937c7a1fba1d"><code>8c8f51fec</code></a>.
 </footer>
 
 </body>
