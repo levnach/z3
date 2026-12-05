@@ -247,6 +247,32 @@ def longest_run(text, step):
     return max((len(run) // len(step) for run in re.findall("(?:%s)+" % re.escape(step), text)), default=0)
 
 
+def fun_nesting(text):
+    """The most `fun` terms nested inside one another in one line of text.
+
+    The reconstruction writes each proof term of a lemma on a line of its
+    own (a `have`, a let value, a tactic). A `fun` reaches to the
+    parenthesis that closes around it, or to the end of its line. Lean
+    elaborates and checks each binder under all the ones around it, so its
+    cost on a term grows faster than this depth, whatever the term's size.
+    """
+    deepest = 0
+    for line in text.split("\n"):
+        opened, level = [], 0
+        for match in re.finditer(r"\(|\)|\bfun\b", line):
+            token = match.group(0)
+            if token == "(":
+                level += 1
+            elif token == ")":
+                while opened and opened[-1] >= level:
+                    opened.pop()
+                level -= 1
+            else:
+                opened.append(level)
+                deepest = max(deepest, len(opened))
+    return deepest
+
+
 def lemma_texts(text):
     """The th_lemma_* theorems of a reconstructed text, each up to the next declaration."""
     return re.findall(r"^private theorem th_lemma_\d+ .*?(?=^\S)", text, flags=re.M | re.S)
@@ -1134,6 +1160,71 @@ class TestWideUnitResolution(_WideLeanIntegration):
         text = proof_to_lean.reconstruct(source, certificate)
         self.assertEqual(len(re.findall(r"^    \(_step_\d+\.neg_resolve_left _step_\d+\)$", text, flags=re.M)), 0)
         self.assertLess(len(text), 900000)
+
+
+class TestWideDisjunctionElimination(_WideLeanIntegration):
+    """A cnf lemma that takes the one true disjunct of a wide clause whose other disjuncts are refuted.
+
+    wide_clause_under_a_unit(n), as the exporter ties it by default (to (not b)
+    and the clause with b): the cnf lemma refutes its clause, so it has b or
+    1 <= x0 or ... or 1 <= x(n-1) true and each bound refuted, and takes b.
+    The propositional prover writes that step (_eliminate_or) as one Or.elim
+    chain with a `fun _tail =>` per disjunct, each binder under all the ones
+    before it. The text is linear (2 kB a bound in all), but Lean's time on
+    the certificate is not (2026-12-04, one file, --memory=8192):
+
+        bounds        100      200      400      800      1,600
+        Lean text     0.17     0.39     0.74     1.49     3.00 MB
+        Lean          1.1 s    3.1 s    6.8 s    39.2 s   359.0 s
+        peak          0.55     0.71     1.06     2.12     5.29 GB
+
+    The profiler puts 23.3 s of the 39.2 s at 800 bounds in that one `have`;
+    written point-free instead, a helper `a \\/ (b \\/ c) -> Not b -> a \\/ c`
+    applied once per refuted disjunct, 32 to a `have`, the certificate
+    verifies in 4.1, 11.2, and 42.7 s at 400, 800, and 1,600 bounds (0.95,
+    1.68, 3.62 GB), and with the `have` stubbed out 1,600 bounds take 41.7 s.
+    In the smtlib-sample the deepest such nesting is 48 binders (QF_UF
+    QG-classification iso_brn043, a rewrite) and the deepest chain of
+    `fun _tail =>` in a cnf lemma 28 (QF_LRA simple_startup_15nodes).
+    """
+
+    # More `fun` terms nested in one line than any text of the smtlib-sample
+    # has (48), and than a chunk of _AND_ELIM_STRIDE disjuncts needs.
+    NESTING = 2 * proof_to_lean._AND_ELIM_STRIDE
+
+    @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
+    def test_a_true_disjunction_is_eliminated_without_a_binder_per_disjunct(self):
+        # Lean checks the 100-bound certificate (about a second); the 400-bound
+        # text is only reconstructed. Today the lemma nests 100 and 400
+        # binders, one per bound.
+        source = wide_clause_under_a_unit(100)
+        certificate, axioms = self.check(source, "clause-log", "qf_lra", 100)
+        self.assertLessEqual(axioms, _STANDARD_AXIOMS)
+        wider = wide_clause_under_a_unit(400)
+        texts = {100: proof_to_lean.reconstruct(source, certificate),
+                 400: proof_to_lean.reconstruct(wider, proof_certificate.export_clause_log_certificate(wider))}
+        for count, text in texts.items():
+            lemmas = lemma_texts(text)
+            self.assertTrue(lemmas, count)
+            depth = max(fun_nesting(lemma) for lemma in lemmas)
+            self.assertLessEqual(depth, self.NESTING,
+                                 "the cnf lemma of %d bounds nests %d `fun` binders in one term" % (count, depth))
+            self.assertLessEqual(fun_nesting(text), self.NESTING, count)
+
+    @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
+    @lean_test_support.slow("1,600 bounds under a unit, 3.0 MB of Lean: 359 s at 5.3 GB on 2026-12-04, "
+                            "about 43 s once the disjunction is eliminated without a binder per disjunct")
+    def test_a_clause_of_sixteen_hundred_bounds_under_a_unit_verifies_within_three_minutes(self):
+        # A wide margin both ways: 359.0 s (5.29 GB) for this certificate on
+        # 2026-12-04, 42.7 s (3.62 GB) with the elimination written point-free,
+        # 32 refuted disjuncts to a `have` (a scratch rewrite of the same text).
+        # Lean is killed at the deadline, so today the test fails after 180 s.
+        source = wide_clause_under_a_unit(1600)
+        certificate = proof_certificate.export_clause_log_certificate(source)
+        self.assertEqual(certificate["fragment"], "qf_lra")
+        text, report = lean_test_support.check(self, source, certificate, timeout=180)
+        self.assertNotIn("sorryAx", report)
+        self.assertLessEqual(fun_nesting(text), self.NESTING)
 
 
 if __name__ == "__main__":
