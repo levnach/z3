@@ -261,6 +261,32 @@ def distinct_under_an_or(count):
     return source + "(assert (= %s %s))\n(check-sat)\n" % (names[-2], names[-1])
 
 
+def distinct_after_its_pairs(count, denied, flipped):
+    """A distinct over count constants below the root, after assertions that write its pairs' equalities.
+
+    Z3 builds the distinct's some_eq from the equality nodes the input already
+    has, so the pair at a position for which flipped holds is the disjunct
+    (= b a) of some_eq. Denied: the pairs' disequalities, then (or p (not
+    d)) and (not p); the refutation builds d from some_eq refuted, by the gate
+    clause (or d some_eq). Otherwise (or q e...) of the pairs' equalities,
+    (not q), (or p d) and (not p); the refutation refutes some_eq from d by
+    (or (not d) (not some_eq)).
+    """
+    names = ["c%d" % index for index in range(count)]
+    equalities = ["(= %s %s)" % ((right, left) if flipped(position) else (left, right))
+                  for position, (left, right) in enumerate(
+                      (left, right) for index, left in enumerate(names) for right in names[index + 1:])]
+    source = "(set-logic QF_UF)\n(declare-sort U 0)\n" + "".join("(declare-const %s U)\n" % name for name in names)
+    source += "(declare-const p Bool)\n(declare-const q Bool)\n"
+    distinct = "(distinct %s)" % " ".join(names)
+    if denied:
+        source += "".join("(assert (not %s))\n" % equality for equality in equalities)
+        source += "(assert (or p (not %s)))\n" % distinct
+    else:
+        source += "(assert (or q %s))\n(assert (not q))\n(assert (or p %s))\n" % (" ".join(equalities), distinct)
+    return source + "(assert (not p))\n(check-sat)\n"
+
+
 def longest_run(text, step):
     """The most consecutive repetitions of step in text."""
     return max((len(run) // len(step) for run in re.findall("(?:%s)+" % re.escape(step), text)), default=0)
@@ -1444,6 +1470,13 @@ class TestDistinctGateClauses(_WideLeanIntegration):
         Lean                 0.5 s                   1.5 s       5.0 s        13.4 s
           peak               0.42 GB                 0.54 GB     0.82 GB      1.35 GB
 
+    The reconstruction (_distinct_pairs_chain, 2026-12-05) writes that chain
+    with its type ascribed, which spares Lean the metavariables of every
+    step's implicit arguments (the lemma of 3,160 pairs 10 s -> 0.3 s):
+
+        Lean                 0.5 s       0.7 s       0.9 s       1.8 s        3.3 s
+          peak               0.42 GB     0.46 GB     0.52 GB     0.69 GB      0.91 GB
+
     No smtlib-sample text has a def_axiom lemma over more than 30 literals
     (state/iter-153/scratch/defax_scan.py); the sample's wide distincts
     (QF_UF sokoban, 209 constants) are asserted at the root, whose pairs Z3
@@ -1497,6 +1530,50 @@ class TestDistinctGateClauses(_WideLeanIntegration):
         self.assert_linear(count, text)
         _, report = lean_test_support.check(self, source, certificate, text=text, timeout=300)
         self.assertNotIn("sorryAx", report)
+
+    def test_only_the_pairs_in_order_make_a_chain(self):
+        # Disjunct i of some_eq equating pair i, for every pair: one step a
+        # pair, the flipped ones by the symmetric step, the last by id or the
+        # flip of its disequality. Any other some_eq (reordered, a pair
+        # missing or repeated) keeps the proof a disjunct at a time.
+        chain = proof_to_lean._distinct_pairs_chain
+        steps = proof_to_lean._DISTINCT_REFUTE
+        self.assertEqual(chain([(0, False), (1, True), (2, False)], 3, steps),
+                         "(distinct_or_step (distinct_or_symm id))")
+        self.assertEqual(chain([(0, True), (1, True)], 2, proof_to_lean._DISTINCT_BUILD),
+                         "(distinct_and_symm distinct_ne_symm)")
+        self.assertEqual(chain([(0, False)], 1, steps), "id")
+        for matches in ([(1, False), (0, False), (2, False)], [(0, False), (1, False)],
+                        [(0, False), (1, False), (1, False)], [(0, False), (1, False), (2, False), (2, True)]):
+            self.assertIsNone(chain(matches, 3, steps), matches)
+
+    @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
+    def test_the_gate_clauses_of_a_distinct_whose_pairs_are_written_first_verify(self):
+        # Both gate clauses, some_eq's disjuncts in the pairs' orientation, all
+        # flipped, or every other one flipped (its last pair not): each helper
+        # of the chains, checked in Lean, with the standard axioms at most.
+        cases = [(True, lambda position: False, {"distinct_and_step"}),
+                 (True, lambda position: True, {"distinct_and_symm", "distinct_ne_symm"}),
+                 (False, lambda position: position % 2 == 1, {"distinct_or_step", "distinct_or_symm"}),
+                 (False, lambda position: True, {"distinct_or_symm", "distinct_ne_symm"})]
+        inputs = []
+        for denied, flipped, helpers in cases:
+            source = distinct_after_its_pairs(6, denied, flipped)
+            certificate = proof_certificate.export_clause_log_certificate(source)
+            self.assertEqual(certificate["fragment"], "qf_uf")
+            text = proof_to_lean.reconstruct(source, certificate)
+            written = set(re.findall(r"^private theorem (distinct_\w+)", text, re.M))
+            self.assertLessEqual(helpers, written, source)
+            # Neither proof a disjunct at a time is left.
+            self.assertNotIn("(fun _eq =>", text, source)
+            inputs.append((source, certificate))
+        lean_test_support.prefetch(inputs)
+        for source, certificate in inputs:
+            _, report = lean_test_support.check(self, source, certificate)
+            self.assertNotIn("sorryAx", report)
+            if ".unsat' does not depend on any axioms" not in report:
+                axioms = report.split("depends on axioms: [", 1)[1].split("]", 1)[0]
+                self.assertLessEqual({name.strip() for name in axioms.split(",")}, _STANDARD_AXIOMS)
 
 
 if __name__ == "__main__":
