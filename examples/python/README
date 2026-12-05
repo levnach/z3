@@ -1117,9 +1117,11 @@ side of which needs the rounding of a bound) gets a tree of splits
 instead (since 2026-12-04): branch and bound over its atoms, z3 deciding
 each node over the rationals, each leaf a combination Python checks and
 Lean checks as above, under nested splits on one atom each. A lemma with
-neither within its limits (a tree of at most 64 leaves; a cut resting on
-the base-level bounds of a mod atom, which its listed bounds do not
-refute) keeps only those alternatives.
+neither within its limits (a tree of at most 64 leaves and 300,000
+characters, found within one z3 resource budget; a cut resting on the
+base-level bounds of a mod atom, which its listed bounds do not refute,
+and for which z3 finds an integer point first) keeps only those
+alternatives.
 A th-lemma with hint euf (since 2026-11-10) is a congruence-closure
 conflict: Z3's egraph takes an ite term as a leaf (its gates are tseitin
 clauses of their own) and applies no array axiom, so the lemma gets no ite

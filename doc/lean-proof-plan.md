@@ -6314,6 +6314,19 @@ alone, where it was killed at 12.8 GB), and the file verifies in 52.5 s at
 depth too, the lemma keeps the fallbacks. The cut of `lia_gomory` now gets a
 tree of three leaves; no other file of the sample changes.
 
+Lean's cost grows faster than the tree, and an exhausted heartbeat budget is
+not an error `first` catches, so a tree too large for the lemma's 1,000,000
+heartbeats would fail it before the fallbacks run. Trees of other sizes for
+the same cut (other branching rules) checked within 300,000 heartbeats with
+39 leaves (315 kB) but not 200,000, within 450,000 with 51 (408 kB), and
+within 1,000,000 but not 600,000 with 63 (512 kB). So the tree is also given
+up past `_SPLIT_TREE_CHARS` (300,000) characters of lines. Its z3 work has
+one budget (`_SPLIT_TREE_BUDGET`, 20 million, shared through the context's
+resource count; the cut's tree spends 6.5 million), and z3 over the integers
+looks for a point of the bounds first (`_integer_solution`): bounds with one
+have no tree, and on dense random bounds over twenty atoms the search spent
+48 to 70 s before giving up, where z3 finds such a point within 0.3 s.
+
 ### Int Farkas lemmas proved by their combination (2026-10-30)
 
 An Int `farkas` or `bound` th-lemma with coefficients was proved by `omega`

@@ -1641,9 +1641,24 @@ class TestIntegerValidation(unittest.TestCase):
         # Past the bound there is no tree, and the lemma keeps the omega and grind fallbacks.
         with patch.object(proof_to_lean, "_SPLIT_TREE_LEAVES", len(identities) - 1):
             self.assertIsNone(proof_to_lean._split_combination(graph, lemma))
-        # Nor when z3 runs out of its budget (each check took at most 71,000 here).
+        # Nor past the bound on its text, which keeps Lean's cost within the
+        # lemma's heartbeats (this tree: 204 kB, 26 leaves, within 150,000).
+        size = sum(map(len, lines))
+        self.assertLessEqual(size, proof_to_lean._SPLIT_TREE_CHARS)
+        with patch.object(proof_to_lean, "_SPLIT_TREE_CHARS", size - 1):
+            self.assertIsNone(proof_to_lean._split_combination(graph, lemma))
+        # Nor when z3 runs out of its budget, for a check (each took at most
+        # 71,000 here) or for the whole tree (6.5 million here).
         premises, bounds = proof_to_lean._lemma_bounds(graph, lemma)
         with patch.object(proof_to_lean, "_SPLIT_TREE_RLIMIT", 1):
+            self.assertIsNone(proof_to_lean._split_tree(graph, premises, bounds))
+        with patch.object(proof_to_lean, "_SPLIT_TREE_BUDGET", 2000000):
+            self.assertIsNone(proof_to_lean._split_tree(graph, premises, bounds))
+        # z3 over the integers is asked first: these bounds have no integer
+        # point, and bounds it finds one for get no tree search at all.
+        forms, equalities = [bound[5] for bound in bounds], [bound[4] for bound in bounds]
+        self.assertFalse(proof_to_lean._integer_solution(forms, equalities))
+        with patch.object(proof_to_lean, "_integer_solution", return_value=True):
             self.assertIsNone(proof_to_lean._split_tree(graph, premises, bounds))
         # Bounds no tree refutes: 2x = 2y + 1 has rational solutions all along
         # a line, so each split leaves both sides open; the bound on the
@@ -1651,14 +1666,28 @@ class TestIntegerValidation(unittest.TestCase):
         x, y = sorted({key for bound in bounds for key in bound[5][0]})[:2]
         equality = ("_", "_", False, "_h", True, ({x: Fraction(2), y: Fraction(-2)}, Fraction(-1)), set())
         self.assertIsNone(proof_to_lean._split_tree(graph, 0, [equality]))
+        self.assertFalse(proof_to_lean._integer_solution([equality[5]], [True]))
         # Nor is there one with an integer point (x = 0 or 1).
         self.assertIsNone(proof_to_lean._split_tree(graph, 0, [
             ("_", "_", False, "_h", False, ({x: Fraction(1)}, Fraction(0)), set()),
             ("_", "_", False, "_h", False, ({x: Fraction(-1)}, Fraction(1)), set())]))
+        # z3 over the integers finds one at once in dense bounds around a
+        # rational point, where the tree spent 48 s before giving up
+        # (twenty atoms, 26 bounds of twelve atoms each, as the cut's).
+        rng = random.Random(1)
+        point = [Fraction(rng.randint(-50, 50), rng.randint(2, 7)) for _ in range(20)]
+        dense = []
+        for _ in range(26):
+            row = {key: Fraction(rng.randint(-20, 20)) for key in rng.sample(range(20), 12)}
+            dense.append(({key: -factor for key, factor in row.items() if factor},
+                          sum(factor * point[key] for key, factor in row.items()) + Fraction(rng.randint(0, 3), 4)))
+        self.assertTrue(proof_to_lean._integer_solution(dense, [False] * len(dense)))
         # A combination z3 offers that does not refute the facts is not used.
         self.assertFalse(proof_to_lean._refutes([({x: 2}, -1), ({x: -2}, 1)], [False, False], [1, 1]))
         self.assertFalse(proof_to_lean._refutes([({x: 1}, -1), ({x: -1}, 0)], [False, False], [-1, 0]))
         self.assertTrue(proof_to_lean._refutes([({x: 1}, -1), ({x: -1}, 0)], [False, False], [1, 1]))
+        # Nor one with fewer multipliers than facts.
+        self.assertFalse(proof_to_lean._refutes([({x: 1}, -1), ({x: -1}, 0), ({x: 1}, 5)], [False] * 3, [1, 1]))
 
     def test_lattice_lemmas_over_twenty_variables_get_a_split(self):
         # QF_LIA cut_lemma_02_002 (z3test smtlib-sample, 2.6 KB): 188 cut,
