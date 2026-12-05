@@ -8,12 +8,12 @@
 :root {
   color-scheme: light dark;
   --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --link: #0969da;
-  --code-bg: #f6f8fa; --border: #d1d9e0; --accent: #ddf4ff; --ok: #1a7f37; --bad: #cf222e;
+  --code-bg: #f6f8fa; --border: #d1d9e0; --accent: #ddf4ff; --ok: #1a7f37; --bad: #cf222e; --merged: #8250df;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --link: #4493f8;
-    --code-bg: #161b22; --border: #3d444d; --accent: #12263f; --ok: #3fb950; --bad: #f85149;
+    --code-bg: #161b22; --border: #3d444d; --accent: #12263f; --ok: #3fb950; --bad: #f85149; --merged: #ab7df8;
   }
 }
 body { background: var(--bg); color: var(--fg); font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
@@ -23,7 +23,7 @@ h1 { font-size: 1.6rem; line-height: 1.3; margin-bottom: .4rem; }
 h2 { font-size: 1.3rem; border-bottom: 1px solid var(--border); padding-bottom: .2rem; margin-top: 2.2rem; }
 h3 { font-size: 1.05rem; margin-top: 1.4rem; }
 .meta { color: var(--muted); margin: .2rem 0; }
-.state { display: inline-block; padding: 0 .5rem; border-radius: 1rem; border: 1px solid var(--ok); color: var(--ok); font-weight: 600; }
+.state { display: inline-block; padding: 0 .5rem; border-radius: 1rem; border: 1px solid var(--merged); color: var(--merged); font-weight: 600; }
 code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .88em;
   background: var(--code-bg); padding: .05rem .3rem; border-radius: 4px; }
 pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: 6px; padding: .8rem;
@@ -47,63 +47,61 @@ footer { margin-top: 3rem; padding-top: .8rem; border-top: 1px solid var(--borde
 <header>
 <h1>Prove a lemma step's clause of over 256 literals in pieces of 32</h1>
 <p class="meta">Pull request <a href="https://github.com/levnach/z3/pull/152">levnach/z3 #152</a>
-  · state <span class="state">OPEN</span> · 2026-12-05T14:55:16Z · loop iteration 150</p>
-<p class="meta">This pull request is open and <strong>not merged</strong>. The change commit is
-  <a href="https://github.com/levnach/z3/commit/96232348de8694c1628bd75243f2ce64fbb792f2"><code>96232348de8694c1628bd75243f2ce64fbb792f2</code></a>.
-  The base commit is <code>c8122de4e</code>.</p>
+  · state <span class="state">MERGED</span> · 2026-12-05T15:16:10Z · loop iteration 150</p>
+<p class="meta">Merged on 2026-12-05T15:16:10Z as merge commit
+  <a href="https://github.com/levnach/z3/commit/a47c2550de944c3f3e2c8ff5edc609f7093b0f40"><code>a47c2550de944c3f3e2c8ff5edc609f7093b0f40</code></a>.
+  The PR's six commits were squashed into it. The base commit is <code>c8122de4e</code>.</p>
 </header>
 
 <h2 id="summary">In one paragraph</h2>
-<p>In the <a href="#g-clause-log">clause log</a> proofs that Z3 exports, every <a href="#g-learned-clause">learned clause</a>
-becomes a <a href="#g-lemma-step">lemma step</a>. That step proves the <a href="#g-clause">clause</a> from a
-<a href="#g-refutation">refutation</a> of its <a href="#g-literal">literals</a>.
-Until now the reconstructor wrote that proof as one long chain, one literal per level.
-The text grew linearly, but Lean's work on it was <a href="#g-superlinear">superlinear</a>.
-At 4,949 literals the Lean <a href="#g-kernel">kernel</a> ran out of memory and rejected the <a href="#g-certificate">certificate</a>.
+<p>In a <a href="#g-clause-log">clause log</a> proof, every <a href="#g-learned-clause">learned clause</a>
+becomes a <a href="#g-lemma-step">lemma step</a>. The step derives its <a href="#g-clause">clause</a> from a
+<a href="#g-refutation">refutation</a> of the clause's <a href="#g-literal">literals</a>.
+Until now, the reconstructor proved that clause as one long chain, one literal per level.
+The text grew linearly, but Lean's work was <a href="#g-superlinear">superlinear</a>.
+At 4,949 literals, Lean's <a href="#g-kernel">kernel</a> ran out of memory and rejected the <a href="#g-certificate">certificate</a>.
 This PR proves a clause of more than 256 literals in pieces of 32.
 Each piece is a small <a href="#g-theorem">theorem</a> over two named <a href="#g-definition">definitions</a>:
 the rest of the refutation and the rest of the clause.
-The 100-term negated <a href="#g-distinct">distinct</a> that Lean rejected now verifies.
-Narrower clauses produce the same text as before.</p>
+The 100-term negated <a href="#g-distinct">distinct</a> that Lean rejected now verifies with only the standard <a href="#g-axiom">axioms</a>.</p>
 
 <h2 id="background">Background</h2>
-<p>The reconstructor already proved every lemma step, using <a href="#g-classical">classical reasoning</a> one literal at a time.
+<p>The reconstructor already proved every lemma step with <a href="#g-classical">classical reasoning</a>, one literal per level.
 At each level, Lean filled in <a href="#g-implicit-argument">implicit arguments</a> as large as the rest of the clause.
-So the <a href="#g-heartbeat">heartbeats</a> spent per literal rose with the width.
+So the <a href="#g-heartbeat">heartbeats</a> per literal rose with the clause's width.
 A generated <a href="#g-qf-lia">QF_LIA</a> family showed it: the <a href="#g-negation">negation</a> of
-<code>(distinct x0 ... xn-1)</code>, with each <a href="#g-constant">constant</a> pinned to its index.
-At 56 and 80 terms Lean was slow but accepted the proof. At 100 terms it ran out of memory.
-This PR serves milestone 3 of the plan, equality and linear arithmetic.
-It closes a scale gap in a <a href="#g-fragment">fragment</a> that was already supported.</p>
+a distinct over Int <a href="#g-constant">constants</a>, each pinned to its index.
+Lean accepted it slowly at 80 terms and ran out of memory at 100.
+This PR closes that scale gap in an already supported <a href="#g-fragment">fragment</a>, for milestone 3: equality and linear arithmetic.</p>
 
 <h2 id="changes">What changed</h2>
 <ul>
-  <li>A lemma step whose clause has more than 256 literals is now proved in pieces of 32, so Lean's work per literal stays flat.</li>
-  <li>The negated 100-term distinct, with a 4,949-literal step, now gets a Lean-checked proof instead of a memory rejection.</li>
-  <li>Narrower clauses, step statements, and all other <a href="#g-declaration">declarations</a> come out exactly as before, so no saved sample text changes.</li>
-  <li>New fast tests fail if a later change lets Lean's cost per literal, or per piece, grow with the clause again.</li>
-  <li>The plan and the README now describe the pieces instead of a rejection near 5,000 literals.</li>
+  <li><strong>Reconstructor.</strong> A clause of more than 256 literals is now proved in pieces of 32, so Lean's work per literal stays flat.</li>
+  <li><strong>Reconstructor.</strong> Certificates with such steps, like the negated 100-term distinct, now pass the Lean check.</li>
+  <li><strong>Reconstructor.</strong> Narrower clauses and all other <a href="#g-declaration">declarations</a> come out byte for byte as before.</li>
+  <li><strong>Tests.</strong> New fast tests fail if the cost per literal or per piece grows with the clause again.</li>
+  <li><strong>Docs.</strong> The plan and the README now describe the pieces.</li>
 </ul>
-<p>An analogy: before, every level of the chain carried a full copy of everything still to come.
-Now the clause is a train. Each car holds 32 literals and knows only the name of the next car.</p>
-<p>The threshold of 256 is where wide <a href="#g-conjunction">conjunctions</a> were already split into chunks.</p>
+<p>An analogy: the old chain carried, at every level, a full copy of everything still to come.
+Now the clause is a train. Each car holds 32 literals and knows only the name of the next car.
+The threshold of 256 is where wide <a href="#g-conjunction">conjunctions</a> were already split into chunks.</p>
 
 <table>
   <tr><th>File</th><th class="num">Added</th><th class="num">Removed</th><th>What</th></tr>
-  <tr><td><code>examples/python/proof_to_lean.py</code></td><td class="num">100</td><td class="num">25</td><td>The pieces, written before the lemma that holds the step</td></tr>
+  <tr><td><code>examples/python/proof_to_lean.py</code></td><td class="num">100</td><td class="num">25</td><td>The pieces, and passing them to the outlined lemma that holds the step</td></tr>
   <tr><td><code>examples/python/test_proof_to_lean_wide_lemma.py</code> (new)</td><td class="num">245</td><td class="num">0</td><td>Three <a href="#g-pinned-test">pinned tests</a>, the per-piece budget test, a unit test of the pieces</td></tr>
   <tr><td><code>examples/python/test_proof_to_lean_lia.py</code></td><td class="num">36</td><td class="num">7</td><td>Two tests of the old one-chain shape, restated for pieces</td></tr>
   <tr><td><code>doc/lean-proof-plan.md</code></td><td class="num">58</td><td class="num">1</td><td>Dated note with measurements</td></tr>
   <tr><td><code>examples/python/README</code></td><td class="num">11</td><td class="num">1</td><td>The lemma step description covers the pieces</td></tr>
-  <tr><th>Total, 5 files, 6 commits</th><th class="num">450</th><th class="num">34</th><th></th></tr>
+  <tr><th>Total, 5 files</th><th class="num">450</th><th class="num">34</th><th>6 commits, squashed on merge</th></tr>
 </table>
 
 <h2 id="example">Worked example</h2>
-<p>The input is the PR's pinned input with 100 terms. This report ran it through both versions of the pipeline.</p>
+<p>No small input shows the old failure: the old pipeline accepted this family up to 80 terms.
+So the example is the PR's pinned 100-term input. This report ran both pipeline versions on it.</p>
 
 <h3>(a) The input</h3>
-<p>The file has 203 lines, cut here to "...".
-It declares 100 constants of <a href="#g-sort">sort</a> Int, pins each to a different value, and asserts they are not all distinct.</p>
+<p>The test helper <code>pinned_negated_distinct_source(100)</code> writes it. Its 203 lines are cut here to "...".</p>
 <pre><code>(set-logic QF_LIA)
 (declare-const x0 Int)
 (declare-const x1 Int)
@@ -115,21 +113,20 @@ It declares 100 constants of <a href="#g-sort">sort</a> Int, pins each to a diff
 ...
 (assert (= x99 99))
 (check-sat)</code></pre>
+<p class="caption">It declares 100 constants of <a href="#g-sort">sort</a> Int, pins each to a different value, and asserts that they are not all distinct.</p>
 
 <h3>(b) Before</h3>
-<p>The old exporter accepted the input, and its certificate is byte-identical to the new one.
-The old reconstructor wrote an 8.8 MB text with no pieces. Its widest step is one chain of 4,948 levels.
-Here is the 646-literal step from part (c), in its old form:</p>
+<p>The old exporter gave a byte-identical certificate.
+The old reconstructor, run without Lean, wrote a text with no pieces.
+The 646-literal step of part (c) looked like this:</p>
 <pre><code>private theorem proof_step_37290 {_atoms : Nat -&gt; Prop} {_vars : Nat -&gt; Int}
     (_inputs : Inputs _atoms _vars)
     : (formula_37289 _atoms _vars) :=
   let _step_37288 := proof_step_37288 _inputs
   (classical_or_intro (classical_or_intro ... (classical_or_intro classical_by_contradiction))...)))) (fun _n0 _n1 ... _n645 =&gt; (_step_37288 _n645 _n2 _n0 _n1 ... _n644)))</code></pre>
-<p class="caption">The last line is 21,129 characters: 645 nested levels, then the refutation.</p>
-<p>This report did not rerun Lean on the old text, which takes about 3.5 minutes and 10 GB.
-The local gate was using Lean at the same time.
-Below is the base run of the PR's pinned test on the same input, with paths shortened.
-In the old text, line 1821 of module 5 is the theorem of the 4,949-literal step.</p>
+<p class="caption">The last line is 21,128 characters: 645 nested levels, then the refutation.</p>
+<p>Rerunning Lean on the old text needs about 10 GB, and another loop iteration shared the machine.
+So here is the base run of the PR's pinned test on this input. Line 1821 is the 4,949-literal step's theorem.</p>
 <pre><code>AssertionError: Lean rejected the certificate:
 .../Z3Certificate_9e004e3e58978949_5.lean:1821:8: error: (kernel) excessive memory consumption detected
 .../Z3Certificate_9e004e3e58978949_5.lean:1827:8: error: (kernel) excessive memory consumption detected
@@ -141,20 +138,19 @@ Ran 1 test in 227.325s
 FAILED (failures=1)</code></pre>
 
 <h3>(c) After</h3>
-<p>The current reconstructor wrote the proof as a <a href="#g-module-chain">module chain</a> of 10 files and checked it.
-A second check of the 10 files ended with "Lean checks passed."
-<strong>Lean accepted the proof.</strong>
-The last file holds a 646-literal step in 21 pieces. The 4,949-literal step sits in an earlier module as 155 pieces.</p>
+<p>The current pipeline wrote a <a href="#g-module-chain">module chain</a> of 10 files.
+The project's Lean script ended with "Lean checks passed." <strong>Lean accepted the proof.</strong>
+The 4,949-literal step became 155 pieces. The last file holds a 646-literal step in 21 pieces.</p>
 
-<p>Declarations, from the first module:</p>
+<p>Declarations, from the first file:</p>
 <pre><code>def term_0 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int) : Int := _vars 0
 ...
 def formula_302 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int) : Prop := ((term_98 _atoms _vars) = (term_99 _atoms _vars))
 ...
 def formula_4611 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int) : Prop := ((term_63 _atoms _vars) = (term_80 _atoms _vars))</code></pre>
-<p class="caption">Each constant becomes a term. Each literal is an equality of two terms, such as x63 = x80.</p>
+<p class="caption">Each constant becomes a <a href="#g-term">term</a>, and each literal is an equality of two terms, such as x63 = x80.</p>
 
-<p>The theorem statement, at the end of the last module:</p>
+<p>The theorem statement, at the end of the last file:</p>
 <pre><code>theorem unsat (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int)
     (_h0 : (formula_101 _atoms _vars))
     (_h1 : (formula_103 _atoms _vars))
@@ -172,32 +168,31 @@ def clause_37290_t0 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int) : Prop :=
 theorem clause_37290_p0 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int)
     : (clause_37290_r0 _atoms _vars) -&gt; (clause_37290_t0 _atoms _vars) :=
   (classical_or_intro (classical_or_intro ... (classical_or_intro (clause_37290_p1 _atoms _vars)) ...))</code></pre>
-<p class="caption">The r-definition reads: if these 32 literals are false, the rest of the refutation applies.
-The t-definition reads: one of these 32 literals holds, or the rest of the clause does.
-The theorem links the two in 32 levels, then names piece 1.</p>
+<p class="caption">The theorem turns the r-definition into the t-definition for these 32 literals, then hands the rest to piece 1.</p>
 
-<p>The last piece, in full, and the step that uses the pieces:</p>
+<p>The last piece, in full:</p>
 <pre><code>def clause_37290_r20 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int) : Prop :=
   (Not (formula_5255 _atoms _vars)) -&gt; (Not (formula_5256 _atoms _vars)) -&gt; (Not (formula_5257 _atoms _vars)) -&gt; (Not (formula_5258 _atoms _vars)) -&gt; (Not (formula_5259 _atoms _vars)) -&gt; (Not (formula_302 _atoms _vars)) -&gt; False
 def clause_37290_t20 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int) : Prop :=
   (Or (formula_5255 _atoms _vars) (Or (formula_5256 _atoms _vars) (Or (formula_5257 _atoms _vars) (Or (formula_5258 _atoms _vars) (Or (formula_5259 _atoms _vars) (formula_302 _atoms _vars))))))
 theorem clause_37290_p20 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int)
     : (clause_37290_r20 _atoms _vars) -&gt; (clause_37290_t20 _atoms _vars) :=
-  (classical_or_intro (classical_or_intro (classical_or_intro (classical_or_intro (classical_or_intro classical_by_contradiction)))))
-...
-theorem proof_step_37290 {_atoms : Nat -&gt; Prop} {_vars : Nat -&gt; Int}
+  (classical_or_intro (classical_or_intro (classical_or_intro (classical_or_intro (classical_or_intro classical_by_contradiction)))))</code></pre>
+<p class="caption">The last piece holds the 6 leftover literals and ends with a <a href="#g-proof-by-contradiction">proof by contradiction</a>.</p>
+
+<p>The step that uses the pieces:</p>
+<pre><code>theorem proof_step_37290 {_atoms : Nat -&gt; Prop} {_vars : Nat -&gt; Int}
     (_inputs : Inputs _atoms _vars)
     : (formula_37289 _atoms _vars) :=
   let _step_37288 := proof_step_37288 _inputs
   (clause_37290_p0 _atoms _vars (fun _n0 _n1 ... _n645 =&gt; (_step_37288 _n645 _n2 _n0 _n1 ... _n644)))</code></pre>
-<p class="caption">The last piece holds the 6 leftover literals and ends by <a href="#g-proof-by-contradiction">contradiction</a>.
-The step applies piece 0 to the same refutation the old chain used.</p>
+<p class="caption">The step now applies piece 0 to the same refutation the old chain used.</p>
 
 <h2 id="verification">How it was verified</h2>
 <p>All three tests that failed before this PR now pass.
-The full suite of Lean reconstruction tests passed.
-A deliberately broken version of the fix was caught by the new per-piece test.
-The integrator ran the checks below, and the loop's driver reran the pinned tests on the final commit.</p>
+The local gate, the checks the loop runs on its own machine before merging, passed all six steps.
+They include about 740 Lean reconstruction tests.
+Five slow tests fail, but they fail the same way without this change.</p>
 
 <table>
   <tr><th>Pinned test</th><th>Base <code>c8122de4e</code></th><th>Final commit, driver's rerun</th></tr>
@@ -205,22 +200,25 @@ The integrator ran the checks below, and the loop's driver reran the pinned test
   <tr><td>4,949-literal step within 8 thousand heartbeats per literal (slow)</td><td class="fail">heartbeat timeout at <code>isDefEq</code> (39592)</td><td class="pass">OK, 35.1 s</td></tr>
   <tr><td>The whole 100-term certificate verifies (slow)</td><td class="fail">(kernel) excessive memory consumption detected, 227.3 s</td><td class="pass">OK, 71.2 s</td></tr>
 </table>
+<p class="caption">The final commit <code>96232348d</code> has the same tree as the merge commit.</p>
 
 <table>
-  <tr><th>Integrator's check</th><th>Result</th></tr>
-  <tr><td>Three pinned tests, slow tests on</td><td class="pass">3 tests in 109.2 s, OK</td></tr>
-  <tr><td>New per-piece test and the fast pinned test</td><td class="pass">2 tests in 10.9 s, OK</td></tr>
-  <tr><td><a href="#g-mutation-check">Mutation check</a>: each tail written out in full instead of named</td><td>Per-piece test fails with a heartbeat timeout at 400. The per-literal pin still passes.</td></tr>
-  <tr><td>Full <code>test_proof_to_lean*.py</code> suite, slow tests off</td><td class="pass">741 tests in 1,151.9 s, OK, 28 skipped</td></tr>
-  <tr><td>The other 26 slow tests</td><td>21 pass. 5 fail on pins that predate this change, listed below.</td></tr>
-  <tr><td><code>test_proof_certificate.py</code></td><td class="pass">129 tests, OK</td></tr>
+  <tr><th>Local gate step</th><th>Result</th><th>Count</th><th class="num">Time</th></tr>
+  <tr><td>Lean script tests</td><td class="pass">pass</td><td>25 tests</td><td class="num">3 s</td></tr>
+  <tr><td>Python example tests: certificate exporter</td><td class="pass">pass</td><td>129 tests</td><td class="num">28 s</td></tr>
+  <tr><td>Python example tests: Lean reconstruction</td><td class="pass">pass</td><td>741 tests, 28 slow ones skipped</td><td class="num">1,188 s</td></tr>
+  <tr><td>z3test proof script tests</td><td class="pass">pass</td><td>48 tests</td><td class="num">18 s</td></tr>
+  <tr><td>Lean-certified Boolean matrix, legacy proof object</td><td class="pass">pass</td><td>6 of 6 lean-verified</td><td class="num">5 s</td></tr>
+  <tr><td>Lean-certified QF_LRA matrix, clause log</td><td class="pass">pass</td><td>8 of 8 lean-verified</td><td class="num">7 s</td></tr>
+</table>
+
+<table>
+  <tr><th>Integrator's extra check</th><th>Result</th></tr>
+  <tr><td><a href="#g-mutation-check">Mutation check</a>: each tail written out in full instead of named</td><td>The per-piece test fails with a heartbeat timeout at 400. The per-literal pin still passes.</td></tr>
+  <tr><td>The 26 other slow tests</td><td>21 pass. 5 fail on pins that predate this change, listed below.</td></tr>
   <tr><td><code>scripts/check_lean.sh</code></td><td class="pass">58 build jobs, Lean checks passed</td></tr>
-  <tr><td>z3test proof tests</td><td class="pass">48 tests, OK</td></tr>
-  <tr><td>Proof matrix, legacy proof objects, Boolean regressions</td><td class="pass">6 of 6 lean-verified</td></tr>
-  <tr><td>Proof matrix, clause log, <code>lra_*.smt2</code></td><td class="pass">8 of 8 lean-verified</td></tr>
   <tr><td><code>git diff --check</code></td><td class="pass">clean</td></tr>
 </table>
-<p class="caption">The pinned tests and the first batch of slow tests ran one line-wrap before the final commit, with the same syntax tree.</p>
 
 <table>
   <tr><th>Terms (widest step)</th><th>40 (779)</th><th>56 (1,539)</th><th>80 (3,159)</th><th>100 (4,949)</th></tr>
@@ -230,7 +228,7 @@ The integrator ran the checks below, and the loop's driver reran the pinned test
   <tr><td>Heartbeats per literal, widest step, thousands, before → after</td><td>6.7 → 2.2</td><td>9.4 → 2.2</td><td>16.3 → not measured</td><td>over 8 → 2.2</td></tr>
   <tr><td>Heartbeats per piece declaration, thousands, after</td><td>137 to 143</td><td>140 to 144</td><td>not measured</td><td>135 to 146</td></tr>
 </table>
-<p class="caption">Measured by the implementer and integrator on 2026-12-05, as given in the PR description and the plan note.</p>
+<p class="caption">The implementer's and integrator's measurements of 2026-12-05.</p>
 
 <table>
   <tr><th>Slow test that also fails with the old reconstructor</th><th>Message</th></tr>
@@ -240,42 +238,32 @@ The integrator ran the checks below, and the loop's driver reran the pinned test
   <tr><td>lia: disjunctive temporal refutation under the memory cap</td><td><code>33414610 not less than 23500000</code></td></tr>
   <tr><td>lia: planning refutation under the memory cap</td><td><code>76891173 not less than 21000000</code></td></tr>
 </table>
-<p class="caption">The first three texts are byte-identical with both versions. The last two sizes match an earlier iteration's run to the byte.</p>
+<p class="caption">An earlier iteration reported the same five messages.</p>
 
-<p class="note"><strong>Local gate.</strong> When this page was written, the local gate had not recorded a result.
-It was still running the Lean test suite.
-<strong>CI.</strong> This PR is on the fork, and the fork runs no GitHub workflows.
-So there are no CI checks, and the local gate decides the merge.</p>
+<p class="note"><strong>CI.</strong> The fork runs no GitHub workflows, so this PR has no CI checks. The local gate decided the merge.
+The gate skips slow tests, so the two slow pinned tests ran only in the driver's rerun.
+Upstream CI on the batch that carries this change has not reported yet.</p>
 
 <h2 id="review">Review</h2>
-<p>The reviewer approved, with no blocker, major, or minor findings. Both nits were fixed.</p>
+<p>The reviewer approved, with no blocker, major, or minor findings. Both nits were fixed before the merge.</p>
 <p><strong>Nit 1: a budget that bounded only the heaviest declaration.</strong>
-The reviewer noticed that the pinned heartbeat budget applies to each declaration alone.
-After the split, the 1,539-literal step has 151 declarations.
-Suppose a later change wrote each tail out in full instead of naming the next one.
-Each piece would then cost as much as the whole clause, yet the fast pin would still pass.
-The PR's main benefit could regress, and only a slow test outside CI would notice.
-Commit <code>0f54fb6fe</code> adds a fast test with a fixed budget per piece, about 2.8 times what a piece needs.
-The integrator then broke the fix in exactly that way. The new test failed while the old pin passed.</p>
+The reviewer saw that the pinned heartbeat budget limits each of the step's 151 declarations alone.
+If a later change spelled out each tail, every piece would cost the whole clause, and the pin would still pass.
+The PR's main gain could quietly vanish. So a fast test now gives each piece a fixed budget.
+The integrator broke the code in exactly that way: the new test failed, the old pin passed.</p>
 <p><strong>Nit 2: documentation that still described one chain.</strong>
-An older plan section and the README still said a step is always one chain, rejected near 4,000 literals.
-The sample's widest clause also appeared as both 146 and 154 literals.
-A reader would expect a rejection that no longer happens.
-Commit <code>96232348d</code> points both texts at the pieces and dates the two widths, which come from two samples.</p>
-<p><strong>Suggestions.</strong> The suggested whole-step budget became the per-piece test.
-Tests with an <a href="#g-uninterpreted-function">uninterpreted function</a> and more <a href="#g-tamper">tamper</a> cases were not added.
-The reviewer's probes covered both by hand.
-Lean accepted a QF_UFLIA step and a QF_LRA step in pieces, using only the standard <a href="#g-axiom">axioms</a>.
-It rejected four tampered texts.</p>
+The plan and the README still promised a rejection near 4,000 literals. Both now point to the pieces.</p>
+<p><strong>Suggestions.</strong> Tests with an <a href="#g-uninterpreted-function">uninterpreted function</a> and more <a href="#g-tamper">tamper</a> cases were not added.
+The reviewer checked both by hand. Lean accepted the pieces and rejected all four tampered texts.</p>
 
 <h2 id="risks">Risks and open questions</h2>
 <ul>
-  <li>The pieces write each literal twice, so wide clauses cost about 70 more bytes of text per literal.</li>
+  <li>Each literal is written twice, so wide clauses cost about 70 more bytes of text per literal.</li>
   <li>Chains of 100 to 256 literals keep their superlinear cost. A lower threshold was not measured.</li>
   <li>Lean at 80 terms and the reconstructor itself are still superlinear on this family.</li>
   <li>The two slow pinned tests run in no CI job.</li>
-  <li>The claim that no sample text changes rests on a scan of older saved texts, not a fresh export.</li>
-  <li>The local gate result was not known when this page was written.</li>
+  <li>Pieces under uninterpreted functions are covered only by the reviewer's manual probe.</li>
+  <li>"No sample text changes" rests on a scan of older saved texts, not a fresh export.</li>
 </ul>
 
 <h2 id="next">What comes next</h2>
@@ -327,7 +315,7 @@ It rejected four tampered texts.</p>
   <dt id="g-literal">literal</dt>
   <dd>An atomic formula or its negation. Example: <code>x0 = x1</code> or <code>¬(x0 = x1)</code>.</dd>
   <dt id="g-module-chain">module chain</dt>
-  <dd>A large Lean text split into files of about 1 MB. Each file imports the one before and is checked in order.</dd>
+  <dd>A large Lean text split into files of about 1 MB. Each file imports the ones before it, and they are checked in order.</dd>
   <dt id="g-mutation-check">mutation check</dt>
   <dd>Breaking the code on purpose to confirm that a test notices.</dd>
   <dt id="g-negation">negation</dt>
@@ -347,6 +335,8 @@ It rejected four tampered texts.</p>
   <dd>Growing faster than the input. Doubling the input more than doubles the cost.</dd>
   <dt id="g-tamper">tamper</dt>
   <dd>Editing a proof on purpose so that it is wrong. A sound checker must reject it.</dd>
+  <dt id="g-term">term</dt>
+  <dd>An expression that denotes a value, such as <code>x0</code> or <code>x0 + 1</code>. A formula is a term of sort Bool.</dd>
   <dt id="g-theorem">theorem</dt>
   <dd>A Lean declaration that states a proposition and gives its proof.</dd>
   <dt id="g-uninterpreted-function">uninterpreted function</dt>
