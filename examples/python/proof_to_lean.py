@@ -11285,7 +11285,8 @@ def _cases_lemma(premise, count, discharges):
     cap of check_lean.sh after 130 s (a rejection). So a clause of more
     than _CHUNKED_OPERANDS literals is proved in pieces instead
     (_cases_lemma_pieces). The widest clause of a `lemma` step in the
-    sample has 154 literals.
+    sample had 154 literals on 2026-11-17, and 146 in the texts saved on
+    2026-12-04.
     """
     refuted = _cases_refutation(premise, count, discharges)
     if count == 1:
@@ -11976,7 +11977,8 @@ def reconstruct(source, certificate):
             term = "True.intro"
         elif graph.kind(node) == z3.Z3_OP_PR_LEMMA:
             term, support, step_declarations[node] = _lemma(
-                graph, terms, node, dependencies[node], classical=outline and bool(graph.arithmetic or graph.uninterpreted))
+                graph, terms, node, dependencies[node],
+                classical=outline and bool(graph.arithmetic or graph.uninterpreted))
             decidable_formulas.update(support)
             dependencies[node] = ()
         elif graph.kind(node) == z3.Z3_OP_PR_MODUS_PONENS:

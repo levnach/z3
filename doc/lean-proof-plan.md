@@ -1791,12 +1791,19 @@ modules; the base row at 100 terms is the test generator's of the same day):
 | Lean, before | 5.1 s, 1.41 GB | 20.2 s, 3.06 GB | 134.8 s, 5.79 GB | FAILS after 205.8 s, 10.02 GB (kernel memory) |
 | Lean, after | 3.3 s, 1.02 GB | 6.2 s, 1.62 GB | 27.1 s, 2.54 GB | verifies as 10 modules, 49.2 s, 1.06 GB |
 
-Narrower clauses keep the one chain: the widest `lemma` step of the saved
-sample texts has 146 literals, so no sample text changes. Tests:
+Narrower clauses keep the one chain: the widest `lemma` step of the sample
+texts saved on 2026-12-04 has 146 literals (154 in the sample of
+2026-11-17, below), so no sample text changes. Tests:
 `test_proof_to_lean_wide_lemma.py` (the widest step's own declarations
-within 8 thousand heartbeats a literal at 1,539 and 4,949 literals, the
+within 8 thousand heartbeats a literal at 1,539 and 4,949 literals, each
+declaration of its pieces within 400 thousand at 1,539 literals, the
 100-term certificate, the pieces over clauses of 257, 288, and 319
-literals).
+literals). Each piece's declarations need 137 to 143 thousand heartbeats at
+779 literals, 140 to 144 at 1,539, and 135 to 146 at 4,949: the per-literal
+budget alone, set on each declaration, bounds only the heaviest (the step's
+theorem or the clause's definition), and would pass pieces whose cost grew
+with the clause; with the tails written out instead of named, the
+per-piece budget fails and the per-literal one passes.
 
 ### The De Morgan rewrite of a negated distinct, one theorem per chunk (2026-12-04)
 
@@ -2099,7 +2106,9 @@ negated distinct, one theorem per chunk"). The widest clause of a `lemma`
 step in the sample has 154 literals (QF_IDL `PO4-10-PO4`). Where the time and the memory go was not
 traced, beyond that the memory is the kernel's; a chain in pieces of 32
 literals, each over the tail of the clause, would bound both, and is not
-done.
+done. (Done on 2026-12-05 for clauses over 256 literals: see "A wide
+`lemma` step's clause is proved in pieces of 32 literals" above. A step
+over 4,949 literals now verifies.)
 
 Tests: `test_proof_to_lean.py`
 (`test_a_lemma_step_is_one_chain_linear_in_its_clause`: the layout, the
