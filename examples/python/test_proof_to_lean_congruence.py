@@ -100,7 +100,7 @@ class TestWideCongruenceLemmas(unittest.TestCase):
     def test_a_congruence_conflict_of_243_literals_stays_within_a_linear_heartbeat_budget(self):
         # store_chain_source(120): one euf lemma of 243 literals (120 store
         # equations, 120 read-over-write equalities, the two reads, and the
-        # disequality). Today it is `unfold` of 731 names, 120 `_t` facts,
+        # disequality). Today it is `unfold` of 730 names, 120 `_t` facts,
         # and grind: 49,972 to 50,750 thousand heartbeats, so the budget of 40
         # a literal (9,720) stops it (2026-12-05: `grind` failed after 1.9 s
         # of Lean). The whole certificate verifies today in 3.1 s at 0.81 GB
