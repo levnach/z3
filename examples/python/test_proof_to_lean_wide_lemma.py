@@ -10,7 +10,9 @@
 # (test_proof_to_lean_lia.pinned_negated_distinct_source), whose widest
 # `lemma` step has n(n-1)/2 - 1 literals: 779 at 40 terms, 1,539 at 56,
 # 3,159 at 80, 4,949 at 100. Z3 answers each in seconds and the exporter
-# writes it in seconds; Lean is what does not scale.
+# writes it in seconds; Lean is what did not scale. Since iter-150 a clause
+# of more than _CHUNKED_OPERANDS literals is proved in pieces of
+# _AND_ELIM_STRIDE instead (proof_to_lean._cases_lemma_pieces).
 ############################################
 from pathlib import Path
 import re
@@ -43,6 +45,15 @@ _STANDARD_AXIOMS = "[propext, Classical.choice, Quot.sound]"
 # levels), and both verify the cuts in about the time the step takes with
 # its chain stubbed.
 _HEARTBEATS_PER_LITERAL = 8
+# Heartbeats (thousands) each declaration of a wide step's pieces
+# (proof_to_lean._cases_lemma_pieces: clause_N_rK, clause_N_tK, clause_N_pK)
+# may cost, whatever the clause's width. The budget above is set on each of
+# the step's own declarations, so with the clause in pieces it bounds only
+# the heaviest of them, the step's theorem or the clause's definition: n/32
+# pieces of a cost linear in n each would pass it. Measured on 2026-12-05,
+# bisecting one budget for all the pieces of the widest step at once: 137 to
+# 143 at 779 literals, 140 to 144 at 1,539, 135 to 146 at 4,949.
+_HEARTBEATS_PER_PIECE = 400
 
 
 def widest_lemma(graph):
@@ -111,6 +122,28 @@ class TestWideLemmaSteps(unittest.TestCase):
         # prototypes need 3,288 to 3,444 (a theorem per piece; the cut takes
         # 2.4 s) and 7,781 to 8,000 (one line; 2.6 s).
         self.check_lemma_step_budget(56, 1539)
+
+    def test_each_piece_of_a_wide_lemma_step_stays_within_a_budget_independent_of_the_width(self):
+        # The cut of the test above, where each declaration of the 1,539-
+        # literal step's 49 pieces gets _HEARTBEATS_PER_PIECE instead of 8 a
+        # literal of the clause (12,312), and the step's other declarations
+        # keep that.
+        source = lia.pinned_negated_distinct_source(56)
+        certificate = proof_certificate.export_clause_log_certificate(source)
+        graph = proof_to_lean._validate_graph(source, certificate)
+        lemma, premise, width = widest_lemma(graph)
+        self.assertEqual(width, 1539)
+        text = proof_to_lean.reconstruct(source, certificate)
+        cut, own = lemma_step_cut(text, lemma, premise, _HEARTBEATS_PER_LITERAL * width)
+        pieces = [name for name in own if name.startswith("clause_%d_" % lemma)]
+        self.assertEqual(len(pieces), 3 * 49)
+        cut, budgeted = re.subn(
+            r"^set_option maxHeartbeats %d in\n((?:theorem|def) clause_%d_)" % (_HEARTBEATS_PER_LITERAL * width, lemma),
+            r"set_option maxHeartbeats %d in\n\1" % _HEARTBEATS_PER_PIECE, cut, flags=re.M)
+        self.assertEqual(budgeted, len(pieces))
+        root = "proof_step_%d" % lemma
+        _, report = lean_test_support.check(self, source, text=cut, theorems=(root,), timeout=900)
+        self.assertIn("%s' depends on axioms: %s" % (root, _STANDARD_AXIOMS), report)
 
     @lean_test_support.slow("a negated 100-term distinct: export 21 s, a cut of 2.9 MB, about 15 s of Lean")
     def test_a_lemma_step_over_five_thousand_literals_stays_within_a_linear_heartbeat_budget(self):
