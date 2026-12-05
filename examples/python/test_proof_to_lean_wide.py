@@ -1115,13 +1115,24 @@ class TestWideUnitResolution(_WideLeanIntegration):
         self.assertLess(len(twice), 2.1 * len(text))  # 89 and 182 kB; 102 and 229 kB with the cases
 
     @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
-    @lean_test_support.slow("a unit resolution that keeps 400 literals, 0.8 MB of Lean, about 10 s at 1.1 GB")
+    @lean_test_support.slow("a unit resolution that keeps 400 literals, 0.8 MB of Lean, about 10 s at 1.1 GB, "
+                            "and the default certificate, 0.74 MB, about 7 s")
     def test_a_unit_resolution_that_keeps_four_hundred_literals_verifies(self):
         # With a case per kept literal the resolution was a line of 745 kB
         # in a text of 1.57 MB, and its outlined lemma ran out of the
         # default 200,000 heartbeats at `isDefEq` (Lean rejected the file
         # after 17 s).
         text = self.check_clause_under_a_unit(400)
+        self.assertLess(len(text), 900000)
+        # By default (the leaves before the and) the clause is tied to (not
+        # b) and the clause with b, and there is no such resolution: that
+        # certificate, the one users get, verifies too (736 kB, 6.6 s at
+        # 1.05 GB on 2026-12-04).
+        source = wide_clause_under_a_unit(400)
+        certificate, axioms = self.check(source, "clause-log", "qf_lra", 400)
+        self.assertLessEqual(axioms, _STANDARD_AXIOMS)
+        text = proof_to_lean.reconstruct(source, certificate)
+        self.assertEqual(len(re.findall(r"^    \(_step_\d+\.neg_resolve_left _step_\d+\)$", text, flags=re.M)), 0)
         self.assertLess(len(text), 900000)
 
 

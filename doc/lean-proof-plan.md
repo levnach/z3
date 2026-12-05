@@ -2660,16 +2660,32 @@ above the limit the lemmas are over two leaves each and 2,500 links write
 7.25 MB in 14 s. Preferring leaf cores to and sources below the limit too
 (or lowering the limit) would change certificates that verify today, and
 was not done.
+A clause that needs the core over all leaves costs one check of a solver
+holding every leaf, so `guarded_chain`, where every clause does, still
+grows faster than linearly (14 s at 2,500 links, 48 s at 5,000).
+
+Tests: `test_proof_certificate.py` (`test_key_sets_name_equal_sets_alike`,
+`test_assumption_sources_of_a_deep_conjunction_are_linear`,
+`test_and_above_the_solver_limit_is_tied_through_its_leaves`, and the cut-off
+cases of `test_implication_search_skips_conjuncts_a_model_refutes`),
+`test_proof_to_lean_deep.py` (`test_conjunction_above_the_solver_limit_is_checked`,
+the reduced PO4 checked by Lean with the limit lowered;
+`test_clause_needing_every_conjunct_keeps_the_assertion_as_its_source`; slow:
+`test_conjunction_of_20000_levels_is_checked`, 5,000 links above the limit as
+it is, 102 s).
 
 2026-12-04: below the limit the leaves now come first. Before an and of
 more than `_LEAF_FIRST_SOURCES` (64) sources is checked, `assume` looks
 for the leaf core (`_implying_leaves`, with the same quarter rule for
 keeping the assertion); without one the search goes on as before, its own
-try of the leaves included. `guarded_chain` at 100, 200, and 1,000 links:
-0.28, 0.57, and 2.88 MB of Lean (1.33, 5.01, and 122.2 MB before), every
-lemma about 1 kB; 2,000 links export in about 10 s (none in 600 s before)
-to 5.79 MB. The step has a solver over all leaves of its own. Sharing the
-search's changed that solver's history, and on QF_IDL qlock-4-10-9 a check
+try of the leaves included. A clause whose leaves that try has already
+taken (an and above the limit, or a cut-off check, came first) skips the
+step, so an assertion above the limit is searched as before.
+`guarded_chain` at 100, 200, and 1,000 links: 0.28, 0.57, and 2.88 MB of
+Lean (1.33, 5.01, and 122.2 MB before), every lemma about 1 kB; 2,000
+links export in about 10 s (none in 600 s before) to 5.79 MB. The step
+has a solver over all leaves of its own. Sharing the search's changed
+that solver's history, and on QF_IDL qlock-4-10-9 a check
 of all leaves for one clause, which the search decides without the step,
 was cut off at the resource limit, so the file no longer exported (a
 check near the limit is decided or not depending on what the solver
@@ -2687,20 +2703,9 @@ resolution after `wide_clause_under_a_unit`'s lemma) export with the ands
 checked first (`_LEAF_FIRST_SOURCES` patched to `_CHECKED_CONJUNCTS`).
 Tests: `test_proof_to_lean_deep.py`
 (`test_a_clause_its_link_and_guard_imply_gets_a_lemma_of_its_own_size_below_the_limit`,
-slow `test_chain_of_2000_links_just_below_the_limit_is_checked`).
-A clause that needs the core over all leaves costs one check of a solver
-holding every leaf, so `guarded_chain`, where every clause does, still
-grows faster than linearly (14 s at 2,500 links, 48 s at 5,000).
-
-Tests: `test_proof_certificate.py` (`test_key_sets_name_equal_sets_alike`,
-`test_assumption_sources_of_a_deep_conjunction_are_linear`,
-`test_and_above_the_solver_limit_is_tied_through_its_leaves`, and the cut-off
-cases of `test_implication_search_skips_conjuncts_a_model_refutes`),
-`test_proof_to_lean_deep.py` (`test_conjunction_above_the_solver_limit_is_checked`,
-the reduced PO4 checked by Lean with the limit lowered;
-`test_clause_needing_every_conjunct_keeps_the_assertion_as_its_source`; slow:
-`test_conjunction_of_20000_levels_is_checked`, 5,000 links above the limit as
-it is, 102 s).
+slow `test_chain_of_2000_links_just_below_the_limit_is_checked`),
+`test_proof_certificate.py`
+(`test_leaves_first_step_has_its_own_solver_and_falls_back_to_the_and`).
 
 ### Wide conjunctions are defined in chunks (2026-11-16)
 

@@ -123,7 +123,8 @@ _CHECKED_CONJUNCTS = 8192
 # links, 2.9 MB over leaves) and one check of the assertion per clause.
 # Only when no core is found (the leaves do not imply the clause, or the
 # check is cut off) is the and checked whole. An and above
-# _CHECKED_CONJUNCTS is never checked, and its leaves are tried as before.
+# _CHECKED_CONJUNCTS is never checked, and its leaves are tried as before,
+# once: a clause whose leaves were tried that way skips this step.
 _LEAF_FIRST_SOURCES = 64
 # Limits of every z3 run below unless the caller passes its own: seconds (-T)
 # and megabytes (-memory). Z3 stops itself at either; a run that outlives its
@@ -1769,10 +1770,11 @@ class _Replay:
         or conjunct (by canonical key, then by a bounded solver check) bridged
         with a rewrite, or an implying formula or conjunct bridged with a cnf
         theory lemma, for assertions that preprocessing split into clauses.
-        Before an and above _LEAF_FIRST_SOURCES is checked, and once an and
-        is not decided (its check is cut off, or it is above
-        _CHECKED_CONJUNCTS), leaf conjuncts that imply the clause together
-        (_implying_leaves), bridged with a cnf theory lemma too.
+        Before the first and above _LEAF_FIRST_SOURCES is checked (unless
+        the leaves were tried already), and once an and is not decided (its
+        check is cut off, or it is above _CHECKED_CONJUNCTS), leaf
+        conjuncts that imply the clause together (_implying_leaves),
+        bridged with a cnf theory lemma too.
         Tautological clauses need no source and become def-axiom nodes.
         """
         formula = self.clause_formula(literals)
@@ -1817,12 +1819,16 @@ class _Replay:
             if self.source_sizes[position] > _CHECKED_CONJUNCTS:
                 result = z3.unknown  # too large to hand to a solver, see _CHECKED_CONJUNCTS
             else:
-                if not leaves_first and self.source_sizes[position] > _LEAF_FIRST_SOURCES:
-                    # A large and: the leaves that imply the clause give a
-                    # lemma of their own size (_LEAF_FIRST_SOURCES), or the
-                    # assertion when they are a large part of it
-                    # (_leaf_sources). Without a core the search goes on as
+                if not leaves_first and not undecided and self.source_sizes[position] > _LEAF_FIRST_SOURCES:
+                    # A large and: the lemma is over the leaves that imply
+                    # the clause (Z3's core, shrunk; as many as it keeps),
+                    # each and-eliminated, or over the assertion when they
+                    # are more than a quarter of it (_leaf_sources), not
+                    # over the and. Without a core the search goes on as
                     # before this step, its own try of the leaves included.
+                    # Once that try has run (an and above _CHECKED_CONJUNCTS
+                    # or a cut-off check came first), the leaves are not
+                    # tried again for the clause.
                     # The step has a solver over all leaves of its own: a
                     # check of them near the resource limit is decided or
                     # not depending on what that solver checked before, and
