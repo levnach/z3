@@ -8,14 +8,14 @@
 :root {
   color-scheme: light dark;
   --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --accent: #0969da;
-  --code-bg: #f6f8fa; --border: #d1d9e0; --badge-bg: #dafbe1; --badge-fg: #116329;
-  --note-bg: #fff8c5; --note-border: #d4a72c;
+  --code-bg: #f6f8fa; --border: #d1d9e0; --badge-bg: #e8dcfa; --badge-fg: #6639ba;
+  --note-bg: #fff8c5; --note-border: #d4a72c; --ok: #1a7f37; --bad: #cf222e;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --accent: #4493f8;
-    --code-bg: #161b22; --border: #3d444d; --badge-bg: #1f3d2a; --badge-fg: #7ee2a0;
-    --note-bg: #2e2a12; --note-border: #9e7b1b;
+    --code-bg: #161b22; --border: #3d444d; --badge-bg: #2e2147; --badge-fg: #c6a8ff;
+    --note-bg: #2e2a12; --note-border: #9e7b1b; --ok: #3fb950; --bad: #f85149;
   }
 }
 body { background: var(--bg); color: var(--fg); font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
@@ -28,6 +28,8 @@ h3 { font-size: 1.05rem; margin-top: 1.4rem; }
 .badge { display: inline-block; background: var(--badge-bg); color: var(--badge-fg); border-radius: 1rem;
   padding: 0 0.6rem; font-weight: 600; font-size: 0.9rem; }
 .note { background: var(--note-bg); border-left: 4px solid var(--note-border); padding: 0.5rem 0.8rem; }
+.ok { color: var(--ok); font-weight: 600; }
+.bad { color: var(--bad); font-weight: 600; }
 code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.88em;
   background: var(--code-bg); padding: 0.05rem 0.25rem; border-radius: 4px; }
 pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: 6px; padding: 0.7rem 0.9rem;
@@ -45,55 +47,53 @@ footer { margin-top: 3rem; padding-top: 0.8rem; border-top: 1px solid var(--bord
 </head>
 <body>
 
-
 <header>
 <h1>Write a wide false disjunction's single-use refutations in their use</h1>
 <p class="meta">Pull request <a href="https://github.com/levnach/z3/pull/153">#153</a> on levnach/z3 ·
-<span class="badge">OPEN</span> · 2026-12-05T18:26:58Z · loop iteration 151</p>
-<p>This pull request is open and <strong>not merged</strong>. Its change commit is
-<a href="https://github.com/levnach/z3/commit/dfa746f458d113917e23b90e87a2aeab45511000"><code>dfa746f45</code></a>.</p>
+<span class="badge">MERGED</span> · 2026-12-05T18:47:17Z · loop iteration 151</p>
+<p>Merged on 2026-12-05T18:47:17Z as commit
+<a href="https://github.com/levnach/z3/commit/2652787fd6011294ca2f70a410b19e1d46a12b5b"><code>2652787fd</code></a>
+into <code>master</code>.</p>
 </header>
 
 <h2 id="summary">In one paragraph</h2>
-<p>This PR changes how the exporter proves a <a href="#g-cnf-lemma">cnf lemma</a> that refutes every
+<p>This PR changes how the reconstructor proves a <a href="#g-cnf-lemma">cnf lemma</a> that refutes every
 <a href="#g-disjunct">disjunct</a> of a false <a href="#g-disjunction">disjunction</a> wider than 32 disjuncts.
 Before, each <a href="#g-refutation">refutation</a> was its own <a href="#g-have"><code>have</code> step</a> in one
 <a href="#g-tactic">tactic block</a>. Lean checks each <code>have</code> under all earlier ones, so the cost grew
-with the square of the width. Now a <a href="#g-tail">tail</a> is bound every 8 disjuncts, and a refutation used once
-is <a href="#g-inline">inlined</a> into its use. The test family's lemma has about one <a href="#g-binder">binder</a>
-per five <a href="#g-bound">bounds</a> instead of about one per bound. At 3,200 bounds the lemma used to lose its
-<a href="#g-structural">structural proof</a> and fail on its <a href="#g-fallback">grind fallback</a>. It now verifies
-in Lean, and nothing was added to what Lean trusts.</p>
+with the square of the width. Now a <a href="#g-tail">tail</a> is bound every 8 disjuncts, and a refutation used
+once is <a href="#g-inline">inlined</a> into its use. At 3,200 <a href="#g-bound">bounds</a> the old lemma had lost
+its <a href="#g-structural">structural proof</a> and failed on its <a href="#g-fallback">grind fallback</a>. It
+now verifies in Lean, with nothing added to what Lean trusts.</p>
 
 <h2 id="background">Background</h2>
-<p>The test family, <code>wide_clause_under_a_unit(n)</code>, is a <a href="#g-qflra">QF_LRA</a> input with one
-<a href="#g-assertion">assertion</a>: the <a href="#g-unit">unit clause</a> <code>not b</code>, the
-<a href="#g-clause">clause</a> <code>b or 1 &lt;= x0 or ... or 1 &lt;= x(n-1)</code>, and the bounds
-<code>xi &lt; 1</code>. Past about 2,450 bounds, the structural proof went over the exporter's character budget and
-was dropped. At 3,200 bounds the grind fallback then ran out of <a href="#g-heartbeat">heartbeats</a> and
-<a href="#g-kernel">kernel</a> memory. PR #151 had already removed nested binders from the lemma's
-<a href="#g-resolution">resolution</a> step. This PR removes the remaining cost. It serves milestone 2, the
-kernel-checked <a href="#g-boolean">Boolean</a> slice, at the size QF_LRA inputs need. No new
-<a href="#g-rule">inference rule</a> is added.</p>
+<p>The test family <code>wide_clause_under_a_unit(n)</code> is a <a href="#g-qflra">QF_LRA</a> input with one
+<a href="#g-assertion">assertion</a>. It is the <a href="#g-conjunction">conjunction</a> of the
+<a href="#g-unit">unit clause</a> <code>not b</code>, the <a href="#g-clause">clause</a>
+<code>b or 1 &lt;= x0 or ...</code>, and the bounds <code>xi &lt; 1</code>. Before this PR the pipeline certified
+it up to 2,400 bounds, slowly. Past about 2,450 bounds, the structural proof exceeded the prover's character
+budget. The grind fallback alone then ran out of <a href="#g-heartbeat">heartbeats</a> and
+<a href="#g-kernel">kernel</a> memory. PR #151 had already removed nested <a href="#g-binder">binders</a> from the
+lemma's <a href="#g-resolution">resolution</a> step. This PR serves milestone 2, the kernel-checked
+<a href="#g-boolean">Boolean</a> slice.</p>
 
 <h2 id="changes">What changed</h2>
-<p>Lean reads a tactic block like someone who rereads every earlier note before each new one. Twice the notes means
-four times the reading. This PR writes fewer notes. The code is in <code>_PropositionalProver</code>.</p>
+<p>Lean reads a tactic block like a student who rereads all earlier notes before each new one. Twice the notes
+means four times the reading. This PR writes far fewer notes.</p>
 <ul>
 <li>A false disjunction of more than 32 disjuncts gets a tail every 8 disjuncts, so a refutation takes at most 8
-<a href="#g-mt">modus tollens</a> steps instead of up to 32.</li>
-<li>A refutation used exactly once is written inside that use, so Lean no longer checks it as a separate
-<code>have</code>.</li>
-<li>A refutation used twice, or by a <a href="#g-case-split">case split</a>, keeps its <code>have</code>, so no proof
-text is copied twice.</li>
-<li>The 3,200-bound member of the family now keeps its structural proof and verifies in Lean.</li>
-<li>Disjunctions of up to 32 disjuncts are unchanged, and only 7 of 152 saved sample texts change, each slightly
-shorter.</li>
+<a href="#g-mt">modus tollens</a> steps, not up to 32.</li>
+<li>Such a refutation, when used exactly once, is written inside its use, so Lean no longer checks it as a
+separate <code>have</code>.</li>
+<li>A refutation used twice, or inside a <a href="#g-case-split">case split</a>, keeps its <code>have</code>, so no
+proof text is copied twice.</li>
+<li>The 3,200-bound member of the family can now be certified with its structural proof.</li>
+<li>Narrower disjunctions are untouched, and only 7 of 152 sample texts change, each slightly shorter.</li>
 </ul>
 <table>
 <tr><th>File</th><th>Role in this PR</th><th>Added</th><th>Removed</th></tr>
 <tr><td><code>examples/python/proof_to_lean.py</code></td><td>the prover change</td><td class="num">87</td><td class="num">36</td></tr>
-<tr><td><code>examples/python/test_proof_to_lean_wide.py</code></td><td>two new pinned tests</td><td class="num">115</td><td class="num">0</td></tr>
+<tr><td><code>examples/python/test_proof_to_lean_wide.py</code></td><td>the two <a href="#g-pinned">pinned tests</a></td><td class="num">115</td><td class="num">0</td></tr>
 <tr><td><code>examples/python/test_proof_to_lean.py</code></td><td>inlining cases</td><td class="num">19</td><td class="num">0</td></tr>
 <tr><td><code>examples/python/test_proof_to_lean_arith.py</code></td><td>shape test, now 8-disjunct tails</td><td class="num">8</td><td class="num">3</td></tr>
 <tr><td><code>examples/python/README</code></td><td>one paragraph</td><td class="num">7</td><td class="num">0</td></tr>
@@ -101,168 +101,163 @@ shorter.</li>
 </table>
 <table>
 <tr><th>bounds</th><th>400</th><th>800</th><th>1,600</th><th>2,400</th><th>3,200</th></tr>
-<tr><td>binders in the cnf lemma, before → after</td><td>429 → 77</td><td>854 → 152</td><td>1,704 → 302</td><td>2,554 → 452</td><td>none, fallback only → 602</td></tr>
-<tr><td>Lean, before</td><td>4.3 s, 0.95 GB</td><td>11.6 s, 1.68 GB</td><td>45.4 s, 3.63 GB</td><td>102.5 s, 6.25 GB</td><td><strong>fails</strong> after 100.0 s, 8.01 GB</td></tr>
+<tr><td>names bound in the cnf lemma, before → after</td><td>429 → 77</td><td>854 → 152</td><td>1,704 → 302</td><td>2,554 → 452</td><td>none, fallback only → 602</td></tr>
+<tr><td>Lean, before</td><td>4.3 s, 0.95 GB</td><td>11.6 s, 1.68 GB</td><td>45.4 s, 3.63 GB</td><td>102.5 s, 6.25 GB</td><td class="bad">fails after 100.0 s, 8.01 GB</td></tr>
 <tr><td>Lean, after</td><td>2.7 s, 0.73 GB</td><td>5.1 s, 1.12 GB</td><td>11.6 s, 2.04 GB</td><td>21.4 s, 3.05 GB</td><td>51.3 s, 2.97 GB</td></tr>
 </table>
-<p class="caption">Whole certificate, 2026-12-05, from the PR description. The test generator measured the “before”
-cells at 2,400 and 3,200 bounds.</p>
+<p class="caption">Whole certificate, from the PR description. The test generator measured the 2,400 and 3,200
+“before” cells.</p>
 
 <h2 id="example">Worked example</h2>
-<p class="note">No ten-line input is newly certified, because the gap is one of scale. A 40-bound member of the
-family shows the new shape. The 3,200-bound member shows the rejection that is gone. Unmarked outputs come from runs
-made for this page.</p>
+<p class="note">No small input is newly certified, since the gap is one of scale. This is the slow pinned test's
+input. All output is from runs made for this page, except one quoted block.</p>
 
 <h3>(a) The input</h3>
 <pre><code>(set-logic QF_LRA)
 (declare-const b Bool)
 (declare-const x0 Real)
 ...
-(declare-const x39 Real)
-(assert (and (not b) (or b (&lt;= 1.0 x0) (&lt;= 1.0 x1) ... (&lt;= 1.0 x39)) (&lt; x0 1.0) (&lt; x1 1.0) ... (&lt; x39 1.0)))
+(declare-const x3199 Real)
+(assert (and (not b) (or b (&lt;= 1.0 x0) ... (&lt;= 1.0 x3199)) (&lt; x0 1.0) ... (&lt; x3199 1.0)))
 (check-sat)</code></pre>
-<p>This is <code>wide_clause_under_a_unit(40)</code>, a 44-line file, with most declarations and
+<p>This is <code>wide_clause_under_a_unit(3200)</code>, 3,204 lines, with most lines and
 <a href="#g-literal">literals</a> cut. It is unsat because <code>b</code> is false and each bound
 <code>1 &lt;= xi</code> contradicts <code>xi &lt; 1</code>.</p>
 
 <h3>(b) Before</h3>
-<p>The base code accepted the 40-bound input and printed “Lean checked the refutation”. But its cnf lemma bound one
-name per refuted disjunct:</p>
-<pre><code>       refine Classical.byContradiction ?_
-       refine (fun (_f41 : (Not (formula_128 _atoms _vars))) =&gt; ?_)
-       have _f42 := (mt (@Or.inr _ _) (mt (@Or.inr _ _) ... _f41)...)
-       have _f43 := (mt (@Or.inl _ _) _f41)
-       have _f44 := (mt (@Or.inl _ _) (mt (@Or.inr _ _) _f41))
-       have _f45 := (mt (@Or.inl _ _) (mt (@Or.inr _ _) (mt (@Or.inr _ _) _f41)))
-       ...
-       have _f83 := (mt (@Or.inr _ _) ... _f42)...)
-       have _f164 : (formula_124 _atoms _vars) := (Classical.byContradiction (fun _g =&gt; _f43 _g))
-       have _f165 := _f164.1
-       have _f166 := _f164.2.1
-       have _f167 := (resolve_second (resolve_second ... _f166 _f44) _f45) ... _f74) _f75)
-       have _f168 := (Or.resolve_right (resolve_second ... _f167 _f76) _f77) ... _f82) _f83)
-       exact (False.elim (_f165 _f168)))</code></pre>
-<p>One tail of 32 steps is followed by 41 separate refutations, the longest of them 32 steps.</p>
-<p>At 3,200 bounds the base exporter, run here without Lean, wrote no structural proof. The PR's pinned test says the
-same on the base commit:</p>
+<p>The base code exported a certificate, but its cnf lemma kept only the grind fallback:</p>
+<pre><code>set_option maxHeartbeats 1000000 in
+private theorem th_lemma_9611 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Rat)
+    : (formula_9610 _atoms _vars) := by
+  unfold formula_9610 formula_9609 formula_9608 formula_6403 formula_6402 term_6401 ...
+  grind (splits := 64)</code></pre>
+<p>Its Lean check failed, and the pipeline published nothing:</p>
+<pre><code>.../old_example_checked.lean:19424:56516: error: (deterministic) timeout at `transform`, maximum number of heartbeats (1000000) has been reached
+...
+.../old_example_checked.lean:19422:16: error: (kernel) excessive memory consumption detected
+.../old_example_checked.lean:19431:2: error: (kernel) excessive memory consumption detected
+...
+.../old_example_checked.lean:19725:2: error: maximum number of errors (100; from option `maxErrors`) reached, exiting
+Lean checking failed; no proof was published.</code></pre>
+<p>Lean ran out of heartbeats in the fallback's <code>unfold</code> line, then out of kernel memory. The slow
+pinned test names the same gap, quoted from its recorded base run:</p>
 <pre><code>AssertionError: the cnf lemma of 3200 bounds is its grind fallback alone (72725 characters): private theorem th_lemma_9611 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Rat) ...</code></pre>
-<p>Quoted from the test generator's Lean run, not rerun here because it needs 8 GB:</p>
-<pre><code>(deterministic) timeout at transform, maximum number of heartbeats (1000000)
-(kernel) excessive memory consumption</code></pre>
 
 <h3>(c) After</h3>
 <pre><code>def formula_0 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Rat) : Prop := _atoms 0
+def formula_1 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Rat) : Prop := (Not (formula_0 _atoms _vars))
 def term_2 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Rat) : Rat := ((1 : Rat))
 def term_3 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Rat) : Rat := _vars 0
 def formula_4 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Rat) : Prop := ((term_2 _atoms _vars) &lt;= (term_3 _atoms _vars))
 ...
-def formula_124 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Rat) : Prop := (And (formula_1 _atoms _vars) (And (formula_83 _atoms _vars) ...
-def formula_127 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Rat) : Prop := (Not (formula_124 _atoms _vars))
-def formula_128 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Rat) : Prop := (Or (formula_127 _atoms _vars) (Or (formula_4 _atoms _vars) (Or (formula_6 _atoms _vars) ...</code></pre>
-<p>Each <code>def</code> names a piece of the input. The last is the lemma's clause, with 41 disjuncts: the negated
-assertion and the 40 bounds.</p>
+def formula_6403 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Rat) : Prop := (Or (formula_0 _atoms _vars) (Or (formula_4 _atoms _vars) ...
+...
+def formula_9604 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Rat) : Prop := (And (formula_1 _atoms _vars) (And (formula_6403 _atoms _vars) ...
+...
+def formula_9608 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Rat) : Prop := (Not (formula_1 _atoms _vars))
+def formula_9609 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Rat) : Prop := (Not (formula_6403 _atoms _vars))
+def formula_9610 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Rat) : Prop := (Or (formula_9608 _atoms _vars) (Or (formula_9609 _atoms _vars) (Or (formula_4 _atoms _vars) ...</code></pre>
+<p>Each definition names a piece of the input. The last is the cnf lemma's clause, with the negated unit clause,
+the negated wide clause, and the bounds.</p>
 <pre><code>theorem unsat (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Rat)
-    (_h0 : (formula_124 _atoms _vars))
+    (_h0 : (formula_9604 _atoms _vars))
     : False :=
-  let _step_125 : (formula_124 _atoms _vars) :=
-    _h0
-  ...
-  let _step_129 : (formula_128 _atoms _vars) :=
-    (th_lemma_129 _atoms _vars)
-  ...</code></pre>
-<p>The final theorem takes exactly the original assertion as its <a href="#g-hypothesis">hypothesis</a> and proves
-False, using the cnf lemma.</p>
+  @proof_step_25616 _atoms _vars (Inputs.mk _h0)</code></pre>
+<p>The final theorem takes exactly the original assertion as its <a href="#g-hypothesis">hypothesis</a>.</p>
 <pre><code>set_option maxHeartbeats 1000000 in
-private theorem th_lemma_129 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Rat)
-    : (formula_128 _atoms _vars) := by
+private theorem th_lemma_9611 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Rat)
+    : (formula_9610 _atoms _vars) := by
   first
-    | (refine (fun
-            (_f1 : (Iff (formula_4 _atoms _vars) (Not (formula_84 _atoms _vars))))
-            ...
-       refine Classical.byContradiction ?_
-       refine (fun (_f41 : (Not (formula_128 _atoms _vars))) =&gt; ?_)
-       have _f42 := (mt (@Or.inr _ _) (mt (@Or.inr _ _) (mt (@Or.inr _ _) (mt (@Or.inr _ _) (mt (@Or.inr _ _) (mt (@Or.inr _ _) (mt (@Or.inr _ _) (mt (@Or.inr _ _) _f41))))))))
-       have _f43 := (mt (@Or.inr _ _) ... _f42))))))))
+    | (refine Classical.byContradiction ?_
+       refine (fun (_f1 : (Not (formula_9610 _atoms _vars))) =&gt; ?_)
+       have _f2 := (mt (@Or.inr _ _) (mt (@Or.inr _ _) (mt (@Or.inr _ _) (mt (@Or.inr _ _) (mt (@Or.inr _ _) (mt (@Or.inr _ _) (mt (@Or.inr _ _) (mt (@Or.inr _ _) _f1))))))))
+       have _f3 := (mt (@Or.inr _ _) ... _f2))))))))
        ...
-       have _f46 := (mt (@Or.inr _ _) ... _f45))))))))
-       have _f167 : (formula_124 _atoms _vars) := (Classical.byContradiction (fun _g =&gt; (mt (@Or.inl _ _) _f41) _g))
-       have _f168 := _f167.1
-       have _f169 := _f167.2.1
-       have _f170 := (resolve_second (resolve_second ... (resolve_second _f169 (mt (@Or.inl _ _) (mt (@Or.inr _ _) _f41))) (mt (@Or.inl _ _) (mt (@Or.inr _ _) (mt (@Or.inr _ _) _f41)))) ... (mt (@Or.inl _ _) _f43))
-       have _f171 := (resolve_second ... _f170 (mt (@Or.inl _ _) (mt (@Or.inr _ _) _f43))) ... (mt (@Or.inl _ _) _f45))
-       have _f172 := (Or.resolve_right (resolve_second ... _f171 ...) _f46)
-       exact (False.elim (_f168 _f172)))
-    | (unfold formula_128 formula_127 formula_124 ... formula_1 formula_0
+       have _f401 := (mt (@Or.inr _ _) ... _f400))))))))</code></pre>
+<p>The lemma is a <a href="#g-contradiction">proof by contradiction</a>. Its first 400 <code>have</code> lines are
+tails, 8 steps apart.</p>
+<pre><code>       have _f3604 : (formula_6403 _atoms _vars) := (Classical.byContradiction (fun _g =&gt; (mt (@Or.inl _ _) (mt (@Or.inr _ _) _f1)) _g))
+       have _f3605 := (resolve_second ... (resolve_second _f3604 (mt (@Or.inl _ _) (mt (@Or.inr _ _) (mt (@Or.inr _ _) _f1)))) ... (mt (@Or.inl _ _) _f2)) (mt (@Or.inl _ _) (mt (@Or.inr _ _) _f2))) ... (mt (@Or.inl _ _) _f3)) (mt (@Or.inl _ _) (mt (@Or.inr _ _) _f3)))
+       ...
+       have _f3804 := (Or.resolve_right (resolve_second ... _f3803 ...) ... (mt (@Or.inl _ _) _f401)) (mt (@Or.inr _ _) _f401))
+       have _f3805 : (Not (Not (_atoms 0))) := (fun _g =&gt; _g _f3804)
+       exact (False.elim (_f3805 (Classical.byContradiction (fun _g =&gt; (mt (@Or.inl _ _) _f1) _g)))))
+    | (unfold formula_9610 formula_9609 formula_9608 formula_6403 ... formula_1 formula_0
        grind (splits := 64))</code></pre>
-<p>The lemma is a <a href="#g-contradiction">proof by contradiction</a>. The first five <code>have</code> lines are
-tails, 8 steps apart. Each refutation now sits inside the resolution step that uses it. The grind fallback after the
-last <code>|</code> is unchanged.</p>
+<p>Each refutation, such as <code>(mt (@Or.inl _ _) _f2)</code>, now sits inside the resolution line that uses it.
+None of the 3,202 refutation names is left in the text.</p>
 <table>
-<tr><th>Run for this page</th><th>base code</th><th>this PR</th></tr>
-<tr><td>40 bounds: binders in the cnf lemma</td><td class="num">47</td><td class="num">11</td></tr>
-<tr><td>40 bounds: cnf lemma size</td><td class="num">22,963 chars</td><td class="num">14,769 chars</td></tr>
-<tr><td>40 bounds: whole Lean text</td><td class="num">73,276 bytes</td><td class="num">65,082 bytes</td></tr>
-<tr><td>40 bounds: Lean check</td><td>accepted</td><td>accepted</td></tr>
-<tr><td>3,200 bounds: cnf lemma, no Lean run</td><td>grind fallback alone, no binders</td><td>structural proof, 602 binders</td></tr>
-<tr><td>3,200 bounds: whole Lean text</td><td class="num">4,700,392 bytes</td><td class="num">5,124,503 bytes</td></tr>
+<tr><th>Run for this page, 3,200 bounds</th><th>base code</th><th>this PR</th></tr>
+<tr><td>cnf lemma</td><td>grind fallback alone, 72,725 characters</td><td>structural proof and fallback, 496,672 characters</td></tr>
+<tr><td>names bound in the cnf lemma</td><td class="num">0</td><td class="num">602</td></tr>
+<tr><td>whole Lean text</td><td class="num">4,700,392 bytes</td><td class="num">5,124,503 bytes</td></tr>
+<tr><td>Lean check</td><td class="bad">rejected: heartbeat timeout, then kernel out of memory</td><td class="ok">accepted</td></tr>
 </table>
-<p><strong>Lean accepted the 40-bound file.</strong> The reconstructor's check and <code>scripts/check_lean.sh</code>
-both passed. The 3,200-bound text was not checked in Lean here, but the PR's slow pinned test checks it and
-passed.</p>
+<p><strong>Lean accepted the new file</strong>, in the reconstructor's own check and again in
+<code>scripts/check_lean.sh</code>.</p>
 
 <h2 id="verified">How it was verified</h2>
-<p>In plain terms: both new tests failed before and pass now, and the full reconstruction suite passes. The 3,200-bound proof
-verifies even with its grind fallback removed. No budget or limit was raised.</p>
+<p>In plain terms: both new tests failed on the old code and pass now, and the full default suite passes. The 3,200-bound
+proof verifies even without its grind fallback. No limit was raised.</p>
 <table>
 <tr><th>Check</th><th>Commit</th><th>Result</th></tr>
-<tr><td>Two <a href="#g-pinned">pinned tests</a> on the base</td><td>86ed28701</td><td>both fail, as intended: <code>111 not less than or equal to 50</code>, and “grind fallback alone”</td></tr>
-<tr><td>Two pinned tests, slow tier on</td><td>dfa746f45</td><td>2 tests, OK, 67.4 s</td></tr>
-<tr><td>Lean reconstruction suite, <code>test_proof_to_lean*.py</code></td><td>dfa746f45</td><td>743 tests, OK, 29 skipped</td></tr>
-<tr><td>Slow tier of <code>test_proof_to_lean_wide</code></td><td>dfa746f45</td><td>42 tests, OK</td></tr>
-<tr><td>Certificate exporter tests</td><td>dfa746f45</td><td>129 tests, OK</td></tr>
-<tr><td><code>scripts/check_lean.sh</code></td><td>dfa746f45</td><td>Lean checks passed</td></tr>
-<tr><td>z3test proof scripts</td><td>dfa746f45</td><td>48 tests, OK</td></tr>
-<tr><td>Proof matrix, Lean cells</td><td>dfa746f45</td><td>6 of 6 and 8 of 8 lean-verified</td></tr>
-<tr><td>Review fix leaves output unchanged</td><td>dfa746f45</td><td>identical on 20,000 random blocks, 10 widths and the 7 changed samples</td></tr>
-<tr><td>3,200-bound lemma, fallback removed</td><td>f980f4967</td><td>verified, 54.4 s, 3.38 GB, <a href="#g-axioms">standard axioms</a> only</td></tr>
-<tr><td>7 changed sample texts, changed fallbacks removed</td><td>f980f4967</td><td>all verify, same time and memory as before</td></tr>
+<tr><td>The two pinned tests on the base</td><td>a47c2550d</td><td>both fail as intended: <code>111 not less than or equal to 50</code>, and “grind fallback alone”</td></tr>
+<tr><td>The two pinned tests, slow tier on</td><td>dfa746f45</td><td class="ok">2 tests OK, 67.4 s</td></tr>
+<tr><td>Lean reconstruction suite</td><td>dfa746f45</td><td class="ok">743 tests OK, 29 skipped</td></tr>
+<tr><td>Slow tier of the wide-input tests</td><td>dfa746f45</td><td class="ok">42 tests OK</td></tr>
+<tr><td>Certificate exporter tests</td><td>dfa746f45</td><td class="ok">129 tests OK</td></tr>
+<tr><td>z3test proof scripts</td><td>dfa746f45</td><td class="ok">48 tests OK</td></tr>
+<tr><td>Proof matrix, Lean cells</td><td>dfa746f45</td><td class="ok">6 of 6 and 8 of 8 lean-verified</td></tr>
+<tr><td>Review fix leaves output unchanged</td><td>dfa746f45</td><td class="ok">identical on 20,000 random blocks, 10 widths and the 7 changed samples</td></tr>
+<tr><td>3,200-bound lemma, fallback removed</td><td>f980f4967</td><td class="ok">verified, 54.4 s, 3.38 GB, <a href="#g-axioms">standard axioms</a> only</td></tr>
+<tr><td>7 changed sample texts, changed fallbacks removed</td><td>f980f4967</td><td class="ok">all verify, same time and memory as before</td></tr>
 <tr><td>Other 22 slow-tier tests</td><td>f980f4967</td><td>17 pass, 5 fail on pins that predate this change</td></tr>
+<tr><td>This page's worked example</td><td>2652787fd</td><td class="ok">accepted by the pipeline and by <code>check_lean.sh</code></td></tr>
 </table>
-<p class="caption">From the PR description and review. The review fix changes no output, so results on the reviewed
-commit f980f4967 carry over.</p>
-<p>The fork levnach/z3 runs no GitHub workflows, so this PR has no CI checks. Its local gate decides the merge. The
-gate's result had not been recorded when this page was written.</p>
+<p class="caption">From the PR description and review, plus this page's run. The merge commit's tree equals the
+PR's final head. The review fix changes no output, so results on f980f4967 carry over.</p>
+<p>The fork runs no GitHub workflows, so this PR had no CI checks. Its local gate decided the merge, and it
+passed.</p>
+<table>
+<tr><th>Local gate step</th><th>Result</th><th>Time</th></tr>
+<tr><td>Lean script tests</td><td class="ok">pass</td><td class="num">3 s</td></tr>
+<tr><td>Python example tests: certificate exporter</td><td class="ok">pass</td><td class="num">28 s</td></tr>
+<tr><td>Python example tests: Lean reconstruction</td><td class="ok">pass</td><td class="num">1,152 s</td></tr>
+<tr><td>z3test proof script tests</td><td class="ok">pass</td><td class="num">18 s</td></tr>
+<tr><td>Lean-certified Boolean matrix, legacy proof object</td><td class="ok">pass</td><td class="num">5 s</td></tr>
+<tr><td>Lean-certified QF_LRA matrix, clause log</td><td class="ok">pass</td><td class="num">7 s</td></tr>
+</table>
 
 <h2 id="review">Review</h2>
-<p>The reviewer approved, with no blockers, majors or minors. They checked the 3,200-bound proof in Lean with its
-fallback removed, so grind could not hide a wrong step.</p>
+<p>The reviewer approved with no blockers, majors or minors. They checked the 3,200-bound lemma without its
+fallback, so grind could not hide a wrong step.</p>
 <ul>
-<li><strong>Nit, not changed.</strong> The resolution step cuts its chain every 16 steps once a refutation is marked
-for inlining, even if all refutations keep their <code>have</code>. On one sample lemma that added two steps out of
-about 1,900. A fix would need the finished block, which is too costly for two steps.</li>
-<li><strong>Nit, fixed.</strong> The inlining compiled a fresh regular expression per name, 3,200 of them at 3,200
-bounds. The fix splices at matches already found, and the output stayed byte-identical.</li>
-<li><strong>Suggestion, done.</strong> Copied proof text can land under a <code>fun _g</code> binder. The docstring
-now explains why this causes no <a href="#g-capture">variable capture</a>.</li>
+<li><strong>Nit, not changed.</strong> The resolution line is cut every 16 steps once any refutation is marked for
+inlining, even if all of them keep their <code>have</code>. One sample lemma got 1,899 <code>have</code> steps
+instead of 1,897. A fix would redo the cuts on the finished block, too costly for two steps.</li>
+<li><strong>Nit, fixed.</strong> The inlining compiled a new regular expression per name, 3,200 at 3,200 bounds.
+The fix splices at matches already found, with byte-identical output.</li>
+<li><strong>Suggestion, done.</strong> Inlined text can land under the <code>fun _g</code> binder of its use. That
+is safe only because a refutation never mentions <code>_g</code>. The docstring now states this rule, so a later
+change cannot cause <a href="#g-capture">variable capture</a> unnoticed.</li>
 <li><strong>Suggestion, noted.</strong> The reviewer's random-block test can check a future general inlining
 pass.</li>
 </ul>
 
 <h2 id="risks">Risks and open questions</h2>
 <ul>
-<li>The inlining copies text. It is safe only under the no-capture rule, which holds for the refutations it
-marks.</li>
-<li>Other wide false disjunctions get four times as many tails. Where a refutation has several uses, the text can
-grow slightly.</li>
-<li>The slow pinned test runs in no CI job, and the upstream Lean CI step is disabled.</li>
+<li>The inlining copies text, which is sound only under the no-capture rule above.</li>
+<li>Other wide false disjunctions get four times as many tails. Text can grow slightly where a refutation has
+several uses.</li>
+<li>The slow pinned test runs in no CI job, and no upstream CI result is known for this change.</li>
 <li>Five slow-tier tests fail for older reasons and need new pins.</li>
 </ul>
 
 <h2 id="next">What comes next</h2>
 <ul>
 <li>Trace the family's remaining Lean cost, which still grows faster than the bounds.</li>
-<li>The Python resolution step is still quadratic, about 4 seconds at 3,200 bounds.</li>
-<li>A general pass that inlines every single-use <code>have</code> is a backlog candidate.</li>
+<li>Speed up the Python resolution step, which is still quadratic.</li>
+<li>Consider a general pass that inlines every single-use <code>have</code>, a backlog candidate.</li>
 <li>Repin the five failing slow-tier tests.</li>
 </ul>
 
@@ -273,9 +268,10 @@ grow slightly.</li>
 <dt id="g-atom">atom</dt>
 <dd>A formula with no Boolean connective inside, such as <code>b</code> or <code>1 &lt;= x0</code>.</dd>
 <dt id="g-binder">binder</dt>
-<dd>A name a proof introduces for later steps, such as <code>_f42</code> in <code>have _f42 := ...</code>.</dd>
+<dd>A place where a proof introduces a name, such as <code>_f42</code> in <code>have _f42 := ...</code> or
+<code>_g</code> in <code>fun _g =&gt; ...</code>.</dd>
 <dt id="g-boolean">Boolean</dt>
-<dd>A value that is true or false, of type <code>Bool</code> in SMT-LIB.</dd>
+<dd>True or false. The SMT-LIB sort of such values is <code>Bool</code>.</dd>
 <dt id="g-bound">bound</dt>
 <dd>A comparison of a variable with a constant, such as <code>1 &lt;= x0</code>.</dd>
 <dt id="g-case-split">case split</dt>
@@ -283,29 +279,32 @@ grow slightly.</li>
 <dt id="g-clause">clause</dt>
 <dd>A disjunction of literals, such as <code>b or not c or 1 &lt;= x0</code>.</dd>
 <dt id="g-cnf-lemma">cnf lemma</dt>
-<dd>A lemma proving one clause that Z3 made when it turned the input's formulas into clauses.</dd>
+<dd>A lemma proving one clause that Z3 produced while turning the input's formulas into clauses.</dd>
+<dt id="g-conjunction">conjunction</dt>
+<dd>An “and” of formulas. It is true only when every part is true.</dd>
 <dt id="g-disjunct">disjunct</dt>
-<dd>One part of a disjunction. In <code>p or q or r</code>, they are <code>p</code>, <code>q</code> and <code>r</code>.</dd>
+<dd>One part of a disjunction. In <code>p or q or r</code>, they are <code>p</code>, <code>q</code> and
+<code>r</code>.</dd>
 <dt id="g-disjunction">disjunction</dt>
 <dd>An “or” of formulas. It is false only when every disjunct is false.</dd>
 <dt id="g-fallback">grind fallback</dt>
-<dd>The last alternative in <code>first | structural proof | grind</code>. Lean runs the automatic <code>grind</code> tactic only if the structural proof fails.</dd>
+<dd>The last alternative in <code>first | structural proof | grind</code>. Lean runs the automatic
+<code>grind</code> tactic only if the structural proof fails.</dd>
 <dt id="g-have"><code>have</code> step</dt>
 <dd>A tactic line <code>have name := proof</code> that proves a fact and names it.</dd>
 <dt id="g-heartbeat">heartbeat</dt>
 <dd>Lean's unit of checking work. Going over the limit is a timeout error.</dd>
 <dt id="g-hypothesis">hypothesis</dt>
 <dd>A fact a theorem assumes, given as a named argument such as <code>_h0</code>.</dd>
-<dt id="g-rule">inference rule</dt>
-<dd>A pattern that derives a new fact from known facts, such as resolution.</dd>
 <dt id="g-inline">inlining</dt>
-<dd>Writing a proof where it is used, instead of naming it first.</dd>
+<dd>Writing a proof where it is used, instead of naming it first and using the name.</dd>
 <dt id="g-kernel">kernel</dt>
 <dd>The small core of Lean that rechecks every finished proof.</dd>
 <dt id="g-literal">literal</dt>
 <dd>An <a href="#g-atom">atom</a> or its negation, such as <code>b</code> or <code>not b</code>.</dd>
 <dt id="g-mt">modus tollens (<code>mt</code>)</dt>
-<dd>If p implies q and q is false, then p is false. <code>mt Or.inr</code> turns a refutation of <code>p or q</code> into one of <code>q</code>.</dd>
+<dd>If p implies q and q is false, then p is false. <code>mt Or.inr</code> turns a refutation of
+<code>p or q</code> into a refutation of <code>q</code>.</dd>
 <dt id="g-pinned">pinned test</dt>
 <dd>A test written before a fix that must fail on the old code and pass on the new.</dd>
 <dt id="g-contradiction">proof by contradiction</dt>
@@ -317,17 +316,20 @@ grow slightly.</li>
 <dt id="g-resolution">resolution</dt>
 <dd>The rule that combines <code>p or C</code> with <code>not p</code> into <code>C</code>.</dd>
 <dt id="g-axioms">standard axioms</dt>
-<dd>The three axioms of Lean's library: <code>propext</code>, <code>Classical.choice</code>, <code>Quot.sound</code>.</dd>
+<dd>The three axioms of Lean's library: <code>propext</code>, <code>Classical.choice</code> and
+<code>Quot.sound</code>.</dd>
 <dt id="g-structural">structural proof</dt>
-<dd>A proof the exporter writes step by step from Z3's evidence, not found by an automatic tactic.</dd>
+<dd>A proof the reconstructor writes step by step from Z3's evidence, not one found by an automatic tactic.</dd>
 <dt id="g-tactic">tactic, tactic block</dt>
-<dd>A Lean command that builds part of a proof, such as <code>have</code>. A tactic block is a list of them after <code>by</code>.</dd>
+<dd>A tactic is a Lean command that builds part of a proof, such as <code>have</code>. A tactic block is a list of
+them after <code>by</code>.</dd>
 <dt id="g-tail">tail</dt>
-<dd>The disjunction of the last disjuncts of a long disjunction. A refuted tail gives quick refutations of its first disjuncts.</dd>
+<dd>The disjunction of the last disjuncts of a long disjunction. A refuted tail gives quick refutations of its
+first disjuncts.</dd>
 <dt id="g-unit">unit clause</dt>
 <dd>A clause with one literal, such as <code>not b</code>.</dd>
 <dt id="g-capture">variable capture</dt>
-<dd>An error where copied text lands under a binder that changes the meaning of one of its names.</dd>
+<dd>An error where copied text lands under a binder that changes what one of its names refers to.</dd>
 </dl>
 
 <footer>
