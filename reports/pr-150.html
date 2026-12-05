@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PR #150: Prove wide negated-distinct De Morgan rewrites one chunk per theorem</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff; --fg: #1d1f24; --muted: #5b6070; --accent: #0a58b0;
+  --code-bg: #f3f4f7; --border: #d7dae0; --ok: #17773a; --bad: #b3261e; --note-bg: #fff7e0;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #121418; --fg: #e5e7ec; --muted: #a2a8b6; --accent: #78b8ff;
+    --code-bg: #1d2129; --border: #353b47; --ok: #5ad27c; --bad: #ff8a80; --note-bg: #2a2516;
+  }
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); margin: 0;
+  font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; line-height: 1.6; }
+main { max-width: 52rem; margin: 0 auto; padding: 1.5rem 1.1rem 3rem; }
+h1 { font-size: 1.6rem; line-height: 1.3; margin: 0.2rem 0 0.6rem; }
+h2 { font-size: 1.25rem; margin-top: 2.2rem; border-bottom: 1px solid var(--border); padding-bottom: 0.2rem; }
+h3 { font-size: 1.05rem; margin-top: 1.4rem; }
+a { color: var(--accent); }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.88em;
+  background: var(--code-bg); padding: 0.05em 0.3em; border-radius: 3px; }
+pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: 6px;
+  padding: 0.75rem 0.9rem; overflow-x: auto; line-height: 1.45; }
+pre code { background: none; padding: 0; font-size: 0.82rem; white-space: pre; }
+table { border-collapse: collapse; width: 100%; margin: 0.8rem 0; font-size: 0.93rem; }
+th, td { border: 1px solid var(--border); padding: 0.35rem 0.55rem; text-align: left; vertical-align: top; }
+th { background: var(--code-bg); }
+td.num { text-align: right; white-space: nowrap; }
+.meta { color: var(--muted); font-size: 0.95rem; }
+.meta div { margin: 0.1rem 0; }
+.state { font-weight: 600; color: var(--accent); }
+.ok { color: var(--ok); font-weight: 600; }
+.bad { color: var(--bad); font-weight: 600; }
+.note { background: var(--note-bg); border: 1px solid var(--border); border-radius: 6px; padding: 0.6rem 0.8rem; }
+.explain { margin-top: -0.4rem; color: var(--muted); }
+dl.glossary dt { font-weight: 600; margin-top: 0.7rem; }
+dl.glossary dd { margin: 0.1rem 0 0 1.2rem; }
+footer { margin-top: 3rem; color: var(--muted); font-size: 0.9rem; border-top: 1px solid var(--border); padding-top: 0.8rem; }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+<p class="meta">Pull request #150 · levnach/z3 · loop iteration 148</p>
+<h1>Prove wide negated-distinct De Morgan rewrites one chunk per theorem</h1>
+<div class="meta">
+<div>Pull request: <a href="https://github.com/levnach/z3/pull/150">https://github.com/levnach/z3/pull/150</a></div>
+<div>State: <span class="state">OPEN</span>. This pull request is not merged.</div>
+<div>Change commit: <a href="https://github.com/levnach/z3/commit/01f0c659cc3d3e66507dde8e6224219f6493ae7c"><code>01f0c659c</code></a> (the last of three commits on the branch)</div>
+<div>Date: 2026-12-05T08:20:47Z · Loop iteration: 148</div>
+</div>
+</header>
+
+<section>
+<h2>In one paragraph</h2>
+<p>Z3 turns a <a href="#g-negation">negated</a> <a href="#g-distinct"><code>distinct</code></a>
+into the <a href="#g-disjunction">disjunction</a> of all pair <a href="#g-equality">equalities</a>.
+The reconstructor proves this <a href="#g-rewrite">rewrite step</a> with
+<a href="#g-de-morgan">De Morgan's law</a>, one pair at a time.
+These steps sat in one <a href="#g-tactic">tactic</a> block, so Lean's work grew with the
+<a href="#g-quadratic">square</a> of the number of pairs.
+At 80 terms, or 3,160 pairs, Lean ran out of its <a href="#g-heartbeat">heartbeat</a> budget on that one
+<a href="#g-lemma">lemma</a> and rejected the whole <a href="#g-certificate">certificate</a>.
+This PR splits the proof of a wide <code>distinct</code> into one small
+<a href="#g-theorem">theorem</a> per <a href="#g-chunk">chunk</a> of 32 pairs.
+The chunk theorems are linked into a chain, and the original statement follows by
+<a href="#g-unfolding">definitional unfolding</a>.
+The 80-term <a href="#g-refutation">refutation</a> now checks in Lean.
+Nothing new is trusted, and no budget was raised.</p>
+</section>
+
+<section>
+<h2>Background</h2>
+<p>Before this PR, the pipeline already proved this rewrite with one De Morgan step per pair.
+A wide <a href="#g-conjunction">conjunction</a> of more than 256 operands was already defined in chunks of 32.
+Whole certificates for 40 and 56 terms over the Int <a href="#g-sort">sort</a> verified.
+At 80 terms Lean rejected the certificate, with the rewrite as its only error.
+The input is plain <a href="#g-qf-lia">QF_LIA</a>, so this was a gap of scale, not of breadth.
+It serves milestone 3 of the plan, "Equality and linear arithmetic", which asks to complete each <a href="#g-fragment">fragment</a> end to end.</p>
+</section>
+
+<section>
+<h2>What changed</h2>
+<p>The PR has three commits: the failing tests, the change, and two comment fixes after review.</p>
+
+<h3>Lean reconstructor</h3>
+<ul>
+<li>A negated <code>distinct</code> of 80 integer terms now gets a Lean proof that checks, where Lean used to reject it.</li>
+<li>For more than 256 pairs, each 32-pair chunk is now its own theorem, so Lean's cost grows linearly with the pairs.</li>
+<li>A <code>distinct</code> of at most 256 pairs still produces exactly the same Lean text, byte for byte.</li>
+</ul>
+<p>An analogy: before, Lean re-read the whole rest of a long list after each tick mark.
+Now it checks pages of 32 lines, each ending in "continued on the next page".</p>
+
+<h3>Tests and documentation</h3>
+<ul>
+<li>Three tests now guard the cost: a 40-term budget test, a 63-term edge case, and an 80-term whole certificate.</li>
+<li>The plan document records the change and its measurements in a dated note.</li>
+</ul>
+
+<table>
+<thead><tr><th>File</th><th>Lines added</th><th>Lines removed</th><th>What it holds</th></tr></thead>
+<tbody>
+<tr><td><code>examples/python/proof_to_lean.py</code></td><td class="num">47</td><td class="num">11</td><td>The rewrite's proof, now one theorem per chunk</td></tr>
+<tr><td><code>examples/python/test_proof_to_lean_lia.py</code></td><td class="num">126</td><td class="num">2</td><td>Three new tests, a helper that cuts out one declaration, one updated shape test</td></tr>
+<tr><td><code>doc/lean-proof-plan.md</code></td><td class="num">28</td><td class="num">2</td><td>Dated note and a pointer from an older remark</td></tr>
+<tr><th>Total, 3 files</th><th class="num">201</th><th class="num">15</th><th></th></tr>
+</tbody>
+</table>
+</section>
+
+<section>
+<h2>Worked example</h2>
+<p>The PR's 80-term test input went through both versions of the pipeline for this page.
+Outputs are copied from those runs, with paths shortened to file names.</p>
+
+<h3>(a) The input</h3>
+<p>The real file has seven long lines, and "..." hides most of the 80 names.</p>
+<pre><code>(set-logic QF_LIA)
+(declare-const x0 Int) (declare-const x1 Int) ... (declare-const x39 Int)
+(declare-const x40 Int) (declare-const x41 Int) ... (declare-const x79 Int)
+(assert (not (distinct x0 x1 ... x78 x79)))
+(assert (= x0 0)) (assert (= x1 1)) ... (assert (= x39 39))
+(assert (= x40 40)) (assert (= x41 41)) ... (assert (= x79 79))
+(check-sat)</code></pre>
+<p class="explain">The 80 <a href="#g-uninterpreted-constant">uninterpreted constants</a> get 80 different values, yet the negated <code>distinct</code> demands that two be equal.</p>
+
+<h3>(b) Before: the pipeline at the base commit <code>e7b10fecc</code></h3>
+<pre><code>$ python3 old/proof_certificate.py example.smt2 &gt; old_example.json
+(exit status 0 after 2.5 s: the export succeeds)
+$ python3 old/proof_to_lean.py example.smt2 old_example.json -o old_example.lean
+(run through a small wrapper that points it at the repository's unchanged check_lean.sh)
+...
+Checking old_example.lean
+old_example.lean:11561:9: error: (deterministic) timeout at `isDefEq`, maximum number of heartbeats (200000) has been reached
+
+Note: Use `set_option maxHeartbeats &lt;num&gt;` to set the limit.
+...
+Lean checking failed; no proof was published.
+(exit status 1 after 156.0 s)</code></pre>
+<p class="explain">Line 11561 is the 1,297th of the 3,159 De Morgan steps in the old single block, shown next.</p>
+<pre><code>private theorem rewrite_3412 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int)
+    : (formula_3411 _atoms _vars) := by
+  unfold formula_3411 formula_81 formula_80 formula_80_c1 formula_80_c2 ...
+  refine Iff.trans Classical.not_and_iff_not_or_not (or_congr Classical.not_not ?_)
+  refine Iff.trans Classical.not_and_iff_not_or_not (or_congr Classical.not_not ?_)
+  ...</code></pre>
+<p class="explain">Each <code>refine</code> line handles one pair, but it works on a goal that still holds every later pair.</p>
+
+<h3>(c) After: the pipeline at the PR's last commit</h3>
+<pre><code>$ python3 examples/python/proof_certificate.py example.smt2 &gt; example.json
+(exit status 0: the same certificate as before, byte for byte)
+$ python3 examples/python/proof_to_lean.py example.smt2 example.json -o example.lean
+Lean checked the refutation; wrote example.lean
+(exit status 0 after 150.3 s)
+$ ./scripts/check_lean.sh example.lean
+...
+Build completed successfully (58 jobs).
+Checking example.lean
+Lean checks passed.
+(exit status 0 after 143.0 s)</code></pre>
+<p class="explain">Lean accepted the file. The certificate exporter did not change, so only the Lean text differs.</p>
+
+<p>Excerpts from <code>example.lean</code> follow, where "..." marks cut text. First, the declarations the rewrite uses:</p>
+<pre><code>def term_0 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int) : Int := _vars 0
+...
+def formula_80 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int) : Prop := (And (Not ((term_0 _atoms _vars) = (term_1 _atoms _vars))) ... (And (Not ((term_0 _atoms _vars) = (term_32 _atoms _vars))) (formula_80_c1 _atoms _vars)) ...)
+...
+def formula_81 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int) : Prop := (Not (formula_80 _atoms _vars))
+...
+def formula_3410 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int) : Prop := (Or (formula_251 _atoms _vars) (Or (formula_252 _atoms _vars) ...
+def formula_3411 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int) : Prop := (Iff (formula_81 _atoms _vars) (formula_3410 _atoms _vars))</code></pre>
+<p class="explain">The <code>distinct</code> is defined in chunks of 32 pairs. The rewrite's statement, <code>formula_3411</code>, links its negation to one flat disjunction.</p>
+
+<p>The theorem statement, unchanged by this PR:</p>
+<pre><code>theorem unsat (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int)
+    (_h0 : (formula_81 _atoms _vars))
+    (_h1 : (formula_83 _atoms _vars))
+    ...
+    (_h80 : (formula_241 _atoms _vars))
+    : False :=
+  ...</code></pre>
+<p class="explain">The negated <code>distinct</code> and the 80 pins together imply <code>False</code>.</p>
+
+<p>New: the tails of the disjunction, one per chunk.</p>
+<pre><code>private def rewrite_3412_d98 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int) : Prop := (Or (formula_3387 _atoms _vars) ... (Or (formula_3409 _atoms _vars) (formula_242 _atoms _vars)) ...)
+...
+private def rewrite_3412_d0 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int) : Prop := (Or (formula_251 _atoms _vars) (Or (formula_252 _atoms _vars) ... (Or (formula_282 _atoms _vars) (rewrite_3412_d1 _atoms _vars)) ...)</code></pre>
+<p class="explain">Each tail holds its chunk's 32 equalities, then names the next tail. The last one holds the final 24.</p>
+
+<p>New: one theorem per chunk, written from the last chunk up.</p>
+<pre><code>private theorem rewrite_3412_p98 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int)
+    : (Iff (Not (formula_80_c98 _atoms _vars)) (rewrite_3412_d98 _atoms _vars)) := by
+  unfold formula_80_c98 rewrite_3412_d98
+  refine Iff.trans Classical.not_and_iff_not_or_not (or_congr Classical.not_not ?_)
+  ...
+  exact Classical.not_not
+...
+private theorem rewrite_3412_p0 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int)
+    : (Iff (Not (formula_80 _atoms _vars)) (rewrite_3412_d0 _atoms _vars)) := by
+  unfold formula_80 rewrite_3412_d0
+  refine Iff.trans Classical.not_and_iff_not_or_not (or_congr Classical.not_not ?_)
+  ...
+  refine Iff.trans Classical.not_and_iff_not_or_not (or_congr Classical.not_not ?_)
+  exact (rewrite_3412_p1 _atoms _vars)</code></pre>
+<p class="explain">Each theorem unfolds only its own chunk and tail. It takes at most 32 De Morgan steps, each with a <a href="#g-congruence">congruence</a>, then calls the next chunk's theorem.</p>
+
+<p>Changed: the rewrite itself.</p>
+<pre><code>private theorem rewrite_3412 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int)
+    : (formula_3411 _atoms _vars) :=
+  (rewrite_3412_p0 _atoms _vars)</code></pre>
+<p class="explain">It keeps its old statement. Lean accepts it because tail 0, fully unfolded, is exactly the flat disjunction.</p>
+<table>
+<thead><tr><th>Lean text of the example</th><th>Before</th><th>After</th></tr></thead>
+<tbody>
+<tr><td>Size in bytes</td><td class="num">5,447,191</td><td class="num">5,584,713</td></tr>
+<tr><td>Declarations for the rewrite</td><td class="num">1</td><td class="num">199</td></tr>
+<tr><td>De Morgan <code>refine</code> steps</td><td class="num">3,159</td><td class="num">3,159</td></tr>
+<tr><td>Per-declaration heartbeat raises, none on the rewrite</td><td class="num">3,240</td><td class="num">3,240</td></tr>
+<tr><td>Result of <code>proof_to_lean.py</code>, whole command</td><td class="bad">rejected after 156.0 s</td><td class="ok">accepted after 150.3 s</td></tr>
+</tbody>
+</table>
+</section>
+
+<section>
+<h2>How it was verified</h2>
+<p>In plain terms: the two tests written to fail did fail on the old code, and pass on the new code.
+Every default Lean reconstruction test passed, and so did the other suites and the proof matrix.
+All runs were local, at the PR's last commit unless the table says otherwise.</p>
+<table>
+<thead><tr><th>Check</th><th>Who ran it</th><th>Result</th></tr></thead>
+<tbody>
+<tr><td>Pinned tests at <code>da5ab4691</code>, before the change</td><td>loop driver</td><td class="bad">both fail, as required</td></tr>
+<tr><td>Pinned tests at <code>01f0c659c</code>: 40-term budget test, 80-term whole certificate</td><td>loop driver</td><td class="ok">both pass, 4.1 s and 181.1 s</td></tr>
+<tr><td>Both pinned tests together, slow tier on</td><td>integrator</td><td class="ok">2 tests, 183.1 s, OK</td></tr>
+<tr><td>Other wide negated-distinct tests, 40 and 56 terms</td><td>integrator</td><td class="ok">2 tests, 36.2 s, OK</td></tr>
+<tr><td><code>test_proof_to_lean*.py</code></td><td>integrator</td><td class="ok">733 tests, 1,143 s, OK, 25 skipped</td></tr>
+<tr><td><code>test_proof_certificate.py</code></td><td>integrator</td><td class="ok">129 tests, OK</td></tr>
+<tr><td><code>scripts/check_lean.sh</code></td><td>integrator</td><td class="ok">58 build jobs, Lean checks passed</td></tr>
+<tr><td>z3test <code>scripts/proofs</code> tests</td><td>integrator</td><td class="ok">48 tests, OK</td></tr>
+<tr><td><code>proof_matrix.py --lean</code>, Boolean files, legacy proof object</td><td>integrator</td><td class="ok">6 of 6 verified in Lean</td></tr>
+<tr><td><code>proof_matrix.py --lean</code>, <code>lra_*.smt2</code>, clause log</td><td>integrator</td><td class="ok">8 of 8 verified in Lean</td></tr>
+<tr><td>Tampered 24-term proofs</td><td>reviewer, at <code>16b5fb096</code></td><td class="ok">3 of 3 rejected</td></tr>
+<tr><td>23-term text, 253 pairs, compared with the old code</td><td>reviewer, at <code>16b5fb096</code></td><td class="ok">byte-identical</td></tr>
+<tr><td>Saved sample texts that contain this rewrite</td><td>implementer and reviewer, at <code>16b5fb096</code></td><td>0 of 183 to 186, so no sample text changes</td></tr>
+<tr><td>This page's 80-term example: base pipeline, then new pipeline and <code>check_lean.sh</code></td><td>reporter</td><td>base <span class="bad">rejected</span>, new <span class="ok">accepted twice</span></td></tr>
+</tbody>
+</table>
+<p class="note">The local gate had not been recorded when this page was written, so its result is unknown here.
+The fork runs no GitHub workflows, so this PR has no CI checks.
+The local gate decides the merge.</p>
+</section>
+
+<section>
+<h2>Review</h2>
+<p>The reviewer approved, with two nits and nothing more serious.
+Both nits were fixed in the PR's last commit.</p>
+<table>
+<thead><tr><th>Severity</th><th>Finding</th><th>Resolution</th></tr></thead>
+<tbody>
+<tr><td>Blocker, major, minor</td><td>None</td><td>Nothing to resolve</td></tr>
+<tr><td>Nit</td><td>A pinned test's comment described the old single block in the present tense</td><td>Fixed: the comment now dates it "before iter-148"</td></tr>
+<tr><td>Nit</td><td>The slow test's skip message said 5.4 MB of Lean, but the text is now 5.58 MB</td><td>Fixed: the message now says 5.6 MB</td></tr>
+</tbody>
+</table>
+<p><strong>The stale comment.</strong>
+A pinned test's comment still called the rewrite "one tactic block".
+A maintainer chasing a later failure could have hunted for a block that no longer exists.
+The comment now dates that design.</p>
+<p><strong>The size in the skip message.</strong>
+The new tails made the 80-term file larger than the message said.
+The message now gives the right size.</p>
+<p><strong>Trying to break it.</strong>
+The reviewer dropped a disjunct, swapped two disjuncts, and mislinked a tail in a 24-term proof.
+Lean rejected all three.
+The dropped disjunct matters most, because only the final unfolding step can catch it.
+Every checked rewrite used only Lean's three standard <a href="#g-axiom">axioms</a>.</p>
+</section>
+
+<section>
+<h2>Risks and open questions</h2>
+<ul>
+<li>The final step unfolds every tail back into the flat disjunction. Its cost is linear, and the PR expects trouble only near a million pairs.</li>
+<li>The tails repeat the disjuncts, so this family's Lean text grows by about 2.5%.</li>
+<li>The disjunction is still one flat definition, now the costliest <a href="#g-declaration">declaration</a> the rewrite uses.</li>
+<li>The 80-term certificate still needs about 128 seconds and 5.8 GB in Lean, mostly outside this rewrite.</li>
+<li>No GitHub workflow runs the slow tests, so the 80-term test runs only locally.</li>
+</ul>
+</section>
+
+<section>
+<h2>What comes next</h2>
+<ul>
+<li>Define every wide <code>or</code> in chunks, as wide conjunctions already are. That removes the final unfolding step and the repeated tails, but touches every place that unfolds such a definition.</li>
+<li>Reduce the remaining cost of the 80-term certificate: the lemma chains over 3,159 <a href="#g-literal">literals</a> and the final <a href="#g-resolution">resolution</a> of the wide <a href="#g-clause">clause</a>.</li>
+</ul>
+</section>
+
+<section>
+<h2>Glossary</h2>
+<dl class="glossary">
+<dt id="g-axiom">axiom</dt>
+<dd>A statement accepted without proof. Lean's standard three are <code>propext</code>, <code>Classical.choice</code>, and <code>Quot.sound</code>.</dd>
+<dt id="g-certificate">certificate</dt>
+<dd>A proof written down so that a separate checker can confirm it. Here, a Lean file.</dd>
+<dt id="g-chunk">chunk</dt>
+<dd>A fixed-size piece of a long formula with its own name. Here, 32 pairs.</dd>
+<dt id="g-clause">clause</dt>
+<dd>A disjunction of literals, such as <code>a ∨ ¬b ∨ c</code>.</dd>
+<dt id="g-congruence">congruence</dt>
+<dd>Equivalent parts give equivalent wholes: from <code>A ↔ A'</code> and <code>B ↔ B'</code> follows <code>(A ∨ B) ↔ (A' ∨ B')</code>.</dd>
+<dt id="g-conjunction">conjunction</dt>
+<dd>An "and" of formulas, true when all of them are true.</dd>
+<dt id="g-de-morgan">De Morgan's law</dt>
+<dd><code>¬(A ∧ B) ↔ (¬A ∨ ¬B)</code>: "not both" means "at least one is false".</dd>
+<dt id="g-declaration">declaration</dt>
+<dd>One named item in a Lean file, such as a <code>def</code> or a <code>theorem</code>.</dd>
+<dt id="g-unfolding">definitional unfolding</dt>
+<dd>Replacing a defined name by its definition. Lean treats two formulas as the same if this makes them identical.</dd>
+<dt id="g-disjunction">disjunction</dt>
+<dd>An "or" of formulas, true when at least one of them is true.</dd>
+<dt id="g-distinct"><code>distinct</code></dt>
+<dd>The SMT-LIB predicate saying its arguments differ pairwise: <code>(distinct a b c)</code> means a≠b, a≠c, and b≠c.</dd>
+<dt id="g-equality">equality</dt>
+<dd>A formula <code>(= s t)</code> saying two terms have the same value.</dd>
+<dt id="g-fragment">fragment</dt>
+<dd>A class of inputs limited to certain theories and operators, such as QF_LIA.</dd>
+<dt id="g-heartbeat">heartbeat</dt>
+<dd>Lean's unit of work, counted per declaration. The default limit is 200,000, in thousands.</dd>
+<dt id="g-lemma">lemma</dt>
+<dd>A helper theorem on the way to a main result.</dd>
+<dt id="g-literal">literal</dt>
+<dd>An atomic formula or its negation, such as <code>x = 3</code> or <code>¬(x = 3)</code>.</dd>
+<dt id="g-negation">negation</dt>
+<dd>The "not" of a formula.</dd>
+<dt id="g-qf-lia">QF_LIA</dt>
+<dd>The SMT-LIB logic of quantifier-free linear integer arithmetic.</dd>
+<dt id="g-quadratic">quadratic cost</dt>
+<dd>Cost that grows with the square of the size: twice the input, about four times the work.</dd>
+<dt id="g-refutation">refutation</dt>
+<dd>A proof that a set of assertions leads to a contradiction.</dd>
+<dt id="g-resolution">resolution</dt>
+<dd>The rule that combines clauses <code>A ∨ p</code> and <code>B ∨ ¬p</code> into <code>A ∨ B</code>.</dd>
+<dt id="g-rewrite">rewrite step</dt>
+<dd>A proof step that replaces a formula by an equivalent one.</dd>
+<dt id="g-sort">sort</dt>
+<dd>The type of a value in SMT-LIB, such as <code>Int</code> or <code>Bool</code>.</dd>
+<dt id="g-tactic">tactic</dt>
+<dd>A Lean command that builds part of a proof, such as <code>unfold</code>, <code>refine</code>, or <code>exact</code>.</dd>
+<dt id="g-theorem">theorem</dt>
+<dd>A statement with a proof that Lean checks.</dd>
+<dt id="g-uninterpreted-constant">uninterpreted constant</dt>
+<dd>A name with a sort but no fixed value, declared with <code>declare-const</code>.</dd>
+</dl>
+</section>
+
+<footer>
+Generated by the Lean certificate improvement loop on 2026-12-04.
+</footer>
+
+</main>
+</body>
+</html>
