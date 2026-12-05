@@ -244,6 +244,23 @@ def wide_clause_under_a_unit(count, position=0):
     return "\n".join(lines + ["(check-sat)", ""])
 
 
+def distinct_under_an_or(count):
+    """A distinct over count constants as a disjunct of an assertion whose other disjunct is false, its last two equal.
+
+    Below the root, the sat.smt core ties the distinct d to some_eq, the or of
+    its pairwise equalities, by the two alldiff gate clauses (or d some_eq)
+    and (or (not d) (not some_eq)). The refutation uses the second one: d
+    holds since p is false, and some_eq since the last two constants are
+    equal. The reconstruction proves that clause as a def_axiom lemma from d
+    and some_eq both held (_distinct_gate_contradiction), each disjunct of
+    some_eq refuted by its pair's conjunct of d.
+    """
+    names = ["c%d" % index for index in range(count)]
+    source = "(set-logic QF_UF)\n(declare-sort U 0)\n" + "".join("(declare-const %s U)\n" % name for name in names)
+    source += "(declare-const p Bool)\n(assert (or p (distinct %s)))\n(assert (not p))\n" % " ".join(names)
+    return source + "(assert (= %s %s))\n(check-sat)\n" % (names[-2], names[-1])
+
+
 def longest_run(text, step):
     """The most consecutive repetitions of step in text."""
     return max((len(run) // len(step) for run in re.findall("(?:%s)+" % re.escape(step), text)), default=0)
@@ -1388,6 +1405,96 @@ class TestWideClauseRefutation(_WideLeanIntegration):
         text = proof_to_lean.reconstruct(source, certificate)
         lemma = self.lemma(text, count)
         self.assertLessEqual(binders(lemma), count // self.BOUNDS_A_BINDER)
+        _, report = lean_test_support.check(self, source, certificate, text=text, timeout=300)
+        self.assertNotIn("sorryAx", report)
+
+
+class TestDistinctGateClauses(_WideLeanIntegration):
+    """The alldiff gate clause of a distinct below the root, and its cost.
+
+    distinct_under_an_or(n): the refutation uses the gate clause (or (not d)
+    (not some_eq)) of a distinct d over n constants, n(n-1)/2 pairs, and
+    some_eq, the or of their equalities in the order of the pairs. Its
+    def_axiom lemma holds d and some_eq and refutes some_eq one disjunct at a
+    time (_distinct_gate_contradiction): one Or.elim per disjunct, each under
+    a `fun _tail =>` nested in the one before, and each disjunct refuted by
+    its pair's conjunct projected out of d from d's root (`And.left (And.right
+    (... d))`, as deep as the pair's position). So the lemma is one line whose
+    length is the square of the pairs, under as many nested binders as pairs
+    (2026-12-05, build of dda870ff6, one Lean at a time, `lake env lean
+    --trust=0 -DwarningAsError=true --memory=8192`, one file):
+
+        constants (pairs)    20 (190)    30 (435)    40 (780)    60 (1,770)   80 (3,160)
+        Lean text            0.28 MB     1.29 MB     3.92 MB     19.40 MB     60.98 MB
+        the def_axiom lemma  0.24 MB                 3.74 MB
+        nested `fun`         190         435         780
+        Lean                 10.8 s      FAILS 21.9 s FAILS 24.6 s
+          peak               0.78 GB     1.45 GB     2.24 GB
+
+    From 30 constants on the lemma runs out of the default 200,000 heartbeats
+    ("(deterministic) timeout at `isDefEq`"). A scratch reconstruction
+    (state/iter-153/scratch/dg_proto.py, not the fix) writes the refutation
+    point-free instead, a helper `(k : r -> Not t) : (Not a /\\ r) -> Not (a
+    \\/ t)` applied once per pair, `(step (step (... id))) d some_eq`, so
+    each pair's conjunct is the head of the tail the step before passed on:
+
+        Lean text            0.05 MB     0.11 MB     0.19 MB     0.43 MB      0.77 MB
+        the def_axiom lemma  4.2 kB                  15.4 kB
+        nested `fun`         2           2           2           2            2
+        Lean                 0.5 s                   1.5 s       5.0 s        13.4 s
+          peak               0.42 GB                 0.54 GB     0.82 GB      1.35 GB
+
+    No smtlib-sample text has a def_axiom lemma over more than 30 literals
+    (state/iter-153/scratch/defax_scan.py); the sample's wide distincts
+    (QF_UF sokoban, 209 constants) are asserted at the root, whose pairs Z3
+    logs one lemma each.
+    """
+
+    # The whole text, a pair: the prototype writes 240 to 260 bytes a pair at
+    # 20 to 80 constants, the pairs' definitions (an equality, a conjunct of the
+    # distinct, a disjunct of some_eq) about 200 of them; today 1,490 at 20
+    # constants and 5,020 at 40.
+    BYTES_A_PAIR = 600
+
+    def reconstructed(self, count):
+        source = distinct_under_an_or(count)
+        certificate = proof_certificate.export_clause_log_certificate(source)
+        self.assertEqual(certificate["fragment"], "qf_uf")
+        return source, certificate, proof_to_lean.reconstruct(source, certificate)
+
+    def assert_linear(self, count, text):
+        pairs = count * (count - 1) // 2
+        self.assertLessEqual(len(text), self.BYTES_A_PAIR * pairs,
+                             "the certificate of a distinct of %d constants (%d pairs) under an or is %d characters"
+                             % (count, pairs, len(text)))
+        self.assertLessEqual(fun_nesting(text), TestWideDisjunctionElimination.NESTING,
+                             "%d constants: `fun` terms nested in one line" % count)
+
+    @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
+    def test_the_gate_clause_of_a_distinct_of_thirty_constants_under_an_or_verifies(self):
+        # Today: 1.29 MB of text, its gate lemma 435 binders deep, and Lean out
+        # of heartbeats in that lemma after 22 s. The 40-constant text (3.92 MB
+        # today) is only reconstructed. The prototype checks 30 constants in
+        # about a second.
+        for count in (40, 30):
+            source, certificate, text = self.reconstructed(count)
+            self.assert_linear(count, text)
+        _, report = lean_test_support.check(self, source, certificate, text=text, timeout=300)
+        self.assertNotIn("sorryAx", report)
+        if ".unsat' does not depend on any axioms" not in report:
+            axioms = report.split("depends on axioms: [", 1)[1].split("]", 1)[0]
+            self.assertLessEqual({name.strip() for name in axioms.split(",")}, _STANDARD_AXIOMS)
+
+    @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
+    @lean_test_support.slow("a distinct of 80 constants (3,160 pairs) under an or: today the gate lemma's text is "
+                            "quadratic in the pairs (3.92 MB of text at 40 constants, Lean fails from 30 on); "
+                            "13.4 s of Lean once its refutation is linear")
+    def test_the_gate_clause_of_a_distinct_of_eighty_constants_under_an_or_verifies(self):
+        # Export and reconstruction take a few seconds. A wide margin: the
+        # prototype's 0.77 MB certificate verified in 13.4 s at 1.35 GB.
+        count = 80
+        source, certificate, text = self.reconstructed(count)
+        self.assert_linear(count, text)
         _, report = lean_test_support.check(self, source, certificate, text=text, timeout=300)
         self.assertNotIn("sorryAx", report)
 
