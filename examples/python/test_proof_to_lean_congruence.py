@@ -148,5 +148,125 @@ class TestWideCongruenceLemmas(unittest.TestCase):
         self.assert_standard_axioms(report, "unsat")
 
 
+# QF_UF: e = f(a, g(b)) and e /= f(c, g(d)) under a = c and d = b. The euf
+# lemma's path goes through a congruence of f in both arguments, the second
+# a congruence of g over a refuted equality written the other way round.
+_NESTED_SOURCE = """(set-logic QF_UF)
+(declare-sort U 0)
+(declare-fun f (U U) U)
+(declare-fun g (U) U)
+(declare-fun a () U)
+(declare-fun b () U)
+(declare-fun c () U)
+(declare-fun d () U)
+(declare-fun e () U)
+(assert (= a c))
+(assert (= d b))
+(assert (= (f a (g b)) e))
+(assert (not (= e (f c (g d)))))
+(check-sat)
+"""
+# QF_UFLIA: congruences of functions with Int arguments (injected by
+# _m.int) and a Boolean one, which both sides share.
+_INTEGER_SOURCE = """(set-logic QF_UFLIA)
+(declare-fun h (Int Bool) Int)
+(declare-fun k (Int) Int)
+(declare-fun p () Bool)
+(declare-fun x () Int)
+(declare-fun y () Int)
+(declare-fun z () Int)
+(assert (or (= x y) (> z 3)))
+(assert (< z 2))
+(assert (= z (k y)))
+(assert (not (= (h (k x) p) (h z p))))
+(check-sat)
+"""
+# QF_UF: p(a) and not p(f(b)) under a = f(b). The conflict is over a
+# Boolean application, with no positive equality for a path to explain.
+_PREDICATE_SOURCE = """(set-logic QF_UF)
+(declare-sort U 0)
+(declare-fun p (U) Bool)
+(declare-fun f (U) U)
+(declare-fun a () U)
+(declare-fun b () U)
+(assert (= a (f b)))
+(assert (p a))
+(assert (not (p (f b))))
+(check-sat)
+"""
+# The first alternative of a th-lemma that proof_to_lean._congruence_proof wrote, and the
+# alternatives after it (the grind fallback).
+_ATTEMPT = re.compile(r"\n  first\n    \| \((exact \((?:classical_(?:or_intro|not_intro|by_contradiction|not_last) |"
+                      r"congruence_\d+_p0 )[^\n]*)\)\n(?:    \| [^\n]*\n(?:       [^\n]*\n)*)+")
+
+
+class TestCongruenceProofs(unittest.TestCase):
+    """The path of the egraph's merges proves an euf lemma without grind; what it cannot explain keeps grind."""
+
+    @classmethod
+    def setUpClass(cls):
+        if not lia._z3_available():
+            raise unittest.SkipTest("the z3 executable is required for the clause log")
+
+    def test_congruence_paths_check_without_the_grind_fallback(self):
+        # Every euf lemma of the three certificates gets the attempt, and
+        # Lean accepts each with its grind fallback removed (the fallback
+        # would mask a wrong path), with only the standard axioms.
+        for source in (_NESTED_SOURCE, _INTEGER_SOURCE, store_chain_source(3)):
+            with self.subTest(source=source.split("\n", 1)[0]):
+                certificate = proof_certificate.export_clause_log_certificate(source)
+                graph = proof_to_lean._validate_graph(source, certificate)
+                text = proof_to_lean.reconstruct(source, certificate)
+                alone, count = _ATTEMPT.subn(lambda match: "\n  %s\n" % match.group(1), text)
+                self.assertTrue(euf_lemmas(graph))
+                self.assertEqual(count, len(euf_lemmas(graph)))
+                for _, node in euf_lemmas(graph):
+                    start = alone.index("private theorem th_lemma_%d " % node)
+                    self.assertNotIn("grind", alone[start:alone.index("\n\n", start)])
+                _, report = lean_test_support.check(self, source, text=alone)
+                self.assert_standard_axioms(report)
+        # The nested certificate's path: a congruence of f in its two
+        # arguments, inside it a congruence of g over a refuted equality
+        # reversed. Each refuted equality it uses is bound as the equality
+        # (classical_not_intro), the positive literal as its refutation.
+        text = proof_to_lean.reconstruct(_NESTED_SOURCE, proof_certificate.export_clause_log_certificate(
+            _NESTED_SOURCE))
+        (attempt,) = [match.group(1) for match in _ATTEMPT.finditer(text)]
+        self.assertEqual(attempt.count("(congrArg (fun (_x : _m.U) => _m.funs "), 3)
+        self.assertIn("(Eq.symm _h", attempt)
+        self.assertIn("(classical_not_intro ", attempt)
+        self.assertNotIn("classical_by_contradiction", attempt)
+
+    def assert_standard_axioms(self, report):
+        if "'unsat' does not depend on any axioms" in report:
+            return
+        axioms = report.split("unsat' depends on axioms: [", 1)[1].split("]", 1)[0]
+        self.assertLessEqual({axiom.strip() for axiom in axioms.split(",")}, _STANDARD_AXIOMS, report)
+
+    def test_conflicts_without_a_path_or_over_the_limits_keep_grind(self):
+        # A conflict over a Boolean application has no positive equality:
+        # its lemma is grind's alone, and the certificate verifies.
+        certificate = proof_certificate.export_clause_log_certificate(_PREDICATE_SOURCE)
+        graph = proof_to_lean._validate_graph(_PREDICATE_SOURCE, certificate)
+        self.assertTrue(euf_lemmas(graph))
+        self.assertEqual(proof_to_lean._congruence_proof(graph, euf_lemmas(graph)[0][1], {}), ([], None))
+        text, report = lean_test_support.check(self, _PREDICATE_SOURCE, certificate)
+        self.assertNotIn("classical_or_intro", text)
+        self.assertIn("grind (splits := 64)", text)
+        self.assert_standard_axioms(report)
+        # A path nesting congruences deeper than _CONGRUENCE_DEPTH is not
+        # written (no Lean: the text is grind's, as before).
+        certificate = proof_certificate.export_clause_log_certificate(_NESTED_SOURCE)
+        self.assertIn("(congrArg ", proof_to_lean.reconstruct(_NESTED_SOURCE, certificate))
+        depth = proof_to_lean._CONGRUENCE_DEPTH
+        proof_to_lean._CONGRUENCE_DEPTH = 0
+        try:
+            text = proof_to_lean.reconstruct(_NESTED_SOURCE, certificate)
+        finally:
+            proof_to_lean._CONGRUENCE_DEPTH = depth
+        self.assertNotIn("(congrArg ", text)
+        self.assertIn("grind (splits := 64)", text)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -3689,8 +3689,9 @@ class _CongruenceLimit(Exception):
 
 
 def _congruence_application(graph, term):
-    """Whether _congruence_proof relates a term argument by argument: a read, a store, a function application."""
-    return graph.kind(term) in (z3.Z3_OP_SELECT, z3.Z3_OP_STORE) or (
+    """Whether _congruence_proof relates a term argument by argument: a read, a store, a function application,
+    a sum, difference, or product (each rendered by _term_body from its arguments in order)."""
+    return graph.kind(term) in (z3.Z3_OP_SELECT, z3.Z3_OP_STORE, z3.Z3_OP_ADD, z3.Z3_OP_SUB, z3.Z3_OP_MUL) or (
         graph.kind(term) == z3.Z3_OP_UNINTERPRETED and bool(graph.arguments(term)))
 
 
@@ -3704,19 +3705,22 @@ def _congruence_proof(graph, node, variable_indices):
     between two reads: 5,000 thousand at 83 literals, 50,000 at 243, more
     than the lemma's 1,000,000 at 963). Here the closure is computed in
     Python: a union-find over the literals' terms and the arguments of their
-    reads, stores, and uninterpreted applications, the refuted equalities
+    applications (_congruence_application), the refuted equalities
     merged first and then every two applications of one function whose
     arguments are merged, each merge an edge of a proof forest. When a
     positive equality's sides are merged, its proof is the forest's path
-    between them, Eq.trans over the edges: a refuted equality `_nK` gives
-    its equality by contradiction, a congruence one congrArg per argument
-    the two applications differ in, over an explicit function of that
-    argument (congr against the folded type misunifies, see
-    _term_equality_congruence), ascribed with their folded names, and the
-    argument's own path. The clause is the chain of _cases_lemma over the
-    function of the refutations of its literals (in pieces above
-    _CHUNKED_OPERANDS literals), which applies the positive literal's
-    refutation to the path; no definition is unfolded but by unification.
+    between them, Eq.trans over the edges: a refuted equality is its binder
+    `_hK`, a congruence one congrArg per argument the two applications
+    differ in, over an explicit function of that argument (congr against
+    the folded type misunifies, see _term_equality_congruence), ascribed
+    with their folded names, and the argument's own path. The clause is the
+    chain of _cases_lemma over the function of the refutations of its
+    literals (in pieces above _CHUNKED_OPERANDS literals), which binds a
+    refuted equality it uses as the equality (_CLASSICAL_NEGATION, where
+    `(classical_by_contradiction _nK)` at every use was a quarter of the
+    proofs' text over the sample's swap files) and applies the positive
+    literal's refutation to the path; no definition is unfolded but by
+    unification.
     Lean checks the proof like any other and the grind proof stays the
     fallback (_grind_lemma), taken when there is no such equality (a
     conflict over Booleans, a distinct, or values; an ite is a leaf, as in
@@ -3799,7 +3803,7 @@ def _congruence_proof(graph, node, variable_indices):
             term = parent
         return steps[:ancestors[term]] + down[::-1]
 
-    used, size = {target[0]}, [0]
+    used, size = set(), [0]  # the refuted equalities the proof uses
 
     def equality(source, destination, depth):
         """The proof of source = destination."""
@@ -3816,9 +3820,7 @@ def _congruence_proof(graph, node, variable_indices):
     def edge(source, destination, reason, depth):
         if reason is not None:
             used.add(reason)
-            proof = "(%s _n%d)" % (_CLASSICAL_CONTRADICTION, reason)
-            if refuted[reason] != (source, destination):
-                proof = "(Eq.symm %s)" % proof
+            proof = "_h%d" % reason if refuted[reason] == (source, destination) else "(Eq.symm _h%d)" % reason
             own = len(proof)
         else:
             before, after = graph.arguments(source), graph.arguments(destination)
@@ -3848,13 +3850,15 @@ def _congruence_proof(graph, node, variable_indices):
         proof = equality(target[1], target[2], 0)
     except _CongruenceLimit:
         return [], None
+    # A refuted equality's binder is the equality itself (_CLASSICAL_NEGATION),
+    # the positive literal's its refutation.
     refutation = "(fun %s => (_n%d %s))" % (
-        " ".join("_n%d" % position if position in used else "_" for position in range(len(literals))),
-        target[0], proof)
+        " ".join("_h%d" % position if position in used else "_n%d" % position if position == target[0] else "_"
+                 for position in range(len(literals))), target[0], proof)
     if len(literals) > _CHUNKED_OPERANDS:
-        declarations, term = _classical_pieces(graph, "congruence_%d" % node, literals, refutation)
+        declarations, term = _classical_pieces(graph, "congruence_%d" % node, literals, refutation, used)
         return declarations, ["exact " + term]
-    return [], ["exact " + _classical_chain(len(literals), refutation)]
+    return [], ["exact " + _classical_chain(len(literals), refutation, used)]
 
 
 def _grind_lemma(graph, node, prefix, atom_indices, variable_indices, opaque_tactic=None, structural=None):
@@ -11525,12 +11529,18 @@ def _cases_lemma(premise, count, discharges):
     return _classical_chain(count, _cases_refutation(premise, count, discharges))
 
 
-def _classical_chain(count, refuted):
-    """A clause of count literals from refuted, the function from their refutations to False (_cases_lemma)."""
+def _classical_chain(count, refuted, negations=()):
+    """A clause of count literals from refuted, the function from their refutations to False (_cases_lemma).
+
+    A literal at a position of negations is a negation (Not p) that refuted
+    takes as p itself (_CLASSICAL_NEGATION), not as the refutation Not (Not p).
+    """
+    levels = "".join("(%s " % (_CLASSICAL_NEGATION if position in negations else _CLASSICAL_DISJUNCT)
+                     for position in range(count - 1))
+    inner = _CLASSICAL_NEGATED_LAST if count - 1 in negations else _CLASSICAL_CONTRADICTION
     if count == 1:
-        return "(%s %s)" % (_CLASSICAL_CONTRADICTION, refuted)
-    return "%s%s%s %s)" % (("(%s " % _CLASSICAL_DISJUNCT) * (count - 1), _CLASSICAL_CONTRADICTION,
-                           ")" * (count - 2), refuted)
+        return "(%s %s)" % (inner, refuted)
+    return "%s%s%s %s)" % (levels, inner, ")" * (count - 2), refuted)
 
 
 def _cases_refutation(premise, count, discharges):
@@ -11573,30 +11583,39 @@ def _cases_lemma_pieces(graph, node, premise, literals, discharges):
                              _cases_refutation(premise, len(literals), discharges))
 
 
-def _classical_pieces(graph, name, literals, refuted):
-    """The clause of literals from refuted in pieces named after name (_cases_lemma_pieces): declarations, term."""
+def _classical_pieces(graph, name, literals, refuted, negations=()):
+    """The clause of literals from refuted in pieces named after name (_cases_lemma_pieces): declarations, term.
+
+    A literal at a position of negations is a negation refuted takes as its
+    argument (_classical_chain).
+    """
     binder = "(_atoms : Nat -> Prop)" + _valuation_binder(graph)
     applied = " _atoms" + graph.valuation
     rendered = [_formula(graph, literal) for literal in literals]
+    refutations = [_formula(graph, graph.arguments(literal)[0]) if position in negations else "(Not %s)" % part
+                   for position, (literal, part) in enumerate(zip(literals, rendered))]
     pieces = (len(rendered) + _AND_ELIM_STRIDE - 1) // _AND_ELIM_STRIDE
     lines = []
     for piece in reversed(range(pieces)):  # each piece names the next one
-        parts = rendered[piece * _AND_ELIM_STRIDE:(piece + 1) * _AND_ELIM_STRIDE]
+        start = piece * _AND_ELIM_STRIDE
+        parts = rendered[start:start + _AND_ELIM_STRIDE]
         if piece + 1 < pieces:
             refutation, tail, inner = ("(%s_%s%d%s)" % (name, kind, piece + 1, applied) for kind in "rtp")
             disjuncts = parts + [tail]
         else:
-            refutation, disjuncts, inner = "False", parts, _CLASSICAL_CONTRADICTION
+            refutation, disjuncts = "False", parts
+            inner = _CLASSICAL_NEGATED_LAST if len(rendered) - 1 in negations else _CLASSICAL_CONTRADICTION
         levels = len(disjuncts) - 1
         lines.extend([
             "",
             "private def %s_r%d %s : Prop :=" % (name, piece, binder),
-            "  %s" % " -> ".join(["(Not %s)" % part for part in parts] + [refutation]),
+            "  %s" % " -> ".join(refutations[start:start + _AND_ELIM_STRIDE] + [refutation]),
             "private def %s_t%d %s : Prop :=" % (name, piece, binder),
             "  %s" % _fold("Or", disjuncts, "False"),
             "private theorem %s_p%d %s" % (name, piece, binder),
             "    : (%s_r%d%s) -> (%s_t%d%s) :=" % (name, piece, applied, name, piece, applied),
-            "  %s%s%s" % (("(%s " % _CLASSICAL_DISJUNCT) * levels, inner, ")" * levels),
+            "  %s%s%s" % ("".join("(%s " % (_CLASSICAL_NEGATION if start + level in negations else _CLASSICAL_DISJUNCT)
+                                  for level in range(levels)), inner, ")" * levels),
         ])
     return lines, "(%s_p0%s %s)" % (name, applied, refuted)
 
@@ -11779,6 +11798,21 @@ _CLASSICAL_DISJUNCT_LEMMA = [
     "",
     "private theorem %s {p q r : Prop} (g : r -> q) (f : Not p -> r) : p \\/ q :=" % _CLASSICAL_DISJUNCT,
     "  @Decidable.byCases p (p \\/ q) (Classical.propDecidable p) (fun _p => Or.inl _p) (fun _n => Or.inr (g (f _n)))",
+]
+# The same for a literal Not p whose refutation is taken as p itself (an euf
+# lemma's refuted equality, _congruence_proof), and the last such literal of a
+# clause: the refutation is the literal.
+_CLASSICAL_NEGATION = "classical_not_intro"
+_CLASSICAL_NEGATION_LEMMA = [
+    "",
+    "private theorem %s {p q r : Prop} (g : r -> q) (f : p -> r) : (Not p) \\/ q :=" % _CLASSICAL_NEGATION,
+    "  @Decidable.byCases p ((Not p) \\/ q) (Classical.propDecidable p) (fun _p => Or.inr (g (f _p)))"
+    " (fun _n => Or.inl _n)",
+]
+_CLASSICAL_NEGATED_LAST = "classical_not_last"
+_CLASSICAL_NEGATED_LAST_LEMMA = [
+    "",
+    "private theorem %s {p : Prop} (f : p -> False) : Not p := f" % _CLASSICAL_NEGATED_LAST,
 ]
 
 
@@ -12307,10 +12341,12 @@ def reconstruct(source, certificate):
         lines[lemmas:lemmas] = _RESOLVE_SECOND_LEMMA
     # So may the outlined lemmas' clauses (_cases_lemma) and the euf lemmas'
     # congruence proofs (_congruence_proof), the classical helpers.
-    if any(_CLASSICAL_DISJUNCT in line for line in lines[lemmas:]):
-        lines[lemmas:lemmas] = _CLASSICAL_DISJUNCT_LEMMA
-    if any(_CLASSICAL_CONTRADICTION in line for line in lines[lemmas:]):
-        lines[lemmas:lemmas] = _CLASSICAL_CONTRADICTION_LEMMA
+    for name, lemma in ((_CLASSICAL_NEGATED_LAST, _CLASSICAL_NEGATED_LAST_LEMMA),
+                        (_CLASSICAL_NEGATION, _CLASSICAL_NEGATION_LEMMA),
+                        (_CLASSICAL_DISJUNCT, _CLASSICAL_DISJUNCT_LEMMA),
+                        (_CLASSICAL_CONTRADICTION, _CLASSICAL_CONTRADICTION_LEMMA)):
+        if any(name in line for line in lines[lemmas:]):
+            lines[lemmas:lemmas] = lemma
     lines.extend(["", "end " + namespace, ""])
     text = "\n".join(lines)
     if len(text) > _SERIAL_ELABORATION_CHARS:
