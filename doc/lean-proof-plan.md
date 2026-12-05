@@ -2018,8 +2018,8 @@ a regression in what verifies: through the negated clause a step ran out
 of heartbeats between 780 and 1,539 literals, after seconds (the 80-term
 distinct fails with both exporters, after 110 s at 5.75 GB now against 53
 s at 2.49 GB; since 2026-12-04 it verifies, see "The De Morgan rewrite of a
-negated distinct, one theorem per chunk"). The widest clause of a `lemma` step in the sample has 154
-literals (QF_IDL `PO4-10-PO4`). Where the time and the memory go was not
+negated distinct, one theorem per chunk"). The widest clause of a `lemma`
+step in the sample has 154 literals (QF_IDL `PO4-10-PO4`). Where the time and the memory go was not
 traced, beyond that the memory is the kernel's; a chain in pieces of 32
 literals, each over the tail of the clause, would bound both, and is not
 done.

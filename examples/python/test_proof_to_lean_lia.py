@@ -2225,21 +2225,22 @@ class TestIntegerLeanIntegration(unittest.TestCase):
 
     def test_negated_distinct_rewrite_stays_within_a_linear_heartbeat_budget(self):
         # The rewrite of (not (distinct x0 ... x39)) into the disjunction of
-        # its 780 pairs (_negated_distinct_rewrite) is one tactic block that
-        # unfolds the distinct and all its chunks and peels one pair per
-        # `refine`: its text is linear in the pairs, but each step works on
-        # the rest of the goal, so Lean's cost is their square. Measured on
-        # 2026-12-04 (iter-148) by bisecting -DmaxHeartbeats over the rewrite
-        # and the definitions it names (this cut): 23,000 thousand heartbeats
-        # at 40 terms (780 pairs), 78,000 at 56 (1,540), and past Lean's
-        # default 200,000 at 80 (3,160 pairs), where Lean rejects the whole
-        # certificate (test_a_negated_eighty_term_distinct_verifies). A
-        # scratch proof linear in the pairs (the disjunction defined in chunks
-        # that follow the distinct's, one theorem per chunk) needs 1,050,
-        # 2,100, and 4,300 for every declaration of the file's definitions at
-        # those sizes. The budget here is 6.4 a pair, and no declaration of
-        # the rewrite may raise its own. Both pair orientations: the first and
-        # last pairs written (= aj ai) take eq_comm.
+        # its 780 pairs (_negated_distinct_rewrite). Before iter-148 it was
+        # one tactic block that unfolded the distinct and all its chunks and
+        # peeled one pair per `refine`: its text was linear in the pairs, but
+        # each step worked on the rest of the goal, so Lean's cost was their
+        # square. Measured on 2026-12-04 by bisecting -DmaxHeartbeats over the
+        # rewrite and the definitions it names (this cut): 23,000 thousand
+        # heartbeats at 40 terms (780 pairs), 78,000 at 56 (1,540), and past
+        # Lean's default 200,000 at 80 (3,160 pairs), where Lean rejected the
+        # whole certificate (test_a_negated_eighty_term_distinct_verifies).
+        # Since iter-148 the disjunction is defined in chunks that follow the
+        # distinct's, with one theorem per chunk; a scratch prototype of that
+        # needed 1,050, 2,100, and 4,300 for every declaration of the file's
+        # definitions at those sizes. The budget here is 6.4 a pair, and no
+        # declaration of the rewrite may raise its own. Both pair
+        # orientations: the first and last pairs written (= aj ai) take
+        # eq_comm.
         source = pinned_negated_distinct_source(40)
         certificate = proof_certificate.export_clause_log_certificate(source)
         graph = proof_to_lean._validate_graph(source, certificate)
@@ -2271,15 +2272,16 @@ class TestIntegerLeanIntegration(unittest.TestCase):
         _, report = lean_test_support.check(self, source, text=cut, theorems=("rewrite_%d" % rewrite,))
         self.assertIn("rewrite_%d' depends on axioms: %s" % (rewrite, _STANDARD_AXIOMS), report)
 
-    @lean_test_support.slow("a negated 80-term distinct, 5.4 MB of Lean, about 130 s at 5.8 GB")
+    @lean_test_support.slow("a negated 80-term distinct, 5.6 MB of Lean, about 130 s at 5.8 GB")
     def test_a_negated_eighty_term_distinct_verifies(self):
-        # 80 pinned terms, 3,160 refuted pairs. On 2026-12-04 (iter-148) Lean
-        # rejected the certificate after 133 s at 5.76 GB with one error: the
-        # rewrite of the negated distinct into the disjunction of its pairs
-        # ran out of the default 200,000 heartbeats at about the 1,300th of
-        # its 3,159 De Morgan steps (alone with its definitions: 10.7 s).
-        # Everything else verified; with a scratch rewrite linear in the
-        # pairs the file verifies in 128 s at 5.77 GB.
+        # 80 pinned terms, 3,160 refuted pairs. On 2026-12-04, before
+        # iter-148's change, Lean rejected the 5.45 MB certificate after 133 s
+        # at 5.76 GB with one error: the rewrite of the negated distinct into
+        # the disjunction of its pairs ran out of the default 200,000
+        # heartbeats at about the 1,300th of its 3,159 De Morgan steps (alone
+        # with its definitions: 10.7 s). Everything else verified. With the
+        # rewrite proved one chunk per theorem the 5.58 MB file verifies in
+        # 128 s at 5.79 GB.
         source = pinned_negated_distinct_source(80)
         certificate = self.check(source)
         self.assertEqual(certificate["rule_counts"]["th-lemma"], 3160)
