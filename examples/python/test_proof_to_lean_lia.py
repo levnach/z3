@@ -713,6 +713,57 @@ def reversed_pairs_certificate(source):
     return certificate
 
 
+_DECLARATION_HEAD = re.compile(r"(?:private )?(?:noncomputable )?(?:theorem|def|structure|abbrev) (\S+)")
+
+
+def declaration_closure(text, root, heartbeats):
+    """The Lean text of a certificate cut down to the declaration `root` and every declaration it
+    names, transitively, under a default budget of `heartbeats` (thousands) that none of them raises.
+
+    The header and the namespace's own options stay. Every other top-level declaration is dropped:
+    none of the kept ones names it, so nothing they prove rests on it. `private` is removed, so
+    that `#print axioms` names the kept theorems after the namespace, and so is each kept
+    declaration's own `set_option maxHeartbeats N in`, so that Lean holds every one of them to the
+    default set here (Lean counts heartbeats per declaration).
+    """
+    lines = text.split("\n")
+    start = next(index for index, line in enumerate(lines) if line.startswith("namespace "))
+    end = lines.index("end " + lines[start][len("namespace "):])
+    body = start + 1
+    while body < end and (not lines[body] or (
+            lines[body].startswith("set_option ") and not lines[body].endswith(" in"))):
+        body += 1
+    declarations, order, prefix, current = {}, [], [], None
+    for line in lines[body:end]:
+        if line[:1] in ("", " "):
+            if current is not None:
+                declarations[current].append(line)
+        elif line.startswith("-- ") or (line.startswith("set_option ") and line.endswith(" in")):
+            prefix.append(line)
+        else:
+            match = _DECLARATION_HEAD.match(line)
+            if match is None:
+                raise AssertionError("not a declaration: %s" % line[:80])
+            current = match.group(1)
+            declarations[current] = prefix + [line]
+            order.append(current)
+            prefix = []
+    kept, pending = set(), [root]
+    while pending:
+        name = pending.pop()
+        if name in kept:
+            continue
+        kept.add(name)
+        pending.extend(token for token in re.findall(r"[A-Za-z_][A-Za-z_0-9']*", "\n".join(declarations[name]))
+                       if token in declarations and token not in kept)
+    out = lines[:body] + ["set_option maxHeartbeats %d" % heartbeats, ""]
+    for name in order:
+        if name in kept:
+            out.extend(line[len("private "):] if line.startswith("private ") else line
+                       for line in declarations[name] if not line.startswith("set_option maxHeartbeats "))
+    return "\n".join(out + lines[end:])
+
+
 def _parameters(certificate, node):
     return certificate["declarations"][certificate["nodes"][node]["declaration"]]["parameters"]
 
@@ -2161,6 +2212,50 @@ class TestIntegerLeanIntegration(unittest.TestCase):
         widths = [line.count("(classical_or_intro ") + 1 for line in text.split("\n") if "(classical_or_intro " in line]
         self.assertGreater(max(widths), 1500)
         self.assertLess(max(len(line) for line in text.split("\n")), 60000)
+
+    def test_negated_distinct_rewrite_stays_within_a_linear_heartbeat_budget(self):
+        # The rewrite of (not (distinct x0 ... x39)) into the disjunction of
+        # its 780 pairs (_negated_distinct_rewrite) is one tactic block that
+        # unfolds the distinct and all its chunks and peels one pair per
+        # `refine`: its text is linear in the pairs, but each step works on
+        # the rest of the goal, so Lean's cost is their square. Measured on
+        # 2026-12-04 (iter-148) by bisecting -DmaxHeartbeats over the rewrite
+        # and the definitions it names (this cut): 23,000 thousand heartbeats
+        # at 40 terms (780 pairs), 78,000 at 56 (1,540), and past Lean's
+        # default 200,000 at 80 (3,160 pairs), where Lean rejects the whole
+        # certificate (test_a_negated_eighty_term_distinct_verifies). A
+        # scratch proof linear in the pairs (the disjunction defined in chunks
+        # that follow the distinct's, one theorem per chunk) needs 1,050,
+        # 2,100, and 4,300 for every declaration of the file's definitions at
+        # those sizes. The budget here is 6.4 a pair, and no declaration of
+        # the rewrite may raise its own. Both pair orientations: the first and
+        # last pairs written (= aj ai) take eq_comm.
+        source = pinned_negated_distinct_source(40)
+        certificate = proof_certificate.export_clause_log_certificate(source)
+        graph = proof_to_lean._validate_graph(source, certificate)
+        (rewrite,) = [node for node in range(len(graph.nodes)) if graph.kind(node) == z3.Z3_OP_PR_REWRITE
+                      and graph.kind(graph.arguments(graph.conclusion(node))[0]) == z3.Z3_OP_NOT]
+        for name, certificate in (("as logged", certificate), ("reversed pairs", reversed_pairs_certificate(source))):
+            with self.subTest(name):
+                text = proof_to_lean.reconstruct(source, certificate)
+                cut = declaration_closure(text, "rewrite_%d" % rewrite, 5000)
+                self.assertIn("theorem rewrite_%d " % rewrite, cut)
+                self.assertLess(len(cut), len(text) // 2)
+                _, report = lean_test_support.check(self, source, text=cut, theorems=("rewrite_%d" % rewrite,))
+                self.assertIn("rewrite_%d' depends on axioms: %s" % (rewrite, _STANDARD_AXIOMS), report)
+
+    @lean_test_support.slow("a negated 80-term distinct, 5.4 MB of Lean, about 130 s at 5.8 GB")
+    def test_a_negated_eighty_term_distinct_verifies(self):
+        # 80 pinned terms, 3,160 refuted pairs. On 2026-12-04 (iter-148) Lean
+        # rejected the certificate after 133 s at 5.76 GB with one error: the
+        # rewrite of the negated distinct into the disjunction of its pairs
+        # ran out of the default 200,000 heartbeats at about the 1,300th of
+        # its 3,159 De Morgan steps (alone with its definitions: 10.7 s).
+        # Everything else verified; with a scratch rewrite linear in the
+        # pairs the file verifies in 128 s at 5.77 GB.
+        source = pinned_negated_distinct_source(80)
+        certificate = self.check(source)
+        self.assertEqual(certificate["rule_counts"]["th-lemma"], 3160)
 
     def test_negated_distinct_rewrites_of_reversed_pairs_verify(self):
         # The eq_comm congruence of a pair written (= aj ai), which Z3's
