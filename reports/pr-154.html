@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PR #154: Prove euf lemmas by their congruence-closure path before grind</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff; --fg: #1d1d22; --muted: #5a5a66; --border: #d5d5de;
+  --code-bg: #f4f4f7; --link: #0b57d0; --note-bg: #eef3fd; --note-border: #b7c9f3;
+  --ok: #17703a; --bad: #a3261b;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #16171b; --fg: #e5e5ea; --muted: #a2a2ae; --border: #393b45;
+    --code-bg: #22242b; --link: #8ab4f8; --note-bg: #1c2638; --note-border: #34507f;
+    --ok: #6fd08f; --bad: #ff8f84;
+  }
+}
+html { background: var(--bg); }
+body { background: var(--bg); color: var(--fg); font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  line-height: 1.55; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; }
+a { color: var(--link); }
+h1 { font-size: 1.6rem; line-height: 1.25; margin-bottom: .4rem; }
+h2 { font-size: 1.25rem; margin-top: 2.2rem; border-bottom: 1px solid var(--border); padding-bottom: .2rem; }
+h3 { font-size: 1.05rem; margin-top: 1.4rem; }
+.meta { color: var(--muted); margin: .2rem 0; }
+.note { background: var(--note-bg); border: 1px solid var(--note-border); border-radius: 6px; padding: .6rem .9rem; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .9em;
+  background: var(--code-bg); padding: .05rem .25rem; border-radius: 3px; }
+pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: 6px; padding: .7rem .9rem;
+  white-space: pre-wrap; overflow-wrap: anywhere; font-size: .82rem; line-height: 1.4; }
+pre code { background: none; padding: 0; font-size: inherit; }
+p.explain { margin-top: -.4rem; color: var(--muted); }
+table { border-collapse: collapse; margin: .8rem 0; font-size: .92rem; width: 100%; }
+th, td { border: 1px solid var(--border); padding: .3rem .55rem; text-align: left; vertical-align: top; }
+th { background: var(--code-bg); }
+td.num { text-align: right; white-space: nowrap; }
+.ok { color: var(--ok); font-weight: 600; }
+.bad { color: var(--bad); font-weight: 600; }
+dl dt { font-weight: 600; margin-top: .6rem; }
+dl dd { margin-left: 1.2rem; }
+footer { margin-top: 3rem; color: var(--muted); font-size: .9rem; border-top: 1px solid var(--border); padding-top: .6rem; }
+</style>
+</head>
+<body>
+
+<header>
+<h1>Prove euf lemmas by their congruence-closure path before grind</h1>
+<p class="meta">Pull request <a href="https://github.com/levnach/z3/pull/154">levnach/z3#154</a> · state <strong>OPEN</strong> · 2026-12-05T22:12:33Z · loop iteration 152</p>
+<p class="note">This pull request is open and <strong>not merged</strong>. Its change ends at commit
+<a href="https://github.com/levnach/z3/commit/043c6da0284df17991c1391d3af4af11c3127c7b"><code>043c6da02</code></a>.</p>
+</header>
+
+<h2 id="summary">In one paragraph</h2>
+<p>Z3's clause log contains <a href="#g-euf">euf</a> <a href="#g-theory-lemma">theory lemmas</a>. Each one records a
+<a href="#g-conflict">conflict</a> found by <a href="#g-congruence-closure">congruence closure</a>. The reconstructor used
+to prove each one with the <a href="#g-tactic">tactic</a> grind. Lean's cost grew with the square of the number of
+<a href="#g-literal">literals</a> in the lemma's <a href="#g-clause">clause</a>. A conflict of 963 literals ran out of its <a href="#g-heartbeat">heartbeat</a> budget.
+Now the Python side runs the congruence closure itself. It writes the proof as an explicit
+<a href="#g-proof-term">proof term</a>, a chain of <a href="#g-transitivity">transitivity</a> and
+<a href="#g-congruence">congruence</a> steps that Lean checks without search. Grind remains as a fallback. The
+963-literal conflict now verifies in seconds. The <a href="#g-trust-boundary">trust boundary</a> does not move, because
+Lean's <a href="#g-kernel">kernel</a> checks the new term like any other proof.</p>
+
+<h2 id="background">Background</h2>
+<p>Before this PR, every <a href="#g-euf">euf</a> lemma went to grind. Chains of <a href="#g-array">store</a> equations
+produce <a href="#g-conflict">conflicts</a> of hundreds of <a href="#g-literal">literals</a>. These lemmas took most of
+the Lean time on the array benchmarks. The PR serves milestone 3 of the plan, equality reasoning over
+<a href="#g-uninterpreted-function">uninterpreted functions</a>, and the array work of milestone 4. It is a scale fix:
+wide inputs were already supported, but too slow to check.</p>
+
+<h2 id="changes">What changed</h2>
+<ul>
+<li>A 963-literal <a href="#g-congruence">congruence</a> conflict now passes Lean in seconds instead of failing after 200 seconds.</li>
+<li>An euf lemma that proves an equality between two terms now carries the path between them in the congruence closure.</li>
+<li>The old grind proof stays as a second alternative, so a path that Lean rejects still falls back to grind.</li>
+<li>A clause of more than 256 literals is proved in pieces of 32 literals each.</li>
+<li>Two new helper theorems let the proof use each negated equality of the clause as an equality.</li>
+<li>New tests hold the widest euf lemmas to a heartbeat budget linear in their width.</li>
+</ul>
+<p>Think of the clause's equalities as roads between towns. Congruence closure finds which towns are connected, and the
+proof is the route, written leg by leg. A <a href="#g-union-find">union-find</a> structure that remembers why each pair
+was joined supplies the legs.</p>
+
+<table>
+<thead><tr><th>File</th><th>Lines added</th><th>Lines removed</th><th>Role</th></tr></thead>
+<tbody>
+<tr><td><code>examples/python/proof_to_lean.py</code></td><td class="num">254</td><td class="num">21</td><td>builds the path, the helpers, and the pieces</td></tr>
+<tr><td><code>examples/python/test_proof_to_lean_congruence.py</code></td><td class="num">307</td><td class="num">0</td><td>new: pinned budget tests and path tests</td></tr>
+<tr><td><code>examples/python/data/QF_AUFLIA_storecomm_t3_pp_sf_ai_00060_005.cvc.smt2</code></td><td class="num">2,154</td><td class="num">0</td><td>new: a sample benchmark for one slow test</td></tr>
+<tr><td><code>examples/python/test_proof_to_lean_array.py</code></td><td class="num">33</td><td class="num">1</td><td>shape tests adapted to the new lemma form</td></tr>
+<tr><td><code>examples/python/test_proof_to_lean_uf.py</code></td><td class="num">14</td><td class="num">6</td><td>shape tests adapted to the new lemma form</td></tr>
+<tr><td><code>examples/python/README</code></td><td class="num">20</td><td class="num">6</td><td>describes the path, with grind as the fallback</td></tr>
+<tr><td><code>doc/lean-proof-plan.md</code></td><td class="num">41</td><td class="num">0</td><td>a dated note with the measurements</td></tr>
+<tr><th>7 files, 7 commits</th><th class="num">2,823</th><th class="num">34</th><th></th></tr>
+</tbody>
+</table>
+
+<h2 id="example">Worked example</h2>
+<p>The input comes from the new tests, where <code>store_chain_source(480)</code> writes a 2,411-line file. No store
+touches position <code>i</code>, so <code>x</code> and <code>y</code> must be equal. That contradicts the last assertion,
+a <a href="#g-disequality">disequality</a>. Z3's <a href="#g-refutation">refutation</a> uses one euf lemma of 963 literals.</p>
+
+<h3>(a) The input</h3>
+<p><code>Index</code> and <code>Element</code> are uninterpreted <a href="#g-sort">sorts</a>. Lines starting with
+<code>; ...</code> mark where repeated lines were cut.</p>
+<pre><code>(set-logic QF_AX)
+(declare-sort Index 0)
+(declare-sort Element 0)
+(declare-fun a0 () (Array Index Element))
+; ... a1 to a480 alike; i : Index; x, y : Element; j0 to j479 : Index; w0 to w479 : Element
+(assert (= a0 (store a1 j0 w0)))
+; ... the same for every k, up to (= a479 (store a480 j479 w479))
+(assert (not (= i j0)))
+; ... the same for every k, up to (not (= i j479))
+(assert (= (select a0 i) x))
+(assert (= (select a480 i) y))
+(assert (not (= x y)))
+(check-sat)</code></pre>
+
+<h3>(b) Before</h3>
+<p>The base commit's exporter accepted the input and wrote the same certificate, byte for byte. Its reconstructor then
+ran Lean on a 1.46&nbsp;MB text and failed after 206 seconds. A small wrapper pointed it at the repository's Lean check
+script. Paths are shortened below.</p>
+<pre><code>$ python3 old/proof_certificate.py example.smt2 &gt; old_example.json
+$ python3 old_run.py REPO example.smt2 old_example.json -o old_example.lean   # base proof_to_lean.py
+...
+Checking .../old_example.lean
+.../old_example.lean:8232:2: error: (deterministic) timeout at `isDefEq`, maximum number of heartbeats (1000000) has been reached
+...
+Lean checking failed; no proof was published.</code></pre>
+<p class="explain">Line 8232 is the <code>grind</code> call of the same euf lemma, which used up its whole heartbeat budget.</p>
+
+<h3>(c) After</h3>
+<p>The current code writes a 1.64&nbsp;MB Lean file, excerpted below with <code>...</code> at each cut.</p>
+<pre><code>def term_2401 (_atoms : Nat -&gt; Prop) (_m : Interpretation) : _m.U := _m.elems 960
+noncomputable def term_4 (_atoms : Nat -&gt; Prop) (_m : Interpretation) : (_m.U -&gt; _m.U) := (_store (term_1 _atoms _m) (term_2 _atoms _m) (term_3 _atoms _m))
+def formula_5 (_atoms : Nat -&gt; Prop) (_m : Interpretation) : Prop := ((term_0 _atoms _m) = (term_4 _atoms _m))
+...
+def term_3362 (_atoms : Nat -&gt; Prop) (_m : Interpretation) : _m.U := (_select (term_0 _atoms _m) (term_2401 _atoms _m))
+...
+def formula_3368 (_atoms : Nat -&gt; Prop) (_m : Interpretation) : Prop := ((term_3363 _atoms _m) = (term_3366 _atoms _m))</code></pre>
+<p class="explain">Every term and formula of the input becomes a named definition, such as <code>formula_3368</code> for <code>x = y</code>.</p>
+
+<pre><code>theorem unsat (_atoms : Nat -&gt; Prop) (_m : Interpretation)
+    (_h0 : (formula_5 _atoms _m))
+    (_h1 : (formula_10 _atoms _m))
+...
+    (_h962 : (formula_3369 _atoms _m))
+    : False :=
+  @proof_step_8178 _atoms _m (Inputs.mk (And.intro ... ))</code></pre>
+<p class="explain">The main theorem takes the 963 assertions as hypotheses and concludes <code>False</code>.</p>
+
+<pre><code>private theorem classical_not_intro {p q r : Prop} (g : r -&gt; q) (f : p -&gt; r) : (Not p) \/ q :=
+  @Decidable.byCases p ((Not p) \/ q) (Classical.propDecidable p) (fun _p =&gt; Or.inr (g (f _p))) (fun _n =&gt; Or.inl _n)
+
+private theorem classical_not_last {p : Prop} (f : p -&gt; False) : Not p := f</code></pre>
+<p class="explain">The new helpers prove a clause that starts with <code>Not p</code> by assuming <code>p</code>, which the
+<a href="#g-excluded-middle">excluded middle</a> justifies.</p>
+
+<pre><code>private def congruence_5772_r30 (_atoms : Nat -&gt; Prop) (_m : Interpretation) : Prop :=
+  (formula_15 _atoms _m) -&gt; (formula_10 _atoms _m) -&gt; (formula_5 _atoms _m) -&gt; False
+private def congruence_5772_t30 (_atoms : Nat -&gt; Prop) (_m : Interpretation) : Prop :=
+  (Or (formula_5768 _atoms _m) (Or (formula_5769 _atoms _m) (formula_5770 _atoms _m)))
+private theorem congruence_5772_p30 (_atoms : Nat -&gt; Prop) (_m : Interpretation)
+    : (congruence_5772_r30 _atoms _m) -&gt; (congruence_5772_t30 _atoms _m) :=
+  (classical_not_intro (classical_not_intro classical_not_last))
+... 30 more pieces, down to congruence_5772_p0</code></pre>
+<p class="explain">The 963-literal clause is proved in 31 pieces, and this last one covers its final three literals.</p>
+
+<pre><code>set_option maxHeartbeats 1000000 in
+private theorem th_lemma_5772 (_atoms : Nat -&gt; Prop) (_m : Interpretation)
+    : (formula_5771 _atoms _m) := by
+  first
+    | (exact (congruence_5772_p0 _atoms _m (fun _n0 _h1 _h2 _h3 ... _h961 _h962 =&gt; (_n0 (Eq.trans (Eq.trans ... (Eq.trans (Eq.symm _h481) ((congrArg (fun (_x : (_m.U -&gt; _m.U)) =&gt; (_select _x (term_2401 _atoms _m))) _h962) : (term_3362 _atoms _m) = (term_5285 _atoms _m))) (Eq.trans _h480 ((congrArg (fun (_x : (_m.U -&gt; _m.U)) =&gt; (_select _x (term_2401 _atoms _m))) _h961) : (term_5286 _atoms _m) = (term_5281 _atoms _m)))) ... (Eq.trans _h1 _h482)))))))))
+    | (unfold formula_5771 formula_5770 formula_5769 ... formula_10 formula_5
+       have _t4 : (term_4 _atoms _m) = (_store ((term_1 _atoms _m)) (_m.elems 0) (_m.elems 1)) := rfl
+       ...
+       have _t2399 : (term_2399 _atoms _m) = (_store ((term_2396 _atoms _m)) (_m.elems 958) (_m.elems 959)) := rfl
+       grind (splits := 64))</code></pre>
+<p class="explain">The first alternative proves <code>x = y</code> leg by leg: <code>x = (select a0 i) = (select (store a1 j0 w0) i) = (select a1 i) = ... = y</code>.
+Its legs are congruence steps and <a href="#g-read-over-write">read-over-write</a> equalities, joined by transitivity and one
+<a href="#g-symmetry">symmetry</a> step. The second alternative is the old grind proof.</p>
+
+<p><strong>Lean accepted the file.</strong> The reconstructor printed <code>Lean checked the refutation</code>, and
+<code>scripts/check_lean.sh</code> printed <code>Lean checks passed.</code></p>
+
+<h2 id="verification">How it was verified</h2>
+<p>The loop's local gate passed: all six of its steps succeeded on this machine. The integrator had already run the
+full test suites on the final commit, and they all passed. The implementer checked all 20,255 paths of 84 sample
+benchmarks with the grind fallback removed, and Lean accepted every one.</p>
+<table>
+<thead><tr><th>Local gate step</th><th>Result</th><th>Time</th></tr></thead>
+<tbody>
+<tr><td>Lean script tests</td><td class="ok">pass</td><td class="num">3 s</td></tr>
+<tr><td>Python example tests: certificate exporter</td><td class="ok">pass</td><td class="num">28 s</td></tr>
+<tr><td>Python example tests: Lean reconstruction</td><td class="ok">pass</td><td class="num">1,167 s</td></tr>
+<tr><td>z3test proof script tests</td><td class="ok">pass</td><td class="num">18 s</td></tr>
+<tr><td>Lean-certified Boolean matrix (legacy proof object)</td><td class="ok">pass</td><td class="num">5 s</td></tr>
+<tr><td>Lean-certified QF_LRA matrix (clause log)</td><td class="ok">pass</td><td class="num">7 s</td></tr>
+</tbody>
+</table>
+<table>
+<thead><tr><th>Integrator's check, on <code>043c6da02</code></th><th>Result</th></tr></thead>
+<tbody>
+<tr><td>The three pinned tests, slow tier on (they failed on the base)</td><td class="ok">3 OK, 38.7 s</td></tr>
+<tr><td>All reconstruction tests, <code>test_proof_to_lean*.py</code></td><td class="ok">749 run, OK, 31 skipped, 1,161 s</td></tr>
+<tr><td>Exporter tests, <code>test_proof_certificate.py</code></td><td class="ok">129 OK, 29 s</td></tr>
+<tr><td><code>scripts/check_lean.sh</code></td><td class="ok">58 jobs built, Lean checks passed</td></tr>
+<tr><td>Proof tests of the z3test repository</td><td class="ok">48 OK, 17.6 s</td></tr>
+<tr><td>Slow tier of the new congruence test module</td><td class="ok">6 OK, 44.1 s</td></tr>
+<tr><td>Slow test of a 29 MB QF_UF certificate split into modules</td><td class="ok">OK, 99.8 s</td></tr>
+<tr><td>New pieces test, with the piece index broken on purpose</td><td class="ok">fails as it should: 253 helper uses, 261 expected</td></tr>
+</tbody>
+</table>
+<table>
+<thead><tr><th>Input (implementer, earlier commit with the same Lean output)</th><th>Lean before</th><th>Lean after</th></tr></thead>
+<tbody>
+<tr><td><code>store_chain_source(120)</code>, 243 literals</td><td>3.2 s, 0.83 GB</td><td>1.4 s, 0.63 GB</td></tr>
+<tr><td><code>store_chain_source(480)</code>, 963 literals</td><td class="bad">fails after 200.2 s</td><td>4.4 s, 1.20 GB</td></tr>
+<tr><td>QF_AUFLIA storecomm_t3_pp_sf_ai_00060_005</td><td>49.9 s, 3.60 GB</td><td>20.9 s, 2.37 GB</td></tr>
+<tr><td>QF_AUFLIA swap_t1_pp_sf_ai_00010_008</td><td>385.7 s, 2.66 GB</td><td>184.7 s, 0.80 GB</td></tr>
+<tr><td>QF_AX swap_t2_np_sf_ai_00009_002</td><td>105.8 s</td><td>56.8 s</td></tr>
+<tr><td>QF_AX storecomm_t2_np_nf_ai_00050_007</td><td>122.6 s</td><td>35.4 s</td></tr>
+<tr><td>QF_UF iso_brn043</td><td>22.5 s</td><td>17.5 s</td></tr>
+<tr><td>QF_UFLIA hard20</td><td>63.4 s</td><td>53.9 s</td></tr>
+<tr><td>QF_AUFLIA dlx-regfile</td><td class="bad">fails</td><td class="bad">fails the same way, in a lemma that is not euf</td></tr>
+</tbody>
+</table>
+<table>
+<thead><tr><th>Sample scan: 84 QF_AX, QF_AUFLIA, QF_UF, and QF_UFLIA texts up to 15 MB</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>Texts that change</td><td class="num">63</td></tr>
+<tr><td>Total Lean text, before → after</td><td class="num">168.8 MB → 187.6 MB</td></tr>
+<tr><td>Paths written</td><td class="num">20,255</td></tr>
+<tr><td>Texts checked with every fallback removed / accepted</td><td class="num">66 / 65, dlx-regfile as above</td></tr>
+</tbody>
+</table>
+<p>This repository is a fork, and the fork runs no GitHub workflows. The PR has no CI checks, so the local gate decides
+the merge. The gate's pass does not mean the PR has merged.</p>
+
+<h2 id="review">Review</h2>
+<p>The reviewer approved, with no blocker or major finding. All five findings were fixed before the PR was opened.</p>
+<ol>
+<li><strong>Minor: the README.</strong> It still said that euf lemmas are proved "by grind alone". An auditor would
+have looked for the wrong proof. It now describes the path, with grind as the fallback.</li>
+<li><strong>Nit: stale figures.</strong> The reviewer re-measured a 29 MB QF_UF certificate that a test comment
+describes. The test was sound, but the comment's sizes were too high. They are now the measured ones.</li>
+<li><strong>Nit: untested pieces.</strong> The pieces sit outside <code>first</code>, so a bug there fails the whole
+certificate. Only a slow test reached them. A new fast test uses a 263-literal chain and fails when the piece index is
+broken.</li>
+<li><strong>Nit: an uncovered bound.</strong> A test's size bound had stopped covering the paths. It now covers them.</li>
+<li><strong>Nit: a shadowed name.</strong> A local variable hid a function of the same name, a trap for later edits. It
+was renamed.</li>
+</ol>
+<p>The reviewer also removed the fallback from six sample texts and seven edge cases. Lean accepted all of them, using
+only the three standard <a href="#g-axiom">axioms</a>.</p>
+
+<h2 id="risks">Risks and open questions</h2>
+<ul>
+<li><strong>Soundness.</strong> No new axiom or trusted step appears, and Lean rejects a wrong path.</li>
+<li><strong>Timeouts.</strong> Lean's <code>first</code> does not catch a heartbeat timeout. The paths are capped in depth
+and length, well above anything in the sample.</li>
+<li><strong>Text size.</strong> Keeping both proofs makes the sample's text 11% larger.</li>
+<li><strong>Grind remains.</strong> 2,090 euf lemmas prove no equality between terms and keep grind alone. They are
+<a href="#g-boolean">Boolean</a>, value, and distinct conflicts.</li>
+<li><strong>Unmeasured.</strong> Three large swap benchmarks were not re-measured.</li>
+<li><strong>Known failures.</strong> Two slow tests fail in Python count checks, with values recorded before this PR.</li>
+</ul>
+
+<h2 id="next">What comes next</h2>
+<p>The grind fallback could be dropped wherever a path is written. Every path checked so far verifies alone, and the
+sample's text would shrink to 141.6 MB. Value and Boolean conflicts could get paths of their own.</p>
+
+<h2 id="glossary">Glossary</h2>
+<dl>
+<dt id="g-array">array, select, store</dt><dd>Maps from indices to elements. <code>(select a i)</code> reads <code>a</code> at <code>i</code>, and <code>(store a i v)</code> is <code>a</code> with position <code>i</code> set to <code>v</code>.</dd>
+<dt id="g-axiom">axiom</dt><dd>A statement accepted without proof, such as Lean's <code>Classical.choice</code>.</dd>
+<dt id="g-boolean">Boolean</dt><dd>The sort of truth values, true and false.</dd>
+<dt id="g-clause">clause</dt><dd>A disjunction of literals, such as <code>¬(a = b) ∨ f(a) = f(b)</code>.</dd>
+<dt id="g-conflict">conflict</dt><dd>A set of facts that the solver found to contradict each other.</dd>
+<dt id="g-congruence">congruence</dt><dd>Equal arguments give equal results: from <code>a = b</code>, conclude <code>f(a) = f(b)</code>.</dd>
+<dt id="g-congruence-closure">congruence closure</dt><dd>The procedure that derives every equality that follows from given equalities by symmetry, transitivity, and congruence.</dd>
+<dt id="g-disequality">disequality</dt><dd>A negated equality, such as <code>¬(x = y)</code>.</dd>
+<dt id="g-euf">euf</dt><dd>The theory of equality with uninterpreted functions.</dd>
+<dt id="g-excluded-middle">excluded middle</dt><dd>The classical principle that every proposition is true or false.</dd>
+<dt id="g-heartbeat">heartbeat</dt><dd>Lean's deterministic unit of work. A declaration over its budget fails.</dd>
+<dt id="g-kernel">kernel</dt><dd>The small core of Lean that checks every finished proof.</dd>
+<dt id="g-literal">literal</dt><dd>An atomic formula or its negation, such as <code>a = b</code> or <code>¬(a = b)</code>.</dd>
+<dt id="g-proof-term">proof term</dt><dd>A proof written out as an expression that Lean checks without searching.</dd>
+<dt id="g-read-over-write">read-over-write</dt><dd>Reading at <code>i</code> after a store at another index sees the old value: <code>(select (store a j v) i) = (select a i)</code> when <code>i ≠ j</code>.</dd>
+<dt id="g-refutation">refutation</dt><dd>A proof that a set of assumptions leads to <code>False</code>.</dd>
+<dt id="g-sort">sort</dt><dd>The type of a term, such as <code>Index</code> in the example.</dd>
+<dt id="g-symmetry">symmetry</dt><dd>From <code>a = b</code>, conclude <code>b = a</code>.</dd>
+<dt id="g-tactic">tactic</dt><dd>A Lean command that searches for a proof, such as <code>grind</code>.</dd>
+<dt id="g-theory-lemma">theory lemma</dt><dd>A clause that holds by the rules of one theory alone.</dd>
+<dt id="g-transitivity">transitivity</dt><dd>From <code>a = b</code> and <code>b = c</code>, conclude <code>a = c</code>.</dd>
+<dt id="g-trust-boundary">trust boundary</dt><dd>The line between what must be trusted, Lean's kernel and axioms, and what gets checked.</dd>
+<dt id="g-uninterpreted-function">uninterpreted function</dt><dd>A function symbol with no fixed meaning beyond congruence.</dd>
+<dt id="g-union-find">union-find</dt><dd>A data structure that tracks which items were merged into one group.</dd>
+</dl>
+
+<footer>Generated by the Lean certificate improvement loop on 2026-12-05.</footer>
+</body>
+</html>
