@@ -286,12 +286,15 @@ class _WideLeanIntegration(unittest.TestCase):
             return proof_certificate.export_certificate(source)
         return proof_certificate.export_clause_log_certificate(source)
 
-    def check(self, source, core, fragment, width=WIDTH):
-        """Export, kernel-check once, and return (certificate, axioms of unsat)."""
+    def check(self, source, core, fragment, width=WIDTH, edit=None):
+        """Export, kernel-check once, and return (certificate, axioms of unsat).
+
+        With edit, Lean checks edit(the reconstructed text) instead of the text."""
         certificate = self.export(source, core)
         self.assertEqual(certificate["fragment"], fragment)
+        text = None if edit is None else edit(proof_to_lean.reconstruct(source, certificate))
         try:
-            text, report = lean_test_support.check(self, source, certificate)
+            text, report = lean_test_support.check(self, source, certificate, text=text)
         except self.failureException as error:
             raise self.failureException("the %s certificate of a %d-operand connective: %s"
                                         % (core, width, error)) from None
@@ -1130,10 +1133,10 @@ class TestWideUnitResolution(_WideLeanIntegration):
         # kept bound was a case, injected at its position: a line of 13 kB
         # at 48 bounds, 192 kB at 200, 745 kB at 400.
         self.assertEqual(len(re.findall(r"^    \(_step_\d+\.neg_resolve_left _step_\d+\)$", text, flags=re.M)), 1)
-        # No case split per literal. The one Or.elim left was the cnf lemma's
-        # elimination of the clause's true disjunct, point-free since iter-149
-        # (TestWideDisjunctionElimination).
-        self.assertLessEqual(max(line.count("(Or.elim ") for line in text.split("\n")), 1)
+        # No case split per literal, and no Or.elim at all: the one left was
+        # the cnf lemma's elimination of the clause's true disjunct, an Or.elim
+        # per line, point-free since iter-149 (TestWideDisjunctionElimination).
+        self.assertEqual(max(line.count("(Or.elim ") for line in text.split("\n")), 0)
         self.assertNotIn("(fun _literal => (Or.inr (Or.inr ", text)
         self.assertLess(max(len(line) for line in text.split("\n")), 64 * count)
         return text
@@ -1235,18 +1238,33 @@ class TestWideDisjunctionElimination(_WideLeanIntegration):
     def test_the_true_disjunct_is_taken_at_any_position(self):
         # The disjuncts before b are cut off the front (Or.resolve_left), those
         # after it by resolve_second, and the last by Or.resolve_right, a
-        # `have` every _AND_ELIM_STRIDE cuts: b in the middle of 41 disjuncts,
-        # and last. The helper is declared once, before the lemmas, when used.
+        # `have` every _AND_ELIM_STRIDE cuts: b first, in the middle of 41
+        # disjuncts, and last. The helper is declared once, before the lemmas,
+        # when used. Lean checks each text with the grind fallback of the cnf
+        # lemma that holds the cuts dropped: the fallback proves the lemma
+        # whatever the cuts are, so with it a wrong cut (two refutations
+        # exchanged, say) would pass unnoticed.
         def uses(text):
             return tuple(text.count("(%s " % name) for name in ("Or.resolve_left", "resolve_second",
                                                                  "Or.resolve_right"))
 
-        for position, expected in ((20, (20, 19, 1)), (40, (40, 0, 0))):
+        def structural(text):
+            blocks, dropped = [], 0
+            for block in text.split("\n\n"):
+                if "theorem th_lemma_" in block and re.search(r"\((?:Or\.resolve_left|resolve_second) ", block):
+                    block, count = re.subn(r"\n    \| \(unfold [^\n]*\n       grind \(splits := 64\)\)", "", block)
+                    dropped += count
+                blocks.append(block)
+            self.assertEqual(dropped, 1)
+            return "\n\n".join(blocks)
+
+        for position, expected in ((0, (0, 39, 1)), (20, (20, 19, 1)), (40, (40, 0, 0))):
             source = wide_clause_under_a_unit(40, position)
-            certificate, axioms = self.check(source, "clause-log", "qf_lra", 40)
+            certificate, axioms = self.check(source, "clause-log", "qf_lra", 40, edit=structural)
             self.assertLessEqual(axioms, _STANDARD_AXIOMS)
             text = proof_to_lean.reconstruct(source, certificate)
             self.assertEqual(uses(text), expected, position)
+            self.assertEqual(uses(structural(text)), expected, position)
             self.assertNotIn("fun _tail", text)
             self.assertEqual(text.count("\nprivate theorem resolve_second "), 1 if expected[1] else 0)
             if expected[1]:
