@@ -243,6 +243,41 @@ class TestCongruenceProofs(unittest.TestCase):
         axioms = report.split("unsat' depends on axioms: [", 1)[1].split("]", 1)[0]
         self.assertLessEqual({axiom.strip() for axiom in axioms.split(",")}, _STANDARD_AXIOMS, report)
 
+    def test_a_path_above_the_chunked_operands_is_written_in_pieces(self):
+        # store_chain_source(130): one euf lemma of 263 literals, above
+        # _CHUNKED_OPERANDS (256), so its clause is written in pieces of
+        # _AND_ELIM_STRIDE literals (congruence_N_rK/tK/pK, top-level
+        # declarations before the lemma, outside its first: one Lean rejects
+        # fails the certificate whatever grind does). All but one of its
+        # literals are refuted equalities the path uses (2026-12-05: the
+        # positive one first), so the pieces' levels are classical_not_intro,
+        # and the last piece ends in classical_not_last when the clause's
+        # last literal is one of them. Lean accepts the text with the grind
+        # fallback removed (2026-12-05: 0.5 s of export and text, 0.43 MB).
+        source = store_chain_source(130)
+        certificate = proof_certificate.export_clause_log_certificate(source)
+        graph = proof_to_lean._validate_graph(source, certificate)
+        ((width, node),) = euf_lemmas(graph)
+        self.assertGreater(width, proof_to_lean._CHUNKED_OPERANDS)
+        text = proof_to_lean.reconstruct(source, certificate)
+        pieces = -(-width // proof_to_lean._AND_ELIM_STRIDE)
+        for piece in range(pieces):
+            for kind in ("def congruence_%d_r%d ", "def congruence_%d_t%d ", "theorem congruence_%d_p%d "):
+                self.assertIn("\nprivate " + kind % (node, piece), text)
+        self.assertNotIn("congruence_%d_p%d" % (node, pieces), text)
+        self.assertGreaterEqual(text.count("(classical_not_intro "), width - 2)
+        last = text.index("\nprivate theorem congruence_%d_p%d " % (node, pieces - 1))
+        negated = graph.kind(graph.clause(graph.conclusion(node))[-1]) == proof_to_lean.z3.Z3_OP_NOT
+        self.assertIn(" classical_not_last)" if negated else " classical_by_contradiction)",
+                      text[last:text.index("\n\n", last)])
+        alone, count = _ATTEMPT.subn(lambda match: "\n  %s\n" % match.group(1), text)
+        self.assertEqual(count, 1)
+        start = alone.index("private theorem th_lemma_%d " % node)
+        self.assertIn("\n  exact (congruence_%d_p0 " % node, alone[start:alone.index("\n\n", start)])
+        self.assertNotIn("grind", alone[start:alone.index("\n\n", start)])
+        _, report = lean_test_support.check(self, source, text=alone, timeout=900)
+        self.assert_standard_axioms(report)
+
     def test_conflicts_without_a_path_or_over_the_limits_keep_grind(self):
         # A conflict over a Boolean application has no positive equality:
         # its lemma is grind's alone, and the certificate verifies.

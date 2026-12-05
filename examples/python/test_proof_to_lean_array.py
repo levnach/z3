@@ -4303,6 +4303,7 @@ class TestArrayValidation(unittest.TestCase):
         self.assertGreater(len(paths), 20)
         for path in paths:
             self.assertNotRegex(path, r"\b(ite|unfold|grind|omega|have)\b")
+        whole = dict(re.findall(r"\nprivate theorem th_lemma_(\d+) (.*?)\n\n", text, re.S))
         text = _without_congruence_paths(text)
         lemmas = dict(re.findall(r"\nprivate theorem th_lemma_(\d+) (.*?)\n\n", text, re.S))
         hints = {int(node): graph.decl(int(node)).parameters[0] for node in lemmas}
@@ -4342,7 +4343,10 @@ class TestArrayValidation(unittest.TestCase):
         # the euf lemmas were 686,685 characters (3,592 _t facts), without
         # them 451,324 (1,817).
         self.assertGreater(hidden, 100)
+        # The bound holds on the grind proofs alone (230,284 characters on
+        # 2026-12-05) and on the lemmas as written, paths included (381,722).
         self.assertLess(sum(len(lemmas[str(node)]) for node in congruences), 550000)
+        self.assertLess(sum(len(whole[str(node)]) for node in congruences), 550000)
         # The array lemmas state their read facts, but no gates
         # (test_array_lemmas_keep_their_ites_folded, over the resolved
         # instance: this one may have none, see register_file_instance).
