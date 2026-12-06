@@ -8,14 +8,14 @@
 <style>
   :root {
     --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --link: #0b62c4; --border: #d1d9e0;
-    --code-bg: #f4f6f8; --badge-bg: #dafbe1; --badge-fg: #1a7f37; --note-bg: #eef6ff; --note-border: #4f8fd8;
-    --th-bg: #f0f3f6; --warn-bg: #fff8e5; --warn-border: #d4a72c;
+    --code-bg: #f4f6f8; --badge-bg: #ede4fb; --badge-fg: #6f42c1; --note-bg: #eef6ff; --note-border: #4f8fd8;
+    --th-bg: #f0f3f6; --ok: #1a7f37;
   }
   @media (prefers-color-scheme: dark) {
     :root {
       --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --link: #58a6ff; --border: #3d444d;
-      --code-bg: #161b22; --badge-bg: #12361f; --badge-fg: #56d364; --note-bg: #0f2237; --note-border: #388bfd;
-      --th-bg: #161b22; --warn-bg: #2b2111; --warn-border: #bb8009;
+      --code-bg: #161b22; --badge-bg: #2a1f45; --badge-fg: #c4a5ff; --note-bg: #0f2237; --note-border: #388bfd;
+      --th-bg: #161b22; --ok: #56d364;
     }
   }
   html { background: var(--bg); color: var(--fg); }
@@ -35,15 +35,14 @@
   table { border-collapse: collapse; margin: 0.8rem 0; width: 100%; font-size: 0.92rem; }
   th, td { border: 1px solid var(--border); padding: 0.35rem 0.6rem; text-align: left; vertical-align: top; }
   th { background: var(--th-bg); }
-  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .pass { color: var(--ok); font-weight: 600; }
   .meta { color: var(--muted); margin-top: 0; }
   .badge { display: inline-block; background: var(--badge-bg); color: var(--badge-fg); font-weight: 600;
            padding: 0.05rem 0.55rem; border-radius: 1rem; font-size: 0.85rem; }
   .note { background: var(--note-bg); border-left: 4px solid var(--note-border); padding: 0.6rem 0.9rem;
           border-radius: 4px; }
-  .warn { background: var(--warn-bg); border-left: 4px solid var(--warn-border); padding: 0.6rem 0.9rem;
-          border-radius: 4px; }
-  .explain { margin-top: -0.4rem; }
+  .explain { margin-top: -0.4rem; color: var(--fg); }
   dt { font-weight: 600; margin-top: 0.6rem; }
   dd { margin-left: 1.2rem; }
   footer { margin-top: 3rem; padding-top: 0.8rem; border-top: 1px solid var(--border); color: var(--muted);
@@ -56,75 +55,77 @@
 <h1>Write wide classical witnesses in place and index unit resolution</h1>
 <p class="meta">
   Pull request <a href="https://github.com/levnach/z3/pull/160">levnach/z3#160</a>
-  · state <span class="badge">OPEN</span>
-  · opened 2026-12-06T16:05:58Z
+  · state <span class="badge">MERGED</span>
+  · 2026-12-06T16:27:11Z
   · loop iteration 158
 </p>
 <p class="note">
-  This pull request is open and <strong>not merged</strong>.
-  It targets <code>master</code> and holds three commits on top of the base <code>39d4b9a6d</code>.
-  The change commit is
-  <a href="https://github.com/levnach/z3/commit/116a66e22e3ce8e5d52e355316737f27925adbf0"><code>116a66e22</code></a>.
+  This pull request was merged into <code>master</code> on 2026-12-06T16:27:11Z.
+  Its three commits were squashed into one merge commit,
+  <a href="https://github.com/levnach/z3/commit/d9eb94a2bff85fe0523598045f9fa17bac33660f"><code>d9eb94a2b</code></a>.
+  That commit has the same file tree as the last commit of the PR.
 </p>
 </header>
 
 <h2 id="summary">In one paragraph</h2>
 <p>
   This PR lets Lean check <a href="#g-certificate">certificates</a> for a wide <a href="#g-and-gate">and gate</a>
-  in the arithmetic and <a href="#g-qf-uf">QF_UF</a> <a href="#g-fragment">fragments</a>,
-  which use <a href="#g-classical">classical reasoning</a>.
-  Such a <a href="#g-refutation">refutation</a> resolves the gate's <a href="#g-clause">clause</a> against one
-  <a href="#g-unit">unit clause</a> per operand, by <a href="#g-unit-resolution">unit resolution</a>.
-  The Lean <a href="#g-lemma">lemma</a> for that clause gave each operand's <a href="#g-witness">decidability witness</a>
-  its own <a href="#g-let">let binding</a>, nested inside the previous ones.
-  With thousands of operands, Lean ran out of <a href="#g-heartbeat">heartbeats</a>.
-  A lemma with more than 64 witnesses now writes them in place.
+  in the arithmetic and <a href="#g-qf-uf">QF_UF</a> <a href="#g-fragment">fragments</a>.
+  Such a <a href="#g-refutation">refutation</a> resolves the gate's <a href="#g-clause">clause</a>
+  against one <a href="#g-unit">unit clause</a> per <a href="#g-operand">operand</a>,
+  by <a href="#g-unit-resolution">unit resolution</a>.
+  The Lean <a href="#g-lemma">lemma</a> using the gate's <a href="#g-def-axiom">def-axiom</a> needs one
+  <a href="#g-witness">decidability witness</a> per operand, taken by <a href="#g-classical">classical reasoning</a>.
+  It gave each witness its own <a href="#g-let">let binding</a>, nested inside the ones before it.
+  With thousands of operands, Lean ran out of <a href="#g-heartbeat">heartbeats</a> on that lemma.
+  A lemma naming more than 64 witnesses now writes each one in place.
   That is the <a href="#g-zeta">zeta-reduction</a> of the old term, so no <a href="#g-axiom">axiom</a> is added.
   The Python side also replaced a <a href="#g-quadratic">quadratic</a> matching loop with an <a href="#g-index">index</a>.
   A denied <a href="#g-conjunction">conjunction</a> of 6,400 equalities over an
-  <a href="#g-uninterpreted-sort">uninterpreted sort</a> now gets a certificate that Lean accepts.
+  <a href="#g-uninterpreted-sort">uninterpreted sort</a> is now certified in Lean.
 </p>
 
 <h2 id="background">Background</h2>
 <p>
-  Before this PR, Lean rejected this shape at 6,400 equalities.
-  It ran out of heartbeats in the one lemma with a let binding per witness.
-  PR <a href="https://github.com/levnach/z3/pull/159">#159</a> had already bundled the witnesses of the propositional fragment.
-  The classical fragments still bound each witness on its own.
-  The Python reconstruction was also quadratic, and slower than Z3's export of the same proof.
+  Before this PR, Lean accepted this shape at 3,200 equalities but ran out of heartbeats at 6,400.
+  PR <a href="https://github.com/levnach/z3/pull/159">#159</a> had already bundled the witnesses
+  of the <a href="#g-propositional">propositional</a> fragment.
+  The classical fragments still bound each witness with its own let.
+  Rebuilding unit resolution in Python was also quadratic, slower than exporting the proof itself.
   This work serves milestone 3 of the plan, equality and linear arithmetic.
-  The plan files it under scale, not breadth: no new theory, only larger inputs.
+  The plan calls it scale, not breadth: no new theory, only larger inputs.
 </p>
 
 <h2 id="changes">What changed</h2>
 <ul>
-  <li><strong>Lean output:</strong> certificates for a denied conjunction of 6,400 or 12,800 equalities in QF_UF
-    now pass Lean instead of running out of heartbeats.</li>
+  <li><strong>Lean output:</strong> denied conjunctions of 6,400 or 12,800 equalities in QF_UF now pass Lean
+    instead of timing out.</li>
   <li><strong>Lean output:</strong> a lemma naming more than 64 witnesses writes each as
-    <code>Classical.propDecidable F</code> instead of a nested let.</li>
-  <li><strong>Lean output:</strong> lemmas with at most 64 witnesses, or that bind a witness-shaped name
-    themselves, keep their lets, so 12 of 18 sample certificates are unchanged.</li>
-  <li><strong>Python reconstruction:</strong> unit resolution looks each <a href="#g-literal">literal</a> up
-    in an index of the units, with byte-identical output.</li>
+    <code>Classical.propDecidable F</code>, with no nested let.</li>
+  <li><strong>Lean output:</strong> smaller lemmas keep their lets, so only 6 of 18 sample certificates changed.</li>
+  <li><strong>Python reconstruction:</strong> unit resolution finds each <a href="#g-literal">literal</a>'s unit
+    through an index, with byte-identical output.</li>
   <li><strong>Tests and docs:</strong> a new test module pins both fixes, and the plan has a dated note.</li>
 </ul>
 <p>
-  An analogy: the old lemma gave 6,401 values nicknames first, and Lean carried every earlier nickname into each new one.
-  The index works like a phone book's letter tabs: no more scanning every unit for each literal.
+  An analogy: the old lemma gave 6,401 values nicknames up front, and Lean carried them all while checking each one.
+  The index works like the letter tabs of a phone book.
 </p>
 <table>
-  <thead><tr><th>File</th><th>What it holds</th><th>Lines added</th><th>Lines removed</th></tr></thead>
+  <thead><tr><th>File</th><th>What it holds</th><th class="num">Lines added</th><th class="num">Lines removed</th></tr></thead>
   <tbody>
-    <tr><td><code>examples/python/proof_to_lean.py</code></td><td>the reconstructor: in-place witnesses, the binder guard, the unit index</td><td class="num">65</td><td class="num">14</td></tr>
+    <tr><td><code>examples/python/proof_to_lean.py</code></td><td>the reconstructor: in-place witnesses, a guard for witness-shaped binders, the unit index</td><td class="num">65</td><td class="num">14</td></tr>
     <tr><td><code>examples/python/test_proof_to_lean_wide_and.py</code></td><td>new: five pinned tests and three unit tests</td><td class="num">261</td><td class="num">0</td></tr>
-    <tr><td><code>doc/lean-proof-plan.md</code></td><td>dated note with the measurements</td><td class="num">31</td><td class="num">0</td></tr>
+    <tr><td><code>doc/lean-proof-plan.md</code></td><td>a dated note with the measurements</td><td class="num">31</td><td class="num">0</td></tr>
+    <tr><td><strong>Total</strong></td><td>3 files</td><td class="num">357</td><td class="num">14</td></tr>
   </tbody>
 </table>
 
 <h2 id="example">Worked example</h2>
 <p>
   The input is the PR's pinned test input at 6,400 equalities, 19,206 lines long.
-  Every piece below comes from runs made for this page, on the head and on the base.
+  Every piece below comes from runs made for this page, on the merged code and on the base.
+  In each block, "..." marks cut text.
 </p>
 
 <h3>(a) The input</h3>
@@ -140,15 +141,11 @@
 ...
 (check-sat)</code></pre>
 <p class="explain">
-  The "..." lines hide the other declarations and one <code>assert</code> per equality.
-  Since <code>p</code> is false, the conjunction must be false, yet each equality in it is asserted.
+  Since <code>p</code> is false, the conjunction must be false, yet every equality inside it is asserted.
 </p>
 
 <h3>(b) Before</h3>
-<p>
-  The base exporter wrote the same certificate, byte for byte.
-  The base reconstructor wrote this lemma, trimmed here:
-</p>
+<p>The base code exported the same certificate, byte for byte, then wrote this lemma:</p>
 <pre><code>private theorem proof_step_25606 {_atoms : Nat -&gt; Prop} {_m : Interpretation}
     (_inputs : Inputs _atoms _m)
     : (formula_25605 _atoms _m) :=
@@ -158,23 +155,21 @@
   ...
   let _df19200 := Classical.propDecidable (formula_19200 _atoms _m)
   let _df25605 := Classical.propDecidable (formula_25605 _atoms _m)
-  (@def_axiom_25606 _atoms _m _df3 _df6 _df9 ... _df19200 _df25605)</code></pre>
+  (@def_axiom_25606 _atoms _m _df3 _df6 _df9 ... _df19197 _df19200 _df25605)</code></pre>
 <p class="explain">
-  There are 6,401 let bindings, one per witness, each nested inside the ones above it.
+  It nests 6,401 let bindings, one per witness, before it applies the def-axiom lemma.
 </p>
-<p>Its Lean check then rejected the file. Paths are shortened here:</p>
+<p>The Lean check then rejected the file. Paths are shortened here:</p>
 <pre><code>example.lean:47959:2: error: (deterministic) timeout at `isDefEq`, maximum number of heartbeats (200000) has been reached
 ...
 example.lean:84251:4: error(lean.unknownIdentifier): Unknown identifier `proof_step_25606`
 Lean checking failed; no proof was published.</code></pre>
 <p class="explain">
-  Line 47959 is one of the nested lets, about a third of the way into this lemma.
-  The second error follows from the first.
-  The loop's pinned-test run on the base failed at the same line.
+  Line 47959 is the 2,115th of those lets, and the second error follows from the first.
 </p>
 
 <h3>(c) After</h3>
-<p>The declarations, trimmed:</p>
+<p>The declarations:</p>
 <pre><code>def formula_0 (_atoms : Nat -&gt; Prop) (_m : Interpretation) : Prop := _atoms 0
 def term_1 (_atoms : Nat -&gt; Prop) (_m : Interpretation) : _m.U := _m.elems 0
 def term_2 (_atoms : Nat -&gt; Prop) (_m : Interpretation) : _m.U := _m.elems 1
@@ -186,11 +181,9 @@ def formula_19205 (_atoms : Nat -&gt; Prop) (_m : Interpretation) : Prop := (Not
 ...
 def formula_25605 (_atoms : Nat -&gt; Prop) (_m : Interpretation) : Prop := (Or (formula_19201 _atoms _m) (Or (formula_19205 _atoms _m) ... (Or (formula_19235 _atoms _m) (formula_25605_c1 _atoms _m)) ...)</code></pre>
 <p class="explain">
-  Here <code>formula_3</code> is the equality <code>(= x0 y0)</code>.
-  The wide conjunction is <code>formula_19201</code>.
-  The gate clause is <code>formula_25605</code>: the conjunction holds, or some equality fails.
+  The equality <code>(= x0 y0)</code> becomes one numbered definition, and so do the conjunction and the gate clause.
 </p>
-<p>The theorem statement, trimmed:</p>
+<p>The theorem statement:</p>
 <pre><code>theorem unsat (_atoms : Nat -&gt; Prop) (_m : Interpretation)
     (_h0 : (formula_19203 _atoms _m))
     (_h1 : (formula_19204 _atoms _m))
@@ -198,12 +191,11 @@ def formula_25605 (_atoms : Nat -&gt; Prop) (_m : Interpretation) : Prop := (Or 
     ...
     (_h6401 : (formula_19200 _atoms _m))
     : False :=
-  @proof_step_32012 _atoms _m (Inputs.mk (And.intro (And.intro (And.intro ... (And.intro _h6400 _h6401)))))))))</code></pre>
+  @proof_step_32012 _atoms _m (Inputs.mk (And.intro (And.intro ... (And.intro _h6400 _h6401)))))))))</code></pre>
 <p class="explain">
-  For every <a href="#g-interpretation">interpretation</a> of the sort <code>U</code> and the
-  <a href="#g-atom">atom</a> <code>p</code>, the 6,402 assertions imply False.
+  For every <a href="#g-interpretation">interpretation</a> of the input's symbols, the 6,402 assertions imply False.
 </p>
-<p>The <a href="#g-def-axiom">def-axiom</a> lemma that proves the gate clause, unchanged by this PR, trimmed:</p>
+<p>The def-axiom lemma for the gate clause, which this PR leaves unchanged:</p>
 <pre><code>private theorem def_axiom_25606 (_atoms : Nat -&gt; Prop) (_m : Interpretation)
     [_df3 : Decidable (formula_3 _atoms _m)]
     [_df6 : Decidable (formula_6 _atoms _m)]
@@ -216,18 +208,17 @@ def formula_25605 (_atoms : Nat -&gt; Prop) (_m : Interpretation) : Prop := (Or 
 <p class="explain">
   It takes one witness per operand as an <a href="#g-instance">instance argument</a> and decides each operand with it.
 </p>
-<p>The lemma that applies it, which is where this PR changes the output:</p>
+<p>The lemma that applies it, where this PR changes the output:</p>
 <pre><code>private theorem proof_step_25606 {_atoms : Nat -&gt; Prop} {_m : Interpretation}
     (_inputs : Inputs _atoms _m)
     : (formula_25605 _atoms _m) :=
   (@def_axiom_25606 _atoms _m (Classical.propDecidable (formula_3 _atoms _m)) (Classical.propDecidable (formula_6 _atoms _m)) ... (Classical.propDecidable (formula_19200 _atoms _m)) (Classical.propDecidable (formula_25605 _atoms _m)))</code></pre>
 <p class="explain">
-  The 6,401 lets are gone: each witness is written as an argument, with nothing nested.
-  The rest of the file is line for line the same as the old text.
+  The 6,402 lines of the old lemma body became this one line, and the rest of the file is unchanged.
 </p>
 <p>
   <strong>Lean accepted the file.</strong>
-  The command line's own check passed, and a separate <code>scripts/check_lean.sh</code> run printed:
+  A separate run of <code>scripts/check_lean.sh</code> printed:
 </p>
 <pre><code>Build completed successfully (58 jobs).
 Checking example.lean
@@ -235,85 +226,95 @@ Lean checks passed.</code></pre>
 
 <h2 id="verification">How it was verified</h2>
 <p>
-  In plain terms: the five pinned tests failed before the change and pass after it.
-  The whole reconstruction suite passed, and the six changed sample certificates check as fast as before.
-  The last commit's review fix changed no output text, so checks on <code>5e27d70c6</code> hold for the head too.
+  In plain terms: the five new pinned tests failed before the change and pass after it.
+  Every Lean-related test suite passed, about 1,000 tests in all.
+  The six changed sample certificates check as fast as before.
+</p>
+<h3>Local gate</h3>
+<p>
+  The fork runs no GitHub workflows, so this PR had no CI checks.
+  The local gate decided the merge, and it passed:
 </p>
 <table>
-  <thead><tr><th>Check</th><th>Commit</th><th>Result</th></tr></thead>
+  <thead><tr><th>Step</th><th>Result</th><th class="num">Time</th></tr></thead>
+  <tbody>
+    <tr><td>Lean script tests</td><td><span class="pass">pass</span>, 25 tests</td><td class="num">2 s</td></tr>
+    <tr><td>Python example tests: certificate exporter</td><td><span class="pass">pass</span>, 129 tests</td><td class="num">29 s</td></tr>
+    <tr><td>Python example tests: Lean reconstruction</td><td><span class="pass">pass</span>, 783 tests, 44 skipped</td><td class="num">1207 s</td></tr>
+    <tr><td>z3test proof script tests</td><td><span class="pass">pass</span>, 48 tests</td><td class="num">18 s</td></tr>
+    <tr><td>Lean-certified Boolean matrix, legacy proof object</td><td><span class="pass">pass</span>, 6 of 6 lean-verified</td><td class="num">4 s</td></tr>
+    <tr><td>Lean-certified QF_LRA matrix, clause log</td><td><span class="pass">pass</span>, 8 of 8 lean-verified</td><td class="num">7 s</td></tr>
+  </tbody>
+</table>
+
+<h3>Other checks</h3>
+<table>
+  <thead><tr><th>Check</th><th>Code</th><th>Result</th></tr></thead>
   <tbody>
     <tr><td>5 pinned tests, run by the loop driver</td><td>base <code>39d4b9a6d</code></td><td>5 fail, each for the expected reason</td></tr>
     <tr><td>5 pinned tests, run by the loop driver</td><td>head <code>116a66e22</code></td><td>5 pass</td></tr>
-    <tr><td><code>test_proof_to_lean_wide_and</code>, fast tier</td><td>head</td><td>8 tests in 13.9 s, OK, 2 skipped</td></tr>
     <tr><td>Slow tier: 6,400 and 12,800 equalities in Lean</td><td>head</td><td>2 tests in 158.2 s, OK</td></tr>
-    <tr><td>All <code>test_proof_to_lean*.py</code></td><td>head</td><td>783 tests in 1190.7 s, OK, 44 skipped</td></tr>
-    <tr><td><code>test_proof_certificate.py</code></td><td>head</td><td>129 tests in 28.1 s, OK</td></tr>
     <tr><td><code>scripts/check_lean.sh</code>, Lean project build</td><td>head</td><td>58 jobs, passed</td></tr>
-    <tr><td>z3test proof script tests</td><td>head</td><td>48 tests in 17.4 s, OK</td></tr>
     <tr><td>Reviewer: old and new unit matching compared on every call of the full suite</td><td><code>5e27d70c6</code></td><td>70,240 calls, 0 mismatches</td></tr>
     <tr><td>Reviewer: base texts with their lets substituted, against the six changed texts</td><td><code>5e27d70c6</code></td><td>6 of 6 byte-identical</td></tr>
-    <tr><td>Lean-certified matrix: Boolean and unit-resolution inputs</td><td><code>5e27d70c6</code></td><td>6 of 6 lean-verified</td></tr>
-    <tr><td>Lean-certified matrix: QF_LRA inputs</td><td><code>5e27d70c6</code></td><td>8 of 8 lean-verified</td></tr>
-    <tr><td>Local gate, run by the loop driver</td><td>head</td><td>still running when this page was written, not recorded yet</td></tr>
+    <tr><td>Merge commit's file tree against the head's</td><td><code>d9eb94a2b</code></td><td>identical</td></tr>
+    <tr><td>Worked example above, rebuilt for this page</td><td>merged and base</td><td>accepted after, rejected before</td></tr>
   </tbody>
 </table>
 
 <h3>Measured effect</h3>
-<p>A denied conjunction of n equalities, from the PR description:</p>
+<p>A denied conjunction of n equalities, as measured by the implementer:</p>
 <table>
-  <thead><tr><th class="num">n</th><th>Lean before</th><th>Lean after</th><th>Reconstruction before → after</th><th>Export</th></tr></thead>
+  <thead><tr><th class="num">n</th><th>Lean before</th><th>Lean after</th><th>Reconstruction before → after</th><th class="num">Export</th></tr></thead>
   <tbody>
-    <tr><td class="num">3,200</td><td>30.3 s, 3.73 GB</td><td>8.9 s, 2.08 GB</td><td>4.1 s → 1.0 s</td><td>2.5 s</td></tr>
-    <tr><td class="num">6,400</td><td>fails after 131 s (heartbeats)</td><td>32.0 s, 3.86 GB</td><td>14.4 s → 2.2 s</td><td>4.9 s</td></tr>
-    <tr><td class="num">12,800</td><td>fails after 270 s (heartbeats, module 10 of 14)</td><td>105.4 s, 2.32 GB</td><td>53.3 s → 4.8 s</td><td>9.7 s</td></tr>
+    <tr><td class="num">3,200</td><td>30.3 s, 3.73 GB</td><td>8.9 s, 2.08 GB</td><td>4.1 s → 1.0 s</td><td class="num">2.5 s</td></tr>
+    <tr><td class="num">6,400</td><td>fails after 131 s, heartbeats</td><td>32.0 s, 3.86 GB</td><td>14.4 s → 2.2 s</td><td class="num">4.9 s</td></tr>
+    <tr><td class="num">12,800</td><td>fails after 270 s, heartbeats</td><td>105.4 s, 2.32 GB</td><td>53.3 s → 4.8 s</td><td class="num">9.7 s</td></tr>
   </tbody>
 </table>
-<p>The propositional twin, a false conjunction of n true atoms, had only the slow reconstruction:</p>
+<p>Its propositional twin, a false conjunction of n true atoms, already verified but reconstructed slowly:</p>
 <table>
-  <thead><tr><th class="num">n</th><th>Reconstruction before → after</th><th>Export</th></tr></thead>
+  <thead><tr><th class="num">n</th><th>Reconstruction before → after</th><th class="num">Export</th></tr></thead>
   <tbody>
-    <tr><td class="num">3,200</td><td>3.3 s → 0.4 s</td><td>1.7 s</td></tr>
-    <tr><td class="num">6,400</td><td>12.3 s → 0.8 s</td><td>3.5 s</td></tr>
-    <tr><td class="num">12,800</td><td>47.8 s → 1.7 s</td><td>7.1 s</td></tr>
+    <tr><td class="num">3,200</td><td>3.3 s → 0.4 s</td><td class="num">1.7 s</td></tr>
+    <tr><td class="num">6,400</td><td>12.3 s → 0.8 s</td><td class="num">3.5 s</td></tr>
+    <tr><td class="num">12,800</td><td>47.8 s → 1.7 s</td><td class="num">7.1 s</td></tr>
   </tbody>
 </table>
 <p>The six sample certificates whose text changed:</p>
 <table>
-  <thead><tr><th>Sample</th><th>Witness lets in its widest lemma, before → after</th><th>Lean before → after</th></tr></thead>
+  <thead><tr><th>Sample</th><th>Witness lets in its widest lemma</th><th>Lean before → after</th></tr></thead>
   <tbody>
-    <tr><td>simple_startup_15nodes</td><td class="num">240 → 64</td><td>19.5 s → 19.3 s</td></tr>
-    <tr><td>BubbleSort_safe_bgmc007</td><td class="num">125 → 41</td><td>8.9 s → 8.8 s</td></tr>
-    <tr><td>clocksynchro_3clocks</td><td class="num">90 → 6</td><td>6.8 s → 6.9 s</td></tr>
-    <tr><td>clocksynchro_8clocks</td><td class="num">90 → 56</td><td>15.6 s → 15.3 s</td></tr>
-    <tr><td>ckt_PROP3_tf_30</td><td class="num">85 → 48</td><td>60.0 s → 59.6 s</td></tr>
-    <tr><td>qlock-4-10-9</td><td class="num">67 → 28</td><td>226.4 s → 224.8 s</td></tr>
+    <tr><td>simple_startup_15nodes</td><td>240 → 64</td><td>19.5 s → 19.3 s</td></tr>
+    <tr><td>BubbleSort_safe_bgmc007</td><td>125 → 41</td><td>8.9 s → 8.8 s</td></tr>
+    <tr><td>clocksynchro_3clocks</td><td>90 → 6</td><td>6.8 s → 6.9 s</td></tr>
+    <tr><td>clocksynchro_8clocks</td><td>90 → 56</td><td>15.6 s → 15.3 s</td></tr>
+    <tr><td>ckt_PROP3_tf_30</td><td>85 → 48</td><td>60.0 s → 59.6 s</td></tr>
+    <tr><td>qlock-4-10-9</td><td>67 → 28</td><td>226.4 s → 224.8 s</td></tr>
   </tbody>
 </table>
 
-<h3>CI</h3>
-<p>
-  The fork runs no GitHub workflows, so this PR has no CI checks, and its local gate decides the merge.
-  Upstream, the new module would run only in the on-demand "Lean proof checks" workflow.
-  Nothing in CI turns on the slow tier.
-</p>
-
 <h2 id="review">Review</h2>
-<p>The reviewer approved the PR. There were no blockers, no major findings, and no minor findings.</p>
+<p>The reviewer approved the PR with no blocker, major, or minor findings.</p>
 <ul>
   <li><strong>Nit, fixed: a comment promised too much.</strong>
-    The comments said a rewritten lemma never grows.
-    The reviewer counted uses and found one witness written 26 times in a lemma of <code>ckt_PROP3_tf_30</code>.
-    Every rewritten sample lemma still shrank, so only the wording was wrong, and it was corrected.</li>
-  <li><strong>Suggestion, fixed: a name that looks like a witness.</strong>
-    The reviewer noticed that array default facts bind witness-shaped names, as <code>have _dN</code>.
-    In a lemma above 64 witnesses, the rewrite would turn that <a href="#g-binder">binder</a> into a term,
-    and Lean would reject the file.
+    A comment claimed a rewritten lemma never grows.
+    The reviewer recounted uses and found one witness written 26 times in a single sample lemma.
+    That lemma still shrank, so only the wording was wrong.
+    The comment now says a witness used k times is written k times, so it no longer misleads.</li>
+  <li><strong>Suggestion, fixed: a name that only looks like a witness.</strong>
+    The reviewer searched the code for other names shaped like a witness.
+    Array default facts bind such names, as in <code>have _dN</code>.
+    The rewrite would turn such a <a href="#g-binder">binder</a> into a term, and Lean would reject the file.
     That costs <a href="#g-completeness">completeness</a>, not <a href="#g-soundness">soundness</a>.
-    The fix keeps the lets in such lemmas, with three new unit tests.</li>
+    Such a lemma now keeps its lets, and three unit tests cover it.</li>
   <li><strong>Suggestion, declined: tie the test's bound to the code's threshold.</strong>
-    A raised threshold would then let the pinned test pass with 801 nested bindings, so the test keeps its own bound.</li>
-  <li><strong>Note, no change: the timing margin.</strong>
-    At 6,400 equalities, reconstruction is only about 2.1 times faster than export, both timed in one process.</li>
+    The reviewer proposed taking the test's nesting limit from the threshold of 64.
+    A raised threshold would then let the pinned test pass with 801 nested lets.
+    So the test keeps a bound of its own, and the pin stays strict.</li>
+  <li><strong>Note, no change: a narrow timing margin.</strong>
+    The reviewer measured reconstruction at only about twice the speed of export, at 6,400 equalities.
+    Both are timed in one process, so the machine's speed cancels out.</li>
 </ul>
 
 <h2 id="risks">Risks and open questions</h2>
@@ -321,25 +322,23 @@ Lean checks passed.</code></pre>
   <li>There are now two shapes for one thing: lets up to 64 witnesses, in place above that.</li>
   <li>A witness used k times is written k times, so a lemma could grow, though none in the samples did.</li>
   <li>Two pinned tests compare two timings, with margins of about 2 times for equalities and 4 for atoms.</li>
-  <li>The 6,400 and 12,800 Lean checks are slow tests that CI never runs.</li>
-  <li>The local gate had not finished when this page was written, so its result is unknown here.
-    It decides the merge.</li>
+  <li>The 6,400 and 12,800 Lean checks are slow tests that no CI job turns on.</li>
+  <li>Upstream CI runs only when a later batch carries this change upstream, so its result is unknown.</li>
 </ul>
 
 <h2 id="next">What comes next</h2>
 <ul>
-  <li>The gate-clause lemma still takes one instance argument per operand.
-    In the classical fragments it could decide them inside instead.</li>
+  <li>The def-axiom lemma still takes one instance argument per operand.
+    In the classical fragments it could decide its operands inside instead.</li>
   <li>Witnesses in place everywhere would shrink every classical text, but rewrite 52 sample texts.</li>
-  <li>Also in the backlog: a quadratic step in the propositional prover, the 12,800 one-projection lemmas,
-    and serial checking of chained modules.</li>
+  <li>Also in the backlog: a quadratic step in the propositional prover and serial checking of chained modules.</li>
 </ul>
 
 <h2 id="glossary">Glossary</h2>
 <dl>
   <dt id="g-and-gate">and gate</dt>
-  <dd>A Boolean <a href="#g-conjunction">conjunction</a> S = (and a1 ... an) that the solver names and defines
-    by clauses. One of them, (or S (not a1) ... (not an)), says "if every operand holds, S holds".</dd>
+  <dd>A <a href="#g-conjunction">conjunction</a> S = (and a1 ... an) that the solver names and defines by clauses.
+    One of them, (or S (not a1) ... (not an)), says "if every operand holds, S holds".</dd>
   <dt id="g-atom">atom</dt>
   <dd>A formula with no Boolean connective inside, such as the variable p or the equality (= x0 y0).</dd>
   <dt id="g-axiom">axiom</dt>
@@ -347,7 +346,7 @@ Lean checks passed.</code></pre>
     axioms, such as <code>Classical.choice</code>.</dd>
   <dt id="g-binder">binder</dt>
   <dd>The place where a name is introduced, as in <code>have h := ...</code> or <code>fun x =&gt; ...</code>.
-    A binder must be a plain name, not a term.</dd>
+    It must be a plain name, not a term.</dd>
   <dt id="g-certificate">certificate</dt>
   <dd>A record of a proof that a separate checker can verify. Here it is Z3's proof, exported as JSON
     and rebuilt as a Lean file.</dd>
@@ -357,38 +356,43 @@ Lean checks passed.</code></pre>
   <dt id="g-clause">clause</dt>
   <dd>An "or" of <a href="#g-literal">literals</a>, also called a disjunction, for example (or p (not q)).</dd>
   <dt id="g-completeness">completeness</dt>
-  <dd>Here, the pipeline's ability to certify every valid proof. Losing completeness means some valid
-    proofs fail to check, though nothing false gets through.</dd>
+  <dd>Here, the pipeline's ability to certify every valid proof. Losing it means some valid proofs fail
+    to check, though nothing false gets through.</dd>
   <dt id="g-conjunction">conjunction</dt>
   <dd>An "and" of several formulas, true only when all of them are true.</dd>
   <dt id="g-witness">decidability witness</dt>
-  <dd>A Lean value of type <code>Decidable F</code>, which says "F is true or F is false" and lets a proof
-    split on that.</dd>
+  <dd>A Lean value of type <code>Decidable F</code>. It says "F is true or F is false" and lets a proof
+    split on the two cases.</dd>
   <dt id="g-def-axiom">def-axiom</dt>
   <dd>A proof step in which Z3 states one of the defining clauses of a gate, such as the and gate's clause.</dd>
   <dt id="g-fragment">fragment</dt>
   <dd>A restricted part of logic that a tool handles as one unit, such as propositional logic,
     linear arithmetic, or <a href="#g-qf-uf">QF_UF</a>.</dd>
   <dt id="g-heartbeat">heartbeat</dt>
-  <dd>Lean's unit of work. A declaration that uses more than its budget, 200,000 by default, is stopped
+  <dd>Lean's unit of work. A declaration that uses more than its budget, 200,000 by default, stops
     with a "deterministic timeout" error.</dd>
   <dt id="g-index">index</dt>
   <dd>A lookup table built once, so each later search is a single lookup instead of a scan of every entry.</dd>
   <dt id="g-instance">instance argument</dt>
   <dd>A Lean argument in square brackets, such as <code>[_df3 : Decidable (formula_3 _atoms _m)]</code>,
-    that the caller supplies for the lemma.</dd>
+    that each caller of the lemma supplies.</dd>
   <dt id="g-interpretation">interpretation</dt>
   <dd>A choice of meaning for every symbol: a set of values for each sort, and a value for each constant and atom.</dd>
   <dt id="g-lemma">lemma</dt>
   <dd>A proved statement used as a step toward a larger theorem. The reconstructor writes one Lean lemma
     per group of proof steps.</dd>
   <dt id="g-let">let binding</dt>
-  <dd>A local name for a value, written <code>let x := v</code>, which can be used in everything after it.</dd>
+  <dd>A local name for a value, written <code>let x := v</code>, usable in everything after it.</dd>
   <dt id="g-literal">literal</dt>
-  <dd>An atom or its negation, for example p or (not p).</dd>
+  <dd>An <a href="#g-atom">atom</a> or its negation, for example p or (not p).</dd>
+  <dt id="g-operand">operand</dt>
+  <dd>One of the arguments of an operator. In (and a1 a2 a3), the operands are a1, a2, and a3.</dd>
+  <dt id="g-propositional">propositional</dt>
+  <dd>About Boolean variables and connectives only, such as and, or, and not, with no theory symbols.</dd>
   <dt id="g-qf-uf">QF_UF</dt>
-  <dd>The SMT-LIB logic of quantifier-free formulas over uninterpreted functions, constants, and
-    <a href="#g-uninterpreted-sort">uninterpreted sorts</a>, with equality.</dd>
+  <dd>The SMT-LIB logic of quantifier-free formulas with equality over
+    <a href="#g-uninterpreted-function">uninterpreted functions</a> and
+    <a href="#g-uninterpreted-sort">uninterpreted sorts</a>.</dd>
   <dt id="g-quadratic">quadratic</dt>
   <dd>Growing with the square of the input size: twice the input takes about four times the work.</dd>
   <dt id="g-refutation">refutation</dt>
@@ -398,6 +402,9 @@ Lean checks passed.</code></pre>
   <dt id="g-soundness">soundness</dt>
   <dd>The guarantee that whatever the checker accepts is really true. A soundness bug would let a false
     claim through.</dd>
+  <dt id="g-uninterpreted-function">uninterpreted function</dt>
+  <dd>A function symbol with no fixed meaning, such as <code>(declare-fun f (U) U)</code>. A proof about it
+    may use only that equal arguments give equal results.</dd>
   <dt id="g-uninterpreted-sort">uninterpreted sort</dt>
   <dd>A <a href="#g-sort">sort</a> declared with no fixed meaning, such as <code>(declare-sort U 0)</code>.
     A proof about it must hold for every possible set of values.</dd>
