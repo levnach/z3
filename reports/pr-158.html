@@ -67,45 +67,42 @@ footer { margin-top: 3rem; border-top: 1px solid var(--border); padding-top: 0.6
 
 <header>
 <h1>Define Lean ors of more than 256 disjuncts in chunks of 32</h1>
-<p class="meta"><a href="https://github.com/levnach/z3/pull/158">Pull request #158</a> on levnach/z3 &middot; <span class="state">OPEN</span> &middot; 2026-12-06T08:58:31Z &middot; loop iteration 156</p>
-<p class="meta">This pull request is open and not merged. Its change is commit <a href="https://github.com/levnach/z3/commit/59e5f0a97802f2210f78a74af834360723ae2ffa"><code>59e5f0a97</code></a>, the last of four commits.</p>
+<p class="meta"><a href="https://github.com/levnach/z3/pull/158">Pull request #158</a> on levnach/z3 &middot; <span class="state">MERGED</span> &middot; 2026-12-06T09:19:18Z &middot; loop iteration 156</p>
+<p class="meta">Merged on 2026-12-06T09:19:18Z as commit <a href="https://github.com/levnach/z3/commit/121520554a95fa00aa25ca9eb506919f1dda35af"><code>121520554</code></a>, which combines the PR's four commits.</p>
 </header>
 
 <h2 id="summary">In one paragraph</h2>
 <p>This PR changes how the Lean reconstructor writes a wide <a href="#g-disjunction">disjunction</a>.
-Before, every disjunction was one flat Lean <a href="#g-definition">definition</a>.
-Now one of more than 256 <a href="#g-disjunct">disjuncts</a> is defined in chunks of 32, each ending with the next chunk's name.
+One of more than 256 <a href="#g-disjunct">disjuncts</a> is now a chain of <a href="#g-definition">definitions</a>, 32 disjuncts each.
 Wide <a href="#g-conjunction">conjunctions</a> were already written this way.
-This matters when a proof derives the disjunction from a disjunct far down its list, through thousands of nested <a href="#g-or-introduction">or-introduction</a> steps.
-At each step, <a href="#g-unification">unification</a> filled a <a href="#g-metavariable">metavariable</a> with the whole rest of the disjunction.
-The cost was <a href="#g-quadratic">quadratic</a>, and Lean ran out of <a href="#g-heartbeat">heartbeats</a>.
-Four <a href="#g-refutation">refutations</a> that failed this way now pass.
-They need an or <a href="#g-gate-clause">gate clause</a> over 8,000 or 32,000 disjuncts, a <a href="#g-cnf-lemma">CNF lemma</a> over 32,000, or a <a href="#g-distinct">distinct</a> over 120 constants.
-The <a href="#g-proof-term">proof terms</a> are unchanged, so each theorem states exactly what it did before.</p>
+A proof that derives the disjunction from a disjunct far down its list nests thousands of <a href="#g-or-introduction">or-introduction</a> steps.
+At each step, <a href="#g-unification">unification</a> used to fill a <a href="#g-metavariable">metavariable</a> with the whole rest of the disjunction.
+That cost was <a href="#g-quadratic">quadratic</a>, and Lean ran out of <a href="#g-heartbeat">heartbeats</a>.
+Four such <a href="#g-refutation">refutations</a> now pass.
+They need an or <a href="#g-gate-clause">gate clause</a> over 8,000 or 32,000 disjuncts, a <a href="#g-cnf-lemma">CNF lemma</a>, or a <a href="#g-distinct">distinct</a>.
+The <a href="#g-proof-term">proof terms</a> are unchanged.</p>
 
 <h2 id="background">Background</h2>
-<p>Before this PR, the pipeline handled wide disjunctions as long as no proof reached deep into one.
+<p>Before this PR, a proof deep into a disjunction worked up to a few thousand disjuncts.
 The gate clause for the last of 4,000 disjuncts passed.
-At 8,000, that one <a href="#g-lemma">lemma</a> exceeded Lean's default budget, and no proof was published.
-<a href="https://github.com/levnach/z3/pull/157">PR #157</a> had just removed a similar quadratic cost from the and gate's clause.
-This PR adds no proof rules.
-The plan calls it scale work, not breadth.
-It lets the gate-clause rules of milestone 2, the <a href="#g-kernel">kernel</a>-checked <a href="#g-boolean">Boolean</a> slice, work at larger sizes.
-The distinct case belongs to the equality work of milestone 3.</p>
+At 8,000, its <a href="#g-lemma">lemma</a> ran out of Lean's default budget.
+<a href="https://github.com/levnach/z3/pull/157">PR #157</a> had just removed a similar cost from the and gate's clause.
+This is scale work, with no new proof rules.
+It carries milestone 2, the <a href="#g-kernel">kernel</a>-checked <a href="#g-boolean">Boolean</a> slice, to larger inputs.
+The distinct case also serves milestone 3, equality reasoning.</p>
 
 <h2 id="changed">What changed</h2>
-<p>Only the Python reconstructor changed. There is no C++ change.</p>
+<p>Only Python code, tests, and documents changed.</p>
 <ul>
-<li>A refutation that proves a disjunction of over 256 disjuncts from a disjunct far into it now passes within Lean's default heartbeat budget.</li>
-<li>Such a disjunction now appears as a chain of definitions of 32 disjuncts each, with no extra theorems.</li>
-<li>Every <code>unfold</code> <a href="#g-tactic">tactic</a> the reconstructor writes also names the chunks, so it still reaches the disjuncts.</li>
-<li>New tests check the chunk layout and that the chunks <a href="#g-unfolding">unfold</a> back to the original disjunction.</li>
-<li>The pinned tests now fail if someone raises a heartbeat budget to make them pass.</li>
-<li>The README and the proof plan describe the new layout.</li>
+<li>You can now certify a refutation that proves a disjunction of over 256 disjuncts from a disjunct deep inside it.</li>
+<li>Such a disjunction now reads as a chain of definitions of 32 disjuncts, with no extra theorems.</li>
+<li>Every generated <code>unfold</code> <a href="#g-tactic">tactic</a> also names the chunks, so a fallback proof still reaches each disjunct.</li>
+<li>A new test checks that the chunks <a href="#g-unfolding">unfold</a> back to exactly the asserted disjunction.</li>
+<li>The <a href="#g-pinned-test">pinned tests</a> now fail if a heartbeat budget is raised to make them pass.</li>
 </ul>
-<p class="note">An analogy: a proof walks down a street of 8,000 houses to the last one.
+<p class="note">An analogy: a proof walks down a street of 8,000 houses.
 Before, Lean copied the list of every house still ahead at each step.
-Now the street has blocks of 32, and Lean copies at most one block and the next block's name.</p>
+Now it copies at most one block of 32 and the next block's name.</p>
 
 <table>
 <thead><tr><th>file</th><th>what it is</th><th>lines added</th><th>lines removed</th></tr></thead>
@@ -119,12 +116,12 @@ Now the street has blocks of 32, and Lean copies at most one block and the next 
 </table>
 
 <table>
-<thead><tr><th>commit</th><th>what it does</th></tr></thead>
+<thead><tr><th>PR commit</th><th>what it does</th></tr></thead>
 <tbody>
 <tr><td><code>d4366249e</code></td><td>Adds the four pinned tests, which fail on the base.</td></tr>
 <tr><td><code>9878a9a6c</code></td><td>Defines a disjunction of more than 256 disjuncts in chunks of 32, and adds two new tests.</td></tr>
-<tr><td><code>f1826bf57</code></td><td>Adds a dated note to the proof plan and updates a docstring in the reconstructor.</td></tr>
-<tr><td><code>59e5f0a97</code></td><td>Answers the review: README paragraph, updated test comments, heartbeat budget checks.</td></tr>
+<tr><td><code>f1826bf57</code></td><td>Adds a dated note to the proof plan and updates a docstring.</td></tr>
+<tr><td><code>59e5f0a97</code></td><td>Answers the review: README paragraph, test comments, heartbeat budget checks.</td></tr>
 </tbody>
 </table>
 
@@ -140,27 +137,29 @@ Now the street has blocks of 32, and Lean copies at most one block and the next 
 (assert (not q))
 (assert a7999)
 (check-sat)</code></pre>
-<p class="explain">The <a href="#g-smt-lib">SMT-LIB</a> file has 8,005 lines. The cut lines, marked "...", declare and list the other <a href="#g-boolean">Boolean</a> <a href="#g-atom">atoms</a>. Here q equals the disjunction and is false, yet its last disjunct is true.</p>
+<p class="explain">The <a href="#g-smt-lib">SMT-LIB</a> file has 8,005 lines. The cut lines declare the other <a href="#g-atom">atoms</a>. Here q equals the disjunction and is false, yet its last disjunct is true.</p>
 
 <h3>(b) Before: the base pipeline</h3>
-<p>The base exporter wrote the same certificate, byte for byte. The base reconstructor's own Lean check then rejected its text. A small wrapper only pointed the base script at the repository's Lean checker.</p>
-<pre><code>Checking .../old/z3_proof_rvykas39/example.lean
+<p>The base exporter wrote the same certificate, byte for byte.
+The base reconstructor's own Lean check rejected its text.
+A small wrapper only pointed the extracted script at the Lean checker.</p>
+<pre><code>Checking .../old/z3_proof_uqy29dcr/example.lean
 example.lean:16023:0: error: (deterministic) timeout at `isDefEq`, maximum number of heartbeats (200000) has been reached
 ...
 example.lean:16053:8: error: (kernel) unknown constant '_private._stdin.0.Z3Proofs.NativeCertificate.pccfbc3ec9b764827ab2754c6d1104c4533336d52b489e614c4084983837ce8df.def_axiom_8006'
 Lean checking failed; no proof was published.</code></pre>
-<p class="explain">Paths are shortened. Line 16023 starts the gate-clause lemma shown in (c). The <a href="#g-kernel">kernel</a> error follows from the first one.</p>
-<p>The base text defined the disjunction in one line of about 215,000 characters:</p>
+<p class="explain">Paths are shortened. Line 16023 starts the gate-clause lemma shown in (c). The second error follows from the first.</p>
+<p>The base text defined the disjunction in one line of 214,937 characters:</p>
 <pre><code>def formula_8001 (_atoms : Nat -&gt; Prop) : Prop := (Or (formula_1 _atoms) (Or (formula_2 _atoms) (Or (formula_3 _atoms) ... (Or (formula_7999 _atoms) (formula_8000 _atoms))...)</code></pre>
 
 <h3>(c) After: the Lean the reconstructor now writes</h3>
-<p>Lean accepted the file. The reconstructor's own check and a separate run of the project's Lean check both passed.</p>
+<p>Lean accepted the file, in the reconstructor's own check and in a separate run of <code>scripts/check_lean.sh</code>.</p>
 <pre><code>def formula_8001_c249 (_atoms : Nat -&gt; Prop) : Prop := (Or (formula_7969 _atoms) (Or (formula_7970 _atoms) ... (Or (formula_7999 _atoms) (formula_8000 _atoms))...)
 def formula_8001_c248 (_atoms : Nat -&gt; Prop) : Prop := (Or (formula_7937 _atoms) ... (Or (formula_7968 _atoms) (formula_8001_c249 _atoms))...)
 ...
 def formula_8001_c1 (_atoms : Nat -&gt; Prop) : Prop := (Or (formula_33 _atoms) ... (Or (formula_64 _atoms) (formula_8001_c2 _atoms))...)
 def formula_8001 (_atoms : Nat -&gt; Prop) : Prop := (Or (formula_1 _atoms) (Or (formula_2 _atoms) ... (Or (formula_32 _atoms) (formula_8001_c1 _atoms))...)</code></pre>
-<p class="explain">The new feature: 250 definitions of 32 disjuncts, each ending in the next chunk's name. They are written last first.</p>
+<p class="explain">The new feature: 250 definitions of 32 disjuncts, written last chunk first. Each ends in the next chunk's name.</p>
 <pre><code>def formula_8002 (_atoms : Nat -&gt; Prop) : Prop := (Iff (formula_0 _atoms) (formula_8001 _atoms))
 def formula_8003 (_atoms : Nat -&gt; Prop) : Prop := (Not (formula_0 _atoms))
 def formula_8004 (_atoms : Nat -&gt; Prop) : Prop := (Not (formula_8000 _atoms))
@@ -172,7 +171,7 @@ theorem unsat (_atoms : Nat -&gt; Prop)
     (_h2 : (formula_8000 _atoms))
     : False :=
   ...</code></pre>
-<p class="explain">The theorem says that the three assertions together imply False. The atom q appears as <code>formula_0</code>. The atom a7999 appears as <code>formula_8000</code>.</p>
+<p class="explain">The theorem says the three assertions together imply False. The atom q is <code>formula_0</code>. The atom a7999 is <code>formula_8000</code>.</p>
 <pre><code>private theorem def_axiom_8006 (_atoms : Nat -&gt; Prop)
     [_df8000 : Decidable (formula_8000 _atoms)]
     [_df8005 : Decidable (formula_8005 _atoms)]
@@ -181,38 +180,51 @@ theorem unsat (_atoms : Nat -&gt; Prop)
   let _lit0 : Not (formula_8001 _atoms) := fun _value =&gt; _not_clause (Or.inl _value)
   let _lit1 : Not (formula_8004 _atoms) := fun _value =&gt; _not_clause (Or.inr _value)
   (_lit0 (Or.inr (Or.inr (Or.inr ... (Or.inr (@Decidable.byContradiction (formula_8000 _atoms) _df8000 _lit1))...)))</code></pre>
-<p class="explain">This lemma proves the two-<a href="#g-literal">literal</a> gate <a href="#g-clause">clause</a> <code>(or S (not a7999))</code>, with S the disjunction. Its last line nests 7,999 <code>Or.inr</code> steps, exactly as in the base text. Only the definition of S changed.</p>
+<p class="explain">This lemma proves the two-<a href="#g-literal">literal</a> gate <a href="#g-clause">clause</a> <code>(or S (not a7999))</code>, with S the disjunction. Its 7,999 nested <code>Or.inr</code> steps are as in the base text. Only the definition of S changed.</p>
 
 <table>
 <thead><tr><th></th><th>base</th><th>this PR</th></tr></thead>
 <tbody>
 <tr><td>Lean text</td><td class="num">959,057 bytes, 16,087 lines</td><td class="num">979,259 bytes, 16,336 lines</td></tr>
 <tr><td>lines defining the disjunction</td><td class="num">1</td><td class="num">250</td></tr>
-<tr><td>other lines</td><td colspan="2">identical</td></tr>
+<tr><td>all other lines</td><td colspan="2">identical</td></tr>
 <tr><td>Lean check</td><td class="bad">rejected, out of heartbeats</td><td class="ok">accepted</td></tr>
 </tbody>
 </table>
-<p>Here the exporter used Z3's legacy proof object. The pinned test uses the clause log, which per the PR failed the same way.</p>
+<p>Here the exporter used Z3's <a href="#g-legacy-proof-object">legacy proof object</a>.
+The pinned test uses the <a href="#g-clause-log">clause log</a>, which per the PR failed the same way on the base.</p>
 
 <h2 id="verified">How it was verified</h2>
-<p>In plain terms: the four tests written to fail before the fix did fail, and now pass. About 770 reconstruction tests still pass. On 16 inputs, old and new Lean texts match once the chunks are joined.</p>
-<p>The fork runs no GitHub workflows, so this PR has no CI checks. The loop's local gate decides the merge. It started alongside this report and had not recorded a result when this page was written.</p>
+<p>In plain terms: the four tests written to fail before the fix did fail, and now pass.
+About 770 reconstruction tests still pass.
+On 16 inputs, old and new texts match once the chunks are joined back.</p>
+<p>The fork runs no GitHub workflows, so this PR has no CI checks.
+The loop's local gate decided the merge, and it passed.
+The merged commit has the same files as the PR's last commit.</p>
+<table>
+<thead><tr><th>local gate step</th><th>result</th><th>time</th></tr></thead>
+<tbody>
+<tr><td>Lean script tests</td><td class="ok">pass, 25 tests</td><td class="num">3 s</td></tr>
+<tr><td>Python example tests: certificate exporter</td><td class="ok">pass, 129 tests</td><td class="num">28 s</td></tr>
+<tr><td>Python example tests: Lean reconstruction</td><td class="ok">pass, 770 tests, 40 skipped</td><td class="num">1181 s</td></tr>
+<tr><td>z3test proof script tests</td><td class="ok">pass, 48 tests</td><td class="num">18 s</td></tr>
+<tr><td>Lean-certified Boolean matrix, legacy proof object</td><td class="ok">pass, 6 of 6 verified</td><td class="num">5 s</td></tr>
+<tr><td>Lean-certified QF_LRA matrix, clause log</td><td class="ok">pass, 8 of 8 verified</td><td class="num">6 s</td></tr>
+</tbody>
+</table>
+
+<p>Checks made during the iteration, before the merge:</p>
 <table>
 <thead><tr><th>check</th><th>run by</th><th>result</th></tr></thead>
 <tbody>
 <tr><td>4 pinned tests on the base, <code>d4366249e</code></td><td>loop driver</td><td class="ok">4 of 4 fail, as required</td></tr>
 <tr><td>4 pinned tests on the head, <code>59e5f0a97</code>, each alone</td><td>loop driver</td><td class="ok">4 of 4 pass</td></tr>
 <tr><td>pinned test times on the head</td><td>integrator</td><td>6.9 s, 40.2 s, 30.2 s, 7.8 s</td></tr>
-<tr><td><code>test_proof_to_lean*.py</code> suite</td><td>integrator</td><td class="ok">770 tests OK, 40 skipped</td></tr>
 <tr><td>slow tier of every test touching wide disjunctions</td><td>integrator</td><td class="ok">71 tests OK</td></tr>
-<tr><td><code>test_proof_certificate.py</code></td><td>integrator</td><td class="ok">129 tests OK</td></tr>
-<tr><td><code>scripts/check_lean.sh</code></td><td>integrator</td><td class="ok">Lean checks passed</td></tr>
-<tr><td>z3test proof scripts</td><td>integrator</td><td class="ok">48 tests OK</td></tr>
 <tr><td>new text with chunks joined, against base text</td><td>implementer and reviewer</td><td class="ok">equal on 16 of 16 inputs</td></tr>
-<tr><td><code>proof_matrix.py --lean</code>, Boolean and <code>lra_*</code> inputs</td><td>implementer</td><td class="ok">6 of 6 and 8 of 8 verified</td></tr>
 <tr><td>mutant that drops chunk names from <code>unfold</code></td><td>reviewer</td><td class="ok">caught by the new fallback test</td></tr>
 <tr><td>mutants with raised heartbeat budgets</td><td>integrator</td><td class="ok">5 of 5 rejected</td></tr>
-<tr><td>worked example above</td><td>this report</td><td class="ok">base rejected, new accepted</td></tr>
+<tr><td>worked example above, on the merged code</td><td>this report</td><td class="ok">base rejected, new accepted</td></tr>
 </tbody>
 </table>
 
@@ -223,43 +235,42 @@ theorem unsat (_atoms : Nat -&gt; Prop)
 <tr><td>gate clause, last of 8,000 disjuncts</td><td class="num">1.06 &rarr; 1.09 MB</td><td class="bad">fails after 7.6 s</td><td class="num">3.1 s, 1.05 GB</td></tr>
 <tr><td>gate clause, last of 32,000 disjuncts</td><td class="num">4.39 &rarr; 4.49 MB</td><td class="bad">fails after 22.0 s</td><td class="num">21.6 s, 3.10 GB</td></tr>
 <tr><td>CNF lemma, denied disjunction of 32,000</td><td class="num">4.38 &rarr; 4.49 MB</td><td class="bad">fails after 49.9 s</td><td class="num">23.4 s, 3.18 GB</td></tr>
-<tr><td>distinct over 120 constants of an <a href="#g-sort">uninterpreted sort</a></td><td class="num">1.73 &rarr; 1.76 MB</td><td class="bad">fails after 9.8 s</td><td class="num">5.0 s, 1.48 GB</td></tr>
+<tr><td>distinct over 120 constants of an <a href="#g-uninterpreted-sort">uninterpreted sort</a></td><td class="num">1.73 &rarr; 1.76 MB</td><td class="bad">fails after 9.8 s</td><td class="num">5.0 s, 1.48 GB</td></tr>
 <tr><td>QF_LIA sample ex2360_2400_100, 303 disjuncts</td><td class="num">1.447 &rarr; 1.448 MB</td><td class="num">14.2 s, 2.90 GB</td><td class="num">12.5 s, 2.91 GB</td></tr>
 </tbody>
 </table>
 
 <h2 id="review">Review</h2>
-<p>The reviewer approved, with no blockers or major findings. All three findings were fixed in the last commit.</p>
+<p>The reviewer approved with no blockers or major findings. The last commit fixed all three findings.</p>
 <ol>
 <li><strong>Minor, README out of date.</strong>
 The reviewer read the README as an auditor of a generated file would.
 It still said only conjunctions are chunked.
-Such an auditor could not confirm from it that a chunked hypothesis is the asserted disjunction.
-That matters because the translation of the input into Lean is trusted, not checked.
+So the auditor could not match a chunked hypothesis to the asserted disjunction.
+That matters because the translation into Lean is trusted, not checked.
 A README paragraph now covers chunked disjunctions.</li>
 <li><strong>Nit, stale comments.</strong>
-The pinned tests' comments still called the flat layout current.
-Only those comments were changed.</li>
+The pinned tests' comments still called the flat layout current, which would mislead a reader.
+Only those comments changed.</li>
 <li><strong>Nit, budgets not pinned.</strong>
 The reviewer pictured a lazy "fix" that raises the gate lemma's heartbeat budget.
-The quadratic proof would then pass all four tests within their timeout.
+The quadratic proof would then pass all four tests.
 The tests now reject any raised budget, and five such <a href="#g-mutant">mutants</a> were all caught.</li>
 </ol>
 
 <h2 id="risks">Risks and open questions</h2>
 <ul>
-<li>Each chunk adds one unfolding step for Lean, a linear cost.</li>
-<li>A hand-written <code>unfold</code> list would miss the chunks. All generated ones come from one function, which a new test guards.</li>
-<li>Texts with such disjunctions grow 1.4 to 2.3%. One of 129 saved sample texts changes, and it checks faster.</li>
-<li>Peak memory at 32,000 atoms is 0.4 GB above the failing base run. The base likely stopped early, but this is not proven.</li>
-<li>Three pinned tests are slow and run only locally, not in any CI job.</li>
-<li>The local gate's result is not yet known.</li>
+<li>A hand-written <code>unfold</code> list would miss the chunks. All generated ones come from one guarded function.</li>
+<li>Such texts grow 1.4 to 2.3%. One of 129 saved sample texts changes, and it checks faster.</li>
+<li>Peak memory at 32,000 atoms is 0.4 GB above the failing base run. That run likely stopped early, but this is not proven.</li>
+<li>The negated-distinct rewrite's slow tests pass, but were not re-timed.</li>
+<li>Three pinned tests are slow and run only in the loop, not in CI.</li>
 </ul>
 
 <h2 id="next">What comes next</h2>
 <ul>
-<li>The negated-distinct rewrite and wide <code>lemma</code> steps define their own tails at the same boundaries. They could reuse the disjunction's chunks.</li>
-<li>Parsing the CNF lemma's fallback <code>unfold</code> line is quadratic. It takes 8.4 s of each 32,000-atom check.</li>
+<li>The negated-distinct rewrite and wide <code>lemma</code> steps could reuse the disjunction's chunks.</li>
+<li>Parsing the CNF lemma's fallback <code>unfold</code> line is quadratic, 8.4 s of each 32,000-atom check.</li>
 <li>The final theorem over thousands of assertions remains on the backlog.</li>
 </ul>
 
@@ -268,6 +279,7 @@ The tests now reject any raised budget, and five such <a href="#g-mutant">mutant
 <dt id="g-atom">atom</dt><dd>A smallest formula, with no Boolean connective inside. Example: the Boolean constant <code>a7</code>.</dd>
 <dt id="g-boolean">Boolean</dt><dd>Having one of two values, true or false. In SMT-LIB its sort is <code>Bool</code>.</dd>
 <dt id="g-clause">clause</dt><dd>A disjunction of literals. Example: <code>(or S (not a7))</code>.</dd>
+<dt id="g-clause-log">clause log</dt><dd>A record of the clauses Z3's SAT-based core derives, which the exporter can turn into a certificate.</dd>
 <dt id="g-cnf-lemma">CNF lemma</dt><dd>A proof step that derives a clause from the input formulas while turning them into conjunctive normal form, an and of clauses.</dd>
 <dt id="g-conjunction">conjunction</dt><dd>An and of formulas. It is true when every part is true.</dd>
 <dt id="g-definition">definition</dt><dd>A named abbreviation in Lean, written with <code>def</code>. Lean may replace the name by its body while checking.</dd>
@@ -277,11 +289,13 @@ The tests now reject any raised budget, and five such <a href="#g-mutant">mutant
 <dt id="g-gate-clause">gate clause</dt><dd>A clause that links a named formula to its parts. For S = <code>(or p q)</code> the gate clauses are (or (not S) p q), (or S (not p)) and (or S (not q)).</dd>
 <dt id="g-heartbeat">heartbeat</dt><dd>Lean's unit of checking work. Each declaration may use 200,000 by default. Past the limit, Lean stops with a "deterministic timeout" error.</dd>
 <dt id="g-kernel">kernel</dt><dd>Lean's small trusted core. It rechecks every finished proof term.</dd>
+<dt id="g-legacy-proof-object">legacy proof object</dt><dd>The proof Z3's older core builds in memory, step by step, while it solves.</dd>
 <dt id="g-lemma">lemma</dt><dd>A helper theorem used inside a bigger proof.</dd>
 <dt id="g-literal">literal</dt><dd>An atom or its negation, such as a7 or (not a7).</dd>
 <dt id="g-metavariable">metavariable</dt><dd>A placeholder for a term Lean has not worked out yet. Lean fills it in while checking a proof.</dd>
 <dt id="g-mutant">mutant</dt><dd>A deliberately broken copy of code or output. A good test fails on it.</dd>
 <dt id="g-or-introduction">or-introduction</dt><dd>The rule that proves p &or; q from p or from q. Lean writes the second form as <code>Or.inr</code>. Reaching the k-th disjunct of a long disjunction nests k such steps.</dd>
+<dt id="g-pinned-test">pinned test</dt><dd>A test written before the fix. It must fail on the old code and pass on the new.</dd>
 <dt id="g-proof-term">proof term</dt><dd>A proof written as an expression, much like a program, that Lean's kernel checks.</dd>
 <dt id="g-quadratic">quadratic cost</dt><dd>A cost that grows with the square of the size. Doubling the input makes the work about four times larger.</dd>
 <dt id="g-refutation">refutation</dt><dd>A proof that a set of formulas implies False, so they cannot all hold at once.</dd>
@@ -289,7 +303,7 @@ The tests now reject any raised budget, and five such <a href="#g-mutant">mutant
 <dt id="g-tactic">tactic</dt><dd>A command in a Lean proof script that builds part of a proof, such as <code>unfold</code>.</dd>
 <dt id="g-unfolding">unfolding</dt><dd>Replacing a defined name by its body. A tactic can do it on request, and unification does it when needed.</dd>
 <dt id="g-unification">unification</dt><dd>Lean's process of making two expressions match. It fills in metavariables and unfolds definitions as needed.</dd>
-<dt id="g-sort">uninterpreted sort</dt><dd>A sort, or type of values, with no built-in meaning, declared with <code>declare-sort</code>. Its values can only be compared for equality.</dd>
+<dt id="g-uninterpreted-sort">uninterpreted sort</dt><dd>A sort, or type of values, with no built-in meaning, declared with <code>declare-sort</code>. Its values can only be compared for equality.</dd>
 </dl>
 
 <footer>
