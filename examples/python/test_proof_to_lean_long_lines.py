@@ -28,15 +28,19 @@
 # slowly (MinMax: 10.4 s): the cost is the line's length, not the tactic.
 ############################################
 from pathlib import Path
+import collections
 import re
 import sys
 import unittest
+from unittest.mock import patch
 
 _EXAMPLES = Path(__file__).resolve().parent
 sys.path.insert(0, str(_EXAMPLES))
 import proof_certificate
 import lean_test_support
 import proof_to_lean
+from test_proof_to_lean_lia import random_division_instance
+from test_proof_to_lean_pb import PB_INPUTS
 from test_proof_to_lean_uf import _z3_available
 from test_proof_to_lean_wide import denied_disjunction_of_a_true_last_atom
 
@@ -158,6 +162,56 @@ class TestNameListsOnShortLines(_LineLengths):
         source, certificate, text = self.sample("BubbleSort_safe_bgmc007.smt2", "qf_lia")
         self.assert_short_lines(text, "BubbleSort_safe_bgmc007")
         self.assert_verifies(source, certificate, text, timeout=300)
+
+
+# A line of names only, which continues the unfold of a line before it.
+_CONTINUATION = re.compile(r"^( +)(?:formula|term)_\w+(?: (?:formula|term)_\w+)*$")
+
+
+def continued_unfolds(text):
+    """(column of an unfold, column of the lines that continue it): how often each pair occurs in text."""
+    pairs, column = collections.Counter(), None
+    for line in text.split("\n"):
+        match = _CONTINUATION.match(line)
+        if match and column is not None:
+            pairs[column, len(match.group(1))] += 1
+            continue
+        position = line.find("unfold ")
+        column = position if position >= 0 else None
+    return pairs
+
+
+class TestWrappedUnfoldContexts(_LineLengths):
+    """An unfold written over lines parses as that one unfold in each context it is written in.
+
+    Only unfolds of more than proof_to_lean._UNFOLD_LINE_NAMES names are
+    wrapped, which the small inputs of the fast tier do not have; with the
+    limit lowered to 2 names nearly every unfold of these texts is wrapped:
+    at the top of a lemma (column 2, continued at column 4: the opaque-atom
+    and pseudo-Boolean lemmas), in an attempt of `first` (column 7, continued
+    at column 9), and as a lemma's only attempt (column 2, continued at column
+    9). A continuation at the tactic block's column or before it would be read
+    as a tactic of its own, and Lean would reject the text.
+    """
+
+    def assert_wrapped_verifies(self, source, certificate, contexts):
+        with patch.object(proof_to_lean, "_UNFOLD_LINE_NAMES", 2):
+            text = proof_to_lean.reconstruct(source, certificate)
+        self.assertLessEqual(contexts, set(continued_unfolds(text)))
+        self.assert_verifies(source, certificate, text, timeout=300)
+
+    @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
+    def test_wrapped_unfolds_of_theory_lemmas_verify(self):
+        # Opaque div and mod atoms: the lemmas unfold outside the atoms at
+        # their top, then try the attempts of first.
+        source = random_division_instance(1)
+        certificate = proof_certificate.export_clause_log_certificate(source)
+        self.assert_wrapped_verifies(source, certificate, {(2, 4), (7, 9), (2, 9)})
+
+    def test_wrapped_unfolds_of_pseudo_boolean_lemmas_verify(self):
+        source = PB_INPUTS["pb_weighted_mix"]
+        certificate = proof_certificate.export_certificate(source, timeout=60)
+        self.assert_wrapped_verifies(source, certificate, {(2, 4)})
 
 
 if __name__ == "__main__":
