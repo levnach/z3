@@ -1766,7 +1766,10 @@ same proofs; shorter lists stay on one line. Unfolds and deltas written
 where the column depends on the context (`_linear_unfold`,
 `_unfolded_theory_tactic`, the `delta` of a Farkas side, the sign split's
 unfold, which is also a theory clause's proof inside a fact's `(by ...)`)
-are unchanged; none is long in the texts measured. One Lean at a time with
+are unchanged; the longest measured, a `delta` of 407 names on the
+25,317-character line of a Farkas side in QF_LIA ex2360_2400_100, is part
+of 1.3 s of parsing (those writers would need the enclosing block's column
+passed down). One Lean at a time with
 `-Dprofiler=true`, before -> after (cumulative parsing in parentheses):
 QF_IDL MinMax_live_blmc002 (11 lists of 10,015 to 10,027 names) 12.2 s
 (9.19 s) -> 4.0 s (0.95 s), 1.08 GB both; BubbleSort_safe_bgmc007 8.4 s
