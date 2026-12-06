@@ -1732,7 +1732,7 @@ class TestWideOrGateClauses(_WideLeanIntegration):
     # The whole text, a disjunct of the clause: the scratch rewrite writes 340
     # to 510 bytes a disjunct (atoms) and 490 to 690 (pairs, with each pair's
     # equality, disequality, conjunct of the distinct and outlined proof step);
-    # today 4,230 at 800 atoms and 4,320 at 780 pairs.
+    # before _or_gate_lemma 4,230 at 800 atoms and 4,320 at 780 pairs.
     BYTES_A_DISJUNCT = 1200
 
     def certified(self, source, width, fragment):
@@ -1793,34 +1793,37 @@ class TestWideOrGateClauses(_WideLeanIntegration):
 
     @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
     def test_the_gate_clause_of_an_or_of_four_hundred_false_atoms_verifies(self):
-        # Today the 800-atom text (only reconstructed) is 3.38 MB, its lemma
-        # 799 binders deep, and Lean runs out of heartbeats in the 400-atom
-        # lemma after 6.4 s. The scratch rewrite checks 400 atoms in 0.9 s.
+        # Before _or_gate_lemma the 800-atom text (only reconstructed) was
+        # 3.38 MB, its lemma 799 binders deep, and Lean ran out of heartbeats
+        # in the 400-atom lemma after 6.4 s. The direct proof checks 400 atoms
+        # in 0.9 s.
         self.atoms(800)
         self.assert_verifies(*self.atoms(400))
 
     @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
-    @lean_test_support.slow("an or of 3,200 false atoms: today its gate clause's lemma alone is 46.5 MB of text "
-                            "(quadratic) and Lean fails from 400 atoms on; 8.0 s of Lean once it is linear")
+    @lean_test_support.slow("an or of 3,200 false atoms: its gate clause's lemma was 46.5 MB of text (quadratic) "
+                            "and Lean failed from 400 atoms on before _or_gate_lemma; about 5 s of Lean now")
     def test_the_gate_clause_of_an_or_of_thirty_two_hundred_false_atoms_verifies(self):
-        # Export and reconstruction take about 7 s today. A wide margin: the
-        # scratch rewrite's 1.63 MB verified in 8.0 s at 1.20 GB.
+        # Export and reconstruction take about 7 s. A wide margin: the direct
+        # proof's 1.63 MB verified in 5.1 s at 1.31 GB.
         self.assert_verifies(*self.atoms(3200))
 
     @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
     def test_the_gate_clause_of_some_eq_of_a_distinct_of_thirty_constants_verifies(self):
-        # Today the 40-constant text (only reconstructed) is 3.37 MB, and Lean
-        # runs out of heartbeats in the 30-constant lemma (435 pairs) after
-        # 6.5 s. The scratch rewrite checks 30 constants in 1.1 s.
+        # Before _or_gate_lemma the 40-constant text (only reconstructed) was
+        # 3.37 MB, and Lean ran out of heartbeats in the 30-constant lemma
+        # (435 pairs) after 6.5 s. The direct proof checks 30 constants in
+        # 1.1 s.
         self.pairs(40)
         self.assert_verifies(*self.pairs(30))
 
     @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
-    @lean_test_support.slow("some_eq of a distinct of 80 constants (3,160 pairs): today its gate clause's lemma "
-                            "is 45.4 MB of text and Lean fails from 30 constants on; 10.0 s of Lean once it is linear")
+    @lean_test_support.slow("some_eq of a distinct of 80 constants (3,160 pairs): its gate clause's lemma was "
+                            "45.4 MB of text and Lean failed from 30 constants on before _or_gate_lemma; about 7 s "
+                            "of Lean now")
     def test_the_gate_clause_of_some_eq_of_a_distinct_of_eighty_constants_verifies(self):
-        # Export and reconstruction take about 6 s today. A wide margin: the
-        # scratch rewrite's 2.16 MB verified in 10.0 s at 1.44 GB.
+        # Export and reconstruction take about 6 s. A wide margin: the direct
+        # proof's 2.16 MB verified in 6.5 s at 1.60 GB.
         self.assert_verifies(*self.pairs(80))
 
 
