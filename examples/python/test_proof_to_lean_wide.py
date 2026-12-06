@@ -287,6 +287,24 @@ def distinct_after_its_pairs(count, denied, flipped):
     return source + "(assert (not p))\n(check-sat)\n"
 
 
+def distinct_denied_before_its_pairs(count):
+    """A distinct over count constants denied below the root, then its pairs' disequalities.
+
+    (or p (not d)) and (not p) deny d; the pairs' disequalities, asserted
+    after d (so Z3 builds some_eq of the pairs in order, none flipped), refute
+    it by the gate clause (or d some_eq): the reconstruction builds d from
+    some_eq refuted. Unlike distinct_after_its_pairs(count, True, ...), whose
+    pairs come first and which Z3 refutes without the gate clause from about
+    24 constants on, this reaches the clause at any width.
+    """
+    names = ["c%d" % index for index in range(count)]
+    source = "(set-logic QF_UF)\n(declare-sort U 0)\n" + "".join("(declare-const %s U)\n" % name for name in names)
+    source += "(declare-const p Bool)\n(assert (or p (not (distinct %s))))\n(assert (not p))\n" % " ".join(names)
+    source += "".join("(assert (not (= %s %s)))\n" % (left, right)
+                      for index, left in enumerate(names) for right in names[index + 1:])
+    return source + "(check-sat)\n"
+
+
 def longest_run(text, step):
     """The most consecutive repetitions of step in text."""
     return max((len(run) // len(step) for run in re.findall("(?:%s)+" % re.escape(step), text)), default=0)
@@ -1441,14 +1459,16 @@ class TestDistinctGateClauses(_WideLeanIntegration):
     distinct_under_an_or(n): the refutation uses the gate clause (or (not d)
     (not some_eq)) of a distinct d over n constants, n(n-1)/2 pairs, and
     some_eq, the or of their equalities in the order of the pairs. Its
-    def_axiom lemma holds d and some_eq and refutes some_eq one disjunct at a
-    time (_distinct_gate_contradiction): one Or.elim per disjunct, each under
-    a `fun _tail =>` nested in the one before, and each disjunct refuted by
-    its pair's conjunct projected out of d from d's root (`And.left (And.right
-    (... d))`, as deep as the pair's position). So the lemma is one line whose
-    length is the square of the pairs, under as many nested binders as pairs
-    (2026-12-05, build of dda870ff6, one Lean at a time, `lake env lean
-    --trust=0 -DwarningAsError=true --memory=8192`, one file):
+    def_axiom lemma holds d and some_eq. Until 2026-12-05 it refuted some_eq
+    one disjunct at a time (_distinct_gate_contradiction, which still does for
+    a some_eq whose disjuncts are not the pairs in order): one Or.elim per
+    disjunct, each under a `fun _tail =>` nested in the one before, and each
+    disjunct refuted by its pair's conjunct projected out of d from d's root
+    (`And.left (And.right (... d))`, as deep as the pair's position). So the
+    lemma was one line whose length was the square of the pairs, under as
+    many nested binders as pairs (build of dda870ff6, the "today" of the
+    first two tests' comments; one Lean at a time, `lake env lean --trust=0
+    -DwarningAsError=true --memory=8192`, one file):
 
         constants (pairs)    20 (190)    30 (435)    40 (780)    60 (1,770)   80 (3,160)
         Lean text            0.28 MB     1.29 MB     3.92 MB     19.40 MB     60.98 MB
@@ -1575,6 +1595,38 @@ class TestDistinctGateClauses(_WideLeanIntegration):
         lean_test_support.prefetch(inputs)
         for source, certificate in inputs:
             _, report = lean_test_support.check(self, source, certificate)
+            self.assertNotIn("sorryAx", report)
+            if ".unsat' does not depend on any axioms" not in report:
+                axioms = report.split("depends on axioms: [", 1)[1].split("]", 1)[0]
+                self.assertLessEqual({name.strip() for name in axioms.split(",")}, _STANDARD_AXIOMS)
+
+    @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
+    @lean_test_support.slow("both gate chains of a distinct of 24 constants (276 pairs) across the chunks of its "
+                            "conjunction: about 18 s of Lean, most of it some_eq's tseitin clause")
+    def test_the_chains_of_a_distinct_of_twenty_four_constants_cross_its_chunks(self):
+        # Above proof_to_lean._CHUNKED_OPERANDS (256) pairs d is defined by
+        # chunks (formula_N, then its tail formula_N_c1), which a step of the
+        # chain unfolds where it reaches one. Both directions over all 276
+        # pairs: d built from some_eq refuted (the pairs' disequalities after d
+        # is denied; 15 s of Lean on 2026-12-05), and some_eq refuted from d,
+        # every third disjunct flipped (3 s).
+        count = 24
+        steps = count * (count - 1) // 2 - 1
+        chain = r"\((?:\(distinct_%s_(?:step|symm) ){%d}(?:id|distinct_ne_symm)\){%d} : " % ("%s", steps, steps)
+        cases = [(distinct_denied_before_its_pairs(count),
+                  (chain % "and") + r"_ -> \((formula_\d+) _atoms _m\)\) ", "(distinct_and_step "),
+                 (distinct_after_its_pairs(count, False, lambda position: position % 3 == 1),
+                  (chain % "or") + r"\((formula_\d+) _atoms _m\) -> _\) ", "(distinct_or_symm ")]
+        for source, pattern, step in cases:
+            certificate = proof_certificate.export_clause_log_certificate(source)
+            self.assertEqual(certificate["fragment"], "qf_uf")
+            text = proof_to_lean.reconstruct(source, certificate)
+            match = re.search(pattern, text)
+            self.assertIsNotNone(match, "no chain over the %d pairs" % (steps + 1))
+            self.assertIn(step, match.group(0))
+            self.assertIn("def %s_c1 " % match.group(1), text, "d is not chunked")
+            self.assertNotIn("(fun _eq =>", text)
+            _, report = lean_test_support.check(self, source, certificate, text=text, timeout=300)
             self.assertNotIn("sorryAx", report)
             if ".unsat' does not depend on any axioms" not in report:
                 axioms = report.split("depends on axioms: [", 1)[1].split("]", 1)[0]
