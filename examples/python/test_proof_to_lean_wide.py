@@ -1962,6 +1962,33 @@ class TestWideAndGateClauses(_WideLeanIntegration):
         self.assert_linear(count, text, "%d true equalities" % count)
         return source, certificate, text
 
+    def test_only_the_clause_in_the_order_of_the_and_is_proved_directly(self):
+        # _and_gate_lemma decides from the graph: the literals after S must
+        # be the negations of S's arguments in order. Any other clause keeps
+        # the proof a literal at a time (Lean checks both orders of (or (and p
+        # q r) (not p) (not q) (not r)) in
+        # test_all_def_axiom_gate_schemas_and_literal_orders), an operand's
+        # negation written without its double negation among them, and a
+        # clause short of an operand is still rejected.
+        source = "(declare-const p Bool)(declare-const q Bool)(declare-const r Bool)(assert (or p q r))(assert false)"
+        direct = re.compile(r"\n  _not_clause \(Or\.inl \(\((?:\(and_gate_step _df\d+ )+\(and_gate_last _df\d+\)\)+ "
+                            r": _ -> \(formula_\d+ _atoms\)\) \(fun _tail => _not_clause \(Or\.inr _tail\)\)\)\)\n")
+        for clause, expected in (("(or (and p q r) (not p) (not q) (not r))", True),
+                                 ("(or (and p q) (not p) (not q))", True),
+                                 ("(or (and p q r) (not r) (not q) (not p))", False),
+                                 ("(or (and p q r) (not p) (not r) (not q))", False),
+                                 ("(or (not p) (not q) (not r) (and p q r))", False),
+                                 ("(or (and (not p) q) p (not q))", False)):
+            with self.subTest(clause=clause):
+                text = proof_to_lean.reconstruct(source, make_certificate(
+                    source, [("def-axiom", [], clause), ("asserted", [], "false")]))
+                self.assertEqual(bool(direct.search(text)), expected)
+                self.assertEqual("  let _lit" in text, not expected)
+                self.assertEqual("private theorem and_gate_step " in text, expected)
+        with self.assertRaisesRegex(proof_to_lean.ReconstructionError, "invalid def-axiom clause"):
+            proof_to_lean.reconstruct(source, make_certificate(
+                source, [("def-axiom", [], "(or (and p q r) (not p) (not q))"), ("asserted", [], "false")]))
+
     @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
     def test_the_gate_clause_of_an_and_of_four_hundred_true_atoms_verifies(self):
         # Today the 800-atom text (only reconstructed) is 3.64 MB, its lemma
