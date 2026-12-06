@@ -14,8 +14,9 @@
   --border: #d1d9e0;
   --code-bg: #f6f8fa;
   --accent-bg: #fff8c5;
+  --accent-border: #9a6700;
   --ok: #1a7f37;
-  --warn: #9a6700;
+  --merged: #8250df;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -26,8 +27,9 @@
     --border: #3d444d;
     --code-bg: #161b22;
     --accent-bg: #3b2e00;
+    --accent-border: #d29922;
     --ok: #3fb950;
-    --warn: #d29922;
+    --merged: #ab7df8;
   }
 }
 html { background: var(--bg); }
@@ -45,8 +47,8 @@ h1 { font-size: 1.6rem; line-height: 1.25; margin-bottom: 0.5rem; }
 h2 { font-size: 1.25rem; border-bottom: 1px solid var(--border); padding-bottom: 0.25rem; margin-top: 2.2rem; }
 h3 { font-size: 1.05rem; margin-top: 1.5rem; }
 .meta { color: var(--muted); margin: 0.2rem 0; }
-.state { font-weight: 600; color: var(--warn); }
-.note { background: var(--accent-bg); border-left: 4px solid var(--warn); padding: 0.5rem 0.8rem; }
+.state { font-weight: 600; color: var(--merged); }
+.note { background: var(--accent-bg); border-left: 4px solid var(--accent-border); padding: 0.5rem 0.8rem; }
 code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; background: var(--code-bg); padding: 0.1em 0.3em; border-radius: 4px; }
 pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: 6px; padding: 0.75rem; overflow-x: auto; font-size: 0.82rem; line-height: 1.4; }
 pre code { background: none; padding: 0; font-size: inherit; }
@@ -65,9 +67,9 @@ footer { margin-top: 3rem; border-top: 1px solid var(--border); padding-top: 0.6
 
 <header>
 <h1>Write Lean unfolds of more than 256 names over lines of 256 names</h1>
-<p class="meta">Pull request <a href="https://github.com/levnach/z3/pull/161">levnach/z3 #161</a> · State: <span class="state">OPEN</span> · 2026-12-06T19:03:39Z · Loop iteration 159</p>
-<p>This pull request is open and not merged.
-Its change ends at commit <a href="https://github.com/levnach/z3/commit/c76c122e9c19eed92986f9a5b4a2613a0ec348a1"><code>c76c122e9</code></a>.</p>
+<p class="meta">Pull request <a href="https://github.com/levnach/z3/pull/161">levnach/z3 #161</a> · State: <span class="state">MERGED</span> · 2026-12-06T19:24:46Z · Loop iteration 159</p>
+<p>Merged on 2026-12-06T19:24:46Z as commit <a href="https://github.com/levnach/z3/commit/b516e40c7cedfe8dfd3ca9192c5319c59f136888"><code>b516e40c7</code></a> into <code>master</code>.
+The pull request had five commits, squashed into that one.</p>
 </header>
 
 <h2 id="summary">In one paragraph</h2>
@@ -87,22 +89,21 @@ In the QF_IDL benchmark MinMax_live_blmc002, eleven theory lemmas each unfolded 
 Parsing those lines took most of the check.
 A generated wide <a href="#g-disjunction">disjunction</a> of <a href="#g-boolean">Boolean</a> <a href="#g-atom">atoms</a> showed the same pattern.
 Its parse cost grew about four-fold each time the list doubled.
-The plan calls this work "scale, not breadth".
+The plan calls this kind of work "scale, not breadth".
 It serves milestones 2 and 3, the Boolean slice and linear arithmetic, on larger inputs.</p>
 
 <h2 id="changes">What changed</h2>
 <ul>
-<li><strong>Reconstructor:</strong> an <code>unfold</code> of more than 256 names is now written 256 names to a line, so Lean parses it quickly.</li>
-<li><strong>Reconstructor:</strong> continuation lines start right of their <a href="#g-tactic-block">tactic block</a>, so Lean reads them as part of the same tactic.</li>
-<li><strong>Reconstructor:</strong> shorter lists stay on one line, so most generated files do not change at all.</li>
-<li><strong>Tests:</strong> a new module checks that no line of names exceeds 8,192 characters, on a wide disjunction and two QF_IDL circuits.</li>
-<li><strong>Tests:</strong> other new tests wrap at 2 names and let Lean check every layout in use.</li>
-<li><strong>Docs:</strong> the plan has a dated note with the timings and the one long list left.</li>
+<li><strong>Reconstructor:</strong> a long <code>unfold</code> now comes out 256 names to a line, so Lean parses it quickly.</li>
+<li><strong>Reconstructor:</strong> continuation lines start right of their <a href="#g-tactic-block">tactic block</a>, so Lean still reads them as one tactic.</li>
+<li><strong>Reconstructor:</strong> lists of 256 names or fewer stay on one line, so most generated files do not change at all.</li>
+<li><strong>Tests:</strong> a new module fails when a line of names passes 8,192 characters, on a wide disjunction and two QF_IDL circuits.</li>
+<li><strong>Tests:</strong> further tests wrap at 2 names and have Lean check every layout in use.</li>
+<li><strong>Docs:</strong> the plan gains a dated note with the timings and the one long list left.</li>
 </ul>
 
 <p>Lean reads a tactic block like an outline.
-A line indented deeper continues the item above it.
-A line at the same depth starts a new item.
+A line indented deeper continues the item above it, and a line at the same depth starts a new item.
 So the new helper <code>_unfold_tactic</code> starts continuation lines at column 4 or 9, past their block.</p>
 
 <table>
@@ -110,7 +111,7 @@ So the new helper <code>_unfold_tactic</code> starts continuation lines at colum
 <tbody>
 <tr><td><code>examples/python/proof_to_lean.py</code></td><td>Reconstructor</td><td class="num">30</td><td class="num">6</td></tr>
 <tr><td><code>examples/python/test_proof_to_lean_long_lines.py</code></td><td>Tests, new module</td><td class="num">241</td><td class="num">0</td></tr>
-<tr><td><code>examples/python/test_proof_to_lean_uf.py</code></td><td>Tests, one pattern now allows a continuation line</td><td class="num">5</td><td class="num">3</td></tr>
+<tr><td><code>examples/python/test_proof_to_lean_uf.py</code></td><td>Tests, two patterns now allow continuation lines</td><td class="num">5</td><td class="num">3</td></tr>
 <tr><td><code>examples/python/data/QF_IDL_MinMax_live_blmc002.smt2</code></td><td>Test data, unchanged benchmark copy</td><td class="num">150</td><td class="num">0</td></tr>
 <tr><td><code>doc/lean-proof-plan.md</code></td><td>Docs</td><td class="num">31</td><td class="num">0</td></tr>
 <tr><th>Total: 5 files, 5 commits</th><th></th><td class="num">457</td><td class="num">9</td></tr>
@@ -120,11 +121,12 @@ So the new helper <code>_unfold_tactic</code> starts continuation lines at colum
 <h2 id="example">Worked example</h2>
 <p class="note">This PR does not newly certify any input.
 The base code's Lean file for this example was accepted too.
-The example shows the one thing that changed, the layout of a long <code>unfold</code>.
-All pieces come from real runs.</p>
+The example shows the one change, the layout of a long <code>unfold</code>.
+All pieces come from real runs of the merged commit and its parent.</p>
 
 <h3>(a) The input</h3>
-<p>It comes from the new test's generator, at 300 atoms instead of 8,000, trimmed from 305 lines.</p>
+<p>It comes from the PR's wide-disjunction test generator, at 300 atoms instead of 8,000.
+The middle of its 305 lines is cut.</p>
 <pre><code>(declare-const p Bool)
 (declare-const a0 Bool)
 (declare-const a1 Bool)
@@ -135,12 +137,12 @@ All pieces come from real runs.</p>
 (assert a299)
 (check-sat)</code></pre>
 <p class="explain">The first assertion says p holds or no atom holds, and the other two deny p and assert the last atom.</p>
-<p>The certificate was exported with <code>--core clause-log</code>, as in the test.
-The default proof source gave a Lean file with no <code>unfold</code> here.</p>
+<p>The certificate came from <code>--core clause-log</code>, as in the test, and was identical on both versions.</p>
 
 <h3>(b) Before</h3>
 <p>The base code gave no rejection or error.
-It printed <code>Lean checked the refutation; wrote …/old/example.lean</code> and wrote this <a href="#g-lemma">lemma</a>:</p>
+It printed <code>Lean checked the refutation; wrote …/old/example.lean</code>.
+Its one <a href="#g-lemma">lemma</a> was:</p>
 <pre><code>private theorem th_lemma_312 (_atoms : Nat -&gt; Prop)
     : (formula_311 _atoms) := by
   first
@@ -163,7 +165,7 @@ def formula_303 (_atoms : Nat -&gt; Prop) : Prop := (Or (formula_0 _atoms) (form
 def formula_304 (_atoms : Nat -&gt; Prop) : Prop := (Not (formula_0 _atoms))
 ...
 def formula_311 (_atoms : Nat -&gt; Prop) : Prop := (Or (formula_308 _atoms) (Or (formula_309 _atoms) (formula_310 _atoms)))</code></pre>
-<p class="explain">Each atom and subformula becomes a definition, and the last one is the three-<a href="#g-literal">literal</a> <a href="#g-clause">clause</a> the lemma proves.</p>
+<p class="explain">Each atom and subformula becomes a definition. The last is the lemma's three-<a href="#g-literal">literal</a> <a href="#g-clause">clause</a>.</p>
 
 <pre><code>theorem unsat (_atoms : Nat -&gt; Prop)
     (_h0 : (formula_303 _atoms))
@@ -187,7 +189,7 @@ def formula_311 (_atoms : Nat -&gt; Prop) : Prop := (Or (formula_308 _atoms) (Or
     | (unfold formula_311 formula_310 formula_309 formula_308 ... formula_63 formula_62
          formula_61 formula_60 formula_59 ... formula_2 formula_1 formula_0
        grind (splits := 64))</code></pre>
-<p class="explain">The <code>unfold</code> now spans two lines, the second starting at column 9, two columns right of the tactic.</p>
+<p class="explain">The <code>unfold</code> now spans two lines, and the second starts at column 9, two columns right of the tactic.</p>
 
 <table>
 <thead><tr><th>This example</th><th>Before</th><th>After</th></tr></thead>
@@ -195,23 +197,23 @@ def formula_311 (_atoms : Nat -&gt; Prop) : Prop := (Or (formula_308 _atoms) (Or
 <tr><td>Names in the fallback unfold</td><td class="num">318</td><td class="num">318</td></tr>
 <tr><td>Lines holding them</td><td class="num">1</td><td class="num">2, with 256 and 62 names</td></tr>
 <tr><td>Longest of those lines</td><td class="num">3,746 chars</td><td class="num">3,074 chars</td></tr>
+<tr><td>Lean file</td><td class="num">667 lines</td><td class="num">668 lines</td></tr>
 <tr><td>Same text once the continuation line is joined back</td><td colspan="2">yes</td></tr>
 <tr><td>Lean check</td><td class="pass">accepted</td><td class="pass">accepted</td></tr>
 </tbody>
 </table>
-<p>For the new file, <code>./scripts/check_lean.sh</code> printed <code>Lean checks passed.</code>
-I did not time this small example.</p>
+<p>Run alone on the new file, <code>./scripts/check_lean.sh</code> printed <code>Lean checks passed.</code> The example was not timed.</p>
 
 <h2 id="verification">How it was verified</h2>
-<p>In plain terms, the four new pinned tests fail on the base code and pass on this branch.
-The whole fast Lean suite, nearly 800 tests, passed on the change commit.
-Each of ten regenerated texts matches its base text once the continuation lines are joined.</p>
+<p>In plain terms, the four new pinned tests fail on the base code and pass on this change.
+The whole fast Lean suite, nearly 800 tests, passed.
+The loop's local gate then passed every step, and the PR merged.</p>
 
 <table>
 <thead><tr><th>Check</th><th>Result</th></tr></thead>
 <tbody>
 <tr><td>Pinned tests on the base code, slow tests included</td><td class="pass">4 of 4 fail as intended, each on its line-length assertion</td></tr>
-<tr><td>Pinned tests on this branch, slow tests included</td><td class="pass">4 of 4 pass</td></tr>
+<tr><td>Pinned tests on this change, slow tests included</td><td class="pass">4 of 4 pass</td></tr>
 <tr><td>Fast Lean suite, <code>test_proof_to_lean*.py</code></td><td class="pass">791 tests OK, 46 skipped</td></tr>
 <tr><td>Certificate exporter tests</td><td class="pass">129 tests OK</td></tr>
 <tr><td><code>scripts/check_lean.sh</code> on the Lean library</td><td class="pass">passed, 58 jobs</td></tr>
@@ -241,22 +243,33 @@ Each of ten regenerated texts matches its base text once the continuation lines 
 </tbody>
 </table>
 
-<p><strong>Local gate.</strong> The loop's local gate was still running when this page was written.
-Its result had not been recorded, so this page does not report one.</p>
-<p><strong>CI.</strong> This PR is on the fork, which runs no GitHub workflows.
-So it has no CI checks, and the local gate decides the merge.</p>
+<p><strong>Local gate.</strong> The fork runs no GitHub workflows, so this PR had no CI checks.
+The loop's local gate decided the merge, running the release CI job's steps that touch this work.</p>
+<table>
+<thead><tr><th>Local gate step</th><th>Result</th><th>Time</th></tr></thead>
+<tbody>
+<tr><td>Lean script tests</td><td class="pass">pass</td><td class="num">3 s</td></tr>
+<tr><td>Python example tests: certificate exporter</td><td class="pass">pass</td><td class="num">28 s</td></tr>
+<tr><td>Python example tests: Lean reconstruction</td><td class="pass">pass</td><td class="num">1,200 s</td></tr>
+<tr><td>z3test proof script tests</td><td class="pass">pass</td><td class="num">18 s</td></tr>
+<tr><td>Lean-certified Boolean matrix, legacy proof object</td><td class="pass">pass</td><td class="num">5 s</td></tr>
+<tr><td>Lean-certified QF_LRA matrix, clause log</td><td class="pass">pass</td><td class="num">6 s</td></tr>
+<tr><th>Overall</th><td class="pass">pass</td><td></td></tr>
+</tbody>
+</table>
 
 <h2 id="review">Review</h2>
-<p>The reviewer approved.
+<p>The reviewer approved, with no blocker, major, or minor finding.
 To test the layout, they moved every continuation line two columns left, onto the block's column.
 Lean rejected that text with <code>unknown tactic</code>, and the new tests failed.
-So the indentation matters, and the tests catch a mistake in it.</p>
+So the indentation matters, and the tests catch a mistake in it.
+Joining MinMax's continuation lines back gave the base text exactly, so the proofs are unchanged.</p>
 <p><strong>Nit, fixed.</strong> The reviewer searched a regenerated QF_LIA text for lists still on one line.
-They found a <a href="#g-delta">delta</a> of 407 names on one line of 25,317 characters.
-The plan note had said no remaining one-line list was long.
-A reader could then miss these writers when a larger input arrives.
+They found a <a href="#g-delta">delta</a> of 407 names on one 25,317-character line.
+The plan note had said no remaining one-line list was long, which could mislead a later reader.
 Commit <code>60692a929</code> makes the note name that list.</p>
-<p><strong>Suggestions.</strong> The reviewer asked for a direct test of the helper at 256 and 257 names, which the last commit adds.</p>
+<p><strong>Suggestions.</strong> One asked for a direct test of the helper at 256 and 257 names, which commit <code>c76c122e9</code> adds.
+The other two asked for backlog entries that already existed.</p>
 
 <table>
 <thead><tr><th>Severity</th><th>Count</th><th>Resolution</th></tr></thead>
@@ -270,10 +283,10 @@ Commit <code>60692a929</code> makes the note name that list.</p>
 <h2 id="risks">Risks and open questions</h2>
 <ul>
 <li>A future caller of the helper must pass a column past its block. A wrong column makes Lean reject the file. That costs <a href="#g-completeness">completeness</a>, never <a href="#g-soundness">soundness</a>.</li>
-<li>Lists written inside other expressions stay on one line. The longest is a 407-name <code>delta</code> in a <a href="#g-farkas">Farkas lemma</a> step.</li>
+<li>Lists written inside other expressions stay on one line, such as that 407-name <code>delta</code> in a <a href="#g-farkas">Farkas lemma</a> step.</li>
 <li>Many fast tests look for an <code>unfold</code> on one line. They would break if a generator grew a list past 256 names.</li>
+<li>The older fast tests never reach the 256-name limit, because their lists are short.</li>
 <li>One slow test fails on its fact count, both before and after this PR.</li>
-<li>The clocksynchro check got 0.7 s slower. Its parsing fell, and the implementer calls the rest noise.</li>
 <li>Only the ten texts in the timing table were regenerated and timed.</li>
 </ul>
 
@@ -281,6 +294,7 @@ Commit <code>60692a929</code> makes the note name that list.</p>
 <ul>
 <li>Pass the enclosing block's column to the writers that still use one line, so they can wrap too.</li>
 <li>Consider bounding fallbacks that unfold a whole circuit. They are half of MinMax_live_blmc002's text, but bounding them changes what Lean can prove.</li>
+<li>A later batch carries the change upstream, where upstream CI runs on it.</li>
 </ul>
 
 <h2 id="glossary">Glossary</h2>
