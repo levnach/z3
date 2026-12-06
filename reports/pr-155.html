@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PR #155: Prove a distinct's alldiff gate clauses by one chain over its pairs</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff;
+  --fg: #1f2328;
+  --muted: #59636e;
+  --accent: #0b5cad;
+  --border: #d1d9e0;
+  --code-bg: #f4f6f8;
+  --badge-bg: #fff4d6;
+  --badge-fg: #6b4a00;
+  --ok: #1a7f37;
+  --bad: #b42318;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1419;
+    --fg: #e6edf3;
+    --muted: #9aa6b2;
+    --accent: #6cb6ff;
+    --border: #30363d;
+    --code-bg: #161b22;
+    --badge-bg: #3a2e05;
+    --badge-fg: #f2cc60;
+    --ok: #56d364;
+    --bad: #ff7b72;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+}
+main { max-width: 860px; margin: 0 auto; padding: 24px 20px 48px; }
+h1 { font-size: 1.6em; line-height: 1.3; margin: 0.2em 0 0.4em; }
+h2 { font-size: 1.25em; margin-top: 2em; padding-bottom: 0.2em; border-bottom: 1px solid var(--border); }
+h3 { font-size: 1.05em; margin-top: 1.4em; }
+a { color: var(--accent); }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; background: var(--code-bg); padding: 0.1em 0.3em; border-radius: 4px; }
+pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: 6px; padding: 12px; overflow-x: auto; font-size: 0.82em; line-height: 1.45; }
+pre code { background: none; padding: 0; font-size: 1em; }
+table { border-collapse: collapse; width: 100%; margin: 1em 0; font-size: 0.92em; }
+th, td { border: 1px solid var(--border); padding: 6px 8px; text-align: left; vertical-align: top; }
+th { background: var(--code-bg); }
+td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.meta { color: var(--muted); font-size: 0.95em; }
+.meta p { margin: 0.2em 0; }
+.badge { display: inline-block; background: var(--badge-bg); color: var(--badge-fg); border-radius: 999px; padding: 0.05em 0.7em; font-weight: 600; font-size: 0.9em; }
+.ok { color: var(--ok); font-weight: 600; }
+.bad { color: var(--bad); font-weight: 600; }
+.caption { color: var(--muted); font-size: 0.93em; margin-top: -0.4em; }
+dl dt { font-weight: 600; margin-top: 0.8em; }
+dl dd { margin-left: 1.2em; }
+footer { color: var(--muted); font-size: 0.9em; border-top: 1px solid var(--border); margin-top: 3em; padding-top: 1em; }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+<p class="meta">Pull request report · loop iteration 153</p>
+<h1>Prove a distinct's alldiff gate clauses by one chain over its pairs</h1>
+<div class="meta">
+<p>Pull request: <a href="https://github.com/levnach/z3/pull/155">levnach/z3#155</a> into <code>master</code></p>
+<p>State: <span class="badge">OPEN</span> · not merged yet</p>
+<p>Change commit: <a href="https://github.com/levnach/z3/commit/eddeedd33f0e909833ec5042f5b2bb04b881f0ba">eddeedd33</a> · base <code>dda870ff6</code></p>
+<p>Date: 2026-12-06T01:14:19Z · loop iteration 153</p>
+</div>
+</header>
+
+<section id="summary">
+<h2>In one paragraph</h2>
+<p>Z3 ties a <a href="#g-distinct">distinct</a> below the <a href="#g-root">root</a> to <code>some_eq</code>, the <a href="#g-disjunction">disjunction</a> of its pairwise equalities, by two <a href="#g-alldiff">alldiff gate clauses</a>. The reconstructor proves each clause as a <a href="#g-def-axiom">def-axiom</a> <a href="#g-lemma">lemma</a>. That proof used to take one <a href="#g-disjunction">disjunct</a> at a time, each under one more nested <a href="#g-binder">binder</a>. It grew <a href="#g-quadratic">quadratically</a> with the pairs, and from 30 constants on Lean ran out of <a href="#g-heartbeat">heartbeats</a>. Now one <a href="#g-point-free">point-free</a> chain of small <a href="#g-helper">helper theorems</a> proves each clause, one step per pair. This applies when <code>some_eq</code> lists the pairs in order, as Z3 writes it. <a href="#g-refutation">Refutations</a> with a distinct of 30 or 80 constants now check in Lean. No <a href="#g-axiom">axiom</a> is added and no budget was raised.</p>
+</section>
+
+<section id="background">
+<h2>Background</h2>
+<p>Before this PR, the pipeline certified these gate clauses only for small distincts. With both <a href="#g-literal">literals</a> of a <a href="#g-clause">clause</a> held, the lemma pulled each pair's <a href="#g-conjunction">conjunct</a> out of the distinct, starting from the root every time. With both literals denied, it built the distinct pair by pair, with the same quadratic growth. At 20 constants Lean needed about ten seconds, and from 30 constants it failed. This PR is scale work, not a new rule, for milestones 2 and 3 of the project plan. The target is a <a href="#g-qf-uf">QF_UF</a> input with a distinct of constants of an <a href="#g-uninterpreted-sort">uninterpreted sort</a>. The distinct sits under an <code>or</code> whose other disjunct is false.</p>
+</section>
+
+<section id="changes">
+<h2>What changed</h2>
+<ul>
+<li>A refutation using the gate clause of a distinct with dozens of constants now checks in Lean.</li>
+<li>Both gate clauses use the chain, also across the <a href="#g-chunk">chunks</a> of a wide distinct.</li>
+<li>Five small helper theorems without axioms are written into a Lean file only when a chain names them.</li>
+<li>Only the distinct side of a chain gets a <a href="#g-ascription">type ascription</a>, which keeps long chains fast.</li>
+<li>When <code>some_eq</code> is not in pair order, the former proofs are written unchanged.</li>
+<li>New tests pin the linear size and check every helper in Lean.</li>
+</ul>
+<p>An analogy: the old proof found the 400th word of a list by counting from the top, again for every word. The new chain walks the list once. Each step checks the first pair and hands the rest on.</p>
+
+<h3>Commits in this PR</h3>
+<table>
+<tr><th>commit</th><th>what it does</th></tr>
+<tr><td><code>242be22ed</code></td><td>Adds the two <a href="#g-pinned">pinned tests</a>, which fail before the fix.</td></tr>
+<tr><td><code>d919f7105</code></td><td>Writes the chain and the five helper theorems.</td></tr>
+<tr><td><code>4563fde7d</code></td><td>Ascribes only the distinct side of the chain, and updates an older UF test.</td></tr>
+<tr><td><code>eddeedd33</code></td><td>Applies the two review fixes: a chunk-crossing test and a dated docstring.</td></tr>
+</table>
+
+<h3>Touched files</h3>
+<table>
+<tr><th>file</th><th>role</th><th class="num">added</th><th class="num">removed</th></tr>
+<tr><td><code>examples/python/proof_to_lean.py</code></td><td>Lean reconstructor</td><td class="num">94</td><td class="num">5</td></tr>
+<tr><td><code>examples/python/test_proof_to_lean_wide.py</code></td><td>tests for wide inputs</td><td class="num">241</td><td class="num">0</td></tr>
+<tr><td><code>examples/python/test_proof_to_lean_uf.py</code></td><td>tests for uninterpreted sorts</td><td class="num">37</td><td class="num">13</td></tr>
+<tr><td><code>doc/lean-proof-plan.md</code></td><td>project plan</td><td class="num">38</td><td class="num">0</td></tr>
+<tr><th colspan="2">total, 4 files</th><th class="num">410</th><th class="num">18</th></tr>
+</table>
+</section>
+
+<section id="example">
+<h2>Worked example</h2>
+<p>The input is the pinned family at 30 constants, with the declarations written ten per line. All three pieces come from real runs.</p>
+
+<h3>(a) The input</h3>
+<pre><code>(set-logic QF_UF)
+(declare-sort U 0)
+(declare-const c0 U) (declare-const c1 U) (declare-const c2 U) (declare-const c3 U) (declare-const c4 U) (declare-const c5 U) (declare-const c6 U) (declare-const c7 U) (declare-const c8 U) (declare-const c9 U)
+(declare-const c10 U) (declare-const c11 U) (declare-const c12 U) (declare-const c13 U) (declare-const c14 U) (declare-const c15 U) (declare-const c16 U) (declare-const c17 U) (declare-const c18 U) (declare-const c19 U)
+(declare-const c20 U) (declare-const c21 U) (declare-const c22 U) (declare-const c23 U) (declare-const c24 U) (declare-const c25 U) (declare-const c26 U) (declare-const c27 U) (declare-const c28 U) (declare-const c29 U)
+(declare-const p Bool)
+(assert (or p (distinct c0 c1 c2 c3 c4 c5 c6 c7 c8 c9 c10 c11 c12 c13 c14 c15 c16 c17 c18 c19 c20 c21 c22 c23 c24 c25 c26 c27 c28 c29)))
+(assert (not p))
+(assert (= c28 c29))
+(check-sat)</code></pre>
+<p class="caption">Since <code>p</code> is false the distinct must hold, but its last two constants are equal.</p>
+
+<h3>(b) Before</h3>
+<p>The base exporter wrote the certificate without error. Lean then rejected the base reconstructor's text. That reconstructor ran from a copy of the base commit, with its checker path set to the repository's. Directories are cut from the error lines.</p>
+<pre><code>old_example.lean:559:0: error: (deterministic) timeout at `isDefEq`, maximum number of heartbeats (200000) has been reached
+...
+old_example.lean:573:8: error: (kernel) unknown constant '_private._stdin.0.Z3Proofs.NativeCertificate.p9199e3da...def_axiom_476'
+Lean checking failed; no proof was published.</code></pre>
+<p>Line 559 is the gate lemma. Its proof was one line with 434 nested <code>fun _tail</code> binders:</p>
+<pre><code>private theorem def_axiom_476 (_atoms : Nat -&gt; Prop) (_m : Interpretation)
+    ...
+  ((fun _tail =&gt; Or.elim _tail (fun _eq =&gt; (And.left (@Decidable.byContradiction (formula_31 _atoms _m) _df31 _lit0)) _eq) (fun _tail =&gt; Or.elim _tail (fun _eq =&gt; (And.left (And.right (@Decidable.byContradiction (formula_31 _atoms _m) _df31 _lit0))) _eq) ...</code></pre>
+<p class="caption">Each disjunct opens a new binder and digs its pair out of the distinct from the root.</p>
+
+<h3>(c) After</h3>
+<p>Lean accepted the new text. The checker <code>check_lean.sh</code> printed "Lean checks passed."</p>
+<pre><code>def term_1 (_atoms : Nat -&gt; Prop) (_m : Interpretation) : _m.U := _m.elems 0
+...
+def term_30 (_atoms : Nat -&gt; Prop) (_m : Interpretation) : _m.U := _m.elems 29
+...
+def formula_31 (_atoms : Nat -&gt; Prop) (_m : Interpretation) : Prop := (And (Not ((term_1 _atoms _m) = (term_2 _atoms _m))) (And (Not ((term_1 _atoms _m) = (term_3 _atoms _m))) ...
+...
+def formula_35 (_atoms : Nat -&gt; Prop) (_m : Interpretation) : Prop := ((term_1 _atoms _m) = (term_2 _atoms _m))
+...
+def formula_469 (_atoms : Nat -&gt; Prop) (_m : Interpretation) : Prop := (Or (formula_35 _atoms _m) (Or (formula_36 _atoms _m) (Or (formula_37 _atoms _m) ...
+def formula_470 (_atoms : Nat -&gt; Prop) (_m : Interpretation) : Prop := (Not (formula_469 _atoms _m))
+...
+def formula_474 (_atoms : Nat -&gt; Prop) (_m : Interpretation) : Prop := (Not (formula_31 _atoms _m))
+def formula_475 (_atoms : Nat -&gt; Prop) (_m : Interpretation) : Prop := (Or (formula_474 _atoms _m) (formula_470 _atoms _m))</code></pre>
+<p class="caption">These define the constants, the distinct as 435 <a href="#g-disequality">disequalities</a> in chunks, its <code>some_eq</code>, and the gate clause.</p>
+
+<pre><code>theorem unsat (_atoms : Nat -&gt; Prop) (_m : Interpretation)
+    (_h0 : (formula_32 _atoms _m))
+    (_h1 : (formula_33 _atoms _m))
+    (_h2 : (formula_34 _atoms _m))
+    : False :=
+  ...</code></pre>
+<p class="caption">The theorem says the three assertions imply False in every interpretation.</p>
+
+<pre><code>private theorem distinct_or_step {a r t : Prop} (k : r -&gt; Not t) : (Not a /\ r) -&gt; Not (a \/ t) :=
+  fun h s =&gt; s.elim h.1 (k h.2)</code></pre>
+<p class="caption">One step: an unequal first pair, plus a refutation of the rest, refutes the whole disjunction.</p>
+
+<pre><code>private theorem def_axiom_476 (_atoms : Nat -&gt; Prop) (_m : Interpretation)
+    [_df31 : Decidable (formula_31 _atoms _m)]
+    [_df469 : Decidable (formula_469 _atoms _m)]
+    [_df475 : Decidable (formula_475 _atoms _m)]
+    : (formula_475 _atoms _m) :=
+  @Decidable.byContradiction (formula_475 _atoms _m) _df475 fun _not_clause =&gt;
+  let _lit0 : Not (formula_474 _atoms _m) := fun _value =&gt; _not_clause (Or.inl _value)
+  let _lit1 : Not (formula_470 _atoms _m) := fun _value =&gt; _not_clause (Or.inr _value)
+  (((distinct_or_step (distinct_or_step (distinct_or_step ... (distinct_or_step id)...))) : (formula_31 _atoms _m) -&gt; _) (@Decidable.byContradiction (formula_31 _atoms _m) _df31 _lit0) (@Decidable.byContradiction (formula_469 _atoms _m) _df469 _lit1))</code></pre>
+<p class="caption">The gate lemma applies 434 steps and a final <code>id</code>, one per pair, typed only on the distinct side.</p>
+
+<table>
+<tr><th>this input</th><th>before</th><th>after</th></tr>
+<tr><td>whole Lean text</td><td class="num">1,286,726 characters</td><td class="num">109,868 characters</td></tr>
+<tr><td>gate lemma's proof line</td><td class="num">1,185,404 characters</td><td class="num">8,414 characters</td></tr>
+<tr><td><code>fun</code> binders in that line</td><td class="num">869</td><td class="num">0</td></tr>
+<tr><td>Lean check</td><td class="bad">out of heartbeats</td><td class="ok">passed</td></tr>
+</table>
+</section>
+
+<section id="verification">
+<h2>How it was verified</h2>
+<p>In plain terms, the two pinned tests failed before the fix and pass now. On the final commit every Lean reconstruction test passed, and so did the exporter tests and the Lean build. The reviewer compared old and new texts on several inputs. Only the gate lemmas' proof lines differed.</p>
+<p>The <strong>local gate</strong> had not been recorded when this page was written. The fork runs no GitHub workflows, so this PR has no CI checks. Its local gate decides the merge.</p>
+
+<table>
+<tr><th>check</th><th>result</th></tr>
+<tr><td>Pinned tests before the fix, at <code>242be22ed</code>, by the loop driver</td><td class="bad">both fail, on the size bound</td></tr>
+<tr><td>Pinned tests at the change commit, by the loop driver</td><td class="ok">both pass</td></tr>
+<tr><td>Pinned tests, slow tier on, at the change commit</td><td class="ok">2 tests, OK, 5.3 s</td></tr>
+<tr><td>Whole wide-input test module, slow tier on</td><td class="ok">47 tests, OK, 306 s</td></tr>
+<tr><td>All Lean reconstruction tests</td><td class="ok">754 tests, OK, 33 skipped (slow tier), 1,161 s</td></tr>
+<tr><td>Certificate exporter tests</td><td class="ok">129 tests, OK, 28 s</td></tr>
+<tr><td>Lean project build</td><td class="ok">58 jobs, Lean checks passed</td></tr>
+<tr><td>External proof tests</td><td class="ok">OK, 17.6 s</td></tr>
+<tr><td>Regression matrix, Boolean inputs</td><td class="ok">6 of 6 Lean-verified</td></tr>
+<tr><td>Regression matrix, linear real arithmetic inputs</td><td class="ok">8 of 8 Lean-verified</td></tr>
+</table>
+
+<p>The implementer measured the pinned family, one Lean process at a time:</p>
+<table>
+<tr><th>constants (pairs)</th><th>20 (190)</th><th>30 (435)</th><th>40 (780)</th><th>80 (3,160)</th><th>120 (7,140)</th></tr>
+<tr><td>Lean text, before → after</td><td>0.28 → 0.05 MB</td><td>1.29 → 0.11 MB</td><td>3.92 → 0.19 MB</td><td>60.98 → 0.77 MB</td><td>1.73 MB after</td></tr>
+<tr><td>Lean, before</td><td>10.4 s, 0.78 GB</td><td class="bad">fails</td><td class="bad">fails</td><td>not run</td><td>not run</td></tr>
+<tr><td>Lean, after</td><td>0.5 s, 0.42 GB</td><td>0.7 s, 0.46 GB</td><td>0.9 s, 0.52 GB</td><td>3.1 s, 0.89 GB</td><td class="bad">fails in another lemma</td></tr>
+</table>
+</section>
+
+<section id="review">
+<h2>Review</h2>
+<p>The reviewer approved, with no blocker, major, or minor findings. Two nits were found, and both were fixed.</p>
+<p><strong>Nit 1: a missing test across chunks.</strong> The reviewer looked for a test that builds a wide distinct from a refuted <code>some_eq</code> across a chunk boundary. None existed. The code worked when tried by hand. But a later change to the chunk layout could break <a href="#g-unification">unification</a> there unnoticed. A new slow-tier test now checks both directions over 276 pairs in Lean. It needed a new input generator, because the suggested input never reached the gate clause.</p>
+<p><strong>Nit 2: an outdated docstring.</strong> The test class still described the old proof in the present tense. A reader could take it for the current shape. It now says that proof is only a fallback since 2026-12-05.</p>
+<p>The reviewer also tampered with the chain twice, swapping one step and dropping another. Lean rejected both. So no fallback can hide a wrong chain.</p>
+</section>
+
+<section id="risks">
+<h2>Risks and open questions</h2>
+<ul>
+<li>The chain needs <code>some_eq</code> in pair order. Z3 wrote it so in every input tried. Other orders fall back to the quadratic proofs.</li>
+<li>The chain nests one application per pair. Lean accepted the chain lemma 21,736 levels deep, at 209 constants.</li>
+<li>From 120 constants on, the family fails in another, unchanged <a href="#g-gate">or gate</a> lemma. It injects one equality into the disjunction through one <code>Or.inr</code> per pair.</li>
+<li>Inputs that build the distinct stay quadratic in the <a href="#g-tseitin">Tseitin clause</a> of <code>some_eq</code>.</li>
+<li>Two of the new tests run only in the <a href="#g-slow-tier">slow tier</a>, which the on-demand Lean workflow skips.</li>
+<li>Other modules' slow tiers were not run, and no sample rescan was done.</li>
+</ul>
+</section>
+
+<section id="next">
+<h2>What comes next</h2>
+<ul>
+<li>Make the or gate's lemma linear, so the family passes from 120 constants on. The PR names it the next candidate.</li>
+<li>Make the Tseitin clause of <code>some_eq</code> linear.</li>
+</ul>
+</section>
+
+<section id="glossary">
+<h2>Glossary</h2>
+<dl>
+<dt id="g-alldiff">alldiff gate clause</dt>
+<dd>One of the two clauses that tie a distinct d to <code>some_eq</code>, the or of its pairwise equalities. They are (or d some_eq) and (or (not d) (not some_eq)).</dd>
+<dt id="g-axiom">axiom</dt>
+<dd>A statement Lean accepts without proof. The pipeline allows only Lean's standard axioms.</dd>
+<dt id="g-binder">binder</dt>
+<dd>A place where a proof introduces a named variable, such as <code>fun x =&gt; ...</code>.</dd>
+<dt id="g-chunk">chunk</dt>
+<dd>A piece of a very wide formula, defined separately so that no single definition gets too long.</dd>
+<dt id="g-clause">clause</dt>
+<dd>A disjunction of literals, such as <code>(or p (not q))</code>.</dd>
+<dt id="g-conjunction">conjunction, conjunct</dt>
+<dd>An "and" of formulas. Each formula in it is a conjunct.</dd>
+<dt id="g-def-axiom">def-axiom</dt>
+<dd>A clause Z3 adds because it follows from the definition of a connective. The reconstructor proves each one as a lemma.</dd>
+<dt id="g-disequality">disequality</dt>
+<dd>A statement that two terms differ, such as <code>(not (= a b))</code>.</dd>
+<dt id="g-disjunction">disjunction, disjunct</dt>
+<dd>An "or" of formulas. Each formula in it is a disjunct.</dd>
+<dt id="g-distinct">distinct</dt>
+<dd>The SMT-LIB operator saying all its arguments differ. <code>(distinct a b c)</code> has three pairs.</dd>
+<dt id="g-gate">gate</dt>
+<dd>A Boolean connective, such as <code>or</code>, together with the clauses that define it.</dd>
+<dt id="g-heartbeat">heartbeat</dt>
+<dd>Lean's unit of work. A declaration that uses more than 200,000 of them fails.</dd>
+<dt id="g-helper">helper theorem</dt>
+<dd>A small general theorem written once into the Lean file and reused by many proofs.</dd>
+<dt id="g-lemma">lemma</dt>
+<dd>A theorem proved on the way to the main theorem.</dd>
+<dt id="g-literal">literal</dt>
+<dd>A Boolean atom or its negation, such as p or (not p).</dd>
+<dt id="g-pinned">pinned test</dt>
+<dd>A test written before the fix that must fail on the old code and pass on the new code.</dd>
+<dt id="g-point-free">point-free</dt>
+<dd>Built by composing functions directly, without naming the values they act on.</dd>
+<dt id="g-qf-uf">QF_UF</dt>
+<dd>The SMT-LIB logic of quantifier-free formulas over uninterpreted sorts and functions.</dd>
+<dt id="g-quadratic">quadratic</dt>
+<dd>Growing with the square of the input size. Twice the pairs means four times the text.</dd>
+<dt id="g-refutation">refutation</dt>
+<dd>A proof that a set of assertions implies False.</dd>
+<dt id="g-root">root</dt>
+<dd>The top of an asserted formula. A term below the root sits inside another connective.</dd>
+<dt id="g-slow-tier">slow tier</dt>
+<dd>Tests that run only when a flag is set, because they take long.</dd>
+<dt id="g-sort">sort</dt>
+<dd>The type of a value, such as Int, Real, or Bool.</dd>
+<dt id="g-tseitin">Tseitin clause</dt>
+<dd>A clause that defines a gate's output from its inputs, used to turn formulas into clauses.</dd>
+<dt id="g-ascription">type ascription</dt>
+<dd>A note that tells Lean the expected type of a term, such as <code>(t : A -&gt; _)</code>.</dd>
+<dt id="g-unification">unification</dt>
+<dd>Lean's search for values that make two types the same.</dd>
+<dt id="g-uninterpreted-sort">uninterpreted sort</dt>
+<dd>A <a href="#g-sort">sort</a> with no fixed meaning, declared by <code>declare-sort</code>. Only equality is known about its values.</dd>
+</dl>
+</section>
+
+<footer>
+<p>Generated by the Lean certificate improvement loop on 2026-12-05.</p>
+</footer>
+
+</main>
+</body>
+</html>
