@@ -9989,8 +9989,9 @@ def _negated_distinct_rewrite(graph, node, left, right):
     the same pair on, defined in the same chunks (each ending in the next
     one's name), and proved from rewrite_N_p(K+1) after the chunk's steps,
     so that no step sees more than a chunk of either side. Unfolded,
-    rewrite_N_d0 is the disjunction written out, the right side's own
-    definition: rewrite_N is rewrite_N_p0 by definitional unfolding. A
+    rewrite_N_d0 is the disjunction written out, as is the right side's own
+    definition (in the same chunks, graph.wide_disjunctions): rewrite_N is
+    rewrite_N_p0 by definitional unfolding. A
     distinct of at most _CHUNKED_OPERANDS pairs keeps the one block.
     """
     if graph.kind(left) != z3.Z3_OP_NOT:
