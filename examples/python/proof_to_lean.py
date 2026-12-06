@@ -167,6 +167,15 @@ _INPUT_CHUNK = 32
 # 1,600 and gates, 4,800 witnesses), and the theorem nested one `fun` a
 # witness: at 9,600 it ran out of heartbeats, at 6,401 of kernel memory.
 _WITNESS_CHUNK = 32
+# The arithmetic and uninterpreted slices take a witness classically in each
+# outlined lemma naming it, as `let _dfN := Classical.propDecidable F`. A lemma
+# naming more than _CLASSICAL_WITNESS_LETS witnesses writes each use as
+# `(Classical.propDecidable F)` instead: n lets nest n binders, and the lemma
+# applying the def_axiom of an and gate over n equalities nests n of them (a
+# certificate of 3,200 verified in 30.3 s, 8.9 s in place; at 6,400 that
+# lemma ran out of heartbeats). A witness is nearly always used once in its
+# lemma (54,340 of the 54,491 lets of 150 sample texts), so it does not grow.
+_CLASSICAL_WITNESS_LETS = 64
 # and-elim projects an operand by field notation, one `.2` per operand before
 # it, so eliminating every operand of a wide conjunction is quadratic: 250
 # projections out of a 600-operand conjunction (94,000 `.2`s in one outlined
@@ -11425,20 +11434,34 @@ def _resolution(graph, terms, node):
             graph.kind(graph.conclusion(unit)) == z3.Z3_OP_NOT
             and terms[graph.arguments(graph.conclusion(unit))[0]] == terms[whole] for unit in units):
         literals = (whole,)
+    # A literal is eliminated by the first unit (in the order of units) that
+    # refutes it: (not X) for the literal X (True), or Y for the literal
+    # (not Y) (False), a unit that does both counting as (not X). The units
+    # are indexed by X and by their conclusion: comparing every literal with
+    # every unit was quadratic (a wide and gate's clause resolved against its
+    # n operands: 42 of 44 s of the reconstruction at 6,400 operands).
+    refuting, proving, trues = {}, {}, []
+    for order, unit in enumerate(units):
+        fact = graph.conclusion(unit)
+        if graph.kind(fact) == z3.Z3_OP_NOT:
+            refuting.setdefault(terms[graph.arguments(fact)[0]], []).append(order)
+        proving.setdefault(terms[fact], []).append(order)
+        if graph.kind(fact) == z3.Z3_OP_TRUE:
+            trues.append(unit)
     eliminations, matched_units = {}, set()
     for position, literal in enumerate(literals):
-        for unit in units:
-            fact = graph.conclusion(unit)
-            if graph.kind(fact) == z3.Z3_OP_NOT and terms[graph.arguments(fact)[0]] == terms[literal]:
-                eliminations.setdefault(position, (unit, True))
-                matched_units.add(unit)
-            elif graph.kind(literal) == z3.Z3_OP_NOT and terms[graph.arguments(literal)[0]] == terms[fact]:
-                eliminations.setdefault(position, (unit, False))
-                matched_units.add(unit)
-            elif graph.kind(literal) == z3.Z3_OP_FALSE and graph.kind(fact) == z3.Z3_OP_TRUE:
-                # The legacy core's theory axioms (or false l) resolved with
-                # the unit true; a false literal needs no unit (see branch).
-                matched_units.add(unit)
+        found = dict.fromkeys(refuting.get(terms[literal], ()), True)
+        if graph.kind(literal) == z3.Z3_OP_NOT:
+            for order in proving.get(terms[graph.arguments(literal)[0]], ()):
+                found.setdefault(order, False)
+        if found:
+            earliest = min(found)
+            eliminations[position] = (units[earliest], found[earliest])
+            matched_units.update(units[order] for order in found)
+    if any(graph.kind(literal) == z3.Z3_OP_FALSE for literal in literals):
+        # The legacy core's theory axioms (or false l) resolved with the unit
+        # true; a false literal needs no unit (see branch).
+        matched_units.update(trues)
     if set(units) != matched_units:
         raise ReconstructionError("unit-resolution has an unmatched unit at node %d" % node)
     kept = [pos for pos, lit in enumerate(literals) if pos not in eliminations and graph.kind(lit) != z3.Z3_OP_FALSE]
@@ -12066,7 +12089,8 @@ def _classical_contradictions(graph, lines):
     that the lemma binds by `let _dfN := Classical.propDecidable F`; the
     helper takes F from the expected type or from h. In the QF_IDL
     DTP_k2_n35 refutation these heads and lets were 1.9 MB of 27.7 MB.
-    A witness used otherwise (as an instance argument) keeps its let.
+    A witness used otherwise (as an instance argument) keeps its let, or is
+    written in place in a lemma naming many (_CLASSICAL_WITNESS_LETS).
     """
     text = "\n".join(lines)
     for formula in sorted({int(name) for name in re.findall(r"\b_df(\d+)\b", text)}):
@@ -12176,7 +12200,8 @@ def _outline_steps(graph, steps, dependencies, signature, tails, boundaries, dec
     Returns the Lean lines and the chunks of decidability witnesses the root
     lemma takes (_WITNESS_CHUNK). The arithmetic and uninterpreted slices
     already report the standard axioms, so their lemmas take classical
-    witnesses locally; the propositional slice stays axiom-free by receiving
+    witnesses locally (a let each, or in place above _CLASSICAL_WITNESS_LETS);
+    the propositional slice stays axiom-free by receiving
     every witness in one parameter, `_witnesses`, whose chunks the main
     theorem introduces constructively. A witness is numbered where a lemma
     first uses it, lemma by lemma, so its projection is written with the
@@ -12235,6 +12260,13 @@ def _outline_steps(graph, steps, dependencies, signature, tails, boundaries, dec
         decidable = sorted(set(re.findall(r"\b_df?\d+\b", "\n".join(body + conclusion))), key=_witness_key)
         if classical:
             witnesses[root] = False
+            if len(decidable) > _CLASSICAL_WITNESS_LETS:
+                in_place = {name: "(Classical.propDecidable %s)" % _witness_formula(graph, name)
+                            for name in decidable}
+                body = [re.sub(r"\b_df?\d+\b", lambda match: in_place[match.group(0)], line) for line in body]
+                conclusion = [re.sub(r"\b_df?\d+\b", lambda match: in_place[match.group(0)], line)
+                              for line in conclusion]
+                decidable = []
         else:
             for name in decidable:
                 order.setdefault(name, len(order))
