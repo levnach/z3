@@ -16,7 +16,7 @@
   --accent: #8250df;
   --ok: #1a7f37;
   --bad: #cf222e;
-  --note-bg: #fff8c5;
+  --note-bg: #f6f2ff;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -29,7 +29,7 @@
     --accent: #ab7df8;
     --ok: #3fb950;
     --bad: #f85149;
-    --note-bg: #2b2a1a;
+    --note-bg: #1d1730;
   }
 }
 body {
@@ -67,109 +67,102 @@ footer { margin-top: 3rem; border-top: 1px solid var(--border); padding-top: 0.6
 
 <header>
 <h1>Prove the and gate's clause over a wide and by one chain</h1>
-<p class="meta">Pull request <a href="https://github.com/levnach/z3/pull/157">levnach/z3#157</a> into <code>master</code> · <span class="state">OPEN</span> · opened 2026-12-06T06:05:36Z · loop iteration 155</p>
-<p class="meta">This pull request is open and <strong>not merged</strong>. The change it proposes is commit <a href="https://github.com/levnach/z3/commit/0e63be1b54715f3a3a56595e3a9abfa83489b224"><code>0e63be1b5</code></a>.</p>
+<p class="meta"><a href="https://github.com/levnach/z3/pull/157">Pull request levnach/z3#157</a> into <code>master</code> · <span class="state">MERGED</span> · 2026-12-06T06:31:45Z · loop iteration 155</p>
+<p class="meta">Merged on 2026-12-06T06:31:45Z as commit <a href="https://github.com/levnach/z3/commit/d8e53e37b270b114bba3b5d72d13bbc33cac22f1"><code>d8e53e37b</code></a>, a squash of the PR's four commits.</p>
 </header>
 
 <h2 id="summary">In one paragraph</h2>
-<p>For a <a href="#g-conjunction">conjunction</a> S = <code>(and a1 ... an)</code>, Z3 adds the <a href="#g-gate-clause">and gate's clause</a> <code>(or S (not a1) ... (not an))</code>, a <a href="#g-def-axiom">def-axiom</a>. The reconstructor used to prove this <a href="#g-clause">clause</a> one <a href="#g-literal">literal</a> at a time. So its <a href="#g-lemma">lemma</a> grew with the square of the number of <a href="#g-operand">operands</a>. From 400 operands on, Lean ran out of <a href="#g-heartbeat">heartbeats</a> there, and the whole <a href="#g-refutation">refutation</a> failed. Now one chain of two helper <a href="#g-theorem">theorems</a> proves it, one step per operand. At 3,200 operands the Lean text is 2.64 MB instead of 49.19 MB. Lean still checks the clause itself, so nothing new is trusted.</p>
+<p>This PR changes how the Lean reconstructor proves the and gate's clause. For a <a href="#g-conjunction">conjunction</a> S = <code>(and a1 ... an)</code>, Z3 adds the <a href="#g-gate-clause">gate clause</a> <code>(or S (not a1) ... (not an))</code> as a <a href="#g-def-axiom">def-axiom</a>. The old <a href="#g-lemma">lemma</a> for this <a href="#g-clause">clause</a> handled each <a href="#g-literal">literal</a> separately, each with a deeper <a href="#g-injection">injection</a> than the last. So it grew <a href="#g-growth">quadratically</a> with the number of <a href="#g-operand">operands</a>. From 400 operands on, Lean ran out of <a href="#g-heartbeat">heartbeats</a>, and the whole <a href="#g-refutation">refutation</a> was rejected. Now a chain of two helper theorems proves the clause in one pass, one step per operand. Lean still checks the clause itself, with no new <a href="#g-axiom">axiom</a>.</p>
 
 <h2 id="background">Background</h2>
-<p>The reconstructor already proved every <a href="#g-def-axiom">def-axiom</a> clause, but its general proof bound each <a href="#g-literal">literal</a> separately. PR #156 gave the or gate's clause a direct proof. The and gate's clause was the next <a href="#g-gate-clause">gate clause</a> in line. Wide conjunctions over <a href="#g-boolean">Boolean</a> atoms or over <a href="#g-equality">equalities</a> of an <a href="#g-uninterpreted-sort">uninterpreted sort</a> failed in Lean from about 400 operands. The work serves milestone 2 of the plan, the kernel-checked Boolean slice with its gate-clause rules. The plan calls it "scale, not breadth".</p>
+<p>Before this PR, one general proof covered every valid def-axiom clause. It bound one literal at a time, which is quadratic for wide clauses. Earlier PRs gave direct proofs to the wide gate clauses of <a href="#g-distinct">distinct</a> in <a href="https://github.com/levnach/z3/pull/155">#155</a> and of <code>or</code> in <a href="https://github.com/levnach/z3/pull/156">#156</a>. Wide conjunctions of <a href="#g-boolean">Boolean</a> <a href="#g-atom">atoms</a>, or of <a href="#g-equality">equalities</a> over an <a href="#g-uninterpreted-sort">uninterpreted sort</a>, still failed in Lean from about 400 operands. The work serves milestone 2 of the plan, the <a href="#g-kernel">kernel</a>-checked Boolean slice with its gate-clause rules. The plan calls it "scale, not breadth".</p>
 
 <h2 id="changes">What changed</h2>
 <ul>
-<li>An and gate's clause over thousands of operands now gets a proof that grows in step with its width.</li>
-<li>Two helper theorems, written once per file, are applied once per operand.</li>
-<li>Any other clause shape keeps the old general proof, which still rejects invalid clauses.</li>
-<li>Four new tests check 400 to 3,200 operands, and a fifth checks which shapes take the chain.</li>
-<li>The plan document records the measurements and that 20 sample files were rewritten.</li>
+<li>An and gate's clause over thousands of operands now gets a Lean proof whose size grows in step with its width.</li>
+<li>Inputs that Lean rejected at 400 operands, such as a denied conjunction of 400 equalities, now verify in under two seconds.</li>
+<li>Two helper theorems, written once per file and only when needed, carry the proof without any axiom.</li>
+<li>A clause in any other literal order keeps the old general proof, which still rejects invalid clauses.</li>
 </ul>
-<p>Analogy: the old proof was a mail carrier who walked back to the post office before each delivery. The new proof walks the street once.</p>
-<p>The lemma assumes the clause false, a <a href="#g-proof-by-contradiction">proof by contradiction</a>. The chain then builds S from the clause's other literals, and S makes the clause true after all. A gate clause is a <a href="#g-tautology">tautology</a>, so no input assertion is used. Each step uses a <a href="#g-decidable">decidability witness</a>, so no <a href="#g-axiom">axiom</a> is needed.</p>
+
+<p class="note">The new lemma is a <a href="#g-contradiction">proof by contradiction</a>. If the clause were false, each <code>(not ai)</code> would be false, so each ai holds. The chain collects these operands in one pass and builds S, which contradicts the assumption. Analogy: the old proof walked back to the corner before each of 400 letters. The new one walks the street once.</p>
 
 <table>
 <thead><tr><th>File</th><th>Role</th><th>Lines added</th><th>Lines removed</th></tr></thead>
 <tbody>
-<tr><td><code>examples/python/proof_to_lean.py</code></td><td>Lean reconstructor: the new lemma and its helpers</td><td class="num">65</td><td class="num">5</td></tr>
+<tr><td><code>examples/python/proof_to_lean.py</code></td><td>Lean reconstructor: the new lemma and its two helpers</td><td class="num">65</td><td class="num">5</td></tr>
 <tr><td><code>examples/python/test_proof_to_lean_wide.py</code></td><td>Two input generators, five tests</td><td class="num">202</td><td class="num">0</td></tr>
-<tr><td><code>doc/lean-proof-plan.md</code></td><td>Dated plan note</td><td class="num">39</td><td class="num">1</td></tr>
-<tr><td colspan="2"><strong>Total</strong></td><td class="num"><strong>306</strong></td><td class="num"><strong>6</strong></td></tr>
+<tr><td><code>doc/lean-proof-plan.md</code></td><td>Dated plan note with measurements</td><td class="num">39</td><td class="num">1</td></tr>
+<tr><td><strong>Total</strong></td><td></td><td class="num"><strong>306</strong></td><td class="num"><strong>6</strong></td></tr>
 </tbody>
 </table>
 
 <table>
-<thead><tr><th>Commit</th><th>What it did</th></tr></thead>
+<thead><tr><th>Commit in the PR</th><th>What it did</th></tr></thead>
 <tbody>
-<tr><td><code>c46789af1</code></td><td>Added the two input generators and the four tests. They failed on the old code.</td></tr>
-<tr><td><code>3bc19fb23</code></td><td>Added the chain proof and the shape test. The four tests pass.</td></tr>
-<tr><td><code>fabb1abc2</code></td><td>Plan note and the measured numbers in the tests' comments.</td></tr>
+<tr><td><code>c46789af1</code></td><td>Added the generators and the four size-and-Lean tests. They failed on the old code, as intended.</td></tr>
+<tr><td><code>3bc19fb23</code></td><td>Added the chain proof and the shape test. The four tests now pass.</td></tr>
+<tr><td><code>fabb1abc2</code></td><td>Plan note and measured numbers in the test comments.</td></tr>
 <tr><td><code>0e63be1b5</code></td><td>Fixes for the reviewer's two documentation notes.</td></tr>
 </tbody>
 </table>
 
 <h2 id="example">Worked example</h2>
-<p>The input is the PR's test input <code>denied_conjunction_of_true_equalities(400)</code>. The old code still passed at 300 operands, so the example cannot be tiny. Its 1,206 lines are trimmed, and <code>...</code> marks every cut. All output comes from runs made for this report.</p>
+<p>The input is the PR's own 400-equality test input. Smaller inputs would not show the change: the old code still verified 300 operands. Its 1,206 lines are trimmed at each "...". All output below comes from runs made for this report.</p>
 
 <h3>(a) The input</h3>
 <pre><code>(set-logic QF_UF)
 (declare-sort U 0)
 (declare-const x0 U)
 (declare-const y0 U)
-; ... x1, y1 up to x399, y399 are declared the same way
+...
 (declare-const p Bool)
 (assert (or p (not (and (= x0 y0) (= x1 y1) ... (= x399 y399)))))
 (assert (not p))
 (assert (= x0 y0))
-; ... one assertion for each equality, up to
+...
 (assert (= x399 y399))
 (check-sat)</code></pre>
-<p class="explain">Since p is false, the conjunction of 400 <a href="#g-equality">equalities</a> is false, yet each equality is asserted. Z3 refutes this <a href="#g-qf-uf">QF_UF</a> input with the and gate's clause over all 400 operands.</p>
+<p class="explain">Since p is false, the conjunction must be false. Yet every equality in it is asserted. Z3 refutes this <a href="#g-qf-uf">QF_UF</a> input with the and gate's clause over all 400 operands.</p>
 
 <h3>(b) Before</h3>
-<p>The base exporter wrote the same <a href="#g-certificate">certificate</a>, byte for byte. Lean rejected the base reconstructor's text. Local directories are removed here:</p>
-<pre><code>Checking .../old_example.lean
-.../old_example.lean:2449:0: error: (deterministic) timeout at `isDefEq`, maximum number of heartbeats (200000) has been reached
+<p>The base and new exporters wrote the same <a href="#g-certificate">certificate</a>, byte for byte. Lean rejected the base reconstructor's text. Local paths are removed:</p>
+<pre><code>Checking old_example.lean
+old_example.lean:2449:0: error: (deterministic) timeout at `isDefEq`, maximum number of heartbeats (200000) has been reached
 ...
-.../old_example.lean:3260:8: error: (kernel) unknown constant '_private._stdin.0.Z3Proofs.NativeCertificate.pcaaf616...def_axiom_1606'
+old_example.lean:3260:8: error: (kernel) unknown constant '_private._stdin.0.Z3Proofs.NativeCertificate.pcaaf616dd5c22457ca7aa1d65453d58e6ce2298f3bbcd11e5e43b3ec35a988db.def_axiom_1606'
 Lean checking failed; no proof was published.</code></pre>
-<p class="explain">Line 2449 is the gate clause's lemma <code>def_axiom_1606</code>. The second error follows from the first.</p>
-<p>That lemma bound each literal separately:</p>
-<pre><code>  let _lit0 : Not (formula_1201 _atoms _m) := fun _value =&gt; _not_clause (Or.inl _value)
+<p class="explain">Line 2449 starts the gate clause's lemma. The second error follows from the first: the final theorem cites the failed lemma.</p>
+<pre><code>  @Decidable.byContradiction (formula_1605 _atoms _m) _df1605 fun _not_clause =&gt;
+  let _lit0 : Not (formula_1201 _atoms _m) := fun _value =&gt; _not_clause (Or.inl _value)
   let _lit1 : Not (formula_1205 _atoms _m) := fun _value =&gt; _not_clause (Or.inr (Or.inl _value))
   let _lit2 : Not (formula_1206 _atoms _m) := fun _value =&gt; _not_clause (Or.inr (Or.inr (Or.inl _value)))
   ...
-  let _lit400 : Not (formula_1604 _atoms _m) := fun _value =&gt; _not_clause (Or.inr (Or.inr ... </code></pre>
-<p class="explain">Each binding needs one more <code>Or.inr</code> than the one before it.</p>
+  let _lit400 : Not (formula_1604 _atoms _m) := fun _value =&gt; _not_clause (Or.inr (Or.inr (Or.inr ...
+  (_lit0 (And.intro (@Decidable.byContradiction (formula_3 _atoms _m) _df3 _lit1) (And.intro ...</code></pre>
+<p class="explain">The old lemma bound all 401 literals. Binding number k needs k copies of <code>Or.inr</code>.</p>
 
 <h3>(c) After</h3>
-<p><strong>Lean accepted the current reconstructor's text.</strong> A second run of <code>scripts/check_lean.sh</code> also printed "Lean checks passed."</p>
+<p>Lean <span class="ok">accepted</span> the merged code's text. A separate run of <code>scripts/check_lean.sh</code> also printed "Lean checks passed."</p>
 <pre><code>structure Interpretation where
   U : Type
   elems : Nat -&gt; U
-  funs : Nat -&gt; List U -&gt; U
-  preds : Nat -&gt; List U -&gt; Prop
-  bool : Prop -&gt; U
-
-def formula_0 (_atoms : Nat -&gt; Prop) (_m : Interpretation) : Prop := _atoms 0
+  ...
 def term_1 (_atoms : Nat -&gt; Prop) (_m : Interpretation) : _m.U := _m.elems 0
 def term_2 (_atoms : Nat -&gt; Prop) (_m : Interpretation) : _m.U := _m.elems 1
 def formula_3 (_atoms : Nat -&gt; Prop) (_m : Interpretation) : Prop := ((term_1 _atoms _m) = (term_2 _atoms _m))
-...</code></pre>
-<p class="explain">The <a href="#g-sort">sort</a> U becomes a Lean type, and <code>formula_3</code> is the equality <code>(= x0 y0)</code>.</p>
-<pre><code>def formula_1201 (_atoms : Nat -&gt; Prop) (_m : Interpretation) : Prop := (And (formula_3 _atoms _m) (And (formula_6 _atoms _m) ... (And (formula_96 _atoms _m) (formula_1201_c1 _atoms _m)) ...))
 ...
-def formula_1205 (_atoms : Nat -&gt; Prop) (_m : Interpretation) : Prop := (Not (formula_3 _atoms _m))
+def formula_1201 (_atoms : Nat -&gt; Prop) (_m : Interpretation) : Prop := (And (formula_3 _atoms _m) (And (formula_6 _atoms _m) ... (And (formula_96 _atoms _m) (formula_1201_c1 _atoms _m)) ...))
 ...
 def formula_1605 (_atoms : Nat -&gt; Prop) (_m : Interpretation) : Prop := (Or (formula_1201 _atoms _m) (Or (formula_1205 _atoms _m) ... (Or (formula_1603 _atoms _m) (formula_1604 _atoms _m)) ...))</code></pre>
-<p class="explain"><code>formula_1201</code> is S, defined in pieces of 32 operands, and <code>formula_1605</code> is the gate clause: S, then each equality's <a href="#g-negation">negation</a>.</p>
+<p class="explain">The <a href="#g-sort">sort</a> U becomes a Lean type, and <code>formula_3</code> is <code>(= x0 y0)</code>. S is <code>formula_1201</code>, defined in pieces of 32 operands. The gate clause is <code>formula_1605</code>: S, then each equality's <a href="#g-negation">negation</a>.</p>
 <pre><code>private theorem and_gate_last {a : Prop} (d : Decidable a) : Not (Not a) -&gt; a :=
   fun h =&gt; @Decidable.byContradiction a d h
 
 private theorem and_gate_step {a r t : Prop} (d : Decidable a) (k : Not t -&gt; r) :
     Not (Not a \/ t) -&gt; (a /\ r) :=
   fun h =&gt; And.intro (@Decidable.byContradiction a d (fun e =&gt; h (Or.inl e))) (k (fun e =&gt; h (Or.inr e)))</code></pre>
-<p class="explain">The new helpers: <code>and_gate_step</code> turns a false clause tail into its operand plus the rest of S, and <code>and_gate_last</code> proves the last operand.</p>
+<p class="explain">Given a false tail <code>(or (not a) t)</code>, the step helper proves a through its <a href="#g-decidability">decidability witness</a>, and the rest of S from t. The last operand uses <code>and_gate_last</code>.</p>
 <pre><code>private theorem def_axiom_1606 (_atoms : Nat -&gt; Prop) (_m : Interpretation)
     [_df3 : Decidable (formula_3 _atoms _m)]
     [_df6 : Decidable (formula_6 _atoms _m)]
@@ -179,7 +172,7 @@ private theorem and_gate_step {a r t : Prop} (d : Decidable a) (k : Not t -&gt; 
     : (formula_1605 _atoms _m) :=
   @Decidable.byContradiction (formula_1605 _atoms _m) _df1605 fun _not_clause =&gt;
   _not_clause (Or.inl (((and_gate_step _df3 (and_gate_step _df6 ... (and_gate_step _df1197 (and_gate_last _df1200)) ...) : _ -&gt; (formula_1201 _atoms _m)) (fun _tail =&gt; _not_clause (Or.inr _tail))))</code></pre>
-<p class="explain">The lemma assumes the clause false, then builds S from its tail in 400 chained steps.</p>
+<p class="explain">The statement is still the clause. The proof assumes it false and builds S in 400 chained steps.</p>
 <pre><code>theorem unsat (_atoms : Nat -&gt; Prop) (_m : Interpretation)
     (_h0 : (formula_1203 _atoms _m))
     (_h1 : (formula_1204 _atoms _m))
@@ -187,25 +180,28 @@ private theorem and_gate_step {a r t : Prop} (d : Decidable a) (k : Not t -&gt; 
     ...
     (_h401 : (formula_1200 _atoms _m))
     : False :=
+  ...
+  let _step_1606 : (formula_1605 _atoms _m) :=
+    (@def_axiom_1606 _atoms _m _df3 _df6 ... _df1200 _df1605)
   ...</code></pre>
-<p class="explain">The final theorem takes all 402 assertions, from the <a href="#g-disjunction">disjunction</a> <code>(or p (not S))</code> to the last equality, and proves False.</p>
+<p class="explain">The final theorem takes the 402 assertions as hypotheses and proves False, with the lemma as one step.</p>
+
 <table>
 <thead><tr><th>This input, this report's runs</th><th>Before</th><th>After</th></tr></thead>
 <tbody>
 <tr><td>Certificate</td><td colspan="2">identical</td></tr>
 <tr><td>Lean text, characters</td><td class="num">1,087,349</td><td class="num">307,309</td></tr>
-<tr><td><code>Or.inr</code> in the gate lemma's proof</td><td class="num">80,200</td><td class="num">1</td></tr>
-<tr><td>Lean check</td><td class="bad">failed: heartbeats in <code>def_axiom_1606</code></td><td class="ok">accepted</td></tr>
+<tr><td><code>Or.inr</code> in the gate lemma</td><td class="num">80,200</td><td class="num">1</td></tr>
+<tr><td>Lean check</td><td class="bad">rejected: heartbeats in the gate lemma</td><td class="ok">accepted</td></tr>
 </tbody>
 </table>
 
 <h2 id="verified">How it was verified</h2>
-<p>In plain words: the local gate passed, and every Lean reconstruction test passed. The new proof also verified on 20 real sample files, at the same Lean time and memory. Five slow tests elsewhere failed, but they fail the same way without this change.</p>
+<p>In plain words: every check the loop runs before a merge passed. The new proof also verified on 20 real sample files, as fast as before. Five slow tests elsewhere fail, but they fail the same way without this change.</p>
+<p>The fork runs no GitHub workflows, so this PR had no CI checks. The local gate decided the merge, and it passed. Upstream CI runs later on a batch pull request, so its result is unknown.</p>
 
-<h3>Local gate</h3>
-<p>The fork runs no GitHub workflows, so this PR has no CI checks. The loop's local gate decides the merge, and it passed. The PR is still open. Upstream CI runs later, on the batch's upstream pull request.</p>
 <table>
-<thead><tr><th>Gate step</th><th>Result</th><th>Time</th></tr></thead>
+<thead><tr><th>Local gate step</th><th>Result</th><th>Time</th></tr></thead>
 <tbody>
 <tr><td>Lean script tests</td><td class="ok">pass</td><td class="num">3 s</td></tr>
 <tr><td>Python example tests: certificate exporter</td><td class="ok">pass</td><td class="num">28 s</td></tr>
@@ -216,136 +212,99 @@ private theorem and_gate_step {a r t : Prop} (d : Decidable a) (k : Not t -&gt; 
 </tbody>
 </table>
 
-<h3>Runs listed in the PR description</h3>
-<p>On the final commit unless noted, one Lean process at a time.</p>
 <table>
-<thead><tr><th>Check</th><th>Result</th></tr></thead>
+<thead><tr><th>Other runs</th><th>Source</th><th>Result</th></tr></thead>
 <tbody>
-<tr><td>The four new tests, on the old code (commit <code>c46789af1</code>)</td><td class="bad">all 4 failed their size checks, as intended</td></tr>
-<tr><td>The four new tests and the shape test, slow tier on</td><td class="ok">5 tests in 35.8 s, OK</td></tr>
-<tr><td>All Lean reconstruction tests</td><td class="ok">764 tests in 1,167.7 s, OK, 37 skipped</td></tr>
-<tr><td>Certificate exporter tests</td><td class="ok">129 tests in 28.2 s, OK</td></tr>
-<tr><td>Lean project build</td><td class="ok">58 jobs, passed</td></tr>
-<tr><td>z3test proof scripts</td><td class="ok">48 tests in 17.6 s, OK</td></tr>
-<tr><td>Proof matrix: Boolean regressions, legacy proof object</td><td class="ok">6 of 6 verified in Lean</td></tr>
-<tr><td>Proof matrix: linear real arithmetic regressions, clause log</td><td class="ok">8 of 8 verified in Lean</td></tr>
-<tr><td>Whole slow tier of the changed test module</td><td class="ok">57 tests in 354.7 s, OK</td></tr>
-<tr><td>Slow tiers of eight other test modules</td><td>24 tests: 19 OK, <span class="bad">5 failed</span>, the same 5 as before this change</td></tr>
-<tr><td>Sample files whose text the chain rewrote (commit <code>fabb1abc2</code>, same exporter code)</td><td class="ok">20 of 20 verify before and after</td></tr>
-<tr><td>Reviewer: widths around the 32 and 256 chunk limits, from 2 to 289 operands</td><td class="ok">11 inputs, all verified</td></tr>
-<tr><td>Reviewer: three tampered chains</td><td class="ok">all 3 rejected by Lean</td></tr>
+<tr><td>The four new tests on the old code, commit <code>c46789af1</code></td><td>PR description</td><td>all 4 failed their size checks, as intended</td></tr>
+<tr><td>The four new tests and the shape test, slow tier on</td><td>PR description</td><td>5 tests in 35.8 s, OK</td></tr>
+<tr><td>All Lean reconstruction tests</td><td>PR description</td><td>764 tests in 1,167.7 s, OK, 37 skipped</td></tr>
+<tr><td>Certificate exporter tests</td><td>PR description</td><td>129 tests in 28.2 s, OK</td></tr>
+<tr><td>z3test proof scripts</td><td>PR description</td><td>48 tests in 17.6 s, OK</td></tr>
+<tr><td>Whole slow tier of the changed test module</td><td>PR description</td><td>57 tests in 354.7 s, OK</td></tr>
+<tr><td>Slow tiers of eight other test modules</td><td>PR description</td><td>24 tests: 19 OK, 5 failed, the same 5 as without the change</td></tr>
+<tr><td>Sample files whose text the chain rewrote</td><td>PR description</td><td>20 of 20 verify before and after</td></tr>
+<tr><td>Widths around the 32 and 256 chunk limits, 2 to 289 operands</td><td>reviewer</td><td>11 inputs, all verified</td></tr>
+<tr><td>Three tampered chains</td><td>reviewer</td><td>all 3 rejected by Lean</td></tr>
+<tr><td>The 400-equality example above</td><td>this report</td><td>base rejected, merged code accepted</td></tr>
 </tbody>
 </table>
 
-<h3>Measured effect</h3>
-<p>One Lean process at a time, on the base commit's build.</p>
 <table>
-<thead><tr><th>Input</th><th>Lean text, before → after</th><th>Lean check, before → after</th></tr></thead>
+<thead><tr><th>Measured input, one Lean at a time</th><th>Lean text, before → after</th><th>Lean check, before → after</th></tr></thead>
 <tbody>
-<tr><td><code>false_conjunction_of_true_atoms(300)</code></td><td>0.59 → 0.15 MB</td><td>11.2 s, 1.06 GB → 0.9 s, 0.49 GB</td></tr>
-<tr><td><code>false_conjunction_of_true_atoms(400)</code></td><td>0.97 → 0.19 MB</td><td>fails after 6.9 s, out of heartbeats → 1.2 s, 0.54 GB</td></tr>
-<tr><td><code>false_conjunction_of_true_atoms(3200)</code></td><td>49.19 → 2.64 MB</td><td>not run → 16.6 s, 3.24 GB</td></tr>
-<tr><td><code>denied_conjunction_of_true_equalities(400)</code></td><td>1.09 → 0.31 MB</td><td>fails after 7.0 s, out of heartbeats → 1.5 s, 0.61 GB</td></tr>
-<tr><td><code>denied_conjunction_of_true_equalities(1600)</code></td><td>13.32 → 1.56 MB</td><td>not run → 7.0 s, 1.67 GB</td></tr>
+<tr><td>300 true atoms</td><td>0.59 → 0.15 MB</td><td>11.2 s, 1.06 GB → 0.9 s, 0.49 GB</td></tr>
+<tr><td>400 true atoms</td><td>0.97 → 0.19 MB</td><td>fails after 6.9 s, heartbeats → 1.2 s, 0.54 GB</td></tr>
+<tr><td>3,200 true atoms</td><td>49.19 → 2.64 MB</td><td>not run → 16.6 s, 3.24 GB</td></tr>
+<tr><td>400 denied equalities</td><td>1.09 → 0.31 MB</td><td>fails after 7.0 s, heartbeats → 1.5 s, 0.61 GB</td></tr>
+<tr><td>1,600 denied equalities</td><td>13.32 → 1.56 MB</td><td>not run → 7.0 s, 1.67 GB</td></tr>
 </tbody>
 </table>
 
 <h2 id="review">Review</h2>
-<p>The reviewer approved, with two documentation nits and one suggestion.</p>
+<p>The reviewer approved.</p>
 <table>
 <thead><tr><th>Severity</th><th>Count</th><th>Outcome</th></tr></thead>
 <tbody>
-<tr><td>Blocker</td><td class="num">0</td><td>none</td></tr>
-<tr><td>Major</td><td class="num">0</td><td>none</td></tr>
-<tr><td>Minor</td><td class="num">0</td><td>none</td></tr>
+<tr><td>Blocker, major, minor</td><td class="num">0</td><td>none</td></tr>
 <tr><td>Nit</td><td class="num">2</td><td>both fixed in <code>0e63be1b5</code></td></tr>
 <tr><td>Suggestion</td><td class="num">1</td><td>not adopted</td></tr>
 </tbody>
 </table>
-<h3>Plan note (nit, fixed)</h3>
-<p>The reviewer compared the plan note with the sample-file results. The note implied no sample file changed, yet the chain rewrote 219 lemmas in 20 of them. A later reader could not have traced those changes to this PR. The note now says so, with the size change and the Lean checks.</p>
-<h3>Test docstring (nit, fixed)</h3>
-<p>The test class's docstring described the old proof in the present tense. A reader could think it was still in use. It now uses the past tense, and the test code is unchanged.</p>
-<h3>Shape test location (suggestion, declined)</h3>
-<p>The reviewer suggested moving the Lean-free shape test to a file that a faster CI path runs. The author kept it beside its or-gate twin. Moving both is a separate change.</p>
-<h3>Tampering</h3>
-<p>The reviewer also tampered with the chain: one operand dropped, two witnesses swapped, two steps swapped. Lean rejected all three. So Lean checks the chain rather than trusting the Python that wrote it.</p>
+<p><strong>Plan note, nit, fixed.</strong> The reviewer compared the plan note with the sample-file results. The note implied that no sample file changed, yet the chain rewrote lemmas in 20 of them. A reader could not have traced those changes to this PR. The note now records them, with before-and-after Lean checks.</p>
+<p><strong>Test docstring, nit, fixed.</strong> The test class described the old proof in the present tense, as if still in use. It now uses the past tense, with no code change.</p>
+<p><strong>Test location, suggestion, declined.</strong> The reviewer proposed moving the Lean-free shape test to a faster CI path. The author kept it beside its or-gate twin, since moving both is a separate change.</p>
+<p><strong>Tampering.</strong> The reviewer also broke the chain on purpose: an operand dropped, witnesses swapped, steps swapped. Lean rejected all three. So Lean checks the chain, not the Python that wrote it.</p>
 
 <h2 id="risks">Risks and open questions</h2>
 <ul>
-<li>The chain relies on Lean matching each step with S's definition and the clause. A mismatch would be a Lean error, never an accepted wrong proof.</li>
-<li>Only the clause in Z3's usual order takes the chain. S written last, or reordered literals, still get the slow proof.</li>
-<li>The texts of 20 sample files changed. All verified before and after, at the same time and memory.</li>
-<li>Five slow tests in other modules fail with or without this change.</li>
-<li>The two slow new tests need an environment switch that no CI workflow sets.</li>
-<li>On the 400-atom input, the command-line tools default to the <a href="#g-legacy-proof">legacy proof object</a>, not the <a href="#g-clause-log">clause log</a>. In this report's run, that proof skipped the gate clause, and Lean ran out of heartbeats in a <a href="#g-rewrite">rewrite step</a>. Whether this is known is not recorded.</li>
+<li>The chain relies on Lean unfolding S's chunked definition step by step. A mismatch would be a Lean error, never an accepted wrong proof.</li>
+<li>Only the clause in Z3's usual order takes the chain. S last or reordered literals still get the slow proof.</li>
+<li>The two slow new tests need <code>Z3_LEAN_SLOW_TESTS=1</code>, which no CI workflow sets.</li>
+<li>Open question from this report's run: purely Boolean input goes through the <a href="#g-legacy">legacy proof object</a> by default, not the <a href="#g-clause-log">clause log</a>. On the 400-atom input, that path failed in Lean even after this PR, in a rewrite step. Whether this is known is not recorded.</li>
 </ul>
 
 <h2 id="next">What comes next</h2>
 <ul>
 <li>Give the clause with S last, or reordered, the same chain.</li>
-<li>Speed up the final theorem <code>unsat</code>, now about half of the Lean time at 3,200 atoms.</li>
+<li>Speed up the final theorem, now about half of Lean's time on the largest test.</li>
 <li>Make the Python reconstruction step linear on these inputs.</li>
-<li>Stop placing each operand k levels deep in the or gate's short clauses <code>(or S (not dk))</code>.</li>
-<li>Fix the five failing slow tests.</li>
+<li>Stop injecting operand k at depth k in the or gate's short clauses <code>(or S (not dk))</code>.</li>
 </ul>
 
 <h2 id="glossary">Glossary</h2>
 <dl>
-<dt id="g-axiom">axiom</dt>
-<dd>A statement Lean accepts without proof. The tests allow at most Lean's three standard axioms. The new helper theorems use none.</dd>
-<dt id="g-boolean">Boolean</dt>
-<dd>A value that is either true or false. Its sort is <code>Bool</code>.</dd>
-<dt id="g-certificate">certificate</dt>
-<dd>The JSON file of proof steps that the exporter writes from Z3's evidence. The reconstructor turns it into Lean code.</dd>
-<dt id="g-clause">clause</dt>
-<dd>A disjunction of literals. It holds when at least one literal holds. Example: <code>(or p (not q))</code>.</dd>
-<dt id="g-clause-log">clause log</dt>
-<dd>The record of clauses that Z3's SAT-based core adds and derives while it solves. The tests build their certificates from it.</dd>
-<dt id="g-conjunction">conjunction</dt>
-<dd>A formula <code>(and a1 ... an)</code>. It is true when every operand is true.</dd>
-<dt id="g-decidable">decidability witness</dt>
-<dd>A Lean value of type <code>Decidable p</code>: evidence that p is either true or false. It lets a proof argue by contradiction without a classical axiom.</dd>
-<dt id="g-def-axiom">def-axiom</dt>
-<dd>A clause Z3 adds because of the meaning of an operator, not because of the input. Z3 names a subformula and adds clauses that tie the name to its parts, as in a Tseitin encoding.</dd>
-<dt id="g-disjunction">disjunction</dt>
-<dd>A formula <code>(or l1 ... ln)</code>. It is true when at least one of its parts is true.</dd>
-<dt id="g-equality">equality</dt>
-<dd>A formula <code>(= x y)</code>. It says that x and y denote the same value.</dd>
-<dt id="g-gate-clause">gate clause</dt>
-<dd>One of the def-axiom clauses of an operator. For S = <code>(and a1 ... an)</code>, the and gate's clause is <code>(or S (not a1) ... (not an))</code>: if every operand holds, then S holds.</dd>
-<dt id="g-heartbeat">heartbeat</dt>
-<dd>Lean's count of work spent on one declaration. Past the limit, 200,000 by default, Lean stops with a "deterministic timeout" error. The count is the same on every machine, unlike seconds.</dd>
-<dt id="g-legacy-proof">legacy proof object</dt>
-<dd>Z3's older proof format, produced by its classic SMT core. The exporter can read it as a second proof source.</dd>
-<dt id="g-lemma">lemma</dt>
-<dd>A small proved statement that a larger proof uses. The reconstructor writes one lemma for each def-axiom clause.</dd>
-<dt id="g-literal">literal</dt>
-<dd>One element of a clause: a formula or its negation. Examples: <code>p</code>, <code>(not p)</code>, or a named subformula like S.</dd>
-<dt id="g-negation">negation</dt>
-<dd>A formula <code>(not p)</code>. It is true exactly when p is false.</dd>
-<dt id="g-operand">operand</dt>
-<dd>One argument of an operator. In <code>(and a b c)</code> the operands are a, b, and c.</dd>
-<dt id="g-proof-by-contradiction">proof by contradiction</dt>
-<dd>Proving P by assuming <code>not P</code> and deriving False.</dd>
-<dt id="g-qf-uf">QF_UF</dt>
-<dd>The SMT-LIB logic of quantifier-free formulas with equality over uninterpreted sorts and functions.</dd>
-<dt id="g-refutation">refutation</dt>
-<dd>A proof that a set of assertions leads to False, so they cannot all hold at once.</dd>
-<dt id="g-rewrite">rewrite step</dt>
-<dd>A proof step that replaces a formula by an equivalent one, usually a simpler one.</dd>
-<dt id="g-sort">sort</dt>
-<dd>The type of a value, such as <code>Bool</code>, <code>Int</code>, or a declared sort like <code>U</code>.</dd>
-<dt id="g-tautology">tautology</dt>
-<dd>A formula that is true under every assignment. Every gate clause is one.</dd>
-<dt id="g-theorem">theorem</dt>
-<dd>A statement together with a proof that Lean has checked. The final theorem <code>unsat</code> says the assertions imply False.</dd>
-<dt id="g-uninterpreted-sort">uninterpreted sort</dt>
-<dd>A sort with no fixed meaning. A solver knows only that its values may be equal or different. It is declared with <code>declare-sort</code>, like <code>U</code> in the example.</dd>
+<dt id="g-atom">atom</dt><dd>A Boolean variable, such as <code>p</code> declared by <code>(declare-const p Bool)</code>.</dd>
+<dt id="g-axiom">axiom</dt><dd>A statement Lean accepts without proof. The tests allow only Lean's three standard axioms, and the new helpers use none.</dd>
+<dt id="g-boolean">Boolean</dt><dd>A value that is either true or false. Its sort is <code>Bool</code>.</dd>
+<dt id="g-certificate">certificate</dt><dd>The JSON file of proof steps that the exporter writes from Z3's proof. The reconstructor turns it into Lean code.</dd>
+<dt id="g-clause">clause</dt><dd>A <a href="#g-disjunction">disjunction</a> of literals. It holds when at least one literal holds. Example: <code>(or p (not q))</code>.</dd>
+<dt id="g-clause-log">clause log</dt><dd>The record of clauses that Z3's SAT-based core adds and derives while solving. One of the two proof sources the exporter reads.</dd>
+<dt id="g-conjunction">conjunction</dt><dd>A formula <code>(and a1 ... an)</code>. It is true when every operand is true.</dd>
+<dt id="g-decidability">decidability witness</dt><dd>A Lean value of type <code>Decidable p</code>. It says p is true or false, so a proof can argue by contradiction without a classical axiom.</dd>
+<dt id="g-def-axiom">def-axiom</dt><dd>A clause Z3 adds because of what an operator means, not because of the input. Gate clauses are def-axioms.</dd>
+<dt id="g-disjunction">disjunction</dt><dd>A formula <code>(or l1 ... ln)</code>. It is true when at least one part is true.</dd>
+<dt id="g-distinct">distinct</dt><dd>The SMT-LIB operator <code>(distinct x y z)</code>. It says all its arguments differ.</dd>
+<dt id="g-equality">equality</dt><dd>A formula <code>(= x y)</code>. It says x and y denote the same value.</dd>
+<dt id="g-gate-clause">gate clause</dt><dd>A clause tying a named formula to its parts. For S = <code>(and a1 ... an)</code>, the and gate's clause <code>(or S (not a1) ... (not an))</code> says S holds once every operand holds.</dd>
+<dt id="g-growth">growth, linear and quadratic</dt><dd>Linear: double the input, double the cost. Quadratic: double the input, four times the cost.</dd>
+<dt id="g-heartbeat">heartbeat</dt><dd>Lean's unit of work for one declaration. Past the limit, 200,000 by default, Lean stops with a "deterministic timeout". The count is the same on every machine.</dd>
+<dt id="g-injection">injection</dt><dd>Placing a proof into one side of a disjunction. <code>Or.inl</code> picks the left side and <code>Or.inr</code> the right. Reaching the k-th part of a right-nested Or takes k steps.</dd>
+<dt id="g-kernel">kernel</dt><dd>Lean's small trusted core. It rechecks every finished proof term.</dd>
+<dt id="g-legacy">legacy proof object</dt><dd>Z3's older proof format, from its classic SMT core. The exporter reads it for purely Boolean input.</dd>
+<dt id="g-lemma">lemma</dt><dd>A smaller proved statement that a bigger proof uses. The reconstructor writes one per def-axiom clause.</dd>
+<dt id="g-literal">literal</dt><dd>One element of a clause: a formula or its negation. Examples: <code>p</code>, <code>(not p)</code>, or a whole formula such as S.</dd>
+<dt id="g-negation">negation</dt><dd>A formula <code>(not p)</code>. It is true exactly when p is false.</dd>
+<dt id="g-operand">operand</dt><dd>One argument of an operator. In <code>(and a b c)</code> the operands are a, b, and c.</dd>
+<dt id="g-contradiction">proof by contradiction</dt><dd>Assume the statement is false and derive False. That shows the statement is true.</dd>
+<dt id="g-qf-uf">QF_UF</dt><dd>The SMT-LIB logic of quantifier-free formulas over uninterpreted sorts and functions, with equality.</dd>
+<dt id="g-refutation">refutation</dt><dd>A proof that the input's assertions together imply False.</dd>
+<dt id="g-sort">sort</dt><dd>The type of a value in SMT-LIB, such as <code>Bool</code>, <code>Int</code>, or a declared sort like <code>U</code>.</dd>
+<dt id="g-uninterpreted-sort">uninterpreted sort</dt><dd>A sort with no fixed meaning, declared by <code>(declare-sort U 0)</code>. Its values can only be compared for equality.</dd>
 </dl>
 
 <footer>
-Generated by the Lean certificate improvement loop on 2026-12-05.
+Generated by the Lean certificate improvement loop on 2026-12-05 (local time, UTC−10).
 </footer>
+
 </body>
 </html>
