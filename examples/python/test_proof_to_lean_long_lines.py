@@ -214,5 +214,28 @@ class TestWrappedUnfoldContexts(_LineLengths):
         self.assert_wrapped_verifies(source, certificate, {(2, 4)})
 
 
+class TestUnfoldTactic(unittest.TestCase):
+    """The lines _unfold_tactic writes at the limit of names a line and one past it."""
+
+    def test_a_list_is_wrapped_only_past_the_limit(self):
+        limit = proof_to_lean._UNFOLD_LINE_NAMES
+        names = ["formula_%d" % index for index in range(limit + 1)]
+        self.assertEqual(proof_to_lean._unfold_tactic(names[:limit], 9), "unfold " + " ".join(names[:limit]))
+        self.assertEqual(proof_to_lean._unfold_tactic(names, 9),
+                         "unfold " + " ".join(names[:limit]) + "\n" + " " * 9 + names[limit])
+        self.assertEqual(proof_to_lean._unfold_tactic(names, 4).split("\n")[1], "    " + names[limit])
+        self.assertEqual(proof_to_lean._unfold_tactic([], 4), "unfold ")
+
+    def test_a_full_line_of_long_names_is_short(self):
+        # Chunk names of a node in the millions: a full line stays under
+        # MAX_LINE, which the pinned tests hold every name-list line to.
+        names = ["formula_%d_c%d" % (9000000 + index, index % 100) for index in range(3000)]
+        lines = ("  " + proof_to_lean._unfold_tactic(names, 4)).split("\n")
+        self.assertEqual(len(lines), -(-len(names) // proof_to_lean._UNFOLD_LINE_NAMES))
+        self.assertEqual(" ".join(lines).split(), ["unfold"] + names)
+        self.assertTrue(all(line.startswith("    formula_") for line in lines[1:]))
+        self.assertLess(max(len(line) for line in lines), MAX_LINE)
+
+
 if __name__ == "__main__":
     unittest.main()
