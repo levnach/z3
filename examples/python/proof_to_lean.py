@@ -173,9 +173,15 @@ _WITNESS_CHUNK = 32
 # `(Classical.propDecidable F)` instead: n lets nest n binders, and the lemma
 # applying the def_axiom of an and gate over n equalities nests n of them (a
 # certificate of 3,200 verified in 30.3 s, 8.9 s in place; at 6,400 that
-# lemma ran out of heartbeats). A witness is nearly always used once in its
-# lemma (54,340 of the 54,491 lets of 150 sample texts), so it does not grow.
+# lemma ran out of heartbeats). A witness used k times is written k times
+# (about 45 bytes a use against a 6-byte name), but it is nearly always used
+# once in its lemma (54,340 of the 54,491 lets of 150 sample texts), and each
+# of the 10 lemmas this rewrites in them shrank (one uses a witness 26 times).
+# A lemma that binds a name of a witness's shape itself (an array default
+# fact `have _dN`, today only in theory lemmas) keeps its lets, which that
+# binder shadows as before: in place, it would become the binder.
 _CLASSICAL_WITNESS_LETS = 64
+_WITNESS_BINDER = re.compile(r"\b(?:have|let|fun|intro|rename_i|obtain)\b[^:=]*?\b_df?\d+\b")
 # and-elim projects an operand by field notation, one `.2` per operand before
 # it, so eliminating every operand of a wide conjunction is quadratic: 250
 # projections out of a 600-operand conjunction (94,000 `.2`s in one outlined
@@ -11954,6 +11960,25 @@ def _witness_formula(graph, name):
     return _formula(graph, int(name[3:])) if name.startswith("_df") else "(_atoms %d)" % int(name[2:])
 
 
+def _classical_witnesses_in_place(graph, body, conclusion, decidable):
+    """A classical lemma's lines with each witness written in place, above _CLASSICAL_WITNESS_LETS witnesses.
+
+    decidable: the witnesses the lines name. Returns the lines and the
+    witnesses still to bind by a let: all of them (lines unchanged) for a
+    lemma naming at most _CLASSICAL_WITNESS_LETS or binding a name of a
+    witness's shape itself (_WITNESS_BINDER), else none.
+    """
+    if (len(decidable) <= _CLASSICAL_WITNESS_LETS
+            or any(_WITNESS_BINDER.search(line) for line in body + conclusion)):
+        return body, conclusion, decidable
+    in_place = {name: "(Classical.propDecidable %s)" % _witness_formula(graph, name) for name in decidable}
+
+    def rewrite(lines):
+        return [re.sub(r"\b_df?\d+\b", lambda match: in_place[match.group(0)], line) for line in lines]
+
+    return rewrite(body), rewrite(conclusion), []
+
+
 def _witness_definitions(graph, signature, chunks):
     """The structures bundling the outlined lemmas' witnesses, a field a witness (_WITNESS_CHUNK)."""
     lines = []
@@ -12260,13 +12285,7 @@ def _outline_steps(graph, steps, dependencies, signature, tails, boundaries, dec
         decidable = sorted(set(re.findall(r"\b_df?\d+\b", "\n".join(body + conclusion))), key=_witness_key)
         if classical:
             witnesses[root] = False
-            if len(decidable) > _CLASSICAL_WITNESS_LETS:
-                in_place = {name: "(Classical.propDecidable %s)" % _witness_formula(graph, name)
-                            for name in decidable}
-                body = [re.sub(r"\b_df?\d+\b", lambda match: in_place[match.group(0)], line) for line in body]
-                conclusion = [re.sub(r"\b_df?\d+\b", lambda match: in_place[match.group(0)], line)
-                              for line in conclusion]
-                decidable = []
+            body, conclusion, decidable = _classical_witnesses_in_place(graph, body, conclusion, decidable)
         else:
             for name in decidable:
                 order.setdefault(name, len(order))

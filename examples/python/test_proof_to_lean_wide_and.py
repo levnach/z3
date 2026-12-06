@@ -223,5 +223,39 @@ class TestWideUnitResolution(_WideAndGate):
         self.assert_reconstructed_within_export(export, reconstruct, "a denied and of %d equalities" % count)
 
 
+class TestClassicalWitnessesInPlace(unittest.TestCase):
+    """`proof_to_lean._classical_witnesses_in_place` on hand-written lemma lines (atom witnesses `_dN`; no graph)."""
+
+    LIMIT = proof_to_lean._CLASSICAL_WITNESS_LETS
+
+    def lemma(self, count):
+        names = ["_d%d" % atom for atom in range(count)]
+        body = ["  let _step_%d := (@def_axiom_9 _atoms _m %s)" % (index, name) for index, name in enumerate(names)]
+        return body, ["  _step_0"], names
+
+    def test_a_lemma_naming_many_witnesses_writes_them_in_place(self):
+        body, conclusion, names = self.lemma(self.LIMIT + 1)
+        new_body, new_conclusion, kept = proof_to_lean._classical_witnesses_in_place(None, body, conclusion, names)
+        self.assertEqual(kept, [])
+        self.assertEqual(new_conclusion, conclusion)
+        self.assertEqual(new_body[3], "  let _step_3 := (@def_axiom_9 _atoms _m (Classical.propDecidable (_atoms 3)))")
+        self.assertNotRegex("\n".join(new_body), r"\b_d\d+\b")
+
+    def test_a_lemma_naming_few_witnesses_keeps_its_lets(self):
+        body, conclusion, names = self.lemma(self.LIMIT)
+        self.assertEqual(proof_to_lean._classical_witnesses_in_place(None, body, conclusion, names),
+                         (body, conclusion, names))
+
+    def test_a_lemma_binding_a_name_of_a_witness_shape_keeps_its_lets(self):
+        # An array default fact is named like an atom's witness; written in
+        # place it would become `have (Classical.propDecidable ..) := ..`.
+        body, conclusion, names = self.lemma(self.LIMIT + 1)
+        for binder in ("  have _d70 := _default_const _h 3", "  have _d70 : _default g a = v := rfl",
+                       "  fun _hyp1 _d70 =>"):
+            lines = body + [binder]
+            self.assertEqual(proof_to_lean._classical_witnesses_in_place(None, lines, conclusion, names),
+                             (lines, conclusion, names), binder)
+
+
 if __name__ == "__main__":
     unittest.main()

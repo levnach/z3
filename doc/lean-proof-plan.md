@@ -1759,9 +1759,12 @@ under the other, so the lemma applying the def_axiom of an and over n
 operands (whose chain decides each operand by its witness) nested n lets.
 A lemma naming more than 64 witnesses (`_CLASSICAL_WITNESS_LETS`) now
 writes each use as `(Classical.propDecidable F)`; below that the lets stay.
-The same axioms as before (those the classical slices already report), and
-no lemma grows: a witness is nearly always used once in its lemma (54,340
-of 54,491 lets in 150 sample texts). Separately, `_resolution` compared
+The same axioms as before (those the classical slices already report). A
+witness used k times is written k times, but it is nearly always used once
+in its lemma (54,340 of 54,491 lets in 150 sample texts), and each of the
+10 lemmas rewritten in them shrank, one using a witness 26 times. A lemma
+binding a name of a witness's shape itself (`have _dN`, an array default
+fact) keeps its lets. Separately, `_resolution` compared
 every literal of a clause with every unit (quadratic in Python); it now
 indexes the units, with the same eliminations, so byte-identical texts.
 One Lean at a time, before -> after (as the tests check, a chain of modules
