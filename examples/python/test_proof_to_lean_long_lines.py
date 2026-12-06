@@ -111,9 +111,9 @@ class TestNameListsOnShortLines(_LineLengths):
     @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
     def test_the_fallback_unfold_of_a_wide_disjunction_is_on_short_lines(self):
         # 8,000 atoms (1.1 MB of Lean, 2 s to export and reconstruct): the
-        # cnf lemma's fallback unfolds 8,011 definitions and the or's 250
-        # chunks, today one line of 107,395 characters (0.56 s of Lean's
-        # parsing; 9.55 s at 32,000 atoms, 431,000 characters).
+        # cnf lemma's fallback unfolds 8,258 names (the or's 249 chunks
+        # among them), today one line of 107,394 characters (0.56 s of
+        # Lean's parsing; 9.55 s at 32,000 atoms, 455,902 characters).
         count = 8000
         source = denied_disjunction_of_a_true_last_atom(count)
         certificate = proof_certificate.export_clause_log_certificate(source)
