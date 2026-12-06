@@ -2217,5 +2217,68 @@ class TestDeepDisjunctInjection(_WideLeanIntegration):
         self.assert_verifies(*self.reconstructed(distinct_under_an_or(count), pairs, self.BYTES_A_PAIR, "qf_uf"))
 
 
+class TestChunkedDisjunctionDefinitions(_WideLeanIntegration):
+    """An or above _CHUNKED_OPERANDS disjuncts is defined in chunks, as a wide conjunction is (_formula_definitions).
+
+    Chunk k ends in chunk k + 1 by its name, so a proof of the or from a
+    disjunct far into it is linear in Lean (TestDeepDisjunctInjection); an
+    `unfold` of the or names its chunks after it, in order (_formula_names).
+    """
+
+    def test_an_or_above_the_limit_is_defined_in_chunks_that_unfold_to_it(self):
+        # No Lean: the definitions, through the legacy core.
+        stride, limit = proof_to_lean._AND_ELIM_STRIDE, proof_to_lean._CHUNKED_OPERANDS
+        for width in (limit, limit + 1, limit + stride, 1000):
+            source = wide_disjunction(width)
+            certificate = proof_certificate.export_certificate(source)
+            text = proof_to_lean.reconstruct(source, certificate)
+            with patch.object(proof_to_lean, "_CHUNKED_OPERANDS", width):
+                whole = proof_to_lean.reconstruct(source, certificate)
+            flat, chunked = formula_definitions(whole), formula_definitions(text)
+            (name,) = [name for name, body in flat.items() if body.count("(Or ") == width - 1]
+            chunks = [chunk for chunk in chunked if chunk.startswith(name + "_c")]
+            count = (width + stride - 1) // stride if width > limit else 1
+            with self.subTest(width=width):
+                # Chunk k is written before chunk k - 1, which names it, and all before the or.
+                self.assertEqual(chunks, ["%s_c%d" % (name, chunk) for chunk in reversed(range(1, count))])
+                self.assertEqual(set(chunked) - set(chunks), set(flat))
+                if width <= limit:
+                    self.assertEqual(text, whole)
+                    continue
+                # Every chunk but the last holds a stride of disjuncts and then the next chunk;
+                # with the chunks unfolded, the definition is the or written out. No theorems.
+                body = chunked[name]
+                for chunk in reversed(chunks):
+                    self.assertEqual(body.count("(Or "), stride)
+                    self.assertTrue(body.endswith("(%s _atoms)" % chunk + ")" * stride), chunk)
+                    body = chunked[chunk]
+                self.assertEqual(body.count("(Or "), (width - 1) % stride)
+                self.assertEqual(unfolded(self, chunked, name), flat[name])
+                self.assertNotIn("theorem %s_t" % name, text)
+
+    @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
+    def test_the_unfolded_fallback_of_a_cnf_lemma_reaches_into_the_chunks_of_an_or(self):
+        # denied_disjunction_of_a_true_last_atom(300) with the cnf lemma's
+        # structural proof withheld: the lemma is the unfolded fallback
+        # alone, and grind needs the last disjunct of S, in S's last chunk.
+        # With S's chunks left out of the `unfold`, Lean rejected the lemma
+        # (2026-12-05): the disjunct a299, folded in S's last chunk, was not
+        # there for `unfold` to unfold.
+        count, stride = 300, proof_to_lean._AND_ELIM_STRIDE
+        source = denied_disjunction_of_a_true_last_atom(count)
+        certificate = self.export(source, "clause-log")
+        found = proof_to_lean._cnf_refutation
+        with patch.object(proof_to_lean, "_cnf_refutation",
+                          lambda *args, **kwargs: (None,) + found(*args, **kwargs)[1:3] + (None,)):
+            text = proof_to_lean.reconstruct(source, certificate)
+        (name,) = chunked_definitions(formula_definitions(text))
+        chunks = [name] + ["%s_c%d" % (name, chunk) for chunk in range(1, (count + stride - 1) // stride)]
+        (lemma,) = lemma_texts(text)
+        self.assertNotIn("first", lemma)
+        self.assertIn(" %s " % " ".join(chunks), lemma.split("\n  unfold ", 1)[1].split("\n", 1)[0] + " ")
+        _, report = lean_test_support.check(self, source, certificate, text=text)
+        self.assertNotIn("sorryAx", report)
+
+
 if __name__ == "__main__":
     unittest.main()
