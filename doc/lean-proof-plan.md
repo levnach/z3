@@ -1778,7 +1778,12 @@ s -> 0.23 MB, 1.1 s; 400 failing after 7.0 s -> 0.31 MB, 1.5 s, 0.61 GB;
 1,600 (13.32 MB before) 1.56 MB, 7.0 s, 1.67 GB. The clause with S last
 (which Z3 also writes for small ands, in nodes no refutation seen reaches)
 still binds its literals. No sample text has a def-axiom clause over 30
-literals. Tests: `test_proof_to_lean_wide.py` (`TestWideAndGateClauses`:
+literals, but the chain applies from 2 operands up: it rewrote 219 lemmas
+(2 to 29 operands) in 20 sample texts, each 0 to 0.3% smaller (one 2-operand
+text 64 bytes larger, the helpers outweighing the lemma), all verified
+before and after at the same Lean time and memory (ckt_PROP3_tf_30 18.11 ->
+18.05 MB, 19 -> 18 chained modules, 58.6 -> 57.9 s). Tests:
+`test_proof_to_lean_wide.py` (`TestWideAndGateClauses`:
 400 atoms and 400 equalities, 3,200 atoms and 1,600 equalities slow, within
 1,500 bytes an operand and verified; which clauses take the chain).
 

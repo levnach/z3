@@ -1865,14 +1865,15 @@ class TestWideAndGateClauses(_WideLeanIntegration):
     The clause says that S holds once each of its operands does; Z3's
     sat.smt core adds it for an and below the root, and the refutation uses
     it when S is false and every operand holds. The exporter makes it a
-    def-axiom node. `proof_to_lean._or_gate_lemma` (iter-154) proves only
-    the or gate's clause directly, so `_def_axiom_lemma` proves this one the
-    general way: it binds every literal's refutation, `let _litK : Not
-    (Not aK) := fun _value => _not_clause (Or.inr (... (Or.inl _value)))`,
-    an injection K deep into the clause, then builds S by And.intro over
-    each operand by contradiction from its `_litK` and refutes it by
-    `_lit0`. So the lemma's text is the square of the width, and Lean's
-    time on it grows faster still (2.5, 9.1 s at 200, 300 atoms below).
+    def-axiom node. Before `proof_to_lean._and_gate_lemma` (2026-12-05,
+    last paragraph), when `_or_gate_lemma` (iter-154) proved only the or
+    gate's clause directly, `_def_axiom_lemma` proved this one the general
+    way: it bound every literal's refutation, `let _litK : Not (Not aK) :=
+    fun _value => _not_clause (Or.inr (... (Or.inl _value)))`, an injection
+    K deep into the clause, then built S by And.intro over each operand by
+    contradiction from its `_litK` and refuted it by `_lit0`. So the lemma's
+    text was the square of the width, and Lean's time on it grew faster
+    still (2.5, 9.1 s at 200, 300 atoms below).
 
     false_conjunction_of_true_atoms(n): q = (and a0 ... a(n-1)), (not q),
     every ai asserted (fragment propositional).
