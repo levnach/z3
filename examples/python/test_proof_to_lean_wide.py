@@ -1635,14 +1635,15 @@ class TestDistinctGateClauses(_WideLeanIntegration):
 
     @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
     @lean_test_support.slow("both gate chains of a distinct of 24 constants (276 pairs) across the chunks of its "
-                            "conjunction: about 18 s of Lean, most of it some_eq's tseitin clause")
+                            "conjunction: about 4 s of Lean")
     def test_the_chains_of_a_distinct_of_twenty_four_constants_cross_its_chunks(self):
         # Above proof_to_lean._CHUNKED_OPERANDS (256) pairs d is defined by
         # chunks (formula_N, then its tail formula_N_c1), which a step of the
         # chain unfolds where it reaches one. Both directions over all 276
         # pairs: d built from some_eq refuted (the pairs' disequalities after d
-        # is denied; 15 s of Lean on 2026-12-05), and some_eq refuted from d,
-        # every third disjunct flipped (3 s).
+        # is denied; 15 s of Lean on 2026-12-05, most of it some_eq's tseitin
+        # clause, 0.8 s since its direct proof, _or_gate_lemma), and some_eq
+        # refuted from d, every third disjunct flipped (3 s).
         count = 24
         steps = count * (count - 1) // 2 - 1
         chain = r"\((?:\(distinct_%s_(?:step|symm) ){%d}(?:id|distinct_ne_symm)\){%d} : " % ("%s", steps, steps)
@@ -1721,6 +1722,11 @@ class TestWideOrGateClauses(_WideLeanIntegration):
 
     No smtlib-sample text has a def_axiom lemma over 30 literals
     (state/iter-153/scratch/defax_scan.py).
+
+    Since 2026-12-05 `proof_to_lean._or_gate_lemma` writes that direct
+    proof. Measured the same way: 400 atoms 0.14 MB, 0.9 s, 0.47 GB; 3,200
+    atoms 1.63 MB, 5.1 s, 1.31 GB; 30 constants 0.21 MB, 1.1 s, 0.52 GB; 80
+    constants 2.16 MB, 6.5 s, 1.60 GB.
     """
 
     # The whole text, a disjunct of the clause: the scratch rewrite writes 340
@@ -1763,6 +1769,27 @@ class TestWideOrGateClauses(_WideLeanIntegration):
         certificate, text = self.certified(source, pairs, "qf_uf")
         self.assert_linear(pairs, text, "some_eq of a distinct of %d constants" % count)
         return source, certificate, text
+
+    def test_only_the_clause_in_the_order_of_the_or_is_proved_directly(self):
+        # _or_gate_lemma decides from the graph: the literals after (not S)
+        # must be S's arguments in order. Any other order keeps the proof a
+        # literal at a time (Lean checks both orders of (or (not (or p q r)) p
+        # q r) in test_all_def_axiom_gate_schemas_and_literal_orders), and a
+        # clause short of a disjunct is still rejected.
+        source = "(declare-const p Bool)(declare-const q Bool)(declare-const r Bool)(assert (or p q r))(assert false)"
+        direct = re.compile(r"\n  _not_clause \(Or\.inr \(@Decidable\.byContradiction \(formula_(\d+) _atoms\) _df\1 "
+                            r"\(fun _value => _not_clause \(Or\.inl _value\)\)\)\)\n")
+        for clause, expected in (("(or (not (or p q r)) p q r)", True), ("(or (not (or p q)) p q)", True),
+                                 ("(or (not (or p q r)) r q p)", False), ("(or (not (or p q r)) p r q)", False),
+                                 ("(or p q r (not (or p q r)))", False)):
+            with self.subTest(clause=clause):
+                text = proof_to_lean.reconstruct(source, make_certificate(
+                    source, [("def-axiom", [], clause), ("asserted", [], "false")]))
+                self.assertEqual(bool(direct.search(text)), expected)
+                self.assertEqual("  let _lit" in text, not expected)
+        with self.assertRaisesRegex(proof_to_lean.ReconstructionError, "invalid def-axiom clause"):
+            proof_to_lean.reconstruct(source, make_certificate(
+                source, [("def-axiom", [], "(or (not (or p q r)) p q)"), ("asserted", [], "false")]))
 
     @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
     def test_the_gate_clause_of_an_or_of_four_hundred_false_atoms_verifies(self):
