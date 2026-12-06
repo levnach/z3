@@ -8,13 +8,13 @@
 <style>
   :root {
     --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --link: #0b62c4; --border: #d1d9e0;
-    --code-bg: #f4f6f8; --badge-bg: #dafbe1; --badge-fg: #116329; --note-bg: #fff8c5; --note-border: #d4a72c;
+    --code-bg: #f4f6f8; --badge-bg: #ecdcff; --badge-fg: #6a2fb0; --note-bg: #eef6ff; --note-border: #4f8fd8;
     --th-bg: #f0f3f6;
   }
   @media (prefers-color-scheme: dark) {
     :root {
       --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --link: #58a6ff; --border: #3d444d;
-      --code-bg: #161b22; --badge-bg: #133d23; --badge-fg: #7ee787; --note-bg: #2b2111; --note-border: #9e6a03;
+      --code-bg: #161b22; --badge-bg: #2e1f4a; --badge-fg: #d2a8ff; --note-bg: #0f2237; --note-border: #388bfd;
       --th-bg: #161b22;
     }
   }
@@ -41,7 +41,7 @@
            padding: 0.05rem 0.55rem; border-radius: 1rem; font-size: 0.85rem; }
   .note { background: var(--note-bg); border-left: 4px solid var(--note-border); padding: 0.6rem 0.9rem;
           border-radius: 4px; }
-  .explain { margin-top: -0.4rem; color: var(--fg); }
+  .explain { margin-top: -0.4rem; }
   dt { font-weight: 600; margin-top: 0.6rem; }
   dd { margin-left: 1.2rem; }
   footer { margin-top: 3rem; padding-top: 0.8rem; border-top: 1px solid var(--border); color: var(--muted);
@@ -54,15 +54,16 @@
 <h1>Bundle propositional decidability witnesses in Lean structures of 32</h1>
 <p class="meta">
   Pull request <a href="https://github.com/levnach/z3/pull/159">levnach/z3#159</a>
-  · state <span class="badge">OPEN</span>
-  · opened 2026-12-06T12:15:59Z
+  · state <span class="badge">MERGED</span>
+  · merged 2026-12-06T12:41:49Z
   · loop iteration 157
 </p>
 <p class="note">
-  This pull request is open and <strong>not merged</strong>.
-  The change it proposes ends at commit
-  <a href="https://github.com/levnach/z3/commit/d15ef60c932f9ee222ffcf515bc0a6d6a86d5a46"><code>d15ef60c9</code></a>,
-  on top of the base <code>121520554</code>.
+  This pull request is merged into <code>master</code>.
+  The merge commit is
+  <a href="https://github.com/levnach/z3/commit/39d4b9a6d02c9ddf4c11804b5b23b64e52be316a"><code>39d4b9a6d</code></a>,
+  dated 2026-12-06T12:41:49Z.
+  It squashes the PR's four commits on top of the base <code>121520554</code>.
 </p>
 </header>
 
@@ -77,22 +78,20 @@
   A lemma takes the whole bundle as one parameter and reads a witness by <a href="#g-projection">projection</a>.
   The final theorem nests one binder per group of 32.
   Lean now accepts two <a href="#g-refutation">refutations</a> it rejected before:
-  a chain of 3,200 <a href="#g-and-gate">and gates</a>,
+  a chain of 3,200 <a href="#g-and-gate">and gates</a>
   and a <a href="#g-conjunction">conjunction</a> of 6,400 true <a href="#g-atom">atoms</a>.
-  The witnesses are still introduced <a href="#g-constructive">constructively</a>.
-  The change adds no <a href="#g-axiom">axiom</a>, and the statement of the theorem is unchanged.
+  The witnesses stay <a href="#g-constructive">constructive</a>, and the change adds no <a href="#g-axiom">axiom</a>.
 </p>
 
 <h2 id="background">Background</h2>
 <p>
-  The pipeline already certified long propositional refutations and kept their witnesses constructive.
+  The pipeline already certified long propositional refutations with constructive witnesses.
   But a circuit in <a href="#g-tseitin">Tseitin encoding</a> has witnesses in proportion to its gates.
   Each <a href="#g-lemma">lemma</a> restated the witnesses of the lemmas it used, and the theorem nested one binder per witness.
-  Both costs grew with the square of the number of witnesses.
+  Both costs grew with the square of the witness count.
   At the largest test sizes, Lean ran out of <a href="#g-heartbeat">heartbeats</a>
   or <a href="#g-kernel">kernel</a> memory.
-  Proofs under 500 steps and the arithmetic and <a href="#g-uninterpreted-function">uninterpreted function</a>
-  slices were not affected.
+  Proofs under 500 steps and the arithmetic and <a href="#g-uninterpreted-function">uninterpreted function</a> slices were not affected.
   This is scale work for milestone 2 of the plan, the kernel-checked <a href="#g-boolean">Boolean</a> slice.
 </p>
 
@@ -111,8 +110,8 @@
 </ul>
 <p>
   Think of the witnesses as index cards.
-  Before, every lemma was handed each card separately, and every caller passed them all along again.
-  Now a lemma gets one filing box with folders of 32 cards, and finds a card by folder and position.
+  Before, each lemma got every card separately and passed them all on.
+  Now it gets one box of folders, 32 cards each, and finds a card by folder and position.
 </p>
 <table>
   <thead><tr><th>File</th><th>Part</th><th>Lines added</th><th>Lines removed</th></tr></thead>
@@ -127,12 +126,13 @@
   </tbody>
 </table>
 <table>
-  <thead><tr><th>Commit</th><th>What it does</th></tr></thead>
+  <thead><tr><th>Commit on the PR branch</th><th>What it does</th></tr></thead>
   <tbody>
     <tr><td><code>d36d7a786</code></td><td>Adds the five pinned tests, which fail on the base.</td></tr>
     <tr><td><code>aed81f511</code></td><td>Bundles the witnesses in structures of 32. Updates the README and one test.</td></tr>
     <tr><td><code>260d27cef</code></td><td>Adds a dated note with the measurements to the plan.</td></tr>
     <tr><td><code>d15ef60c9</code></td><td>Review fix: drops single witness arguments from a pattern and updates one unit test.</td></tr>
+    <tr><td><code>39d4b9a6d</code></td><td>The squash merge on <code>master</code>. Its tree is identical to <code>d15ef60c9</code>.</td></tr>
   </tbody>
 </table>
 
@@ -140,7 +140,7 @@
 <p>
   No tiny input is newly certified, because the removed cost only shows at large sizes.
   So the example is the smallest new-test input that failed before, written by the test's own generator.
-  It was exported with <code>--core clause-log</code>, as the test does.
+  It goes through Z3's <a href="#g-clause-log">clause log</a>, as the test does.
 </p>
 
 <h3>(a) The input</h3>
@@ -156,19 +156,18 @@
 (assert a6399)
 (check-sat)</code></pre>
 <p class="explain">
-  The constant q equals the conjunction of 6,400 atoms of <a href="#g-sort">sort</a> Bool.
-  q is asserted false, and every atom is asserted true.
+  q is the conjunction of 6,400 atoms of <a href="#g-sort">sort</a> Bool, and q is asserted false.
+  Every atom is asserted true.
   The real <a href="#g-smt-lib">SMT-LIB</a> file has 12,804 lines.
 </p>
 
 <h3>(b) Before: the base version rejects it</h3>
 <p>
-  The base exporter wrote a byte-identical certificate.
-  The base reconstructor ran from a copy of the base commit.
-  The wrapper <code>old_cli.py</code> only points that copy at the repository's Lean checker.
-  The reconstructor refused to publish a proof, because Lean rejected its text:
+  The base commit's scripts ran earlier the same day, on a byte-identical certificate.
+  They refused to publish a proof, because Lean rejected the text:
 </p>
 <pre><code>$ python3 old_cli.py example.smt2 old_example.json -o old_example.lean
+...
 old_example.lean:77884:8: error: (kernel) excessive memory consumption detected
 Lean checking failed; no proof was published.</code></pre>
 <p class="explain">
@@ -182,7 +181,6 @@ Lean checking failed; no proof was published.</code></pre>
     ...
     (_df12804 : Decidable (formula_12804 _atoms))
     : (formula_12804 _atoms) :=
-
 ...
 theorem unsat (_atoms : Nat -&gt; Prop)
     ...
@@ -195,14 +193,13 @@ theorem unsat (_atoms : Nat -&gt; Prop)
   The lemma for the and gate's <a href="#g-clause">clause</a> took 6,401 witness parameters, and the theorem nested 6,401 binders.
 </p>
 
-<h3>(c) After: the new version</h3>
-<p>Excerpts from the Lean file the new reconstructor published, cut where "..." appears:</p>
+<h3>(c) After: the merged version</h3>
+<p>Excerpts from the Lean file the merged reconstructor published, cut where "..." appears:</p>
 <pre><code>def formula_0 (_atoms : Nat -&gt; Prop) : Prop := _atoms 0
 def formula_1 (_atoms : Nat -&gt; Prop) : Prop := _atoms 1
 ...
 def formula_6401 (_atoms : Nat -&gt; Prop) : Prop := (And (formula_1 _atoms) (And (formula_2 _atoms) (And ...
 def formula_6402 (_atoms : Nat -&gt; Prop) : Prop := (Iff (formula_0 _atoms) (formula_6401 _atoms))
-def formula_6403 (_atoms : Nat -&gt; Prop) : Prop := (Not (formula_0 _atoms))
 ...
 def formula_12804 (_atoms : Nat -&gt; Prop) : Prop := (Or (formula_6401 _atoms) (Or (formula_6404 _atoms) ...</code></pre>
 <p class="explain">
@@ -213,7 +210,6 @@ def formula_12804 (_atoms : Nat -&gt; Prop) : Prop := (Or (formula_6401 _atoms) 
   df2 : Decidable (formula_2 _atoms)
   ...
   df32 : Decidable (formula_32 _atoms)
-
 ...
 private structure Witnesses_c200 (_atoms : Nat -&gt; Prop) : Type where
   df12804 : Decidable (formula_12804 _atoms)
@@ -231,7 +227,6 @@ private structure Witnesses (_atoms : Nat -&gt; Prop) : Type where
     (_witnesses : Witnesses _atoms)
     : (formula_12804 _atoms) :=
   (@def_axiom_12805 _atoms _witnesses.c0.df1 _witnesses.c0.df2 _witnesses.c0.df3 _witnesses.c0.df4 ...
-
 ...
 private theorem proof_step_19214 {_atoms : Nat -&gt; Prop}
     (_inputs : Inputs _atoms)
@@ -266,35 +261,40 @@ private theorem proof_step_19214 {_atoms : Nat -&gt; Prop}
 <p class="explain">
   The statement takes exactly the input's assertions and concludes False. Its body nests 201 binders.
 </p>
-<pre><code>$ python3 examples/python/proof_to_lean.py example.smt2 example.json -o example.lean
+<pre><code>$ python3 examples/python/proof_certificate.py --core clause-log example.smt2 &gt; example.json
+$ python3 examples/python/proof_to_lean.py example.smt2 example.json -o example.lean
 Lean checked the refutation; wrote example.lean
 $ ./scripts/check_lean.sh example.lean
+...
 Build completed successfully (58 jobs).
 Checking example.lean
 Lean checks passed.</code></pre>
 <p>
   <strong>Lean accepted the file.</strong>
-  The published file also passed a separate <code>check_lean.sh</code> run.
-  A <code>#print axioms</code> run on a copy lists Lean's three standard axioms. The file's only classical steps are in one lemma that the base text has too.
+  Its axioms are Lean's three standard ones.
+  They come from classical steps in one lemma that the base text has too.
 </p>
 <table>
   <thead><tr><th>This example</th><th>Before</th><th>After</th></tr></thead>
   <tbody>
     <tr><td>Lean text</td><td class="num">5.36 MB</td><td class="num">4.77 MB</td></tr>
+    <tr><td>Lemmas that take witnesses</td><td>3, with 6,401 parameters each</td><td>3, with one bundle each</td></tr>
     <tr><td>Witness parameter lines</td><td class="num">19,203</td><td class="num">0</td></tr>
-    <tr><td>Lemmas taking the bundle</td><td class="num">0</td><td class="num">3</td></tr>
     <tr><td>Binders opened in a row</td><td class="num">6,401</td><td class="num">201</td></tr>
     <tr><td>Lean verdict</td><td>rejected: (kernel) excessive memory consumption detected</td><td>accepted</td></tr>
-    <tr><td>Reconstruction with its Lean check</td><td>exit status 1 after 80.6 s, peak memory 8.60 GB</td><td>exit status 0 after 32.4 s, peak memory 3.50 GB</td></tr>
-    <tr><td>Separate <code>check_lean.sh</code> run</td><td>not run, no file was published</td><td>exit status 0 after 20.5 s, peak memory 3.53 GB</td></tr>
+    <tr><td>Reconstruction with its Lean check</td><td>exit status 1 after 80.6 s, peak memory 8.60 GB</td><td>exit status 0 after 34.6 s, peak memory 3.49 GB</td></tr>
+    <tr><td>Separate <code>check_lean.sh</code> run</td><td>not run, no file was published</td><td>exit status 0 after 21.3 s, peak memory 3.50 GB</td></tr>
     <tr><td>Axioms of the final theorem</td><td>not reached</td><td>propext, Classical.choice, Quot.sound</td></tr>
   </tbody>
 </table>
+<p>
+  Each time is a single run, and the after run shared the machine with another Lean job.
+</p>
 
 <h2 id="verification">How it was verified</h2>
 <p>
   In plain terms, the five new tests failed on the old code and pass on the new code.
-  The whole Lean reconstruction suite passed, and so did the other checks the CI job runs.
+  The whole reconstruction suite and the other checks of the CI job passed too.
 </p>
 <table>
   <thead><tr><th>Check</th><th>Result</th><th>Source</th></tr></thead>
@@ -311,6 +311,7 @@ Lean checks passed.</code></pre>
     <tr><td>Slow deep propositional tests</td><td>2 tests OK</td><td>PR description</td></tr>
     <tr><td>Wide test module, slow tier included</td><td>63 tests OK</td><td>PR description</td></tr>
     <tr><td>Review fix, texts compared without Lean</td><td>81 inputs, byte-identical</td><td>PR description</td></tr>
+    <tr><td>Worked example on the merged tree</td><td>Lean accepted</td><td>this report</td></tr>
   </tbody>
 </table>
 <p>The implementer measured these inputs, one Lean process at a time:</p>
@@ -327,51 +328,62 @@ Lean checks passed.</code></pre>
 <h3>Local gate and CI</h3>
 <p>
   The fork runs no GitHub workflows, so this PR has no CI checks.
-  Its local gate decides the merge.
+  Its local gate ran on the loop machine against the Release build.
+  The gate passed, and it decided the merge.
 </p>
-<p>The local gate finished with the result <strong>pass</strong>. It ran on the loop machine against the Release build. The PR is still open, so the merge has not happened yet.</p><table><thead><tr><th>Gate step</th><th>Result</th><th>Time</th></tr></thead><tbody><tr><td>Lean script tests</td><td>pass</td><td>3s</td></tr>
-<tr><td>Python example tests: certificate exporter</td><td>pass</td><td>28s</td></tr>
-<tr><td>Python example tests: Lean reconstruction</td><td>pass</td><td>1186s</td></tr>
-<tr><td>z3test proof script tests</td><td>pass</td><td>17s</td></tr>
-<tr><td>Lean-certified Boolean matrix (legacy proof object)</td><td>pass</td><td>5s</td></tr>
-<tr><td>Lean-certified QF_LRA matrix (clause log)</td><td>pass</td><td>7s</td></tr></tbody></table>
+<table>
+  <thead><tr><th>Gate step</th><th>Result</th><th>Time</th></tr></thead>
+  <tbody>
+    <tr><td>Lean script tests</td><td>pass</td><td class="num">3 s</td></tr>
+    <tr><td>Python example tests: certificate exporter</td><td>pass</td><td class="num">28 s</td></tr>
+    <tr><td>Python example tests: Lean reconstruction</td><td>pass</td><td class="num">1186 s</td></tr>
+    <tr><td>z3test proof script tests</td><td>pass</td><td class="num">17 s</td></tr>
+    <tr><td>Lean-certified Boolean matrix, legacy proof object</td><td>pass</td><td class="num">5 s</td></tr>
+    <tr><td>Lean-certified QF_LRA matrix, clause log</td><td>pass</td><td class="num">7 s</td></tr>
+  </tbody>
+</table>
 
 <h2 id="review">Review</h2>
 <p>
-  The reviewer approved, with no blocker, major, or minor finding, and two nits.
+  The reviewer approved with two nits and no larger finding.
 </p>
 <p>
   <strong>Nit 1, fixed.</strong>
   The pattern that finds re-applied lemmas, <code>_REAPPLICATION</code>, still accepted single witness arguments.
   No generated line carries them any more, so the pattern misled readers.
   The implementer removed that alternative, and 81 generated texts stayed byte-identical.
-  The full suite then caught a unit test that fed the old shape by hand.
-  It now feeds the new shape, which gives the new pattern the coverage it lacked.
+  The full suite then caught a unit test that still fed the old shape.
+  It now feeds the new one, which gives the pattern the coverage it lacked.
 </p>
 <p>
   <strong>Nit 2, kept by choice.</strong>
-  The pinned test's header and two older plan notes still describe the old layout.
-  A pinned test must stay identical to its pinning commit, and the plan notes are dated history.
+  The pinned test's header and two dated plan notes still describe the old layout.
+  A pinned test must stay identical to its pinning commit.
 </p>
 <p>
   The reviewer also tried to break the new text.
-  They swapped a projection, changed a field's type, and pointed a projection at the wrong group.
-  Lean rejected all three, so the bundle does not weaken the check.
+  Lean rejected a swapped projection, a wrong field type, and a wrong group.
+  So the bundle does not weaken the check.
 </p>
 
 <h2 id="risks">Risks and open questions</h2>
 <ul>
   <li>Every outlined propositional certificate with witnesses changes shape, even a small one. The legacy core's propositional tests still verify without axioms.</li>
-  <li>Projections are written by text substitution on witness names. A local binder with such a name would make Lean reject the text, never accept a wrong one. None is written today.</li>
+  <li>Projections are written by text substitution on witness names. A clashing local name could only make Lean reject a text, never accept a wrong one.</li>
   <li>The theorem still nests one binder per group, 300 in a row at 9,600 witnesses. That measured cheap.</li>
-  <li>In CI, the new tests run only in the on-demand Lean proofs workflow, which skips the two slow ones.</li>
+  <li>CI runs the new tests only in the on-demand Lean proofs workflow, without the two slow ones.</li>
+  <li>
+    For a propositional input, the exporter's default uses the legacy <a href="#g-proof-object">proof object</a>.
+    On that path the example still fails, because two <a href="#g-rewrite">rewrite</a> lemmas run out of heartbeats.
+    This PR does not touch them, and the base was not checked on that path.
+  </li>
 </ul>
 
 <h2 id="next">What comes next</h2>
 <ul>
   <li>A second level of groups, if circuits of tens of thousands of gates come into range.</li>
   <li>Bundling for short proofs, which still nest one binder per witness, at most a few hundred.</li>
-  <li>A faster <a href="#g-resolution">resolution</a> step in the reconstructor, whose cost is quadratic. It took about 12 s of the 6,400-atom reconstruction.</li>
+  <li>A faster <a href="#g-resolution">resolution</a> step in the reconstructor. Its quadratic cost took about 12 s of the 6,400-atom reconstruction.</li>
 </ul>
 
 <h2 id="glossary">Glossary</h2>
@@ -391,7 +403,9 @@ Lean checks passed.</code></pre>
   <dt id="g-classical">classical reasoning</dt>
   <dd>Reasoning that assumes every statement is true or false, without a way to tell which. In Lean it rests on the axiom <code>Classical.choice</code>.</dd>
   <dt id="g-clause">clause</dt>
-  <dd>A disjunction of literals, such as (or a (not b)). A literal is an atom or its negation.</dd>
+  <dd>A disjunction of <a href="#g-literal">literals</a>, such as (or a (not b)).</dd>
+  <dt id="g-clause-log">clause log</dt>
+  <dd>A record Z3 writes while solving, listing each clause it derives and the reason for it.</dd>
   <dt id="g-conjunction">conjunction</dt>
   <dd>An "and" of formulas. It holds when every part holds.</dd>
   <dt id="g-constructive">constructive proof</dt>
@@ -406,16 +420,22 @@ Lean checks passed.</code></pre>
   <dd>The small core of Lean that re-checks every finished proof. It is the part that must be trusted.</dd>
   <dt id="g-lemma">lemma</dt>
   <dd>A proved statement used as a step toward a larger theorem.</dd>
+  <dt id="g-literal">literal</dt>
+  <dd>An atom or its negation, such as a or (not a).</dd>
   <dt id="g-outlined-lemma">outlined lemma</dt>
   <dd>This project's term for one piece of a long proof that the reconstruction writes as a separate Lean lemma.</dd>
   <dt id="g-projection">projection</dt>
   <dd>Reading one field out of a structure, written with a dot, as in <code>w.c0.df1</code>.</dd>
+  <dt id="g-proof-object">proof object</dt>
+  <dd>The proof term Z3 builds in memory when proof generation is on. It is the other source a certificate can come from.</dd>
   <dt id="g-propositional">propositional logic</dt>
   <dd>Logic over Boolean atoms joined by and, or, not, and implication, with no arithmetic or functions.</dd>
   <dt id="g-refutation">refutation</dt>
   <dd>A proof that some assertions contradict each other, that is, that they imply False.</dd>
   <dt id="g-resolution">resolution</dt>
   <dd>The rule that combines two clauses with opposite literals. From (or a b) and (not a) it derives b.</dd>
+  <dt id="g-rewrite">rewrite</dt>
+  <dd>A proof step that replaces a formula by an equivalent, usually simpler, one.</dd>
   <dt id="g-smt-lib">SMT-LIB</dt>
   <dd>The standard text format for SMT problems, with commands such as declare-const, assert, and check-sat.</dd>
   <dt id="g-sort">sort</dt>
