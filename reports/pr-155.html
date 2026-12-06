@@ -13,8 +13,8 @@
   --accent: #0b5cad;
   --border: #d1d9e0;
   --code-bg: #f4f6f8;
-  --badge-bg: #fff4d6;
-  --badge-fg: #6b4a00;
+  --badge-bg: #ede4ff;
+  --badge-fg: #5b2fb0;
   --ok: #1a7f37;
   --bad: #b42318;
 }
@@ -26,8 +26,8 @@
     --accent: #6cb6ff;
     --border: #30363d;
     --code-bg: #161b22;
-    --badge-bg: #3a2e05;
-    --badge-fg: #f2cc60;
+    --badge-bg: #2e1f52;
+    --badge-fg: #d2a8ff;
     --ok: #56d364;
     --bad: #ff7b72;
   }
@@ -52,7 +52,7 @@ pre code { background: none; padding: 0; font-size: 1em; }
 table { border-collapse: collapse; width: 100%; margin: 1em 0; font-size: 0.92em; }
 th, td { border: 1px solid var(--border); padding: 6px 8px; text-align: left; vertical-align: top; }
 th { background: var(--code-bg); }
-td.num { text-align: right; font-variant-numeric: tabular-nums; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .meta { color: var(--muted); font-size: 0.95em; }
 .meta p { margin: 0.2em 0; }
 .badge { display: inline-block; background: var(--badge-bg); color: var(--badge-fg); border-radius: 999px; padding: 0.05em 0.7em; font-weight: 600; font-size: 0.9em; }
@@ -72,9 +72,9 @@ footer { color: var(--muted); font-size: 0.9em; border-top: 1px solid var(--bord
 <h1>Prove a distinct's alldiff gate clauses by one chain over its pairs</h1>
 <div class="meta">
 <p>Pull request: <a href="https://github.com/levnach/z3/pull/155">levnach/z3#155</a> into <code>master</code></p>
-<p>State: <span class="badge">OPEN</span> · not merged yet</p>
-<p>Change commit: <a href="https://github.com/levnach/z3/commit/eddeedd33f0e909833ec5042f5b2bb04b881f0ba">eddeedd33</a> · base <code>dda870ff6</code></p>
-<p>Date: 2026-12-06T01:14:19Z · loop iteration 153</p>
+<p>State: <span class="badge">MERGED</span> on 2026-12-06T01:34:44Z</p>
+<p>Merge commit: <a href="https://github.com/levnach/z3/commit/e7a85062097898e3a1c27b58adede3ce6eaaf7ad">e7a850620</a> · base <code>dda870ff6</code></p>
+<p>Date: 2026-12-06T01:34:44Z · loop iteration 153</p>
 </div>
 </header>
 
@@ -85,7 +85,7 @@ footer { color: var(--muted); font-size: 0.9em; border-top: 1px solid var(--bord
 
 <section id="background">
 <h2>Background</h2>
-<p>Before this PR, the pipeline certified these gate clauses only for small distincts. With both <a href="#g-literal">literals</a> of a <a href="#g-clause">clause</a> held, the lemma pulled each pair's <a href="#g-conjunction">conjunct</a> out of the distinct, starting from the root every time. With both literals denied, it built the distinct pair by pair, with the same quadratic growth. At 20 constants Lean needed about ten seconds, and from 30 constants it failed. This PR is scale work, not a new rule, for milestones 2 and 3 of the project plan. The target is a <a href="#g-qf-uf">QF_UF</a> input with a distinct of constants of an <a href="#g-uninterpreted-sort">uninterpreted sort</a>. The distinct sits under an <code>or</code> whose other disjunct is false.</p>
+<p>Before this PR, the pipeline certified these gate clauses only for small distincts. With both <a href="#g-literal">literals</a> of a <a href="#g-clause">clause</a> held, the lemma pulled each pair's <a href="#g-conjunction">conjunct</a> out of the distinct, starting from the root every time. With both literals denied, it built the distinct pair by pair, with the same quadratic growth. This PR is scale work, not a new rule. It serves milestones 2 and 3 of the project plan, the Boolean gate-clause rules and equality over <a href="#g-uninterpreted-sort">uninterpreted sorts</a>. The target is a <a href="#g-qf-uf">QF_UF</a> input with a distinct under an <code>or</code>.</p>
 </section>
 
 <section id="changes">
@@ -100,7 +100,8 @@ footer { color: var(--muted); font-size: 0.9em; border-top: 1px solid var(--bord
 </ul>
 <p>An analogy: the old proof found the 400th word of a list by counting from the top, again for every word. The new chain walks the list once. Each step checks the first pair and hands the rest on.</p>
 
-<h3>Commits in this PR</h3>
+<h3>Commits on the branch</h3>
+<p>The four branch commits were squash-merged into one commit, <a href="https://github.com/levnach/z3/commit/e7a85062097898e3a1c27b58adede3ce6eaaf7ad">e7a850620</a>.</p>
 <table>
 <tr><th>commit</th><th>what it does</th></tr>
 <tr><td><code>242be22ed</code></td><td>Adds the two <a href="#g-pinned">pinned tests</a>, which fail before the fix.</td></tr>
@@ -122,7 +123,7 @@ footer { color: var(--muted); font-size: 0.9em; border-top: 1px solid var(--bord
 
 <section id="example">
 <h2>Worked example</h2>
-<p>The input is the pinned family at 30 constants, with the declarations written ten per line. All three pieces come from real runs.</p>
+<p>The input is the pinned test family at 30 constants. All three pieces come from real runs, redone for this page.</p>
 
 <h3>(a) The input</h3>
 <pre><code>(set-logic QF_UF)
@@ -138,7 +139,7 @@ footer { color: var(--muted); font-size: 0.9em; border-top: 1px solid var(--bord
 <p class="caption">Since <code>p</code> is false the distinct must hold, but its last two constants are equal.</p>
 
 <h3>(b) Before</h3>
-<p>The base exporter wrote the certificate without error. Lean then rejected the base reconstructor's text. That reconstructor ran from a copy of the base commit, with its checker path set to the repository's. Directories are cut from the error lines.</p>
+<p>The base commit's exporter wrote the certificate, but Lean rejected the base reconstructor's text. Paths are shortened.</p>
 <pre><code>old_example.lean:559:0: error: (deterministic) timeout at `isDefEq`, maximum number of heartbeats (200000) has been reached
 ...
 old_example.lean:573:8: error: (kernel) unknown constant '_private._stdin.0.Z3Proofs.NativeCertificate.p9199e3da...def_axiom_476'
@@ -150,7 +151,7 @@ Lean checking failed; no proof was published.</code></pre>
 <p class="caption">Each disjunct opens a new binder and digs its pair out of the distinct from the root.</p>
 
 <h3>(c) After</h3>
-<p>Lean accepted the new text. The checker <code>check_lean.sh</code> printed "Lean checks passed."</p>
+<p>Lean accepted the merged commit's text. The checker printed "Lean checks passed."</p>
 <pre><code>def term_1 (_atoms : Nat -&gt; Prop) (_m : Interpretation) : _m.U := _m.elems 0
 ...
 def term_30 (_atoms : Nat -&gt; Prop) (_m : Interpretation) : _m.U := _m.elems 29
@@ -172,7 +173,7 @@ def formula_475 (_atoms : Nat -&gt; Prop) (_m : Interpretation) : Prop := (Or (f
     (_h2 : (formula_34 _atoms _m))
     : False :=
   ...</code></pre>
-<p class="caption">The theorem says the three assertions imply False in every interpretation.</p>
+<p class="caption">The theorem says the three assertions imply False in every <a href="#g-interpretation">interpretation</a>.</p>
 
 <pre><code>private theorem distinct_or_step {a r t : Prop} (k : r -&gt; Not t) : (Not a /\ r) -&gt; Not (a \/ t) :=
   fun h s =&gt; s.elim h.1 (k h.2)</code></pre>
@@ -190,31 +191,39 @@ def formula_475 (_atoms : Nat -&gt; Prop) (_m : Interpretation) : Prop := (Or (f
 <p class="caption">The gate lemma applies 434 steps and a final <code>id</code>, one per pair, typed only on the distinct side.</p>
 
 <table>
-<tr><th>this input</th><th>before</th><th>after</th></tr>
+<tr><th>this input</th><th class="num">before</th><th class="num">after</th></tr>
 <tr><td>whole Lean text</td><td class="num">1,286,726 characters</td><td class="num">109,868 characters</td></tr>
 <tr><td>gate lemma's proof line</td><td class="num">1,185,404 characters</td><td class="num">8,414 characters</td></tr>
 <tr><td><code>fun</code> binders in that line</td><td class="num">869</td><td class="num">0</td></tr>
-<tr><td>Lean check</td><td class="bad">out of heartbeats</td><td class="ok">passed</td></tr>
+<tr><td>Lean check</td><td class="num bad">out of heartbeats</td><td class="num ok">passed</td></tr>
 </table>
 </section>
 
 <section id="verification">
 <h2>How it was verified</h2>
-<p>In plain terms, the two pinned tests failed before the fix and pass now. On the final commit every Lean reconstruction test passed, and so did the exporter tests and the Lean build. The reviewer compared old and new texts on several inputs. Only the gate lemmas' proof lines differed.</p>
-<p>The <strong>local gate</strong> had not been recorded when this page was written. The fork runs no GitHub workflows, so this PR has no CI checks. Its local gate decides the merge.</p>
+<p>Plainly, the two pinned tests failed before the fix and pass now. Every Lean reconstruction test passed, and so did the exporter tests and the Lean build. The reviewer compared old and new texts on several inputs. Only the gate lemmas' proof lines differed.</p>
+<p>The fork runs no GitHub workflows, so this PR had no CI checks. The <strong>local gate</strong> decided the merge, and it passed on the loop machine.</p>
 
+<h3>Local gate</h3>
+<table>
+<tr><th>step</th><th>result</th><th class="num">time</th></tr>
+<tr><td>Lean script tests</td><td class="ok">25 tests, OK</td><td class="num">3 s</td></tr>
+<tr><td>Certificate exporter tests</td><td class="ok">129 tests, OK</td><td class="num">28 s</td></tr>
+<tr><td>Lean reconstruction tests</td><td class="ok">754 tests, OK, 33 skipped (slow tier)</td><td class="num">1,158 s</td></tr>
+<tr><td>External proof script tests</td><td class="ok">48 tests, OK</td><td class="num">18 s</td></tr>
+<tr><td>Regression matrix, Boolean inputs</td><td class="ok">6 of 6 Lean-verified</td><td class="num">5 s</td></tr>
+<tr><td>Regression matrix, linear real arithmetic inputs</td><td class="ok">8 of 8 Lean-verified</td><td class="num">6 s</td></tr>
+</table>
+
+<h3>Checks before the merge</h3>
 <table>
 <tr><th>check</th><th>result</th></tr>
-<tr><td>Pinned tests before the fix, at <code>242be22ed</code>, by the loop driver</td><td class="bad">both fail, on the size bound</td></tr>
-<tr><td>Pinned tests at the change commit, by the loop driver</td><td class="ok">both pass</td></tr>
-<tr><td>Pinned tests, slow tier on, at the change commit</td><td class="ok">2 tests, OK, 5.3 s</td></tr>
+<tr><td>Pinned tests at <code>242be22ed</code>, before the fix</td><td class="bad">both fail, on the size bound</td></tr>
+<tr><td>Pinned tests at the branch head <code>eddeedd33</code></td><td class="ok">both pass</td></tr>
+<tr><td>Pinned tests, slow tier on</td><td class="ok">2 tests, OK, 5.3 s</td></tr>
 <tr><td>Whole wide-input test module, slow tier on</td><td class="ok">47 tests, OK, 306 s</td></tr>
-<tr><td>All Lean reconstruction tests</td><td class="ok">754 tests, OK, 33 skipped (slow tier), 1,161 s</td></tr>
-<tr><td>Certificate exporter tests</td><td class="ok">129 tests, OK, 28 s</td></tr>
+<tr><td>All Lean reconstruction tests</td><td class="ok">754 tests, OK, 33 skipped, 1,161 s</td></tr>
 <tr><td>Lean project build</td><td class="ok">58 jobs, Lean checks passed</td></tr>
-<tr><td>External proof tests</td><td class="ok">OK, 17.6 s</td></tr>
-<tr><td>Regression matrix, Boolean inputs</td><td class="ok">6 of 6 Lean-verified</td></tr>
-<tr><td>Regression matrix, linear real arithmetic inputs</td><td class="ok">8 of 8 Lean-verified</td></tr>
 </table>
 
 <p>The implementer measured the pinned family, one Lean process at a time:</p>
@@ -228,18 +237,18 @@ def formula_475 (_atoms : Nat -&gt; Prop) (_m : Interpretation) : Prop := (Or (f
 
 <section id="review">
 <h2>Review</h2>
-<p>The reviewer approved, with no blocker, major, or minor findings. Two nits were found, and both were fixed.</p>
-<p><strong>Nit 1: a missing test across chunks.</strong> The reviewer looked for a test that builds a wide distinct from a refuted <code>some_eq</code> across a chunk boundary. None existed. The code worked when tried by hand. But a later change to the chunk layout could break <a href="#g-unification">unification</a> there unnoticed. A new slow-tier test now checks both directions over 276 pairs in Lean. It needed a new input generator, because the suggested input never reached the gate clause.</p>
-<p><strong>Nit 2: an outdated docstring.</strong> The test class still described the old proof in the present tense. A reader could take it for the current shape. It now says that proof is only a fallback since 2026-12-05.</p>
-<p>The reviewer also tampered with the chain twice, swapping one step and dropping another. Lean rejected both. So no fallback can hide a wrong chain.</p>
+<p>The reviewer approved, with no blocker, major, or minor findings. Two nits were found, and both were fixed before the merge.</p>
+<p><strong>Nit 1: a missing test across chunks.</strong> The reviewer looked for a test that builds a wide distinct across a chunk boundary. None existed, though the code worked when tried by hand. A later change to the chunk layout could break <a href="#g-unification">unification</a> there unnoticed. A new slow-tier test now checks both directions over 276 pairs in Lean. It needed a new input generator, because the suggested input never reached the gate clause.</p>
+<p><strong>Nit 2: an outdated docstring.</strong> The test class described the old proof as current. It now says that proof is only a fallback since 2026-12-05.</p>
+<p>The reviewer also tampered with the chain twice, swapping one step and dropping another. Lean rejected both, so no fallback hides a wrong chain.</p>
 </section>
 
 <section id="risks">
 <h2>Risks and open questions</h2>
 <ul>
 <li>The chain needs <code>some_eq</code> in pair order. Z3 wrote it so in every input tried. Other orders fall back to the quadratic proofs.</li>
-<li>The chain nests one application per pair. Lean accepted the chain lemma 21,736 levels deep, at 209 constants.</li>
-<li>From 120 constants on, the family fails in another, unchanged <a href="#g-gate">or gate</a> lemma. It injects one equality into the disjunction through one <code>Or.inr</code> per pair.</li>
+<li>The chain nests one application per pair. Lean accepted it 21,736 levels deep.</li>
+<li>From 120 constants on, the family fails in another, unchanged <a href="#g-gate">or gate</a> lemma, which uses one <code>Or.inr</code> per pair.</li>
 <li>Inputs that build the distinct stay quadratic in the <a href="#g-tseitin">Tseitin clause</a> of <code>some_eq</code>.</li>
 <li>Two of the new tests run only in the <a href="#g-slow-tier">slow tier</a>, which the on-demand Lean workflow skips.</li>
 <li>Other modules' slow tiers were not run, and no sample rescan was done.</li>
@@ -251,6 +260,7 @@ def formula_475 (_atoms : Nat -&gt; Prop) (_m : Interpretation) : Prop := (Or (f
 <ul>
 <li>Make the or gate's lemma linear, so the family passes from 120 constants on. The PR names it the next candidate.</li>
 <li>Make the Tseitin clause of <code>some_eq</code> linear.</li>
+<li>Upstream CI runs when the batch carrying this change goes upstream. That result is not known yet.</li>
 </ul>
 </section>
 
@@ -283,6 +293,8 @@ def formula_475 (_atoms : Nat -&gt; Prop) (_m : Interpretation) : Prop := (Or (f
 <dd>Lean's unit of work. A declaration that uses more than 200,000 of them fails.</dd>
 <dt id="g-helper">helper theorem</dt>
 <dd>A small general theorem written once into the Lean file and reused by many proofs.</dd>
+<dt id="g-interpretation">interpretation</dt>
+<dd>A choice of meaning for every symbol: a set of values for each sort and a value for each constant.</dd>
 <dt id="g-lemma">lemma</dt>
 <dd>A theorem proved on the way to the main theorem.</dd>
 <dt id="g-literal">literal</dt>
