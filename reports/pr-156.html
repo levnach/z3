@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PR #156: Prove the or gate's clause over a wide or by one unfolding of the or</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff;
+  --fg: #1f2328;
+  --muted: #59636e;
+  --accent: #0b5cad;
+  --border: #d1d9e0;
+  --code-bg: #f3f5f7;
+  --head-bg: #eef2f6;
+  --ok: #1a7f37;
+  --bad: #b42318;
+  --note-bg: #fff8e5;
+  --note-border: #d4a72c;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1419;
+    --fg: #e6edf3;
+    --muted: #9198a1;
+    --accent: #6cb6ff;
+    --border: #30363d;
+    --code-bg: #161b22;
+    --head-bg: #1c2229;
+    --ok: #57c26a;
+    --bad: #ff7b72;
+    --note-bg: #2a2412;
+    --note-border: #9e7b1f;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  line-height: 1.6;
+}
+main { max-width: 52rem; margin: 0 auto; padding: 2rem 1.25rem 3rem; }
+h1 { font-size: 1.6rem; line-height: 1.3; margin: 0 0 0.75rem; }
+h2 { font-size: 1.25rem; margin-top: 2.25rem; padding-bottom: 0.25rem; border-bottom: 1px solid var(--border); }
+h3 { font-size: 1.05rem; margin-top: 1.5rem; }
+a { color: var(--accent); }
+p, li, dd { max-width: 46rem; }
+code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+  background: var(--code-bg);
+  padding: 0.05em 0.3em;
+  border-radius: 4px;
+}
+pre {
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.8rem 1rem;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+pre code { background: none; padding: 0; font-size: 1em; }
+table { border-collapse: collapse; margin: 1rem 0; width: 100%; font-size: 0.92rem; }
+th, td { border: 1px solid var(--border); padding: 0.4rem 0.6rem; text-align: left; vertical-align: top; }
+th { background: var(--head-bg); }
+td.num { text-align: right; white-space: nowrap; }
+.meta { color: var(--muted); margin: 0.2rem 0; }
+.state { font-weight: 600; color: var(--bad); }
+.ok { color: var(--ok); font-weight: 600; }
+.bad { color: var(--bad); font-weight: 600; }
+.note {
+  background: var(--note-bg);
+  border-left: 4px solid var(--note-border);
+  padding: 0.6rem 0.9rem;
+  border-radius: 4px;
+}
+.explain { color: var(--muted); margin-top: -0.4rem; }
+dl dt { font-weight: 600; margin-top: 0.7rem; }
+dl dd { margin-left: 1.25rem; }
+footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--border); color: var(--muted); font-size: 0.9rem; }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+<h1>Prove the or gate's clause over a wide or by one unfolding of the or</h1>
+<p class="meta">Pull request <a href="https://github.com/levnach/z3/pull/156">levnach/z3 #156</a> into <code>master</code></p>
+<p class="meta">State: <span class="state">OPEN</span>. This pull request is not merged. The change is commit
+<a href="https://github.com/levnach/z3/commit/519173381aaf8b33b1238c09ca86ab44913f7d9b"><code>5191733</code></a>.</p>
+<p class="meta">Opened 2026-12-06T03:21:48Z · Loop iteration 154</p>
+</header>
+
+<section id="summary">
+<h2>In one paragraph</h2>
+<p>When a <a href="#g-disjunction">disjunction</a> S&nbsp;=&nbsp;<code>(or d1 … dn)</code> is nested inside a larger formula,
+Z3 adds the <a href="#g-gate-clause">gate clause</a> <code>(or (not S) d1 … dn)</code>. The certificate records it as a
+<a href="#g-def-axiom">def-axiom</a> step. The reconstructor proves each such <a href="#g-clause">clause</a> as its own Lean
+<a href="#g-lemma">lemma</a>, using a <a href="#g-contradiction">proof by contradiction</a>. Before this PR, that lemma
+refuted every <a href="#g-literal">literal</a> separately, so its text grew with the square of the clause's width.
+Lean's time grew roughly with the cube, and at 400 <a href="#g-disjunct">disjuncts</a> Lean ran out of
+<a href="#g-heartbeat">heartbeats</a>. Now, when the literals after <code>(not S)</code> are S's own disjuncts in order,
+the lemma is a few hundred characters at any width. Lean <a href="#g-unfolding">unfolds</a> S once and sees that the
+clause is simply "not S, or S". Wide disjunctions, and the <a href="#g-distinct">distinct</a> constraints that create them,
+now reach a checked <a href="#g-refutation">refutation</a>.</p>
+</section>
+
+<section id="background">
+<h2>Background</h2>
+<p>The pipeline already certified the gate clauses of every <a href="#g-boolean">Boolean</a> operator. The or gate's
+proof was correct, but it did not scale. Two input families from this PR's tests exposed the gap. In one,
+<code>q</code> is equivalent to an or of n <a href="#g-atom">atoms</a>, <code>q</code> holds, and every atom is denied. In
+the other, every pair of a distinct over n <a href="#g-constant">constants</a> is asserted unequal. Lean failed from 400
+atoms and from 30 constants. This is scale work for milestone&nbsp;2, the kernel-checked Boolean slice. The distinct family
+also serves the <a href="#g-equality">equality</a> work of milestone&nbsp;3.</p>
+</section>
+
+<section id="changes">
+<h2>What changed</h2>
+<p>Picture a 400-word sentence and an exact copy of it. The old proof compared them word by word, restarting from the
+first word each time. The new proof notices that both are the same named sentence.</p>
+<ul>
+<li><strong>Reconstructor:</strong> an or gate's clause over thousands of disjuncts now gets a constant-size proof that
+Lean checks in seconds.</li>
+<li><strong>Reconstructor:</strong> any other clause shape keeps the former general proof, which still rejects invalid
+clauses.</li>
+<li><strong>Reconstructor:</strong> both proofs state their <a href="#g-theorem">theorem</a> through one shared helper, so
+they cannot drift apart.</li>
+<li><strong>Tests:</strong> four pinned tests, written to fail before the change, and one new fast test guard the new
+proof's size and when it applies.</li>
+<li><strong>Plan document:</strong> a dated note records the measurements.</li>
+</ul>
+<table>
+<thead><tr><th>File</th><th>Component</th><th>Lines added</th><th>Lines removed</th></tr></thead>
+<tbody>
+<tr><td><code>examples/python/proof_to_lean.py</code></td><td>Lean reconstructor</td><td class="num">51</td><td class="num">13</td></tr>
+<tr><td><code>examples/python/test_proof_to_lean_wide.py</code></td><td>Tests</td><td class="num">197</td><td class="num">3</td></tr>
+<tr><td><code>doc/lean-proof-plan.md</code></td><td>Plan document</td><td class="num">31</td><td class="num">1</td></tr>
+<tr><th colspan="2">Total, 3 files, 3 commits</th><th class="num">279</th><th class="num">17</th></tr>
+</tbody>
+</table>
+</section>
+
+<section id="example">
+<h2>Worked example</h2>
+<p>This input is the PR's new test family at 400 atoms. Its refutation needs the or's gate clause of 401 literals.</p>
+
+<h3>(a) The input</h3>
+<pre><code>(declare-const q Bool)
+(declare-const a0 Bool) (declare-const a1 Bool) (declare-const a2 Bool) ... (declare-const a399 Bool)
+(assert (= q (or a0 a1 a2 ... a398 a399)))
+(assert q)
+(assert (not a0)) (assert (not a1)) (assert (not a2)) ... (assert (not a399))
+(check-sat)</code></pre>
+<p class="explain">The file has six lines. "..." marks where long lines were cut.</p>
+
+<h3>(b) Before</h3>
+<p>The old and new exporters wrote identical certificates. Lean rejected the old reconstructor's file. Directory paths
+are removed below.</p>
+<pre><code>old_example.lean:1222:0: error: (deterministic) timeout at `isDefEq`, maximum number of heartbeats (200000) has been reached
+...
+old_example.lean:1651:8: error: (kernel) unknown constant '_private._stdin.0.Z3Proofs.NativeCertificate.p69562661991b527e4ef83d9eb0c4133761361e24ef33d60471ae438d1d6a1995.def_axiom_805'
+Lean checking failed; no proof was published.</code></pre>
+<p class="explain">Line 1222 is the gate clause's lemma. The second error follows from the first.</p>
+<p>The rejected lemma began like this:</p>
+<pre><code>private theorem def_axiom_805 (_atoms : Nat -&gt; Prop)
+    [_df401 : Decidable (formula_401 _atoms)]
+    [_df804 : Decidable (formula_804 _atoms)]
+    : (formula_804 _atoms) :=
+  @Decidable.byContradiction (formula_804 _atoms) _df804 fun _not_clause =&gt;
+  let _lit0 : Not (formula_803 _atoms) := fun _value =&gt; _not_clause (Or.inl _value)
+  let _lit1 : Not (formula_1 _atoms) := fun _value =&gt; _not_clause (Or.inr (Or.inl _value))
+  let _lit2 : Not (formula_2 _atoms) := fun _value =&gt; _not_clause (Or.inr (Or.inr (Or.inl _value)))
+  ...
+  ((fun _tail =&gt; Or.elim _tail _lit1 (fun _tail =&gt; Or.elim _tail _lit2 (fun _tail =&gt; Or.elim _tail _lit3 ...</code></pre>
+<p class="explain">Each literal's <a href="#g-negation">negation</a> gets its own line, with about K nested
+<a href="#g-injection">injections</a> at line K. So the text grows with the square of the width.</p>
+
+<h3>(c) After</h3>
+<p>Lean accepted the current reconstructor's file, in the exporter's own check and in the project's checking script.
+This input went through Z3's legacy proof object. The PR's tests use the clause log, which gives the same clause.</p>
+<pre><code>def formula_0 (_atoms : Nat -&gt; Prop) : Prop := _atoms 0
+def formula_1 (_atoms : Nat -&gt; Prop) : Prop := _atoms 1
+...
+def formula_401 (_atoms : Nat -&gt; Prop) : Prop := (Or (formula_1 _atoms) (Or (formula_2 _atoms) ... (Or (formula_399 _atoms) (formula_400 _atoms))...))
+def formula_402 (_atoms : Nat -&gt; Prop) : Prop := (Iff (formula_0 _atoms) (formula_401 _atoms))
+def formula_403 (_atoms : Nat -&gt; Prop) : Prop := (Not (formula_1 _atoms))
+...
+def formula_803 (_atoms : Nat -&gt; Prop) : Prop := (Not (formula_401 _atoms))
+def formula_804 (_atoms : Nat -&gt; Prop) : Prop := (Or (formula_803 _atoms) (Or (formula_1 _atoms) ... (Or (formula_399 _atoms) (formula_400 _atoms))...))</code></pre>
+<p class="explain">Atom 0 is <code>q</code>, and atoms 1 to 400 are a0 to a399. S is <code>formula_401</code>. The
+clause is <code>formula_804</code>, and its tail after <code>Not S</code> is spelled exactly like S's body.</p>
+<pre><code>theorem unsat (_atoms : Nat -&gt; Prop)
+    (_h0 : (formula_402 _atoms))
+    (_h1 : (formula_0 _atoms))
+    (_h2 : (formula_403 _atoms))
+    ...
+    (_h401 : (formula_802 _atoms))
+    : False :=</code></pre>
+<p class="explain">For every truth assignment to the atoms, the 402 assertions together imply False.</p>
+<pre><code>private theorem def_axiom_805 (_atoms : Nat -&gt; Prop)
+    [_df401 : Decidable (formula_401 _atoms)]
+    [_df804 : Decidable (formula_804 _atoms)]
+    : (formula_804 _atoms) :=
+  @Decidable.byContradiction (formula_804 _atoms) _df804 fun _not_clause =&gt;
+  _not_clause (Or.inr (@Decidable.byContradiction (formula_401 _atoms) _df401 (fun _value =&gt; _not_clause (Or.inl _value))))</code></pre>
+<p class="explain">This is the new lemma. Assume the clause is false. If S were false, the clause's first literal would
+make it true, so S holds. S unfolds to the rest of the clause, so the clause holds after all.</p>
+<pre><code>  let _step_805 : (formula_804 _atoms) :=
+    (@def_axiom_805 _atoms _df401 _df804)
+...
+    (False.elim (_step_1205 ((... (_step_805.neg_resolve_left _step_1219).resolve_left _step_807) ...</code></pre>
+<p class="explain">The refutation uses the lemma once. It then drops the clause's literals by
+<a href="#g-resolution">resolution</a> against S and each <a href="#g-unit">unit clause</a>.</p>
+<table>
+<thead><tr><th>This example, 400 atoms</th><th>Before</th><th>After</th></tr></thead>
+<tbody>
+<tr><td>Whole Lean text, bytes</td><td class="num">902,315</td><td class="num">131,652</td></tr>
+<tr><td>Gate clause's lemma, bytes</td><td class="num">771,040</td><td class="num">375</td></tr>
+<tr><td>Lean check</td><td class="bad">rejected, out of heartbeats</td><td class="ok">accepted</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="verification">
+<h2>How it was verified</h2>
+<p>Every test suite the change touches passed for the author, and the reviewer's rerun of the full Lean suite passed too.
+Inputs that failed before now verify in seconds.</p>
+<p class="note">The local gate had not recorded a result when this page was written. The fork runs no GitHub workflows, so
+this PR has no CI checks. The local gate decides the merge.</p>
+<table>
+<thead><tr><th>Check</th><th>Run by</th><th>Result</th></tr></thead>
+<tbody>
+<tr><td>Pinned tests, new fast test, and #155's distinct tests, slow tier on</td><td>author</td><td class="ok">10 tests in 39.9 s, OK</td></tr>
+<tr><td>Pinned tests at the base commit</td><td>loop driver</td><td>4 of 4 fail on text size, as intended</td></tr>
+<tr><td>All Lean reconstruction tests, <code>test_proof_to_lean*.py</code></td><td>author</td><td class="ok">759 tests in 1168.3 s, OK, 35 skipped</td></tr>
+<tr><td>All Lean reconstruction tests, <code>test_proof_to_lean*.py</code></td><td>reviewer</td><td class="ok">759 tests in 1157.9 s, OK, 35 skipped</td></tr>
+<tr><td>Certificate exporter tests</td><td>author</td><td class="ok">129 tests in 29.4 s, OK</td></tr>
+<tr><td>Lean project build, <code>check_lean.sh</code></td><td>author</td><td class="ok">58 jobs, passed</td></tr>
+<tr><td>z3test proof scripts</td><td>author, reviewer</td><td class="ok">48 tests, OK</td></tr>
+<tr><td>Proof matrix, legacy proof object, Boolean regressions</td><td>author</td><td class="ok">6 of 6 Lean-verified</td></tr>
+<tr><td>Proof matrix, clause log, linear real arithmetic regressions</td><td>author</td><td class="ok">8 of 8 Lean-verified</td></tr>
+<tr><td>Lean text before and after the review refactor</td><td>integrator</td><td class="ok">52 inputs, 0 differing</td></tr>
+<tr><td>Two hand-tampered direct lemmas</td><td>reviewer</td><td class="ok">both rejected by Lean</td></tr>
+<tr><td>This page's worked example</td><td>reporter</td><td class="ok">accepted</td></tr>
+</tbody>
+</table>
+<p>The author's cost measurements, one Lean process at a time, on 2026-12-05:</p>
+<table>
+<thead><tr><th>Input</th><th>Lean text, before → after</th><th>Lean before</th><th>Lean after</th></tr></thead>
+<tbody>
+<tr><td>300 atoms</td><td>0.54 → 0.10 MB</td><td>17.2 s</td><td>0.7 s</td></tr>
+<tr><td>400 atoms</td><td>0.91 → 0.14 MB</td><td class="bad">fails after 6.3 s</td><td>0.9 s</td></tr>
+<tr><td>3,200 atoms</td><td>48.12 → 1.63 MB</td><td>not run</td><td>5.1 s</td></tr>
+<tr><td>24 constants, 276 pairs</td><td>0.52 → 0.14 MB</td><td>15.2 s</td><td>0.8 s</td></tr>
+<tr><td>30 constants, 435 pairs</td><td>1.12 → 0.21 MB</td><td class="bad">fails after 6.4 s</td><td>1.1 s</td></tr>
+<tr><td>80 constants, 3,160 pairs</td><td>47.51 → 2.16 MB</td><td>not run</td><td>6.5 s</td></tr>
+</tbody>
+</table>
+</section>
+
+<section id="review">
+<h2>Review</h2>
+<p>The reviewer approved with three nits and nothing more serious.</p>
+<ol>
+<li><strong>Nit, stale comments. Fixed.</strong> Skip messages of the slow tests still said Lean fails from 400 atoms
+"today", which was no longer true. The author reworded them without changing any assertion. A wrong message misleads the
+next reader of a test log.</li>
+<li><strong>Nit, loose time limit. Not changed.</strong> The fast tests give Lean 300 seconds, though the new proof needs
+about one. A rewrite with small text but slow Lean could still pass them. The author kept the file's common limit to
+avoid flaky failures on slow machines.</li>
+<li><strong>Nit, copied code. Fixed.</strong> The new lemma copied the general proof's theorem header, so one copy could
+change alone. Both now use one shared helper. Over 52 inputs, the Lean text stayed byte-identical.</li>
+</ol>
+<p>The reviewer also tampered with two direct lemmas. One swapped the left injection for the right, and one replaced S by
+an atom. Lean rejected both, so the shortcut cannot pass off a wrong clause.</p>
+</section>
+
+<section id="risks">
+<h2>Risks and open questions</h2>
+<ul>
+<li>The direct proof needs the clause's tail to match S's body exactly. If ors were ever split into chunks, the clause
+would need the same split. A mismatch fails the Lean check, so it cannot give an unsound certificate.</li>
+<li>Clauses written in another order keep the old quadratic proof. It is sound but slow when wide.</li>
+<li>The two slow pinned tests run in no CI workflow, and the fast ones do not bound Lean's time tightly.</li>
+<li>The local gate's result is unknown at the time of writing.</li>
+</ul>
+</section>
+
+<section id="next">
+<h2>What comes next</h2>
+<ul>
+<li>The and gate's clause <code>(or (and a0 … an) (not a0) … (not an))</code> still refutes each literal separately. It
+fails at 400 atoms.</li>
+<li>The or gate's short clauses <code>(or S (not dk))</code> still use deep injections. Named chunks of a wide or are the
+likely fix.</li>
+<li>Reconstruction is itself quadratic in Python, because it matches every literal against every unit clause.</li>
+<li>Reordered clauses could later get a chain of small steps.</li>
+</ul>
+</section>
+
+<section id="glossary">
+<h2>Glossary</h2>
+<dl>
+<dt id="g-atom">atom</dt>
+<dd>A Boolean variable, the smallest formula. In the example, <code>q</code> and <code>a0</code> to <code>a399</code> are atoms.</dd>
+<dt id="g-boolean">Boolean</dt>
+<dd>The <a href="#g-sort">sort</a> with two values, true and false. SMT-LIB writes it <code>Bool</code>.</dd>
+<dt id="g-clause">clause</dt>
+<dd>An or of literals. It is true when at least one of its literals is true.</dd>
+<dt id="g-constant">constant</dt>
+<dd>A declared name with no arguments, such as <code>(declare-const a0 Bool)</code>.</dd>
+<dt id="g-def-axiom">def-axiom</dt>
+<dd>Z3's proof rule for a gate clause. The clause holds by the meaning of its operator alone, without any input assertion.</dd>
+<dt id="g-disjunct">disjunct</dt>
+<dd>One argument of an or. In <code>(or a b c)</code>, the disjuncts are a, b and c.</dd>
+<dt id="g-disjunction">disjunction</dt>
+<dd>An or of formulas. It is true when at least one disjunct is true.</dd>
+<dt id="g-distinct">distinct</dt>
+<dd>The constraint <code>(distinct x1 … xn)</code>: no two arguments are equal. Over n arguments it covers n(n-1)/2 pairs.</dd>
+<dt id="g-equality">equality</dt>
+<dd>The formula <code>(= x y)</code>, true when x and y have the same value.</dd>
+<dt id="g-gate-clause">gate clause</dt>
+<dd>A clause that ties a named subformula to its arguments. For S = <code>(or d1 … dn)</code>, one gate clause says "if S holds,
+some disjunct holds": <code>(or (not S) d1 … dn)</code>.</dd>
+<dt id="g-heartbeat">heartbeat</dt>
+<dd>Lean's unit of work. A declaration that uses more than its budget, 200,000 by default, stops with a timeout error.</dd>
+<dt id="g-injection">injection</dt>
+<dd>Building a proof of "A or B" from a proof of one side. Lean's <code>Or.inl</code> uses the left side, <code>Or.inr</code> the right.</dd>
+<dt id="g-lemma">lemma</dt>
+<dd>A helper theorem, proved once and used inside a larger proof.</dd>
+<dt id="g-literal">literal</dt>
+<dd>An atom or formula, or its negation, as it appears in a clause. In <code>(or (not S) a0)</code>, the literals are <code>(not S)</code> and <code>a0</code>.</dd>
+<dt id="g-negation">negation</dt>
+<dd>The formula <code>(not p)</code>, true exactly when p is false.</dd>
+<dt id="g-contradiction">proof by contradiction</dt>
+<dd>Assume the statement is false, derive False, and conclude the statement. Lean's <code>Decidable.byContradiction</code> does this.</dd>
+<dt id="g-refutation">refutation</dt>
+<dd>A proof that the assertions together imply False.</dd>
+<dt id="g-resolution">resolution</dt>
+<dd>A rule that combines a clause with the negation of one of its literals and drops that literal. From <code>(or p r)</code> and <code>(not p)</code> it gives <code>r</code>.</dd>
+<dt id="g-sort">sort</dt>
+<dd>The type of a value, such as Bool or Int.</dd>
+<dt id="g-theorem">theorem</dt>
+<dd>A statement together with a proof that Lean has checked.</dd>
+<dt id="g-unfolding">unfolding</dt>
+<dd>Replacing a defined name by its definition. Lean unfolds when it compares two formulas.</dd>
+<dt id="g-unit">unit clause</dt>
+<dd>A clause with a single literal, such as <code>(not a0)</code>.</dd>
+</dl>
+</section>
+
+<footer>
+Generated by the Lean certificate improvement loop on 2026-12-05.
+</footer>
+
+</main>
+</body>
+</html>
