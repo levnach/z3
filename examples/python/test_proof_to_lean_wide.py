@@ -2092,14 +2092,18 @@ class TestDeepDisjunctInjection(_WideLeanIntegration):
 
     Wherever a proof establishes S from its disjunct k, the reconstruction
     writes the injection `Or.inr (Or.inr (... (Or.inl d)))`, k `Or.inr`
-    deep (`proof_to_lean._inject`). S is one flat definition, formula_N :=
-    (Or d0 (Or d1 (... dn))): unlike a conjunction above
-    `_CHUNKED_OPERANDS` operands, which is defined in chunks
-    (`_formula_definitions`), an or of any width is written out. Lean
-    elaborates each `Or.inr` against what is left of S, assigning a
-    metavariable that tail of S, so the injection costs it about the square
-    of k. The text is linear (130 to 140 bytes an atom below), the
-    elaboration is not.
+    deep (`proof_to_lean._inject`). Until 2026-12-05 S was one flat
+    definition, formula_N := (Or d0 (Or d1 (... dn))): unlike a conjunction
+    above `_CHUNKED_OPERANDS` operands, which was defined in chunks
+    (`_formula_definitions`), an or of any width was written out. Lean
+    elaborated each `Or.inr` against what was left of S, assigning a
+    metavariable that tail of S, so the injection cost it about the square
+    of k. The text was linear (130 to 140 bytes an atom below), the
+    elaboration was not. Since then an or above `_CHUNKED_OPERANDS`
+    disjuncts is defined in chunks of 32 too
+    (TestChunkedDisjunctionDefinitions), and what Lean assigns a step is at
+    most a chunk and the next one's name. The measurements below are of the
+    flat definitions.
 
     false_disjunction_of_a_true_last_atom(n): q = (or a0 ... a(n-1)), (not
     q), a(n-1): the refutation uses the or gate's short clause (or S (not
@@ -2145,17 +2149,37 @@ class TestDeepDisjunctInjection(_WideLeanIntegration):
     either way (14.0 and 12.4 s, 2.90 GB).
 
     (8.4 s of each 32,000-atom check is Lean parsing the cnf lemma's grind
-    fallback, one `unfold` of 32,000 names.) The tests assert Lean's verdict
-    and a linear text; nothing about how S or the injection is written.
+    fallback, one `unfold` of 32,000 names.) The tests assert Lean's verdict,
+    a linear text, and that no budget was raised to get there (the def_axiom
+    lemmas keep Lean's default 200,000 heartbeats, no declaration has more
+    than 1,000,000); nothing about how S or the injection is written.
     """
 
+    # The most heartbeats a declaration may set (the cnf lemmas' budget).
+    MOST_HEARTBEATS = 1000000
+
     # The whole text, an atom (or a pair of the distinct): 130 to 140 bytes
-    # today for both atom families at 8,000 and 32,000 atoms, 243 a pair for
-    # the distinct of 120 constants. A margin for a few names a chunk.
+    # with the flat ors for both atom families at 8,000 and 32,000 atoms, 243
+    # a pair for the distinct of 120 constants; with the chunks 2% more. A
+    # margin for a few names a chunk.
     BYTES_AN_ATOM = 250
     BYTES_A_PAIR = 400
 
+    def assert_within_budgets(self, text):
+        lines = text.splitlines()
+        for index, line in enumerate(lines):
+            if "maxHeartbeats" not in line:
+                continue
+            budget = re.fullmatch(r"\s*set_option maxHeartbeats (\d+) in", line)
+            self.assertIsNotNone(budget, line)
+            self.assertTrue(0 < int(budget.group(1)) <= self.MOST_HEARTBEATS, line)
+            following = index + 1
+            while lines[following].lstrip().startswith("set_option "):
+                following += 1
+            self.assertNotIn("theorem def_axiom_", lines[following])
+
     def assert_verifies(self, source, certificate, text):
+        self.assert_within_budgets(text)
         _, report = lean_test_support.check(self, source, certificate, text=text, timeout=300)
         self.assertNotIn("sorryAx", report)
         if ".unsat' does not depend on any axioms" not in report:
@@ -2179,39 +2203,40 @@ class TestDeepDisjunctInjection(_WideLeanIntegration):
 
     @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
     def test_an_or_of_eight_thousand_atoms_from_its_last_verifies(self):
-        # Today: 1.06 MB, and Lean out of heartbeats in the def_axiom lemma of
-        # (or (not a7999) S) after 7.5 s (4.7 s in that lemma; 1.2 s at 4,000
-        # atoms). With the or in chunks of 32 the text checks in 3.0 s.
+        # With the flat or: 1.06 MB, and Lean out of heartbeats in the
+        # def_axiom lemma of (or (not a7999) S) after 7.5 s (4.7 s in that
+        # lemma; 1.2 s at 4,000 atoms). With the or in chunks of 32 the text
+        # checks in 3.1 s.
         self.assert_verifies(*self.short_gate(8000))
 
     @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
-    @lean_test_support.slow("an or of 32,000 atoms proved from its last: today Lean runs out of heartbeats in the "
-                            "gate lemma's injection from 8,000 atoms on; about 21 s of Lean once it is linear")
+    @lean_test_support.slow("an or of 32,000 atoms proved from its last: with a flat or Lean ran out of heartbeats in "
+                            "the gate lemma's injection from 8,000 atoms on; about 21 s of Lean in chunks")
     def test_an_or_of_thirty_two_thousand_atoms_from_its_last_verifies(self):
-        # Export and reconstruction take about 20 s. Today Lean fails after
-        # 21.8 s (heartbeats, the def_axiom lemma). A wide margin: the chunked
-        # rewrite's 4.39 MB verified in 20.5 s at 3.10 GB.
+        # Export and reconstruction take about 20 s. With the flat or Lean
+        # failed after 21.8 s (heartbeats, the def_axiom lemma). A wide
+        # margin: in chunks, 4.49 MB verified in 21.6 s at 3.10 GB.
         self.assert_verifies(*self.short_gate(32000))
 
     @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
     @lean_test_support.slow("a denied or of 32,000 atoms, its cnf lemma proving the or from its last disjunct: "
-                            "today Lean runs out of the lemma's heartbeats; about 22 s of Lean once it is linear")
+                            "with a flat or Lean ran out of the lemma's heartbeats; about 23 s of Lean in chunks")
     def test_a_denied_or_of_thirty_two_thousand_atoms_from_its_last_verifies(self):
-        # Export and reconstruction take about 7 s. Today Lean fails after
-        # 49.0 s (the cnf lemma's 1,000,000 heartbeats). A wide margin: the
-        # chunked rewrite's 4.38 MB verified in 22.4 s at 3.17 GB.
+        # Export and reconstruction take about 7 s. With the flat or Lean
+        # failed after 49.0 s (the cnf lemma's 1,000,000 heartbeats). A wide
+        # margin: in chunks, 4.49 MB verified in 23.4 s at 3.18 GB.
         count = 32000
         self.assert_verifies(*self.reconstructed(denied_disjunction_of_a_true_last_atom(count), count,
                                                  self.BYTES_AN_ATOM))
 
     @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
-    @lean_test_support.slow("some_eq of a distinct of 120 constants (7,140 pairs) proved from its last pair: today "
-                            "Lean runs out of heartbeats in that gate lemma; about 5 s of Lean once it is linear")
+    @lean_test_support.slow("some_eq of a distinct of 120 constants (7,140 pairs) proved from its last pair: with a "
+                            "flat or Lean ran out of heartbeats in that gate lemma; about 5 s of Lean in chunks")
     def test_the_or_gate_of_some_eq_of_a_distinct_of_one_hundred_twenty_constants_verifies(self):
-        # Export and reconstruction take about 3 s. Today Lean fails after
-        # 9.7 s (heartbeats, the def_axiom lemma of (or some_eq (not e)), 5.1
-        # s). A wide margin: the chunked rewrite's 1.73 MB verified in 5.0 s at
-        # 1.48 GB.
+        # Export and reconstruction take about 3 s. With the flat or Lean
+        # failed after 9.7 s (heartbeats, the def_axiom lemma of (or some_eq
+        # (not e)), 5.1 s). A wide margin: in chunks, 1.76 MB verified in 5.0
+        # s at 1.48 GB.
         count = 120
         pairs = count * (count - 1) // 2
         self.assert_verifies(*self.reconstructed(distinct_under_an_or(count), pairs, self.BYTES_A_PAIR, "qf_uf"))
