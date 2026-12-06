@@ -1920,12 +1920,18 @@ class TestWideAndGateClauses(_WideLeanIntegration):
     (Most of the 3,200-atom check is the theorem unsat, 8.2 s, not the
     lemma.) The tests assert what any linear proof gives: the whole text
     within a bound per operand, no deep `fun` nesting, and Lean's verdict.
+
+    Since 2026-12-05 `proof_to_lean._and_gate_lemma` writes that chain.
+    Measured the same way: 300 atoms 0.15 MB, 0.9 s, 0.49 GB; 400 atoms
+    0.19 MB, 1.2 s, 0.54 GB; 3,200 atoms 2.64 MB, 16.6 s, 3.24 GB; 400
+    equalities 0.31 MB, 1.5 s, 0.61 GB; 1,600 equalities 1.56 MB, 7.0 s,
+    1.67 GB.
     """
 
-    # The whole text, an operand of the clause: the scratch rewrite writes 490
-    # to 830 bytes an operand (atoms) and 770 to 970 (equalities, with each
-    # equality's terms and outlined proof steps); today 2,430 at 400 atoms,
-    # 4,550 at 800, and 4,720 at 800 equalities.
+    # The whole text, an operand of the clause: the chain writes 480 to 830
+    # bytes an operand (atoms) and 750 to 970 (equalities, with each
+    # equality's terms and outlined proof steps); before _and_gate_lemma 2,430
+    # at 400 atoms, 4,550 at 800, and 4,720 at 800 equalities.
     BYTES_AN_OPERAND = 1500
 
     def certified(self, source, width, fragment):
@@ -1991,35 +1997,34 @@ class TestWideAndGateClauses(_WideLeanIntegration):
 
     @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
     def test_the_gate_clause_of_an_and_of_four_hundred_true_atoms_verifies(self):
-        # Today the 800-atom text (only reconstructed) is 3.64 MB, its lemma
-        # 801 lets each injected as deep as its position, and Lean runs out
-        # of heartbeats in the 400-atom lemma after 6.8 s. The scratch chain
-        # checks 400 atoms in 1.1 s.
+        # Before _and_gate_lemma the 800-atom text (only reconstructed) was
+        # 3.64 MB, its lemma 801 lets each injected as deep as its position,
+        # and Lean ran out of heartbeats in the 400-atom lemma after 6.8 s.
+        # The chain checks 400 atoms in 1.2 s.
         self.atoms(800)
         self.assert_verifies(*self.atoms(400))
 
     @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
-    @lean_test_support.slow("an and of 3,200 true atoms: its gate clause's lemma is 46.8 MB of text (quadratic) "
-                            "and Lean fails from 400 atoms on; about 16 s of Lean with a linear proof")
+    @lean_test_support.slow("an and of 3,200 true atoms: its gate clause's lemma was 46.8 MB of text (quadratic) "
+                            "and Lean failed from 400 atoms on before _and_gate_lemma; about 17 s of Lean now")
     def test_the_gate_clause_of_an_and_of_thirty_two_hundred_true_atoms_verifies(self):
-        # Export and reconstruction take about 6 s today, 2 s with the scratch
-        # chain. A wide margin: its 2.64 MB verified in 16.3 s at 3.24 GB.
+        # Export and reconstruction took about 6 s before the chain, 5 s now.
+        # A wide margin: its 2.64 MB verified in 16.6 s at 3.24 GB.
         self.assert_verifies(*self.atoms(3200))
 
     @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
     def test_the_gate_clause_of_a_denied_and_of_four_hundred_equalities_verifies(self):
-        # Today the 800-equality text (only reconstructed) is 3.77 MB, and
-        # Lean runs out of heartbeats in the 400-equality lemma after 7.0 s.
-        # The scratch chain checks 400 equalities in 1.5 s.
+        # Before _and_gate_lemma the 800-equality text (only reconstructed)
+        # was 3.77 MB, and Lean ran out of heartbeats in the 400-equality
+        # lemma after 7.0 s. The chain checks 400 equalities in 1.5 s.
         self.equalities(800)
         self.assert_verifies(*self.equalities(400))
 
     @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
-    @lean_test_support.slow("a denied and of 1,600 equalities: its gate clause's lemma is quadratic and Lean "
-                            "fails from 400 equalities on; about 7 s of Lean with a linear proof")
+    @lean_test_support.slow("a denied and of 1,600 equalities: its gate clause's lemma was quadratic and Lean "
+                            "failed from 400 equalities on before _and_gate_lemma; about 7 s of Lean now")
     def test_the_gate_clause_of_a_denied_and_of_sixteen_hundred_equalities_verifies(self):
-        # A wide margin: the scratch chain's 1.56 MB verified in 7.0 s at
-        # 1.67 GB.
+        # A wide margin: the chain's 1.56 MB verified in 7.0 s at 1.67 GB.
         self.assert_verifies(*self.equalities(1600))
 
 
