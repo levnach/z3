@@ -12131,11 +12131,11 @@ def _merge_single_imports(graph, dependencies, local, external, needed, body, co
 # A step's application to its hypotheses inside the step using it: the
 # re-application of a step bound at the top level (`let _step_N := _step_N
 # _hyp...`) or of an imported lemma (`let _step_N := proof_step_N _inputs
-# _hyp...`, the witnesses `_witnesses` before the hypotheses in the
-# propositional slice). Its arguments are hypotheses and witnesses only, never
-# another step, so no application substituted here names a step pending beside it.
-_REAPPLICATION = re.compile(
-    r"^ *let (_step_\d+) := ((?:proof_step_\d+ _inputs|_step_\d+)(?: _(?:hyp\d+|df?\d+|witnesses))+)$")
+# _hyp...`, in the propositional slice the bundle of witnesses `_witnesses`
+# before the hypotheses; no single witness is passed). Its arguments are
+# hypotheses and that bundle only, never another step, so no application
+# substituted here names a step pending beside it.
+_REAPPLICATION = re.compile(r"^ *let (_step_\d+) := ((?:proof_step_\d+ _inputs|_step_\d+)(?: _(?:hyp\d+|witnesses))+)$")
 
 
 def _reapplications_in_place(lines):
