@@ -251,9 +251,12 @@ LIA_INPUTS = {
 """,
 }
 
-# The documented inputs whose legacy proofs carry (_ th-lemma arith
-# unsupported), theory_lra's label for a conflict it could not certify.
-LEGACY_UNSUPPORTED_INPUTS = ("lia_lattice_conflict", "lia_lattice_bounds")
+# The documented inputs whose legacy proofs carry (_ th-lemma arith unsupported), theory_lra's
+# label for a conflict it could not certify. Until upstream
+# 29ae7f16b (#11718, 2026-12-06) lia_lattice_bounds was one; since then theory_lra justifies its
+# bound propagations with LP evidence, and the exporter turns that conflict into a farkas with
+# coefficients (pinned in test_documented_lia_inputs_verify_through_the_legacy_core).
+LEGACY_UNSUPPORTED_INPUTS = ("lia_lattice_conflict",)
 
 _STANDARD_AXIOMS = "[propext, Classical.choice, Quot.sound]"
 
@@ -3378,6 +3381,10 @@ class TestLegacyIntegerLeanIntegration(unittest.TestCase):
                     self.assertTrue(any(p == ["farkas"] and len(certificate["nodes"][node]["arguments"]) > 1
                                         for node, p in zip(_th_lemma_nodes(certificate), parameters)), parameters)
                 if name == "lia_lattice_bounds":
+                    # Since upstream 29ae7f16b the legacy core's LP conflict carries its
+                    # evidence: a farkas with coefficients, not a coefficient-free one.
+                    self.assertTrue(any(p[0] == "farkas" and len(p) > 1 for p in parameters), parameters)
+                    self.assertFalse(any(p == ["farkas"] for p in parameters), parameters)
                     self.assertTrue(any(p == ["arith"] and len(certificate["nodes"][node]["arguments"]) > 1
                                         for node, p in zip(_th_lemma_nodes(certificate), parameters)), parameters)
         # The legacy core's hints: no cut or euf (its congruences are
