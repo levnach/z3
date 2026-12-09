@@ -250,6 +250,56 @@ for a related case, `A{0,l}·B` against `A*·B`. Z3's bounds are `unsigned`,
 so the products and sums in these rules need the `UINT_MAX` guards of the
 existing `mk_re_loop` rules.
 
+### The word-equation solver (NSeq)
+
+`Z3SeqProofs/NSeq/` models the search of the nseq solver (`theory_nseq`;
+`src/ast/seq/seq_eq_facet.*`, `seq_mem_facet.*`, `seq_monadic.*`). A search
+node holds word equations, memberships of words in views, and arithmetic
+and character facts, each with a dependency on input literals. A rule
+propagates facts, splits the node, or refutes it. `Constraint.lean` states
+the invariant of the walk down the search tree, `WalkInv`: under a
+valuation that satisfies the final dependency `D`, every fact whose
+dependency lies in `D` holds. A rule is sound when it keeps the invariant,
+so a conflict on facts with dependencies in `D` is impossible
+(`WalkInv.conflict`).
+
+| Module | C++ | Main results |
+| --- | --- | --- |
+| `Reach.lean` | reach views over the Brzozowski cofactors; the language lemmas of `mem_split` and `mem_char_split` | `viewB`, `chain_mem`, `split_reach_enum`, `reachA_iff_reachB`, `z3CofsS_contract` |
+| `LightAntimirov.lean` | `light_ant_derivative_cofactors` | `lantCofs_soundA`, `lantCofs_completeA`, `viewA_z3Lant` |
+| `Word.lean` | the token words of the eq facet, `subst_in` | `evalW_substW`, `evalW_setStr_substW`, `evalW_reverse` |
+| `Constraint.lean` | facts, dependencies, skolems, `broadcast_subst` | `WalkInv.derive`, `WalkInv.split`, `WalkInv.conflict`, `walkInv_substFacts`, `exists_skExt` |
+| `ViewProduct.lean` | `view_witness::check`, `product_nonempty`, `minimize_core` | `productCheck_sound`, `product_refutes`, `WalkInv.product_conflict` |
+| `MemSplit.lean` | `mem_monadic_split`, `mem_char_split`, the `is_dead` conflict | `memSplit_sound`, `run_exhaustive`, `WalkInv.memSplit`, `WalkInv.memSplit_conflict`, `WalkInv.charSplit` |
+| `Monadic.lean` | `seq::monadic`, `mem_leaf_split` | `monSearch_refutes`, `refuted_sound`, `CoreRun.spec`, `WalkInv.leaf_conflict`, `WalkInv.decline` |
+| `ProfileAbs.lean` | `seq::profile_abs`, the residues of `#σ(w) mod m` over the words of a regex | `run_sound`, `residuesIn_sound`, `memoOK_init` |
+| `LetterCount.lean` | `check_letter_conflict`, the letter-count refutation of the mem facet | `search_iff`, `check_sound`, `WalkInv.letter_conflict` |
+| `LenAbs.lean` | `len_abs`, the length abstraction of a regex: bounds, period and residues | `residuesMod_sound`, `gcdA_dvd`, `concat_sound`, `meet_sound`, `star_sound`, `loop_sound`, `wf_loop` |
+| `LengthAbs.lean` | `rex::info` (nullability and `len_abs`), the min- and max-length lemmas, `can_be_member`, `mem_parikh_split` | `nl_sound`, `infoLen_sound`, `canBeMember_sound`, `WalkInv.mem_min_length`, `WalkInv.mem_max_length`, `WalkInv.parikh_conflict` |
+| `LengthRules.lean` | `seq-eq-position`, `seq-mem-disjoint-letter-length`, `mem_var_bounds_propagation` (`mk_loop_proper`), assumption literals | `WalkInv.eq_position`, `disjoint_letter_iff`, `WalkInv.disjoint_letter`, `L_varBoundsRE`, `WalkInv.mem_length_bounds`, `WalkInv.assume` |
+| `LengthSet.lean` | `encode_length_set`, the visit-count length encoding of a membership (`seq-mem-length-set`) | `enc_sound`, `encodeLengthSet_sound`, `wit_good`, `counters_wellOrdered`, `counterSkolems_append`, `WalkInv.mem_length_set` |
+| `EqApprox.lean` | `seq_eq_approx`, the regular abstraction of a word equation (`eq_approx_split`, `smt.seq.eq_approx`) | `bfs_sound`, `eq_closed_refutes`, `intersectNonempty_sound`, `segsHold_toSegments`, `WalkInv.eq_approx_conflict` |
+
+What a proof assumes of the C++ is a hypothesis of its theorem: the
+contract of the cofactor functions (`Transitions.Contract`, which
+`z3Transitions` meets) and the contract of each oracle that a search calls
+(`SplitOracle.Sound`, `MonOracle.Sound`). Among them, a live-state search
+that does not fail has found every live state (`LiveSound`,
+`LiveComplete`), and a run of `mem_split` that gives up is not a
+refutation (`run_cut`). The letter-count check assumes that `is_range`
+classifies character classes correctly (`ClassInfoSound`), and that the
+language of each membership's view lies in that of the Z3 regex that
+`profile_abs` reads; the length rules assume the same of the Z3 regex that
+`rex::info`, `seq-mem-disjoint-letter-length` and `encode_length_set` read.
+The length-set lemmas hold when the counters have their definitional values
+(`counter_def_of_skSat`), which a skolem extension provides if distinct
+counters have distinct symbols (`counters_wellOrdered`). The regular
+abstraction of an equation assumes that `nullable` and `guard_set::eval`
+answer false only for states that are not nullable and for guards that no
+character satisfies (`NullSound`, `GuardSound`). Not modelled yet: the
+rules of the eq facet beyond substitution, `seq-eq-position` and
+`eq_approx_split`, powers (`seq.power`), and model construction.
+
 ## Audit preprocessing
 
 The opt-in harness distinguishes real preprocessing from a pass skipped in
