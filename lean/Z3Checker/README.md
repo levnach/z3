@@ -65,14 +65,15 @@ proves, by `native_decide` and `check_unsat`, that the assertions in `ex.cert` (
 unsatisfiable:
 
 ```sh
-cd lean; L=.lake/build/lib/lean
-lake env lean $(for m in Basic Keys Check Parse; do echo --load-dynlib=$L/z3__proofs_Z3Checker_$m.dylib; done) checker/demo/RouteB.lean
+cd lean; L=.lake/build/lib/lean; X=$([ "$(uname)" = Darwin ] && echo dylib || echo so)
+lake env lean $(for m in Basic Keys Check Parse; do echo --load-dynlib=$L/z3__proofs_Z3Checker_$m.$X; done) checker/demo/RouteB.lean
 # 'unsat' depends on axioms: [propext, Classical.choice, Quot.sound, accepted._native.native_decide.ax_1_1]
 ```
 
 This adds the `native_decide` axiom (the Lean compiler is trusted). `Z3Checker` is built with
 `precompileModules`, and the `--load-dynlib` flags make `native_decide` run the checker as
-native code; a module built by `lake` that imports `Z3Checker` loads them itself. Without them
+native code (shared libraries: `.dylib` on macOS, `.so` on Linux); a module built by `lake`
+that imports `Z3Checker` loads them itself. Without them
 Lean interprets the checker, about 40 times slower (PO4-10-PO4: 168 s instead of 4.7 s). Kernel
 `decide` does not work: the checker uses primitives the kernel does not reduce (string
 operations, hashing).
