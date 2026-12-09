@@ -541,10 +541,12 @@ PINNED_SEEDS = (9, 78, 97)
 # Farkas steps; 250 to 400 proof steps each when they were pinned.
 DIVISION_SEEDS = (19, 23, 27)
 # Seeds of random_remainder_instance with rem by both signs of sums and
-# scaled variables: seeds 23 and 39 refute through cuts, seed 48 through a
-# cut, bound propagations, and an implied equality (30 to 94 clause-log
-# proof steps when they were pinned).
-REMAINDER_SEEDS = (23, 39, 48)
+# scaled variables: seeds 23 and 39 refute through cuts, seed 88 through a
+# cut, bound propagations, and an implied equality (124 to 171 clause-log
+# proof steps when they were pinned). Seed 88 replaced seed 48 when upstream
+# #12039 changed LP equality propagation and seed 48 lost its implied
+# equality.
+REMAINDER_SEEDS = (23, 39, 88)
 # Seed of random_division_instance(variables=6, constraints=18) from the
 # iter-027 stress run: 547 theory lemmas over div, mod, and abs atoms by
 # negative numerals, among them a Farkas step and four cuts over a dozen
@@ -3345,13 +3347,15 @@ class TestLegacyIntegerLeanIntegration(unittest.TestCase):
                     self.assertTrue(any(p == ["arith"] and len(certificate["nodes"][node]["arguments"]) > 1
                                         for node, p in zip(_th_lemma_nodes(certificate), parameters)), parameters)
                 if name == "lia_equality_elimination":
-                    # Since Z3's rewriter leaves an equality between sums as
-                    # written (upstream #11698) the two equalities reach
-                    # theory_lra as their four triangle-eq bounds, and the
-                    # parity conflict is one coefficient-free farkas over
-                    # them (before: a cut, as in lia_gomory above).
-                    self.assertTrue(any(p == ["farkas"] and len(certificate["nodes"][node]["arguments"]) > 1
+                    # Since upstream #12039 restored the rewriter's equality
+                    # normalization (undoing #11698, under which the parity
+                    # conflict was one coefficient-free farkas) the parity
+                    # conflict is again a cut, as in lia_gomory above: a
+                    # bare arith step deriving its bound from its premises,
+                    # then a farkas with coefficients.
+                    self.assertTrue(any(p == ["arith"] and len(certificate["nodes"][node]["arguments"]) > 1
                                         for node, p in zip(_th_lemma_nodes(certificate), parameters)), parameters)
+                    self.assertTrue(any(p[0] == "farkas" and len(p) > 1 for p in parameters), parameters)
                 if name in ("lia_div", "lia_mod_sum", "lia_div_sum"):
                     # The div and mod axioms, stated (or false l) and resolved with the unit true.
                     self.assertIn("arith", _hints(certificate))
