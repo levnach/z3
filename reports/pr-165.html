@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PR #165: Lean: bind a unit-propagation lemma's derivation inside its premise</title>
+<style>
+:root { color-scheme: light dark; --bg:#ffffff; --fg:#1d2228; --muted:#5b6570; --accent:#0b5cad; --code:#f3f5f7; --border:#d6dbe0; --ok:#1d7a3a; --warn:#9a5b00; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#14181c; --fg:#e3e7eb; --muted:#9aa4ae; --accent:#7ab7ff; --code:#1f252b; --border:#38414a; --ok:#6fcf8f; --warn:#f0b35a; }
+}
+body { background:var(--bg); color:var(--fg); font-family:-apple-system, "Segoe UI", Helvetica, Arial, sans-serif; line-height:1.55; max-width:52rem; margin:2rem auto; padding:0 1rem; }
+h1 { font-size:1.55rem; line-height:1.3; margin-bottom:.4rem; }
+h2 { font-size:1.2rem; margin-top:2.2rem; border-bottom:1px solid var(--border); padding-bottom:.2rem; }
+h3 { font-size:1.02rem; margin-top:1.4rem; }
+a { color:var(--accent); }
+code { background:var(--code); padding:.05rem .25rem; border-radius:3px; font-size:.9em; }
+pre { background:var(--code); border:1px solid var(--border); border-radius:5px; padding:.7rem .9rem; overflow-x:auto; font-size:.82rem; line-height:1.4; }
+pre code { background:none; padding:0; }
+table { border-collapse:collapse; margin:.8rem 0; font-size:.92rem; }
+th, td { border:1px solid var(--border); padding:.3rem .6rem; text-align:left; vertical-align:top; }
+th { background:var(--code); }
+td.num { text-align:right; font-variant-numeric:tabular-nums; }
+.meta { color:var(--muted); font-size:.95rem; }
+.state { display:inline-block; border:1px solid var(--warn); color:var(--warn); border-radius:4px; padding:0 .4rem; font-weight:600; }
+.ok { color:var(--ok); font-weight:600; }
+.note { color:var(--muted); font-size:.93rem; }
+dt { font-weight:600; margin-top:.6rem; }
+dd { margin-left:1.2rem; }
+footer { margin-top:3rem; border-top:1px solid var(--border); padding-top:.6rem; color:var(--muted); font-size:.88rem; }
+</style>
+</head>
+<body>
+
+<header>
+<h1>Lean: bind a unit-propagation lemma's derivation inside its premise</h1>
+<p class="meta">
+Pull request <a href="https://github.com/levnach/z3/pull/165">levnach/z3#165</a> into <code>master</code>
+· State: <span class="state">OPEN</span>
+· Opened 2026-12-09T20:59:38Z
+· Loop iteration 160
+</p>
+<p class="meta">This pull request is <strong>not merged</strong>. The change described here is commit
+<a href="https://github.com/levnach/z3/commit/1a0dec9cf92515597231424c744752496efbb969"><code>1a0dec9cf</code></a>,
+the head of five commits on top of base <code>cc7ceb2d1</code>.</p>
+</header>
+
+<h2 id="summary">In one paragraph</h2>
+<p>To prove a <a href="#g-learned-clause">learned clause</a> from the <a href="#g-clause-log">clause log</a>, the pipeline assumes the negation of each <a href="#g-literal">literal</a> as a <a href="#g-hypothesis">hypothesis</a>. It then reaches a <a href="#g-conflict">conflict</a> by <a href="#g-unit-propagation">unit propagation</a>, and a <a href="#g-lemma-step">lemma step</a> <a href="#g-discharge">discharges</a> the hypotheses. The Lean exporter used to turn every <a href="#g-proof-step">proof step</a> used twice into its own <a href="#g-outlined-lemma">outlined lemma</a>. When that step depended on hypotheses, the lemma restated each hypothesis formula in its statement and in its <a href="#g-binder">binders</a>, and every use passed them again. This PR binds such a step once, inside the block of the lemma step's <a href="#g-premise">premise</a>, where the hypotheses are already in scope. The <a href="#g-refutation">refutations</a> Lean accepts are the same, but the text is much smaller. The largest measured case, QF_IDL plan-21, shrinks from 86.0 MB to 49.1 MB of Lean.</p>
+
+<h2 id="background">Background</h2>
+<p>Before this PR, the pipeline already certified these <a href="#g-difference-logic">difference logic</a> refutations. But the Lean text grew with the width of the learned clauses. An upstream Z3 change (<code>1d1e75344</code>) made learned clauses wider. After it, restated hypotheses were 45% of plan-21's 86 MB, and plan-21's slow Lean test was removed for passing the 10-minute limit. The plan document files this work as "scale, not breadth". It keeps milestone 3, equality and linear arithmetic, practical on real benchmark sizes.</p>
+
+<h2 id="changes">What changed</h2>
+<ul>
+<li>A proof step that only one lemma step's derivation reaches is now written once, inside that derivation, with no restated hypotheses.</li>
+<li><a href="#g-chunk">Chunking</a> still caps every outlined lemma at 500 steps, so the new binding never produces one giant lemma.</li>
+<li>A step that several derivations share is still an outlined lemma, exactly as before.</li>
+<li>A new test module measures how often hypothesis formulas are restated per discharged hypothesis, and requires at most 2 on three inputs.</li>
+<li>The README and the plan document now describe the new binding.</li>
+</ul>
+<p>An analogy: before, a helper result lived on its own index card. The card listed every assumption, and each use copied the assumptions again. Now the helper is written once, on the page where the assumptions are already stated.</p>
+
+<table>
+<thead><tr><th>File</th><th>Role</th><th>Added</th><th>Removed</th></tr></thead>
+<tbody>
+<tr><td><code>lean/python/proof_to_lean.py</code></td><td>Lean exporter</td><td class="num">119</td><td class="num">23</td></tr>
+<tr><td><code>lean/python/test_proof_to_lean_hypotheses.py</code></td><td>new tests</td><td class="num">159</td><td class="num">0</td></tr>
+<tr><td><code>lean/python/test_proof_to_lean_lia.py</code></td><td>adjusted tests</td><td class="num">25</td><td class="num">12</td></tr>
+<tr><td><code>lean/python/test_proof_to_lean_wide.py</code></td><td>adjusted tests</td><td class="num">12</td><td class="num">3</td></tr>
+<tr><td><code>lean/python/data/QF_IDL_plan-21.cvc.smt2</code></td><td>new benchmark data</td><td class="num">613</td><td class="num">0</td></tr>
+<tr><td><code>lean/python/README.md</code></td><td>documentation</td><td class="num">7</td><td class="num">1</td></tr>
+<tr><td><code>doc/lean-proof-plan.md</code></td><td>plan document</td><td class="num">26</td><td class="num">0</td></tr>
+<tr><th>Total</th><th></th><th class="num">961</th><th class="num">39</th></tr>
+</tbody>
+</table>
+
+<h2 id="example">Worked example</h2>
+<p>This PR makes no new input certifiable. It only shrinks the Lean text of inputs that were already accepted. So there is no old rejection to quote, and "Before" shows the base exporter's real output instead.</p>
+
+<h3>(a) The input</h3>
+<p>Five variables of <a href="#g-sort">sort</a> Int must take values from 0 to 3 and all be different. By the <a href="#g-pigeonhole">pigeonhole</a> principle it is unsat. Its refutation has 584 proof steps, just above the 500 at which the exporter starts outlining lemmas.</p>
+<pre><code>(set-logic QF_LIA)
+(declare-const x0 Int)
+(declare-const x1 Int)
+(declare-const x2 Int)
+(declare-const x3 Int)
+(declare-const x4 Int)
+(assert (and (&lt;= 0 x0) (&lt; x0 4) (&lt;= 0 x1) (&lt; x1 4) (&lt;= 0 x2) (&lt; x2 4) (&lt;= 0 x3) (&lt; x3 4) (&lt;= 0 x4) (&lt; x4 4)))
+(assert (distinct x0 x1 x2 x3 x4))</code></pre>
+
+<h3>(b) Before: the base exporter's text</h3>
+<p>The base exporter accepted this input, and Lean accepted its text. Step 372 is used twice, so it became an outlined lemma under three hypotheses.</p>
+<pre><code>private theorem proof_step_372 {_atoms : Nat -&gt; Prop} {_vars : Nat -&gt; Int}
+    (_inputs : Inputs _atoms _vars)
+    : ((formula_45 _atoms _vars) -&gt; ((formula_89 _atoms _vars) -&gt; ((formula_190 _atoms _vars) -&gt; (formula_137 _atoms _vars)))) :=
+  ...
+  fun _hyp45 _hyp89 _hyp190 =&gt;
+    let _step_371 :=
+    (_step_370.resolve_right (fun _tail =&gt; (_hyp190 ((_tail.resolve_left _hyp89).resolve_left _hyp45))))
+    ((proof_step_142 _inputs).resolve_right (fun _tail =&gt; ((proof_step_146 _inputs) (_tail.neg_resolve_left _step_371))))</code></pre>
+<p class="note">The statement repeats three hypothesis formulas, and <code>fun</code> binds them again.</p>
+<pre><code>private theorem proof_step_379 ...
+  let _step_372 := proof_step_372 _inputs
+  ...
+  let _step_375 (_hyp45 : (formula_45 _atoms _vars)) (_hyp89 : (formula_89 _atoms _vars)) (_hyp127 : (formula_127 _atoms _vars)) (_hyp190 : (formula_190 _atoms _vars)) : (formula_115 _atoms _vars) :=
+    let _step_374 :=
+    (((((_step_338.neg_resolve_left _step_270).resolve_left (_step_372 _hyp45 _hyp89 _hyp190)).resolve_left (proof_step_42 _inputs)).resolve_left _hyp127).resolve_right _hyp89)
+    let _step_373 :=
+    (((((_step_336.resolve_left (proof_step_81 _inputs)).resolve_left (_step_372 _hyp45 _hyp89 _hyp190)).neg_resolve_left _step_270).resolve_left _hyp127).resolve_left _hyp190)
+    ...</code></pre>
+<p class="note">Step 375 already has the hypotheses in scope, yet each of its two uses re-applies step 372 to them.</p>
+
+<h3>(c) After: the text this PR generates</h3>
+<p>The declarations encode the variables and atoms, for example <code>formula_45</code> is ¬(0 ≤ x0 − x1).</p>
+<pre><code>def term_1 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int) : Int := _vars 0
+def term_5 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int) : Int := _vars 1
+...
+def formula_44 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int) : Prop := ((term_0 _atoms _vars) &lt;= (term_22 _atoms _vars))
+def formula_45 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int) : Prop := (Not (formula_44 _atoms _vars))
+...
+def formula_115 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int) : Prop := False
+...
+def formula_376 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int) : Prop := (Or (formula_73 _atoms _vars) (Or (formula_162 _atoms _vars) (Or (formula_126 _atoms _vars) (formula_44 _atoms _vars))))</code></pre>
+<p class="note"><code>formula_376</code> is the learned <a href="#g-clause">clause</a> whose proof appears below, and <code>formula_115</code> is False.</p>
+<pre><code>  let _step_375 (_hyp45 : (formula_45 _atoms _vars)) (_hyp89 : (formula_89 _atoms _vars)) (_hyp127 : (formula_127 _atoms _vars)) (_hyp190 : (formula_190 _atoms _vars)) : (formula_115 _atoms _vars) :=
+    let _step_372 :=
+    let _step_371 :=
+    (_step_370.resolve_right (fun _tail =&gt; (_hyp190 ((_tail.resolve_left _hyp89).resolve_left _hyp45))))
+    (_step_142.resolve_right (fun _tail =&gt; (_step_146 (_tail.neg_resolve_left _step_371))))
+    let _step_374 :=
+    (((((_step_338.neg_resolve_left _step_270).resolve_left _step_372).resolve_left _step_42).resolve_left _hyp127).resolve_right _hyp89)
+    let _step_373 :=
+    (((((_step_336.resolve_left _step_81).resolve_left _step_372).neg_resolve_left _step_270).resolve_left _hyp127).resolve_left _hyp190)
+    (False.elim (_step_243 ((_step_239.neg_resolve_left _step_374).neg_resolve_left _step_373)))
+  let _step_377 : (formula_376 _atoms _vars) :=
+    (classical_or_intro (classical_or_intro (classical_or_intro classical_by_contradiction)) (fun _n0 _n1 _n2 _n3 =&gt; (_step_375 _n3 _n0 _n2 _n1)))</code></pre>
+<p class="note">Step 375 is the premise of lemma step 377. Step 372 is now one plain <a href="#g-let">let binding</a> inside it, with no binders, and both uses simply name <code>_step_372</code>.</p>
+<pre><code>theorem unsat (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int)
+    (_h0 : (formula_17 _atoms _vars))
+    (_h1 : (formula_18 _atoms _vars))
+    : False :=
+  @proof_step_893 _atoms _vars (Inputs.mk (And.intro _h0 _h1))</code></pre>
+<p class="note">The theorem says the two assertions together imply False.</p>
+<p>Lean accepted both texts: the repository's check script printed <code>Lean checks passed.</code> for each. The certificates from the old and new scripts were byte-identical. Only the Lean layout differs.</p>
+<table>
+<thead><tr><th>This example</th><th>Before</th><th>After</th></tr></thead>
+<tbody>
+<tr><td>Lean text, bytes</td><td class="num">213,574</td><td class="num">204,576</td></tr>
+<tr><td>Outlined lemmas</td><td class="num">75</td><td class="num">52</td></tr>
+<tr><td>Hypothesis formula occurrences outside definitions</td><td class="num">275</td><td class="num">201</td></tr>
+<tr><td>Hypotheses discharged by lemma steps</td><td class="num">181</td><td class="num">181</td></tr>
+<tr><td>Occurrences per discharged hypothesis</td><td class="num">1.52</td><td class="num">1.11</td></tr>
+<tr><td>Lean check</td><td class="ok">accepted</td><td class="ok">accepted</td></tr>
+</tbody>
+</table>
+
+<h2 id="verification">How it was verified</h2>
+<p>In plain terms: the three new pinned tests failed before the change and pass after it. About 800 reconstruction tests passed in three separate runs. Lean accepted all 20 texts of a stress run with forced small limits.</p>
+<table>
+<thead><tr><th>Check</th><th>Who ran it</th><th>Result</th></tr></thead>
+<tbody>
+<tr><td>3 pinned tests at <code>be617f95c</code>, before the fix</td><td>loop driver</td><td>3 of 3 failed, as required</td></tr>
+<tr><td>3 pinned tests at <code>1a0dec9cf</code></td><td>loop driver</td><td class="ok">3 of 3 passed</td></tr>
+<tr><td><code>test_proof_to_lean*.py</code></td><td>implementer</td><td class="ok">794 tests OK, 47 skipped</td></tr>
+<tr><td><code>test_proof_to_lean*.py</code></td><td>reviewer</td><td class="ok">794 tests OK, 47 skipped</td></tr>
+<tr><td><code>test_proof_to_lean*.py</code></td><td>integrator</td><td class="ok">794 passed, 47 skipped</td></tr>
+<tr><td><code>test_proof_certificate.py</code></td><td>implementer, integrator</td><td class="ok">130 tests OK</td></tr>
+<tr><td>Hypotheses module, slow tier</td><td>reviewer</td><td class="ok">4 of 4 OK</td></tr>
+<tr><td>5 related slow tests on large inputs</td><td>reviewer</td><td class="ok">5 of 5 OK</td></tr>
+<tr><td>Forced-limit stress run, 4 settings, 5 inputs</td><td>reviewer</td><td class="ok">20 of 20 texts accepted by Lean</td></tr>
+<tr><td><code>scripts/check_lean.sh</code></td><td>implementer, integrator</td><td class="ok">passed</td></tr>
+<tr><td>z3test proof tests</td><td>implementer, integrator</td><td class="ok">OK, 50 tests per the integrator</td></tr>
+<tr><td>Proof matrix, Lean cells</td><td>implementer</td><td class="ok">6 of 6 and 8 of 8 lean-verified</td></tr>
+</tbody>
+</table>
+<p>Size and Lean cost on the three measured inputs, from the PR description:</p>
+<table>
+<thead><tr><th>Input</th><th>Lean text, before</th><th>Lean text, after</th><th>Lean check, before</th><th>Lean check, after</th></tr></thead>
+<tbody>
+<tr><td>random difference clauses, seed 2</td><td class="num">975,486 B</td><td class="num">830,647 B</td><td>4.2 s, 0.88 GB</td><td>4.1 s, 0.87 GB</td></tr>
+<tr><td>QF_IDL DTP_k2_n35_c245_s9</td><td class="num">33,414,610 B</td><td class="num">24,340,600 B</td><td>34 modules, 165.8 s, 1.87 GB</td><td>25 modules, 145.0 s, 1.89 GB</td></tr>
+<tr><td>QF_IDL plan-21</td><td class="num">85,968,907 B</td><td class="num">49,070,895 B</td><td>86 modules, 371.5 s, 3.21 GB</td><td>50 modules, 338.9 s, 3.21 GB</td></tr>
+</tbody>
+</table>
+<p>This is a fork PR. The fork runs no GitHub workflows, so the PR has no CI checks, and its local gate decides the merge. The local gate had not been recorded when this page was written. At that time its log showed 25 Lean script tests and 130 exporter tests passing, with the reconstruction tests still running.</p>
+
+<h2 id="review">Review</h2>
+<p>The reviewer approved, with no blocker and no major finding.</p>
+<ul>
+<li><strong>Minor: two pinned tests never run in CI.</strong> The reviewer traced which workflows run which tests. No CI step runs the slow tier, where the DTP and plan-21 tests live. A regression on large inputs could pass CI unnoticed. This follows the existing slow-test convention, so it was left unchanged.</li>
+<li><strong>Nit: the README described only the old nesting rule.</strong> Readers would misread the new texts. Commit <code>1a0dec9cf</code> added a README paragraph.</li>
+<li><strong>Nit: no test checks plan-21 in Lean.</strong> The reviewer confirmed that plan-21's text is byte-identical to the file the implementer's log shows Lean accepting. A test would sit too close to the 10-minute limit, so this stays a follow-up.</li>
+</ul>
+
+<h2 id="risks">Risks and open questions</h2>
+<ul>
+<li>A step bound inside a premise's block exists only there. If a use outside it were missed, Lean would reject the text with "unknown identifier". It would not accept a wrong proof.</li>
+<li>On plan-21 the text dropped 43%, but Lean time dropped only 9%, and peak memory stayed at 3.21 GB. The remaining Lean cost lies elsewhere.</li>
+<li>Four count thresholds in the integer arithmetic tests were lowered, because the change removes the shapes they counted.</li>
+</ul>
+
+<h2 id="next">What comes next</h2>
+<ul>
+<li>Restore a Lean test for plan-21 once its export and check fit well under 10 minutes.</li>
+<li>Shrink the other 41.5 MB of plan-21. Before the upstream change the whole text was 20.4 MB.</li>
+<li>Tighten the DTP size pin and re-measure other benchmarks.</li>
+</ul>
+
+<h2 id="glossary">Glossary</h2>
+<dl>
+<dt id="g-binder">binder</dt><dd>A name introduced for a value inside a term, such as <code>h</code> in <code>fun h =&gt; …</code> or a parameter <code>(h : P)</code>.</dd>
+<dt id="g-chunk">chunk</dt><dd>A bounded piece of a long proof. The exporter cuts long chains of steps into lemmas of at most 500 steps each.</dd>
+<dt id="g-clause">clause</dt><dd>A disjunction of literals, such as <code>a ∨ ¬b ∨ c</code>.</dd>
+<dt id="g-clause-log">clause log</dt><dd>A record of the clauses a solver derives during its search, replayed step by step to rebuild a proof.</dd>
+<dt id="g-conflict">conflict</dt><dd>A point where the current assumptions make some clause false, so False follows.</dd>
+<dt id="g-difference-logic">difference logic</dt><dd>Constraints of the form <code>x − y ≤ c</code> over integers or reals. SMT-LIB calls the integer version QF_IDL.</dd>
+<dt id="g-discharge">discharge</dt><dd>To remove a hypothesis by proving an implication: from "assuming A, False" conclude "¬A".</dd>
+<dt id="g-hypothesis">hypothesis</dt><dd>A formula assumed temporarily inside a proof, to be discharged later.</dd>
+<dt id="g-learned-clause">learned clause</dt><dd>A clause the solver derives from a conflict and adds to its clause set to avoid repeating the same search.</dd>
+<dt id="g-lemma-step">lemma step</dt><dd>A proof step that turns a proof of False under hypotheses ¬l₁, …, ¬lₙ into a proof of the clause l₁ ∨ … ∨ lₙ.</dd>
+<dt id="g-let">let binding</dt><dd>A Lean construct <code>let x := v</code> that names a value once so later terms can refer to it.</dd>
+<dt id="g-literal">literal</dt><dd>An atom or its negation, such as <code>x ≤ 3</code> or <code>¬(x ≤ 3)</code>.</dd>
+<dt id="g-outlined-lemma">outlined lemma</dt><dd>A proof step the exporter writes as its own Lean theorem, which other theorems then use by name.</dd>
+<dt id="g-pigeonhole">pigeonhole principle</dt><dd>If n + 1 items go into n boxes, some box holds two items. Here: five distinct integers cannot fit in four values.</dd>
+<dt id="g-premise">premise</dt><dd>An input fact of a proof step. A lemma step's premise is the proof of False under the hypotheses.</dd>
+<dt id="g-proof-step">proof step</dt><dd>One inference in the proof, from premises to a conclusion.</dd>
+<dt id="g-refutation">refutation</dt><dd>A proof that a set of assertions implies False.</dd>
+<dt id="g-sort">sort</dt><dd>The type of a value, such as Int, Real, or Bool. Every variable in the example has sort Int.</dd>
+<dt id="g-unit-propagation">unit propagation</dt><dd>Repeatedly using a clause whose literals are all false except one, to conclude that the last literal is true.</dd>
+</dl>
+
+<footer>
+Generated by the Lean certificate improvement loop on 2026-12-09.
+</footer>
+</body>
+</html>
