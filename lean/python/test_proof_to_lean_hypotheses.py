@@ -35,8 +35,10 @@
 # disjunctive_temporal_instance(2) from 975,486 to 830,647 (verified, 4.2 s).
 ############################################
 from pathlib import Path
+import re
 import sys
 import unittest
+from unittest.mock import patch
 
 import z3
 
@@ -98,6 +100,27 @@ class TestHypothesesOfOneDerivationAreBoundOnce(unittest.TestCase):
         self.assertGreater(discharged, 500)
         self.assertLessEqual(occurrences, 2 * discharged, (occurrences, discharged))
         self.assertLess(len(text), 900000)
+
+    def test_bound_derivations_are_still_cut_into_chunks(self):
+        # The steps of one lemma step's derivation are bound inside the
+        # block of its premise, but a chunk end among them stays an outlined
+        # lemma: no lemma binds more than _OUTLINE_CHUNK_STEPS steps
+        # (largest at 500: 491 steps in DTP_k2_n35_c245_s9, 500 in plan-21).
+        # At a chunk of 100 steps, disjunctive_temporal_instance(2) cuts
+        # derivations it binds whole at 500 (349 steps in one lemma); the
+        # chunk ends restate their hypotheses (1,243 occurrences of their
+        # formulas against 786 at 500).
+        source = disjunctive_temporal_instance(2)
+        certificate = proof_certificate.export_clause_log_certificate(source)
+        with patch.object(proof_to_lean, "_OUTLINE_CHUNK_STEPS", 100):
+            text, report = lean_test_support.check(self, source, certificate)
+        self.assertIn(_STANDARD_AXIOMS, report)
+        lemmas = text.split("\nprivate theorem proof_step_")[1:]
+        steps = [len(re.findall(r"^ +let _step_\d+(?: :=$| : | \()", lemma, re.MULTILINE)) for lemma in lemmas]
+        self.assertLessEqual(max(steps), 100)
+        unpatched = proof_to_lean.reconstruct(source, certificate).split("\nprivate theorem proof_step_")[1:]
+        self.assertGreater(max(len(re.findall(r"^ +let _step_\d+(?: :=$| : | \()", lemma, re.MULTILINE))
+                               for lemma in unpatched), 300)
 
     @lean_test_support.slow("QF_IDL DTP_k2_n35_c245_s9: export 16 s, Lean about 160 s as a chain of 25 modules")
     def test_disjunctive_temporal_refutation_restates_few_hypotheses(self):
