@@ -96,6 +96,27 @@ def negative_difference_cycle_source(count, seed=1):
     return "\n".join(lines) + "\n(check-sat)\n"
 
 
+def mixed_cycle_source(count):
+    """QF_IDL: one negative cycle x0, x1, ..., x0 of `count` bounds in turn x - y = 2, y >= x, x = y, and
+    x - y <= -4, closed by x < x0. Z3's farkas lemma states them as equalities with a numeral, equalities
+    and comparisons of two variables, and bounds of x + -1 * y against a negated numeral."""
+    lines = ["(set-logic QF_IDL)"] + ["(declare-const x%d Int)" % index for index in range(count)]
+    shapes = ["(assert (= (- x%d x%d) 2))", "(assert (>= x{1} x{0}))", "(assert (= x%d x%d))",
+              "(assert (<= (- x%d x%d) (- 4)))"]
+    for index in range(count - 1):
+        shape = shapes[index % 4]
+        lines.append(shape.format(index, index + 1) if "{" in shape else shape % (index, index + 1))
+    lines.append("(assert (< x%d x0))" % (count - 1))
+    return "\n".join(lines) + "\n(check-sat)\n"
+
+
+def lemma_proof(text, root):
+    """The proof of the lemma `root` in a text: the lines after its statement up to the next blank one."""
+    lines = text.split("\n")
+    start = next(index for index, line in enumerate(lines) if line.startswith("private theorem %s " % root))
+    return "\n".join(lines[start + 2:lines.index("", start)])
+
+
 def farkas_lemmas(graph):
     """The farkas th-lemmas of a certificate as (width of the clause, node), widest first."""
     lemmas = [(len(graph.clause(graph.conclusion(node))), node) for node in range(len(graph.nodes))
@@ -158,6 +179,24 @@ class TestNegativeDifferenceCycles(unittest.TestCase):
         # alone peak at 6 GB). The rest of the certificate (its lemma's
         # proof replaced by `sorry`) takes 15.7 s at 2.80 GB.
         self.check_cycle(2048)
+
+    def test_a_cycle_through_equalities_and_comparisons_of_terms_is_proved_along_it(self):
+        # Every shape _difference_bound reads: c = x + -1 * y either way
+        # round, x = y either way round, x < y, a refuted y >= x, and
+        # x + -1 * y >= -c; and a cycle wider than a piece of 32 literals.
+        # The chain is the lemma's only proof (no unfolded fallback).
+        for count, source in ((8, mixed_cycle_source(8)), (40, negative_difference_cycle_source(40))):
+            with self.subTest(count=count):
+                certificate = proof_certificate.export_clause_log_certificate(source)
+                graph = proof_to_lean._validate_graph(source, certificate)
+                width, node = farkas_lemmas(graph)[0]
+                self.assertEqual(width, count)
+                text = proof_to_lean.reconstruct(source, certificate)
+                proof = lemma_proof(text, "th_lemma_%d" % node)
+                self.assertIn("dl_close", proof)
+                self.assertNotIn("unfold", proof)
+                _, report = lean_test_support.check(self, source, text=text, timeout=600)
+                self.assert_standard_axioms(report, "unsat")
 
 
 if __name__ == "__main__":

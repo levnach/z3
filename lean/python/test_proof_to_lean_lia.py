@@ -970,6 +970,11 @@ class TestIntegerValidation(unittest.TestCase):
                         self.assertEqual(tactic, "omega" if len(parameters) > 1 else "grind (splits := 64)")
                     else:
                         self.assertIsNone(tactic)
+                    if proof_to_lean._difference_cycle(graph, node) is not None:
+                        # Two-term bounds around a negative cycle: summed along it, no unfold.
+                        self.assertIn("dl_close", block)
+                        self.assertNotIn("unfold", block)
+                        continue
                     combination = proof_to_lean._farkas_combination(graph, node)
                     if combination is not None:
                         # A lemma of many bounds tries its combination first (_farkas_combination).

@@ -6813,6 +6813,39 @@ looks for a point of the bounds first (`_integer_solution`): bounds with one
 have no tree, and on dense random bounds over twenty atoms the search spent
 48 to 70 s before giving up, where z3 finds such a point within 0.3 s.
 
+### A farkas lemma over a negative difference cycle is summed along it (2026-12-11)
+
+Scale, not breadth. Over QF_IDL Z3 refutes difference bounds whose weights
+sum to a negative number around a cycle by one `farkas` (or `bound`)
+th-lemma whose clause negates every bound. `unfold` of the statement and
+`first | omega | grind` cost Lean the square of the cycle or more: on
+`negative_difference_cycle_source(n)` 50,000 to 62,500 thousand heartbeats
+at 256 bounds and 250,000 to 300,000 at 512 (36.9 s, 6.01 GB for the whole
+certificate), 2,048 far past the lemma's own 1,000,000; the `unfold` alone is
+quadratic, and the Farkas combination is no cheaper. `_difference_cycle` now
+proves such a lemma without unfolding anything: the literals' refutations
+are bound by name through the clause (`_classical_chain`, or
+`_classical_pieces` above 32 literals), each bound becomes `u - v <= w` by
+one helper theorem (`dl_neg_upper`, `dl_sub_strict_lower`, `dl_cmp`, ...: a
+comparison of `a + -1 * b` or `a - b` with a numeral either way round, an
+equality `c = a - b` used in whichever direction the cycle takes, or a
+comparison of two terms) that Lean applies by unification against the folded
+`formula_N`/`term_N` definitions, and the bounds are summed along the cycle
+by `dl_trans`, the partial sums numerals Python computes and Lean evaluates
+by `rfl` (a `(by decide)` per bound is postponed to the end of the term and
+was quadratic), closing with `dl_close` on `u0 - u0 <= total < 0`. Python
+only chooses the order; Lean checks every application. A lemma with
+premises, a disequality, another linear form, bounds that are not exactly
+one cycle, or a nonnegative cycle keeps the unfolded proof. The chain is the
+lemma's only proof: an unfolded fallback after it doubled the text of the
+small lemmas (QF_IDL DTP grew 17%), and for a wide lemma it would exhaust the
+heartbeats, which `first` does not catch.
+
+Every farkas lemma of the QF_IDL sample texts takes it (DTP_k2_n35_c245_s9
+5,064, plan-21 2,639, 2 to 29 literals). Numbers (measured 2026-12-11, one
+Lean at a time) are in `state/iter-162/CHANGE_SUMMARY.md` and
+`state/SCALE.md`. Tests: `test_proof_to_lean_difference_cycle.py`.
+
 ### Int Farkas lemmas proved by their combination (2026-10-30)
 
 An Int `farkas` or `bound` th-lemma with coefficients was proved by `omega`
