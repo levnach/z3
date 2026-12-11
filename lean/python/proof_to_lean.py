@@ -11933,7 +11933,18 @@ def _reference_hypotheses(terms, direct):
     return {node: re.sub(r"\b_step_\d+\b", name, term) for node, term in terms.items() if node not in direct}
 
 
-def _outline_boundaries(graph, direct=frozenset()):
+def _reachable_uses(graph):
+    """The steps the root uses, and how often each is a premise of one of them."""
+    reachable, pending = set(), [graph.proof]
+    while pending:
+        node = pending.pop()
+        if node not in reachable:
+            reachable.add(node)
+            pending.extend(graph.arguments(node)[:-1])
+    return reachable, Counter(premise for node in reachable for premise in graph.arguments(node)[:-1])
+
+
+def _outline_boundaries(graph, direct=frozenset(), absorbable=frozenset()):
     """Return the steps checked as separate lemmas: shared subproofs and chunk ends.
 
     A subproof used by several steps is checked once. A long chain without
@@ -11946,32 +11957,102 @@ def _outline_boundaries(graph, direct=frozenset()):
     may record derivations the refutation never needs. Arguments precede
     their node, so one increasing pass sees every premise's final size before
     its consumer. The direct hypothesis steps (_direct_hypotheses) are not
-    bound as steps and are never outlined.
+    bound as steps and are never outlined. A shared step in absorbable (see
+    _derivation_candidates) is not outlined for its sharing, only as a chunk
+    end: the lemma holding its consumers binds it once, so the first of them
+    counts its size and the others do not.
     """
-    reachable, pending = set(), [graph.proof]
-    while pending:
-        node = pending.pop()
-        if node not in reachable:
-            reachable.add(node)
-            pending.extend(graph.arguments(node)[:-1])
-    uses = Counter(premise for node in reachable for premise in graph.arguments(node)[:-1])
-    boundaries = {node for node in reachable if uses[node] > 1 and node not in direct} | {graph.proof}
-    size = {}
+    reachable, uses = _reachable_uses(graph)
+    boundaries = {node for node in reachable
+                  if uses[node] > 1 and node not in direct and node not in absorbable} | {graph.proof}
+    size, counted = {}, set()
     for node in sorted(reachable):
         total = weight = _outline_weight(graph, node)
-        for premise in graph.arguments(node)[:-1]:
-            if premise in boundaries or premise in direct:
+        for premise in dict.fromkeys(graph.arguments(node)[:-1]):
+            if premise in boundaries or premise in direct or premise in counted:
                 continue
             if weight > 1 and graph.kind(premise) == z3.Z3_OP_PR_HYPOTHESIS:
                 # The hundreds of hypotheses of a wide step stay its binders:
                 # outlined, each would be a lemma with nothing to check.
                 total += 1
             elif total + size[premise] > _OUTLINE_CHUNK_STEPS:
-                boundaries.add(premise)  # used once: nothing else counted it
+                boundaries.add(premise)  # used once, or counted by no other consumer yet
             else:
                 total += size[premise]
+                if uses[premise] > 1:
+                    counted.add(premise)
         size[node] = total
     return boundaries
+
+
+def _closed_members(graph, members, premise, consumers):
+    """The steps of members whose consumers are all in the result or premise itself."""
+    members, pending = set(members), list(members)
+    while pending:
+        node = pending.pop()
+        if node in members and any(consumer != premise and consumer not in members for consumer in consumers[node]):
+            members.discard(node)
+            pending.extend(argument for argument in graph.arguments(node)[:-1] if argument in members)
+    return members
+
+
+def _derivation_candidates(graph, terms, dependencies, excluded):
+    """Return each `lemma` step premise's candidates to bind inside its block, and the steps' consumers.
+
+    _Replay.rup derives a learned clause under the negations of its literals,
+    hypotheses its `lemma` step discharges, and the lemma step applies the
+    proof of its premise (a function of them) to their proofs. A step under
+    hypotheses that one lemma step's derivation reaches and no other's, and
+    whose consumers are all such steps or that premise, is used only where
+    the premise's block binds the hypotheses (_step_blocks). Outlined for its
+    sharing, it restated them in its statement, in its binders, and in every
+    re-application: 45% of the 86 MB of Lean of SMT-LIB QF_IDL plan-21. Steps
+    in excluded (conjunction tails' premises) are never candidates. Returns
+    {premise: candidates} and {step: the steps using it}.
+    """
+    derivations, served = {}, Counter()
+    for lemma in terms:
+        if graph.kind(lemma) != z3.Z3_OP_PR_LEMMA:
+            continue
+        premise = graph.arguments(lemma)[0]
+        seen, pending = set(), [premise]
+        while pending:
+            node = pending.pop()
+            if (node in seen or node not in terms or not dependencies[node]
+                    or graph.kind(node) == z3.Z3_OP_PR_LEMMA):
+                continue
+            seen.add(node)
+            pending.extend(graph.arguments(node)[:-1])
+        derivations.setdefault(premise, set()).update(seen)
+        served.update(seen)
+    consumers = {}
+    for node in terms:
+        for premise in graph.arguments(node)[:-1]:
+            consumers.setdefault(premise, set()).add(node)
+    candidates = {}
+    for premise, seen in derivations.items():
+        if served[premise] == 1:
+            members = {node for node in seen if node != premise and served[node] == 1 and node not in excluded}
+            candidates[premise] = _closed_members(graph, members, premise, consumers)
+    return candidates, consumers
+
+
+def _absorbed_steps(graph, candidates, consumers, boundaries):
+    """Return {premise: the steps bound inside its block}, adding the candidates left shared to boundaries.
+
+    A candidate that is a chunk end (_outline_boundaries) stays an outlined
+    lemma, and so does a step whose consumers then include one: such a step,
+    if shared, is outlined again (boundaries is updated in place). The sets
+    of different premises are disjoint: each step is in one derivation.
+    """
+    reachable, uses = _reachable_uses(graph)
+    absorbed = {}
+    for premise, members in candidates.items():
+        kept = _closed_members(graph, members - boundaries, premise, consumers)
+        boundaries.update(node for node in members - kept if node in reachable and uses[node] > 1)
+        if kept:
+            absorbed[premise] = kept
+    return absorbed
 
 
 def _witness_key(name):
@@ -12045,7 +12126,7 @@ def _witness_introductions(graph, signature, chunks):
 _INFERRED_TYPE = re.compile(r"\(+_(?:step_|hyp)\d+\.(?:neg_)?resolve_(?:left|right) ")
 
 
-def _step_blocks(graph, terms, dependencies, excluded):
+def _step_blocks(graph, terms, dependencies, excluded, absorbed=None):
     """Return the let-binding lines of each proof step bound at the top level of its proof.
 
     A step under hypotheses is a function of them, so each step consuming
@@ -12059,32 +12140,42 @@ def _step_blocks(graph, terms, dependencies, excluded):
     nesting stops at _NESTED_STEP_DEPTH levels, so no let value nests more
     than that many others. A premise without a term (a direct hypothesis,
     see _direct_hypotheses) is not bound as a step: its consumers name its
-    binder.
+    binder. absorbed (_absorbed_steps) gives, by a `lemma` step's premise,
+    the steps of its derivation bound inside its block, after its hypothesis
+    parameters, without binders of their own (those another of them nests
+    are bound inside that one); their consumers, all in that block, name
+    them without re-applying them. That block is one level of their
+    nesting: a premise is nested in such a step one level less deep.
     """
+    absorbed = absorbed or {}
+    members = {member for steps in absorbed.values() for member in steps}
     uses = Counter(premise for node in terms for premise in graph.arguments(node)[:-1])
     inner, depth = {}, {}
     for node in sorted(terms):
         inner[node], depth[node] = [], 0
         if graph.kind(node) == z3.Z3_OP_PR_LEMMA:
             continue  # its premise depends on the hypotheses it discharges
+        limit = _NESTED_STEP_DEPTH - (node in members)
         for premise in dict.fromkeys(graph.arguments(node)[:-1]):
             if (premise in terms and uses[premise] == 1 and dependencies[premise] and premise not in excluded
                     and set(dependencies[premise]) <= set(dependencies[node])
-                    and depth[premise] < _NESTED_STEP_DEPTH):
+                    and depth[premise] < limit):
                 inner[node].append(premise)
                 depth[node] = max(depth[node], depth[premise] + 1)
     nested = {premise for premises in inner.values() for premise in premises}
+    bound = {premise: sorted(steps - nested) for premise, steps in absorbed.items()}
+    nested |= members
 
     def block(node, indent):
         parameters = "" if node in nested else "".join(
             " (_hyp%d : %s)" % (hypothesis, _formula(graph, hypothesis)) for hypothesis in dependencies[node])
         result = "" if _INFERRED_TYPE.match(terms[node]) else " : %s" % _formula(graph, graph.conclusion(node))
         lines = ["%slet _step_%d%s%s :=" % (indent, node, parameters, result)]
-        for premise in inner[node]:
+        for premise in bound.get(node, []) + inner[node]:
             lines.extend(block(premise, "    "))
         if graph.kind(node) != z3.Z3_OP_PR_LEMMA:
             for premise in dict.fromkeys(graph.arguments(node)[:-1]):
-                if premise in terms and dependencies[premise] and premise not in inner[node]:
+                if premise in terms and dependencies[premise] and premise not in inner[node] and premise not in members:
                     arguments = "".join(" _hyp%d" % hypothesis for hypothesis in dependencies[premise])
                     lines.append("    let _step_%d := _step_%d%s" % (premise, premise, arguments))
         lines.append("    " + terms[node])
@@ -12635,8 +12726,13 @@ def reconstruct(source, certificate):
         lines.extend(_RESOLVE_LEMMAS)
     direct = _direct_hypotheses(graph, step_terms)
     step_terms = _reference_hypotheses(step_terms, direct)
-    boundaries = _outline_boundaries(graph, direct) if outline else set()
-    step_blocks = _step_blocks(graph, step_terms, dependencies, boundaries | {premise for premise, _ in tails.values()})
+    tail_premises = {premise for premise, _ in tails.values()}
+    boundaries, absorbed = set(), {}
+    if outline:
+        candidates, consumers = _derivation_candidates(graph, step_terms, dependencies, tail_premises)
+        boundaries = _outline_boundaries(graph, direct, {node for steps in candidates.values() for node in steps})
+        absorbed = _absorbed_steps(graph, candidates, consumers, boundaries)
+    step_blocks = _step_blocks(graph, step_terms, dependencies, boundaries | tail_premises, absorbed)
     chunks = []
     if outline:
         outlined, chunks = _outline_steps(graph, step_blocks, dependencies, signature, tails, boundaries,
