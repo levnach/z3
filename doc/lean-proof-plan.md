@@ -6841,10 +6841,13 @@ lemma's only proof: an unfolded fallback after it doubled the text of the
 small lemmas (QF_IDL DTP grew 17%), and for a wide lemma it would exhaust the
 heartbeats, which `first` does not catch.
 
-Every farkas lemma of the QF_IDL sample texts takes it (DTP_k2_n35_c245_s9
-5,064, plan-21 2,639, 2 to 29 literals). Numbers (measured 2026-12-11, one
-Lean at a time) are in `state/iter-162/CHANGE_SUMMARY.md` and
-`state/SCALE.md`. Tests: `test_proof_to_lean_difference_cycle.py`.
+Measured 2026-12-11, one Lean at a time, base and new texts: the cycle of
+512 bounds 38.5 s at 5.59 GB -> 4.6 s at 0.95 GB, 2,048 bounds 19.3 s at
+2.83 GB (its lemma 44,800 to 51,200 thousand heartbeats, about 23 a bound).
+Every farkas lemma of the QF_IDL sample texts takes it: DTP_k2_n35_c245_s9
+(5,064 lemmas) 88.5 s at 1.89 GB -> 46.7 s at 1.27 GB, plan-21 (2,639, 2 to
+29 literals) 201.0 s at 3.07 GB -> 112.5 s at 1.23 GB, their texts 0.7 and
+1.0% longer. Tests: `test_proof_to_lean_difference_cycle.py`.
 
 ### Int Farkas lemmas proved by their combination (2026-10-30)
 
