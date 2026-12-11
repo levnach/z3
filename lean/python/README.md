@@ -1207,7 +1207,13 @@ chains, see below). Each lemma abstracts
 its open hypotheses explicitly, as the premises of its statement; steps the
 root never uses are not outlined. A step under hypotheses that only one other
 step uses is bound inside that step, where its hypotheses are in scope, rather
-than as a function of them that the other step re-applies, and a hypothesis
+than as a function of them that the other step re-applies. Likewise a step,
+shared or not, that only one `lemma` step's derivation reaches, and whose
+users are all in it, is bound once inside the block of that lemma step's
+premise, where the hypotheses it discharges are bound, rather than outlined
+with them restated in its statement and every re-application (45% of
+plan-21's 86 MB of Lean before; chunk ends among such steps stay outlined
+lemmas, so the chunk size still bounds each lemma), and a hypothesis
 step is not bound as a step: its users name the hypothesis's binder (except a
 lemma's premise, which the lemma discharges). A lemma used once in the lemma
 importing it is applied at that use rather than let-bound, a literal (not p)
