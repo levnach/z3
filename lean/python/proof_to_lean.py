@@ -369,8 +369,14 @@ _THEORY_CLAUSE_BUDGET = 10
 # of three times the wall time (about 100 s against 34 s). QF_LIA
 # cut_lemma_02_002 (6.5 MB, 294 split and combination proofs of lattice and
 # Farkas lemmas over twenty variables) exhausts the cap in parallel and
-# peaks at 6.7 GB serially. No other test file exceeds 4 MB.
+# peaks at 6.7 GB serially. No other test file exceeds 4 MB. The modules of
+# a chain (`modules`, below) are elaborated in parallel again, unless one is
+# itself above this size: a 1 MB module peaks at 0.8 to 3 GB serially and
+# within 15% of that in parallel, at half the wall time or less (2026-12-11:
+# QF_IDL DTP_k2_n35_c245_s9 144.6 -> 88.3 s, 1.75 -> 1.89 GB; plan-21 343.7
+# -> 200.2 s, 2.99 -> 3.07 GB).
 _SERIAL_ELABORATION_CHARS = 5000000
+_SERIAL_ELABORATION = "set_option Elab.async false"
 # Characters of Lean text above which a certificate is checked as a chain of
 # modules (`modules`), one Lean process each, and the characters of
 # declarations per module. Lean's command line keeps what it elaborated of
@@ -12786,7 +12792,7 @@ def reconstruct(source, certificate):
     lines.extend(["", "end " + namespace, ""])
     text = "\n".join(lines)
     if len(text) > _SERIAL_ELABORATION_CHARS:
-        lines.insert(options, "set_option Elab.async false")
+        lines.insert(options, _SERIAL_ELABORATION)
         text = "\n".join(lines)
     return text
 
@@ -12798,9 +12804,11 @@ def modules(text, limit=None, size=None):
 
     Each module holds whole top-level declarations, at most `size` characters of them (_MODULE_SIZE
     unless given, and never more than `limit`) or one declaration that is longer, inside the
-    text's namespace and under its options; it imports the module before it, and so, transitively,
-    every earlier one. `private` is dropped from the declarations, which later modules name (the
-    namespace is the certificate's own). Nothing else is rewritten, and every module is checked by
+    text's namespace and under its options, but for serial elaboration, which only a module above
+    _SERIAL_ELABORATION_CHARS keeps (an elaboration schedule, not a trust setting); it imports the
+    module before it, and so, transitively, every earlier one. `private` is dropped from the
+    declarations, which later modules name (the namespace is the certificate's own). Nothing else
+    is rewritten, and every module is checked by
     the kernel like the one file would be (`check_command`): a text that is not laid out as
     `reconstruct` writes it is rejected here, and a wrong split could only be rejected by Lean.
     The modules are named `Z3Certificate_<16 hex digits of the text's SHA-256>_<index>`, the
@@ -12864,6 +12872,10 @@ def modules(text, limit=None, size=None):
     width = len(str(len(groups) - 2))
     names = ["Z3Certificate_%s_%0*d" % (digest, width, index) for index in range(len(groups) - 1)] + [None]
     imports = [line for line in lines[:start] if line.startswith("import ")]
+    # Serial elaboration is for the memory of one process that reads the whole text: a module
+    # (at most `size` characters, or one longer declaration) keeps it only if it is itself above
+    # _SERIAL_ELABORATION_CHARS, like a text `reconstruct` writes.
+    parallel = [line for line in options if line != _SERIAL_ELABORATION]
     result = []
     for index, group in enumerate(groups):
         chained = imports + (["import " + names[index - 1]] if index else [])
@@ -12879,7 +12891,10 @@ def modules(text, limit=None, size=None):
             head = chained + ["", "-- Module %d of the %d of a certificate checked as a chain; see the last one."
                               % (index + 1, len(groups))]
             tail = [lines[end], ""]
-        result.append((names[index], "\n".join(head + [lines[start]] + options + group + tail)))
+        module = "\n".join(head + [lines[start]] + parallel + group + tail)
+        if len(module) > _SERIAL_ELABORATION_CHARS:
+            module = "\n".join(head + [lines[start]] + options + group + tail)
+        result.append((names[index], module))
     return result
 
 
