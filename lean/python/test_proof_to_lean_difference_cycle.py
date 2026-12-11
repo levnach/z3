@@ -50,6 +50,7 @@
 from pathlib import Path
 import random
 import sys
+import tempfile
 import unittest
 
 _EXAMPLES = Path(__file__).resolve().parent
@@ -108,6 +109,23 @@ def mixed_cycle_source(count):
         lines.append(shape.format(index, index + 1) if "{" in shape else shape % (index, index + 1))
     lines.append("(assert (< x%d x0))" % (count - 1))
     return "\n".join(lines) + "\n(check-sat)\n"
+
+
+# QF_UFLIA: a cycle of four bounds through (* 2 x), y, (f x), and (g y). Z3's
+# farkas lemma states 2 * x + -1 * y <= -1 (a difference of a product and a
+# variable) and comparisons of an application with a variable and with
+# another application.
+APPLICATIONS_CYCLE_SOURCE = """(set-logic QF_UFLIA)
+(declare-const x Int)
+(declare-const y Int)
+(declare-fun f (Int) Int)
+(declare-fun g (Int) Int)
+(assert (<= (- (* 2 x) y) (- 1)))
+(assert (<= y (f x)))
+(assert (<= (f x) (g y)))
+(assert (<= (g y) (* 2 x)))
+(check-sat)
+"""
 
 
 def lemma_proof(text, root):
@@ -183,9 +201,13 @@ class TestNegativeDifferenceCycles(unittest.TestCase):
     def test_a_cycle_through_equalities_and_comparisons_of_terms_is_proved_along_it(self):
         # Every shape _difference_bound reads: c = x + -1 * y either way
         # round, x = y either way round, x < y, a refuted y >= x, and
-        # x + -1 * y >= -c; and a cycle wider than a piece of 32 literals.
-        # The chain is the lemma's only proof (no unfolded fallback).
-        for count, source in ((8, mixed_cycle_source(8)), (40, negative_difference_cycle_source(40))):
+        # x + -1 * y >= -c; a product as a term of a difference and
+        # applications compared with each other; and a cycle wider than a
+        # piece of 32 literals, whose pieces are also checked split over a
+        # chain of small modules. The chain is the lemma's only proof (no
+        # unfolded fallback).
+        for count, source in ((8, mixed_cycle_source(8)), (4, APPLICATIONS_CYCLE_SOURCE),
+                              (40, negative_difference_cycle_source(40))):
             with self.subTest(count=count):
                 certificate = proof_certificate.export_clause_log_certificate(source)
                 graph = proof_to_lean._validate_graph(source, certificate)
@@ -195,8 +217,16 @@ class TestNegativeDifferenceCycles(unittest.TestCase):
                 proof = lemma_proof(text, "th_lemma_%d" % node)
                 self.assertIn("dl_close", proof)
                 self.assertNotIn("unfold", proof)
+                # The layout check that lean_test_support.check makes on texts it reconstructs.
+                proof_to_lean.modules(text, 0, proof_to_lean._MODULE_SIZE)
                 _, report = lean_test_support.check(self, source, text=text, timeout=600)
                 self.assert_standard_axioms(report, "unsat")
+                if count > proof_to_lean._AND_ELIM_STRIDE:
+                    with tempfile.TemporaryDirectory() as directory:
+                        paths = proof_to_lean.write_modules(text, Path(directory) / "checked.lean", 0, 4000)
+                        self.assertGreater(len(paths), 2)
+                        result = lean_test_support.run_check_lean(paths, timeout=600)
+                    self.assertIn("Lean checks passed.", result.stdout, result.stdout[-3000:] + result.stderr[-3000:])
 
 
 if __name__ == "__main__":
