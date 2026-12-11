@@ -1750,6 +1750,32 @@ mapping and rejections, the live label on `_LIA_LATTICE`),
 
 ## Boolean and EUF proof infrastructure
 
+### The steps of one unit-propagation lemma's derivation are bound inside it (2026-12-09)
+
+Scale, not breadth: `_Replay.rup` derives a learned clause under the
+negations of its literals and discharges them by a `lemma` step, and a step
+used twice was an outlined lemma, which restated those hypotheses in its
+statement, in a `fun _hyp... =>`, and in every importer's re-application.
+Since upstream 1d1e75344 (#11737) that was 45% of QF_IDL plan-21's 86 MB
+(28% of DTP_k2_n35_c245_s9's 33.4 MB), and 82% of plan-21's outlined lemmas
+under hypotheses serve one `lemma` step's derivation alone. Such a step
+(reached by one derivation, every consumer in it: `_derivation_candidates`)
+is now bound once inside the block of the lemma step's premise, where the
+hypotheses are bound (`_absorbed_steps`, `_step_blocks`): no binders, no
+re-application. Chunking still bounds every lemma (`_outline_boundaries`
+counts such a shared step once, and a chunk end among them stays an
+outlined lemma), and the premise's block counts as one level of
+`_NESTED_STEP_DEPTH`. Every step is still a let Lean checks. plan-21:
+85,968,907 -> 49,070,895 bytes (hypothesis plumbing 38.8 -> 7.6 MB); DTP:
+33,414,610 -> 24,340,600 bytes; `disjunctive_temporal_instance(2)`:
+975,486 -> 830,647 bytes. Lean (chains of modules, one Lean at a time):
+plan-21 86 modules, 371.5 s, 3.21 GB -> 50 modules, 338.9 s, 3.21 GB
+(with its export of about 63 s, still too close to the 10-minute limit for
+a test); DTP 34 modules, 165.8 s, 1.87 GB -> 25 modules, 145.0 s, 1.89 GB.
+What remains of plan-21's growth (41.5 MB besides the hypotheses, against
+16.7 MB in iter-136's 20.4 MB text) is steps. Tests:
+`test_proof_to_lean_hypotheses.py`.
+
 ### A long unfold is written over lines of 256 names (2026-12-06)
 
 Scale, not breadth: Lean parses a line that is a list of names in time
