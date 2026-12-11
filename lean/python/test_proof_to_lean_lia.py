@@ -2776,7 +2776,10 @@ class TestIntegerLeanIntegration(unittest.TestCase):
         text = self.checked_text(source, certificate)
         self.assertLess(len(text), 1200000)
         lemmas = text.split("\nprivate theorem proof_step_")[1:]
-        self.assertGreater(len(lemmas), 500)
+        # 706 outlined lemmas, 386 of them under hypotheses, until the steps
+        # of one lemma step's derivation were bound inside it (iter-160,
+        # test_proof_to_lean_hypotheses.py): 389 and 69.
+        self.assertGreater(len(lemmas), 300)
         hypotheses = {index for index, node in enumerate(certificate["nodes"])
                       if certificate["declarations"][node["declaration"]]["name"] == "hypothesis"}
         bound = {int(step) for step in re.findall(r"let _step_(\d+)", text)}
@@ -2797,7 +2800,7 @@ class TestIntegerLeanIntegration(unittest.TestCase):
             # Only a step two others use is still a function of its hypotheses.
             for step in re.findall(r"^    let _step_(\d+) := _step_\1 _hyp", lemma, re.MULTILINE):
                 self.assertGreater(uses[int(step)], 1)
-        self.assertGreater(under_hypotheses, 100)
+        self.assertGreater(under_hypotheses, 50)
         self.assertGreater(len(re.findall(r"^    let _step_\d+ (?!:= )", text, re.MULTILINE)), 1000)
 
     def test_single_imports_and_negated_eliminations_are_applied_in_place(self):
@@ -2836,7 +2839,9 @@ class TestIntegerLeanIntegration(unittest.TestCase):
                 self.assertGreater(len(re.findall(r"\b_step_%s\b" % step, lemma)), 2, (step, lemma[:300]))
             merged += len(re.findall(r"\(proof_step_\d+ _inputs _hyp", lemma))
             direct += len(re.findall(r"\(proof_step_\d+ _inputs\)", lemma))
-        self.assertGreater(merged, 50)
+        # 156 and 584 until the steps of one lemma step's derivation were
+        # bound inside it instead of outlined (iter-160): 16 and 260.
+        self.assertGreater(merged, 10)
         self.assertGreater(direct, 100)
 
     def test_resolution_types_are_inferred_and_reapplications_applied_in_place(self):
@@ -2873,7 +2878,9 @@ class TestIntegerLeanIntegration(unittest.TestCase):
                 self.assertGreater(len(re.findall(r"\b%s\b" % reapplication.group(1), term)), 1, term[:300])
         self.assertGreater(inferred, 10)
         self.assertGreater(len(re.findall(r"^ +let _step_\d+ :=$", text, re.MULTILINE)), 300)
-        self.assertGreater(len(re.findall(r"\(proof_step_\d+ _inputs _hyp", text)), 50)
+        # 191 until the steps of one lemma step's derivation were bound
+        # inside it instead of outlined (iter-160): 38.
+        self.assertGreater(len(re.findall(r"\(proof_step_\d+ _inputs _hyp", text)), 20)
         self.assertGreater(len(re.findall(r"\(_step_\d+ _hyp", text)), 10)
         # Steps of other kinds keep their stated type.
         self.assertGreater(len(re.findall(r"^ +let _step_\d+ : \(formula_\d+ _atoms _vars\) :=$", text, re.MULTILINE)),
@@ -2910,22 +2917,28 @@ class TestIntegerLeanIntegration(unittest.TestCase):
         # top level as a function of them and re-applied by its one user,
         # like a shared step. The default depth is never reached on these
         # instances, so a depth of one makes every chain of single uses
-        # take that path.
+        # take that path. Since iter-160 the steps of one lemma step's
+        # derivation (_absorbed_steps) are bound inside its premise's block
+        # without binders, past the depth too, so only steps outside such
+        # derivations take it; with none absorbed, every chain does.
         source = disjunctive_temporal_instance(1)
         certificate = proof_certificate.export_clause_log_certificate(source)
         uses = collections.Counter(premise for node in certificate["nodes"] for premise in node["arguments"][:-1])
         with patch.object(proof_to_lean, "_NESTED_STEP_DEPTH", 1):
             text = self.checked_text(source, certificate)
+            with patch.object(proof_to_lean, "_derivation_candidates", lambda *arguments: ({}, {})):
+                unabsorbed = self.checked_text(source, certificate)
         # The one user applies it to its hypotheses in place
         # (_reapplications_in_place).
-        reapplied = [int(step) for step in re.findall(r"\(_step_(\d+) _hyp", text)]
+        reapplied = [int(step) for step in re.findall(r"\(_step_(\d+) _hyp", unabsorbed)]
         self.assertTrue(any(uses[step] == 1 for step in reapplied))
-        # Nesting is one level deep: no nested step has a step nested in it.
-        self.assertNotRegex(text, r"\n    let _step_\d+(?: : .*)? :=\n    let _step_\d+(?: : .*)? :=\n")
-        # Every step but the hypotheses (named by their binders) is bound once.
-        self.assertEqual(len(re.findall(r"^ +let _step_\d+ (?!:= )", text, re.MULTILINE))
-                         + len(text.split("\nprivate theorem proof_step_")[1:]),
-                         sum(certificate["rule_counts"].values()) - certificate["rule_counts"]["hypothesis"])
+        for text in (text, unabsorbed):
+            # Nesting is one level deep: no nested step has a step nested in it.
+            self.assertNotRegex(text, r"\n    let _step_\d+(?: : .*)? :=\n    let _step_\d+(?: : .*)? :=\n")
+            # Every step but the hypotheses (named by their binders) is bound once.
+            self.assertEqual(len(re.findall(r"^ +let _step_\d+ (?!:= )", text, re.MULTILINE))
+                             + len(text.split("\nprivate theorem proof_step_")[1:]),
+                             sum(certificate["rule_counts"].values()) - certificate["rule_counts"]["hypothesis"])
 
     @lean_test_support.slow("QF_IDL DTP_k2_n35_c245_s9, 23.2 MB of Lean, about 120 s at 7.5 GB as one file, "
                             "145 s at 1.8 GB as the chain of 24 modules it is checked as")
