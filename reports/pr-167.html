@@ -38,14 +38,13 @@ footer { margin-top:3rem; border-top:1px solid var(--border); padding-top:.8rem;
 <h1>Lean: elaborate the modules of a chained certificate in parallel</h1>
 <p class="meta">
 Pull request <a href="https://github.com/levnach/z3/pull/167">levnach/z3 #167</a>
-· <span class="state">OPEN</span>
-· opened 2026-12-11T18:37:58Z
+· <span class="state">MERGED</span>
+· 2026-12-11T19:31:00Z
 · loop iteration 161
 </p>
-<p class="note">This pull request is open and <strong>not merged</strong>.
-The change it proposes is commit
-<a href="https://github.com/levnach/z3/commit/d94efcbe9e38f2a9642142a595b549f8c03860bb"><code>d94efcbe9</code></a>,
-which sits on top of base commit <code>746aafd39</code>.</p>
+<p class="meta">Merged on 2026-12-11T19:31:00Z as commit
+<a href="https://github.com/levnach/z3/commit/e048f4747a2c97542444158e96526f8de6d0ca86"><code>e048f4747</code></a>,
+on top of base commit <code>746aafd39</code>.</p>
 </header>
 
 <h2 id="summary">In one paragraph</h2>
@@ -77,8 +76,7 @@ It adds no new proof rule and no new fragment.</p>
 <li>Two new slow <a href="#g-pinned">pinned tests</a> now guard the speed of two large chains, and a fast unit test guards the option handling.</li>
 <li>The plan document and the Python README now state the 5 MB rule and the module exception correctly.</li>
 </ul>
-<p>The code change is in the function <code>modules</code> of the Lean exporter.
-Think of a long book split into chapters for many readers.
+<p>Think of a long book split into chapters for many readers.
 The old rule told every chapter's reader to read one page at a time, a rule meant only for the whole book.</p>
 
 <table>
@@ -89,7 +87,7 @@ The old rule told every chapter's reader to read one page at a time, a rule mean
 <tr><td><code>lean/python/test_proof_to_lean.py</code></td><td>new fast unit test</td><td class="num">21</td><td class="num">0</td></tr>
 <tr><td><code>lean/python/README.md</code></td><td>documentation</td><td class="num">9</td><td class="num">4</td></tr>
 <tr><td><code>doc/lean-proof-plan.md</code></td><td>plan, dated note</td><td class="num">9</td><td class="num">0</td></tr>
-<tr><th colspan="2">Total, 5 files, 3 commits</th><th class="num">176</th><th class="num">10</th></tr>
+<tr><th colspan="2">Total, 5 files</th><th class="num">176</th><th class="num">10</th></tr>
 </tbody>
 </table>
 
@@ -109,14 +107,13 @@ gensys_brn805 had never been checked in Lean before this PR.
 <a href="#g-cpu">CPU time</a> above wall time means Lean used several cores at once.</p>
 
 <h2 id="example">Worked example</h2>
-<p class="note">This PR does not newly certify any small input.
-A small input gives a single Lean file, and single files are unchanged.
-So the example below lowers the size limits, as the PR's unit test does.
-A 9 kB text is then treated like a text above 8 MB.
+<p class="note">This PR newly certifies no small input, because single files are unchanged.
+So the example lowers the size limits, as the PR's unit test does, and a 9 kB text is split like one above 8 MB.
 All outputs come from real runs of the base and the new code.</p>
 
 <h3>(a) The input</h3>
-<p>A tiny <a href="#g-idl">difference logic</a> problem. The three strict inequalities form a cycle, so no integers satisfy them.</p>
+<p>A tiny <a href="#g-idl">difference logic</a> problem. The first two assertions force x &lt; y &lt; z.
+The third is a <a href="#g-clause">clause</a> whose two <a href="#g-literal">literals</a> both contradict that order, so no integers satisfy all three.</p>
 <pre><code>(set-logic QF_IDL)
 (declare-const x Int)
 (declare-const y Int)
@@ -127,9 +124,8 @@ All outputs come from real runs of the base and the new code.</p>
 (check-sat)</code></pre>
 
 <h3>(b) Before</h3>
-<p>The base code certified this input too. Its single Lean file is identical to the new one.
-With the limits lowered, the base code split it into six modules.
-Every module repeated the serial option, as this real module header shows:</p>
+<p>The base code certified this input too, with an identical single file.
+With the limits lowered, it split the text into six modules, and every module repeated the serial option:</p>
 <pre><code>import Init
 import Z3Certificate_6748ae92c792b061_2
 
@@ -187,7 +183,7 @@ theorem unsat (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int)
 The six new modules passed <code>check_lean.sh --chain</code> with "Lean checks passed."</p>
 
 <h2 id="verification">How it was verified</h2>
-<p>In plain terms: both new speed tests failed on the old code and pass on the new code.
+<p>Both new speed tests failed on the old code and pass on the new code.
 The full Lean test suite, nearly 800 tests, passed.
 The reviewer also broke a module on purpose, and Lean rejected the chain.</p>
 <table>
@@ -205,8 +201,24 @@ The reviewer also broke a module on purpose, and Lean rejected the chain.</p>
 </tbody>
 </table>
 <p>This PR is on the fork, which runs no GitHub workflows, so there are no CI checks to show.
-The fork's local gate decides the merge.
-At the time of writing, the local gate's result had not been recorded yet.</p>
+The fork's local gate decided the merge instead.
+It ran the Lean tests, including the slow tier, on the loop machine against the Release build.
+Every step passed, and no single test took more than 10 minutes.</p>
+<table>
+<thead><tr><th>Local gate step</th><th>Result</th><th>Time</th></tr></thead>
+<tbody>
+<tr><td>Lean script tests</td><td class="pass">pass</td><td class="num">2 s</td></tr>
+<tr><td>Python example tests: certificate exporter</td><td class="pass">pass</td><td class="num">29 s</td></tr>
+<tr><td>Python example tests: Lean reconstruction</td><td class="pass">pass</td><td class="num">1202 s</td></tr>
+<tr><td>Python example tests: Lean reconstruction, slow tier</td><td class="pass">pass</td><td class="num">1913 s</td></tr>
+<tr><td>No test over 10 minutes</td><td class="pass">pass</td><td class="num">0 s</td></tr>
+<tr><td>z3test proof script tests</td><td class="pass">pass</td><td class="num">18 s</td></tr>
+<tr><td>Lean-certified Boolean matrix, legacy proof object</td><td class="pass">pass</td><td class="num">5 s</td></tr>
+<tr><td>Lean-certified QF_LRA matrix, clause log</td><td class="pass">pass</td><td class="num">7 s</td></tr>
+</tbody>
+</table>
+<p>The batch that carries this change is verified again, merged with upstream master, before it goes upstream.
+Upstream CI then runs on that pull request. Its result is not known yet.</p>
 
 <h2 id="review">Review</h2>
 <p>The reviewer approved, with no blockers and no major findings.</p>
@@ -215,7 +227,7 @@ At the time of writing, the local gate's result had not been recorded yet.</p>
 The README still said nothing in a module differs from the single file, which was no longer true.
 Another paragraph gave the serial threshold as 8 MB instead of 5 MB.
 A user auditing modules would have been misled.
-Both paragraphs were fixed in the last commit.</li>
+Both paragraphs were fixed before the merge.</li>
 <li><strong>Minor: memory reading in a pinned test.</strong> The plan-21 test reads the peak memory of all child processes the test process ever ran.
 If an earlier test in the same process used more than 6 GB, this test could fail wrongly.
 It cannot hide a real regression, because the bound only becomes stricter.
@@ -230,12 +242,11 @@ No change was made, because this is how the slow tier already works.</li>
 <li>Each module's peak memory rose by 1 to 15% on the five inputs measured.</li>
 <li>A single declaration between 1 and 5 MB would now be elaborated in parallel in its own module. None was measured.</li>
 <li>The DTP test measures CPU time against wall time. It skips on machines with fewer than 4 cores. A heavily loaded machine could make it fail.</li>
-<li>Machines with fewer cores gain less, but lose nothing.</li>
 </ul>
 
 <h2 id="next">What comes next</h2>
 <ul>
-<li>Modules of <a href="#g-omega"><code>omega</code></a> theory lemmas in QF_IDL texts gain little. That gap stays in the backlog.</li>
+<li>Modules of <a href="#g-omega"><code>omega</code></a> <a href="#g-theory-lemma">theory lemmas</a> in QF_IDL texts gain little. That gap stays in the backlog.</li>
 <li>Re-measure the other large sample chains, such as icl766, icl551, icl588, vlsat3_c27, and swap_t3.</li>
 <li>Add a slow test for gensys_brn805, which now fits the 10-minute limit.</li>
 <li>Make the plan-21 memory bound read only its own chain's peak.</li>
@@ -249,6 +260,8 @@ No change was made, because this is how the slow tier already works.</li>
 <dd>The proof evidence Z3 exports for an unsat result, turned here into Lean text.</dd>
 <dt id="g-chain">chain of modules</dt>
 <dd>A long Lean text split into modules checked in order. Each one imports the one before it.</dd>
+<dt id="g-clause">clause</dt>
+<dd>A disjunction of literals, such as <code>(or (&lt; (- z x) 0) (= x z))</code>.</dd>
 <dt id="g-cpu">CPU time and wall time</dt>
 <dd>CPU time adds up the work of every core. Wall time is what a clock on the wall shows. CPU above wall means several cores worked at once.</dd>
 <dt id="g-declaration">declaration</dt>
@@ -261,6 +274,8 @@ No change was made, because this is how the slow tier already works.</li>
 <dd>Lean's small trusted core. It rechecks every proof term, whatever the elaborator did.</dd>
 <dt id="g-lemma">lemma</dt>
 <dd>A helper theorem used inside a bigger proof.</dd>
+<dt id="g-literal">literal</dt>
+<dd>An atomic formula or its negation, such as <code>(&lt; (- x y) 0)</code> or <code>(not (= x z))</code>.</dd>
 <dt id="g-module">module</dt>
 <dd>One Lean file that can be imported by another.</dd>
 <dt id="g-omega">omega</dt>
@@ -281,6 +296,8 @@ No change was made, because this is how the slow tier already works.</li>
 <dd>A command that builds a proof step by step, such as <code>unfold</code>, <code>omega</code>, or <code>grind</code>.</dd>
 <dt id="g-theorem">theorem</dt>
 <dd>A named statement together with its proof.</dd>
+<dt id="g-theory-lemma">theory lemma</dt>
+<dd>A clause that holds by the rules of one theory, such as integer arithmetic, and that the solver adds to its reasoning.</dd>
 <dt id="g-uf">uninterpreted function (QF_UF)</dt>
 <dd>A function symbol with no meaning beyond equal inputs giving equal outputs. QF_UF is the logic of such functions, without quantifiers.</dd>
 </dl>
