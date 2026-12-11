@@ -3328,6 +3328,15 @@ of modules, one `lean` process each (`proof_to_lean.modules`,
   the output file into place; it returns the published files.
   `lean_test_support.check` checks a text the same way, so every test of a
   large certificate goes through the chain.
+- (2026-12-11) The modules of a chain are elaborated in parallel again:
+  `modules` drops `set_option Elab.async false`, which `reconstruct` sets
+  on every text above 5 MB for the memory of one process reading all of
+  it, from every module that is not itself above 5 MB. Until then every
+  chain ran on one core: QF_IDL DTP_k2_n35_c245_s9 144.6 s, plan-21
+  343.7 s; in parallel 88.3 s and 200.2 s, peaks within 15% (1.75 -> 1.89
+  GB, 2.99 -> 3.07 GB). The text `reconstruct` returns, and a single file
+  between 5 and 8 MB, keep the option. Test:
+  `test_proof_to_lean_chain_time` (slow tier).
 
 Trust boundary: every declaration is still checked by Lean's kernel under
 `--trust=0`, once, in the process of its module; a `sorry` or an error in
