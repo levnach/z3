@@ -157,6 +157,19 @@ def clause_under_units(count, units, position=0):
     return "\n".join(lines + ["(check-sat)", ""])
 
 
+def units_scattered(count, positions):
+    """As clause_under_units, but the b's at the given positions of the final or, one unit each."""
+    lines = ["(set-logic QF_LRA)"] + ["(declare-const b%d Bool)" % index for index in range(len(positions))]
+    lines += ["(declare-const x%d Real)" % index for index in range(count)]
+    disjuncts = ["(<= 1.0 x%d)" % index for index in range(count)]
+    for unit, position in sorted(enumerate(positions), key=lambda pair: pair[1]):
+        disjuncts.insert(position, "b%d" % unit)
+    lines.append("(assert (and %s (or %s) %s))" % (
+        " ".join("(not b%d)" % index for index in range(len(positions))), " ".join(disjuncts),
+        " ".join("(< x%d 1.0)" % index for index in range(count))))
+    return "\n".join(lines + ["(check-sat)", ""])
+
+
 class TestCutDisjunctionProof(unittest.TestCase):
     """The direct proof of a cnf lemma tying a clause cut under units (proof_to_lean._cut_disjunction_proof).
 
@@ -286,6 +299,25 @@ class TestDisjunctCutInsideTheOr(unittest.TestCase):
             self.assertNotRegex(structural, r"\n\s+\| \(unfold ")
             _, report = lean_test_support.check(self, source, certificate, text=structural, timeout=300)
             self.assertNotIn("sorryAx", report)
+
+    @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
+    def test_cut_disjuncts_at_the_edges_of_the_chunks_are_proved_without_the_prover(self):
+        # The walk's edges, each checked by Lean with the fallback dropped
+        # (about 2 s each): units on both sides of a chunk boundary of the or
+        # (300 bounds: b's at 31, 32, 63, 64); b alone in the or's last chunk,
+        # which the walk refutes without a relay (288 bounds, b at 288); and an
+        # or of 256 disjuncts, written out, against a clause of 257 in chunks
+        # (254 bounds, b's at 10 and 100).
+        for count, positions in ((300, [31, 32, 63, 64]), (288, [288]), (254, [10, 100])):
+            source = units_scattered(count, positions)
+            certificate = proof_certificate.export_clause_log_certificate(source)
+            text = proof_to_lean.reconstruct(source, certificate)
+            with self.subTest(count=count, positions=positions):
+                self.assertNotIn("(mt ", self.lemma_and_relays(text, count))
+                structural = _FALLBACK.sub("", text)
+                self.assertNotRegex(structural, r"\n\s+\| \(unfold ")
+                _, report = lean_test_support.check(self, source, certificate, text=structural, timeout=300)
+                self.assertNotIn("sorryAx", report)
 
     @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
     @lean_test_support.slow("8,000 bounds with b in the middle of the or, about 12 MB of Lean: today the cnf lemma is "
