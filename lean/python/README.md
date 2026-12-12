@@ -1154,9 +1154,13 @@ over the refuted equalities and one congrArg per argument a congruence
 changes, applied inside the classical_or_intro chain of the lemma steps
 (classical_not_intro binds a refuted equality as the equality; in pieces
 congruence_N_* above 256 literals). Its cost grows with the clause where
-grind's grew with its square. A conflict over Booleans, a distinct, or
-values, and a path over 64 nested congruences or 1,000 characters a
-literal, keep the grind proof alone. A lemma that reaches term-level
+grind's grew with its square. Since 2026-12-12 a value conflict (two Int
+numerals of different values merged, every equality of the clause refuted)
+is proved the same way: the path between the two numerals, ascribed
+`((v : Int) = (w : Int))` and refuted by `absurd ... (by decide)`. A
+conflict over Booleans, a distinct, or Real or Boolean values, and a path
+over 64 nested congruences or 1,000 characters a literal, keep the grind
+proof alone. A lemma that reaches term-level
 ites is proved with them folded (only the definitions outside them are
 unfolded), without the fully unfolded proof as a fallback under first,
 and states the facts of the nodes outside those ites only.
