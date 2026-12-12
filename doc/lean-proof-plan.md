@@ -6857,6 +6857,24 @@ b at 800: 2.57 MB, 9.6 s, 1.86 GB -> 2.39 MB, 8.3 s, 1.60 GB. No
 smtlib-sample input reaches the direct proof. Tests:
 `TestDisjunctCutInsideTheOr`.
 
+### An euf value conflict is proved by the path between its two numerals (2026-12-12)
+
+Scale, not breadth. When the egraph merges two Int numerals of different
+values (`f x0 = 0`, `f xn = 1`, `x0 = ... = xn`), the euf lemma's clause
+is n + 2 refuted equalities and no positive one, so `_congruence_proof`
+wrote no path and the lemma was `unfold` of its statement and `grind`,
+quadratic: `value_conflict_chain_source(800)` failed after 75.9 s, grind
+out of the lemma's 1,000,000 heartbeats. Now, when no positive equality's
+sides are merged, two Int numerals (a uminus of one too) of the closure's
+universe with different values in one class are the conflict: their path
+over the same proof forest, ascribed `((v : Int) = (w : Int))`, refuted by
+`absurd ... (by decide)`; the grind fallback stays after the attempt. 800:
+2.0 s at 0.77 GB, 3,200: 8.6 s at 1.95 GB (3.17 MB). Every value conflict
+of the storecomm `_ni_` sample lemmas now has the path. Real and Boolean
+values keep grind. Tests: `test_proof_to_lean_congruence.py`
+(`test_value_conflicts_check_without_the_grind_fallback`,
+`test_a_value_conflict_of_*`).
+
 ### The clause of a leaf equivalence is tied without a solver (2026-12-12)
 
 Scale, not breadth. For `(assert (= q (or a0 ... a(n-1))))` Z3 logs the
