@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PR #169: Tie and prove directly a clause Z3 cut out of a leaf or under units</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --accent: #0969da;
+  --code-bg: #f6f8fa; --border: #d1d9e0; --ok: #1a7f37; --warn: #9a6700; --bad: #cf222e;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --accent: #4493f8;
+    --code-bg: #161b22; --border: #3d444d; --ok: #3fb950; --warn: #d29922; --bad: #f85149;
+  }
+}
+body { background: var(--bg); color: var(--fg); font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+       max-width: 52rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.6; }
+a { color: var(--accent); }
+h1 { font-size: 1.6rem; line-height: 1.3; margin-bottom: 0.3rem; }
+h2 { border-bottom: 1px solid var(--border); padding-bottom: 0.2rem; margin-top: 2.2rem; }
+h3 { margin-top: 1.5rem; }
+.meta { color: var(--muted); }
+.badge { display: inline-block; padding: 0.05rem 0.55rem; border-radius: 1rem; border: 1px solid var(--warn);
+         color: var(--warn); font-weight: 600; font-size: 0.9rem; }
+code { background: var(--code-bg); padding: 0.1rem 0.3rem; border-radius: 4px; font-size: 0.92em; }
+pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: 6px; padding: 0.8rem;
+      overflow-x: auto; font-size: 0.82rem; line-height: 1.45; }
+pre code { background: none; padding: 0; font-size: inherit; }
+table { border-collapse: collapse; margin: 0.8rem 0; }
+th, td { border: 1px solid var(--border); padding: 0.3rem 0.6rem; text-align: left; vertical-align: top; }
+th { background: var(--code-bg); }
+td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.ok { color: var(--ok); font-weight: 600; }
+.bad { color: var(--bad); font-weight: 600; }
+.note { color: var(--muted); font-size: 0.95rem; }
+dt { font-weight: 600; margin-top: 0.6rem; }
+dd { margin-left: 1.2rem; }
+footer { margin-top: 3rem; border-top: 1px solid var(--border); padding-top: 0.8rem; color: var(--muted); font-size: 0.9rem; }
+</style>
+</head>
+<body>
+
+<header>
+<h1>Tie and prove directly a clause Z3 cut out of a leaf or under units</h1>
+<p class="meta">
+Pull request <a href="https://github.com/levnach/z3/pull/169">#169</a> on levnach/z3, targeting <code>master</code>
+&middot; State: <span class="badge">OPEN</span>
+&middot; Opened 2026-12-12T05:45:10Z
+&middot; Loop iteration 163
+</p>
+<p>This pull request is <strong>not merged</strong>. The change it proposes ends at commit
+<a href="https://github.com/levnach/z3/commit/b3b740842186177766163f3de518669760dad0e9"><code>b3b740842</code></a>.</p>
+</header>
+
+<h2 id="summary">In one paragraph</h2>
+<p>
+Z3 often simplifies an assertion before it logs a <a href="#g-clause">clause</a>.
+Given <code>(and (not b) (or b L1 … Ln) …)</code>, it drops the <a href="#g-disjunct">disjunct</a> <code>b</code>
+because the <a href="#g-unit">unit</a> <code>(not b)</code> makes it false.
+It then logs only <code>L1 … Ln</code>.
+The <a href="#g-replay">replay</a> must tie that clause back to the input with a <a href="#g-cnf-lemma">cnf lemma</a>.
+Before this PR, it found the sources with an <a href="#g-unsat-core">unsat core</a>.
+A fixed <a href="#g-rlimit">resource limit</a> stopped that search on wide inputs.
+The lemma’s proof also grew by about 156 characters for every <a href="#g-bound">bound</a>.
+Now the replay matches <a href="#g-literal">literals</a> by key, without a solver.
+The reconstructor proves the lemma directly by <a href="#g-resolution">resolution</a>, with small
+<a href="#g-relay">relay theorems</a> across the <a href="#g-chunk">chunks</a> of a wide
+<a href="#g-disjunction">disjunction</a>.
+Lean still checks every step, and no new <a href="#g-axiom">axiom</a> is added.
+As a result, the <a href="#g-refutation">refutation</a> of this input now certifies at 8,000 and 12,800 bounds.
+</p>
+
+<h2 id="background">Background</h2>
+<p>
+The test family behind this PR is one <a href="#g-qf-lra">QF_LRA</a> assertion with n bounds.
+Before the PR, the pipeline certified it up to 6,400 bounds.
+At 8,000 bounds the <a href="#g-cnf-lemma">cnf lemma</a> lost its structural proof and kept only its
+<a href="#g-fallback">fallback</a>, and Lean ran out of <a href="#g-heartbeats">heartbeats</a>.
+At 12,800 bounds the <a href="#g-replay">replay</a> ran past its time limit, so no certificate was exported.
+The PR serves Milestone 3 of the project plan, “Equality and linear arithmetic”.
+It makes an existing linear-arithmetic path scale, without trusting anything new.
+</p>
+
+<h2 id="changes">What changed</h2>
+<ul>
+<li><strong>Replay:</strong> a clause with disjuncts <a href="#g-cut">cut</a> under unit <a href="#g-conjunct">conjuncts</a> is now tied to its sources by matching literal keys, with no solver call.</li>
+<li><strong>Reconstructor:</strong> that cnf lemma now gets a direct <a href="#g-contradiction">proof by contradiction</a>, with one <code>Or.resolve_left</code> per cut disjunct.</li>
+<li><strong>Reconstructor:</strong> over a disjunction of more than 256 disjuncts, one relay theorem per chunk keeps Lean’s <a href="#g-unifier">unifier</a> below its maximum recursion depth.</li>
+<li><strong>Reconstructor:</strong> every other shape still gets the old prover’s proof, and the grind <a href="#g-tactic">tactic</a> stays as the fallback.</li>
+<li><strong>Tests:</strong> three tests pinned before the fix and three new fast tests guard the new path.</li>
+</ul>
+
+<table>
+<thead><tr><th>File</th><th>Component</th><th>Lines added</th><th>Lines removed</th></tr></thead>
+<tbody>
+<tr><td><code>lean/python/proof_clause_log.py</code></td><td>Clause-log replay</td><td class="num">55</td><td class="num">4</td></tr>
+<tr><td><code>lean/python/proof_to_lean.py</code></td><td>Lean reconstructor</td><td class="num">113</td><td class="num">0</td></tr>
+<tr><td><code>lean/python/test_proof_to_lean_clause_under_a_unit.py</code></td><td>Tests (new file)</td><td class="num">227</td><td class="num">0</td></tr>
+<tr><td><code>lean/python/test_proof_certificate.py</code></td><td>Tests</td><td class="num">7</td><td class="num">3</td></tr>
+<tr><td><code>doc/lean-proof-plan.md</code></td><td>Plan, dated note</td><td class="num">29</td><td class="num">0</td></tr>
+</tbody>
+</table>
+<p class="note">Five commits: pinned tests, fix, tests, plan note, review fixes.</p>
+
+<h2 id="example">Worked example</h2>
+<p>
+The input comes from the PR’s test generator <code>wide_clause_under_a_unit</code>.
+The replay tries the new step only on large conjunctions.
+In my runs, 62 bounds was the smallest size that took the new path.
+The old pipeline fails only far wider, so “Before” uses the same family at 12,800 bounds.
+</p>
+
+<h3>(a) The input, 62 bounds</h3>
+<p>The generated file has 67 lines. Repeated declarations and conjuncts are cut, marked by “…”.</p>
+<pre><code>(set-logic QF_LRA)
+(declare-const b Bool)
+(declare-const x0 Real)
+…
+(declare-const x61 Real)
+(assert (and (not b) (or b (&lt;= 1.0 x0) … (&lt;= 1.0 x61)) (&lt; x0 1.0) … (&lt; x61 1.0)))
+(check-sat)</code></pre>
+<p>Every <code>xi</code> is below 1 and <code>b</code> is false, yet the disjunction needs one of them to hold.</p>
+
+<h3>(b) Before</h3>
+<p>On the 62-bound input, the base commit’s pipeline did <em>not</em> fail. It used the old prover, at a higher cost (table below).
+At 12,800 bounds, the base commit’s exporter failed under the pinned test’s 120-second limit:</p>
+<pre><code>$ python3 old/proof_certificate.py --timeout 120 big12800.smt2
+proof_certificate.py: error: the clause-log replay exceeded the time limit of 120 s</code></pre>
+<p>The current exporter, run the same way, exited with status 0 and wrote a certificate.
+I did not rerun the 8,000-bound case, where the PR reports that Lean ran out of heartbeats.</p>
+
+<h3>(c) After</h3>
+<p>Lean accepted the generated file: <code>scripts/check_lean.sh</code> printed <code>Lean checks passed.</code>
+Excerpts follow, with long lines cut at “…”.</p>
+
+<pre><code>def formula_0 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Rat) : Prop := _atoms 0
+def formula_1 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Rat) : Prop := (Not (formula_0 _atoms _vars))
+...
+def formula_127 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Rat) : Prop := (Or (formula_0 _atoms _vars) (Or (formula_4 _atoms _vars) (Or (formula_6 _atoms _vars) … (Or (formula_124 _atoms _vars) (formula_126 _atoms _vars))…)
+...
+def formula_194 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Rat) : Prop := (Not (formula_127 _atoms _vars))
+def formula_195 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Rat) : Prop := (Not (formula_1 _atoms _vars))
+def formula_196 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Rat) : Prop := (Or (formula_194 _atoms _vars) (Or (formula_195 _atoms _vars) (Or (formula_4 _atoms _vars) (Or (formula_6 _atoms _vars) …</code></pre>
+<p>The unit is <code>formula_1</code>, the disjunction is <code>formula_127</code>, and the lemma states “not the disjunction, or not the unit, or the logged clause”.</p>
+
+<pre><code>theorem unsat (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Rat)
+    (_h0 : (formula_190 _atoms _vars))
+    : False :=
+  ...
+  let _step_192 : (formula_127 _atoms _vars) :=
+    _step_191.2.1
+  let _step_193 : (formula_1 _atoms _vars) :=
+    _step_191.1
+  let _step_197 : (formula_196 _atoms _vars) :=
+    (th_lemma_197 _atoms _vars)
+  let _step_199 :=
+    ((_step_197.neg_resolve_left _step_192).neg_resolve_left _step_193)
+  ...</code></pre>
+<p>The theorem states that the assertion implies <code>False</code>. It takes the disjunction and the unit out by <a href="#g-and-elim">and-elimination</a>, then uses the lemma.</p>
+
+<pre><code>private theorem th_lemma_197 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Rat)
+    : (formula_196 _atoms _vars) := by
+  first
+    | (refine Classical.byContradiction ?_
+       refine (fun (_f1 : (Not (formula_196 _atoms _vars))) =&gt; ?_)
+       have _f2 : (formula_127 _atoms _vars) := Classical.byContradiction (fun _g =&gt; _f1 (Or.inl _g))
+       have _f3 : (formula_1 _atoms _vars) := Classical.byContradiction (fun _g =&gt; _f1 (Or.inr (Or.inl _g)))
+       exact _f1 (Or.inr (Or.inr (Or.resolve_left _f2 _f3))))
+    | (unfold formula_196 formula_195 formula_194 formula_127 … formula_1 formula_0
+       grind (splits := 64))</code></pre>
+<p>This is the new direct proof. It assumes the lemma false, recovers the disjunction and the unit, and cuts <code>b</code> with one <code>Or.resolve_left</code>. The alternative after the second <code>|</code> is the unchanged fallback.</p>
+
+<p>The old pipeline proved the same lemma by refuting each literal, with 343 <code>mt</code> steps.</p>
+<table>
+<thead><tr><th>62 bounds</th><th>Before (base commit)</th><th>After (this PR)</th></tr></thead>
+<tbody>
+<tr><td>Characters of the cnf lemma</td><td class="num">9,871</td><td class="num">1,820</td></tr>
+<tr><td>Characters of the whole Lean text</td><td class="num">87,622</td><td class="num">79,435</td></tr>
+<tr><td><code>Or.resolve_left</code> steps in the lemma</td><td class="num">0</td><td class="num">1</td></tr>
+</tbody>
+</table>
+<p>At 62 bounds the disjunction is not defined in chunks, so there is no relay theorem.
+I did not run Lean on the 12,800-bound text, because the local gate was using Lean. The PR’s pinned test for that size passed.</p>
+
+<h2 id="verification">How it was verified</h2>
+<p>
+In plain terms: the three tests written before the fix failed then and pass now.
+About 800 Lean tests passed, and Lean accepted every chunk boundary the reviewer tried.
+No sample input reaches the new code, so no sample certificate changes.
+</p>
+<p>
+<strong>Local gate.</strong> The fork runs no GitHub workflows, so this PR has no CI checks.
+Its local gate decides the merge.
+That gate had not recorded a result when this report was written.
+</p>
+
+<h3>Runs by the implementer and integrator (on <code>b3b740842</code>, macOS, 2026-12-11)</h3>
+<table>
+<thead><tr><th>Check</th><th>Result</th></tr></thead>
+<tbody>
+<tr><td>Pinned: cnf lemma at most 80 characters a bound (fast)</td><td class="ok">pass, 5.8 s (before: 155.9 a bound)</td></tr>
+<tr><td>Pinned: 8,000 bounds verifies (slow)</td><td class="ok">pass, 61.1 s</td></tr>
+<tr><td>Pinned: 12,800 bounds exports and verifies (slow)</td><td class="ok">pass, 100.6 s</td></tr>
+<tr><td><code>test_proof_to_lean*.py</code></td><td class="ok">806 tests, OK, 52 skipped, 1,219 s</td></tr>
+<tr><td><code>test_proof_certificate.py</code></td><td class="ok">130 tests, OK</td></tr>
+<tr><td><code>scripts/check_lean.sh</code></td><td class="ok">Build completed successfully (96 jobs)</td></tr>
+<tr><td>z3test proof scripts</td><td class="ok">50 tests, OK</td></tr>
+<tr><td>Proof matrix, 8 <code>lra_*.smt2</code> regressions</td><td class="ok">8 of 8 Lean-verified</td></tr>
+<tr><td>smtlib sample scan</td><td>130 inputs, none reaches the new paths</td></tr>
+</tbody>
+</table>
+
+<h3>Measurements reported in the PR</h3>
+<table>
+<thead><tr><th>Bounds</th><th>Lean before</th><th>Lean after</th></tr></thead>
+<tbody>
+<tr><td class="num">1,600</td><td>9.4 s, 1.86 GB</td><td>8.2 s, 1.59 GB</td></tr>
+<tr><td class="num">6,400</td><td>51.3 s</td><td>38.6 s</td></tr>
+<tr><td class="num">8,000</td><td class="bad">fails, 7.62 GB</td><td>48.2 s, 1.52 GB</td></tr>
+<tr><td class="num">12,800</td><td class="bad">no export</td><td>79.2 s, 1.60 GB</td></tr>
+</tbody>
+</table>
+<p class="note">The two slow pinned tests need <code>Z3_LEAN_SLOW_TESTS=1</code>, which no workflow sets. The fast Lean tests belong to the on-demand <code>lean-proofs.yml</code> workflow.</p>
+
+<h2 id="review">Review</h2>
+<p>The reviewer approved the PR. There were no blockers, majors, or minors, only three nits and one suggestion.</p>
+<ul>
+<li><strong>Nit: the size pin missed the relay theorems.</strong>
+The reviewer measured the size test and saw it counted only the lemma, not its relays.
+A later change could have grown the relays without tripping the pin.
+A new test now counts both together, and the pinned test stayed unchanged.</li>
+<li><strong>Nit: two recursion-depth figures.</strong>
+The docstring and plan said “about 500 disjuncts”, but the summary said about 800.
+A reader tuning the chunk size would get conflicting advice.
+Both now say about 800, the measured figure.</li>
+<li><strong>Nit: the relays sit outside the fallback.</strong>
+A failing relay would fail the whole certificate instead of falling back to grind.
+This was accepted as a risk, not changed.
+Relays are emitted only for the exact shape Python checks, and all of the reviewer’s probes passed Lean.</li>
+<li><strong>Suggestion: explain why a one-literal clause is skipped.</strong>
+A comment now says the prover proves such a lemma cheaply.</li>
+</ul>
+
+<h2 id="risks">Risks and open questions</h2>
+<ul>
+<li>If a relay theorem ever failed to elaborate, the certificate would fail rather than fall back to grind.</li>
+<li>Some shapes still get the old prover proof: a disjunct cut from the middle, <code>false</code> disjuncts, and more than 30 cut disjuncts.</li>
+<li>Above 8,192 conjuncts, the replay still checks each conjunct alone when no core settles a clause. Those checks can come back “unknown”.</li>
+<li>The kept grind fallback is about a third of the new lemma’s text.</li>
+<li>The local gate result is unknown at the time of writing.</li>
+</ul>
+
+<h2 id="next">What comes next</h2>
+<ul>
+<li>Extend the direct proof to disjuncts cut from the middle, <code>false</code> disjuncts, and more cut disjuncts.</li>
+<li>Drop the grind fallback for this shape-checked proof, which needs an existing test’s fallback count revisited.</li>
+<li>Remove the per-conjunct checks that time out above 8,192 conjuncts.</li>
+</ul>
+
+<h2 id="glossary">Glossary</h2>
+<dl>
+<dt id="g-and-elim">and-elimination</dt>
+<dd>Taking one conjunct out of a proven conjunction. From <code>A and B</code> you get <code>A</code>.</dd>
+<dt id="g-axiom">axiom</dt>
+<dd>A statement Lean accepts without proof. A certificate should rely only on Lean’s standard axioms.</dd>
+<dt id="g-bound">bound</dt>
+<dd>A linear inequality that limits one variable, such as <code>1 &lt;= x0</code> or <code>x0 &lt; 1</code>.</dd>
+<dt id="g-chunk">chunk</dt>
+<dd>One piece of a very wide formula. A disjunction of more than 256 disjuncts is defined as a chain of smaller named pieces, so Lean handles it faster.</dd>
+<dt id="g-clause">clause</dt>
+<dd>A disjunction of literals, such as <code>x or not y or z</code>.</dd>
+<dt id="g-cnf-lemma">cnf lemma</dt>
+<dd>A lemma that states a clause follows from some input formulas. It is written as one clause: the negated sources, then the clause’s literals.</dd>
+<dt id="g-conjunct">conjunct</dt>
+<dd>One of the parts joined by “and”. In <code>(and (not b) (&lt; x0 1.0))</code>, both parts are conjuncts.</dd>
+<dt id="g-cut">cut (of a disjunct)</dt>
+<dd>Dropping a disjunct that another formula already makes false. With <code>not b</code> known, <code>b or L</code> becomes <code>L</code>.</dd>
+<dt id="g-disjunct">disjunct</dt>
+<dd>One of the parts joined by “or”. In <code>a or b</code>, both <code>a</code> and <code>b</code> are disjuncts.</dd>
+<dt id="g-disjunction">disjunction</dt>
+<dd>A formula of the form <code>A or B or …</code>. It is true when at least one disjunct is true.</dd>
+<dt id="g-fallback">fallback</dt>
+<dd>A second proof attempt tried only when the first fails. Here it unfolds every definition and calls the <code>grind</code> tactic.</dd>
+<dt id="g-heartbeats">heartbeats</dt>
+<dd>Lean’s measure of work done on one declaration. A proof that uses more than its heartbeat budget is rejected.</dd>
+<dt id="g-literal">literal</dt>
+<dd>An atomic formula or its negation, such as <code>b</code>, <code>not b</code>, or <code>1 &lt;= x0</code>.</dd>
+<dt id="g-contradiction">proof by contradiction</dt>
+<dd>Proving a statement by assuming it is false and deriving <code>False</code>. In Lean this is <code>Classical.byContradiction</code>.</dd>
+<dt id="g-qf-lra">QF_LRA</dt>
+<dd>The SMT-LIB logic of quantifier-free linear real arithmetic: Boolean combinations of linear inequalities over real variables.</dd>
+<dt id="g-refutation">refutation</dt>
+<dd>A proof that a set of formulas leads to <code>False</code>.</dd>
+<dt id="g-relay">relay theorem</dt>
+<dd>A small theorem that turns one chunk of a disjunction into the matching chunk of another. Example: chunk 3 of the input disjunction implies chunk 3 of the lemma’s clause.</dd>
+<dt id="g-replay">replay</dt>
+<dd>The step that re-reads Z3’s clause log and finds, for each logged clause, the inputs that justify it.</dd>
+<dt id="g-resolution">resolution</dt>
+<dd>The rule that combines <code>A or C</code> with <code>not A</code> to get <code>C</code>. In Lean this is <code>Or.resolve_left</code>.</dd>
+<dt id="g-rlimit">resource limit</dt>
+<dd>Z3’s budget of internal work for one check, called <code>rlimit</code>. When it runs out, the check answers “unknown”.</dd>
+<dt id="g-tactic">tactic</dt>
+<dd>A command in a Lean proof that transforms the current goal, such as <code>refine</code>, <code>exact</code>, or <code>grind</code>.</dd>
+<dt id="g-unifier">unifier</dt>
+<dd>The part of Lean that checks whether two terms are equal by unfolding definitions. Each nested unfolding adds to its recursion depth, which has a maximum.</dd>
+<dt id="g-unit">unit</dt>
+<dd>A clause or conjunct with a single literal, such as <code>(not b)</code>. It forces that literal to be true.</dd>
+<dt id="g-unsat-core">unsat core</dt>
+<dd>A subset of formulas that is already unsatisfiable on its own. The replay used it to find which inputs imply a clause.</dd>
+</dl>
+
+<footer>
+Generated by the Lean certificate improvement loop on 2026-12-11.
+</footer>
+</body>
+</html>
