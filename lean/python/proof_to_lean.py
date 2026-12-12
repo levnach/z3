@@ -9694,31 +9694,32 @@ def _cut_disjunction_proof(graph, node):
     """A direct proof of the cnf lemma of a clause cut out of a disjunction under units: (declarations, tactic lines).
 
     The replay ties a clause L1 ... Ln that Z3 simplified under the units
-    (not b1) ... (not bc) out of a leaf disjunction O = b1 \\/ ... \\/ bc \\/
-    L1 \\/ ... \\/ Ln to O and the units (proof_clause_log._cut_disjunction),
-    so the lemma states S = the negated sources in some order, not O and
-    not (not bi), followed by L1 ... Ln. None for any other shape, which the
-    prover proves as before. From the negated lemma, O and each unit hold;
-    resolving b1 ... bc off O leaves L1 \\/ ... \\/ Ln, the tail of S. The
-    prover refuted each Li in the lemma, about 156 characters a bound in
+    (not b1) ... (not bc) out of a leaf disjunction O, the bi anywhere among
+    the Li, to O and the units (proof_clause_log._cut_disjunction), so the
+    lemma states S = the negated sources in some order, not O and not (not
+    bi), followed by L1 ... Ln in O's order. None for any other shape, which
+    the prover proves as before. From the negated lemma, O and each unit
+    hold, and O is walked once to the tail of S (_cut_disjunction_steps):
+    each Li kept (Or.imp_right), each bi resolved off with its unit. The
+    prover refuted each Li in the lemma, about 160 characters a bound in
     all, and its proof outgrew its budget near 6,400 bounds.
 
-    Up to _CHUNKED_OPERANDS disjuncts the two tails are the same term. A
-    wider or is defined in chunks (_formula_definitions), and the chunks of
-    S begin one operand before those of O (S has c + 1 operands before L1, O
-    has c), so the tails are equal only through every chunk definition, and
-    Lean's unifier, which recurses once a disjunct, reaches its maximum
-    recursion depth from about 800 disjuncts (a scratch model of Prop atoms;
-    400 passes). So chunk k of O (k >= 1)
-    implies chunk k of S by a theorem of its own, th_lemma_N_rK: the first
-    operand of S's chunk skipped (Or.inr), the 31 shared ones kept
-    (Or.imp_right), and the last of O's chunk with the next chunk of O
-    taken to the next chunk of S, which starts with that operand, by the
-    next theorem; the last chunk is the rest of S's by unfolding. Chunk 0
-    is taken the same way in the lemma, after the resolutions. Each step
-    is over types of a chunk; the relays take about 22 characters a bound
-    and the lemma about 24 more. (Lean, one file: a scratch copy of 12,800
-    Prop atoms, 4.8 s.)
+    Up to _CHUNKED_OPERANDS disjuncts the tails after the last bi are the
+    same term. A wider or is defined in chunks (_formula_definitions), and
+    the chunks of S begin up to c + 1 operands before those of O (S has c +
+    1 operands before L1, and one less after each bi), so the tails are
+    equal only through every chunk definition, and Lean's unifier, which
+    recurses once a disjunct, reaches its maximum recursion depth from about
+    800 disjuncts (a scratch model of Prop atoms; 400 passes). So chunk k of
+    O (k >= 1) implies chunk k of S by a theorem of its own, th_lemma_N_rK,
+    which takes the units of the bi from chunk k on: the operands of S's
+    chunk before the one O's chunk starts at skipped (Or.inr), O's walked to
+    the end of S's chunk, the rest of O's chunk taken to the first operands
+    of S's next chunk (Or.elim) and the next chunk of O to all of it by the
+    next theorem. Chunk 0 is taken the same way in the lemma. Each step is
+    over types of a chunk; the relays take about 22 characters a bound and
+    the lemma about 24 more (b at 4,000 of 8,000 bounds: 12 modules, about
+    50 s in Lean).
     """
     conclusion = graph.conclusion(node)
     if graph.kind(conclusion) != z3.Z3_OP_OR:
@@ -9733,33 +9734,48 @@ def _cut_disjunction_proof(graph, node):
         if disjunction is None or graph.kind(disjunction) != z3.Z3_OP_OR:
             continue
         disjuncts = tuple(graph.arguments(disjunction))
-        if len(clause) != len(disjuncts) + 1:  # c + 1 sources and n literals, against c cut disjuncts and n
+        if len(clause) != len(disjuncts) + 1:  # c + 1 sources and n - c literals, against n disjuncts
             continue
-        # The first operand of S that is not a source: the first that is L1, the operand after the cut ones in O.
-        # front < len(disjuncts) leaves at least two literals: a clause of one literal cut out of the or is
-        # left to the prover, which proves a lemma that narrow cheaply.
-        front = next((front for front in range(position + 1, min(len(disjuncts), _AND_ELIM_STRIDE))
-                      if clause[front] == disjuncts[front - 1] and clause[front:] == disjuncts[front - 1:]), None)
-        if front is None:
-            continue
-        cut = front - 1
-        units = {}  # front operand -> the position of the cut disjunct it negates twice
-        for index, source in enumerate(clause[:front]):
+        members = set(disjuncts)
+        units = {}  # source operand -> the disjunct it negates twice, the sources being the operands before front
+        for index, source in enumerate(clause[:_AND_ELIM_STRIDE - 1]):
             unit = negated(source) if index != position else None
-            if unit is not None and graph.kind(unit) == z3.Z3_OP_NOT:
-                units.setdefault(index, graph.arguments(unit)[0])
-        if len(units) != cut or sorted(units.values()) != sorted(set(disjuncts[:cut])):
-            continue
-        return _cut_disjunction_steps(graph, node, conclusion, disjunction, position, units, front)
+            unit = negated(unit) if unit is not None else None
+            if index != position and (unit not in members or unit in units.values()):
+                break
+            if index != position:
+                units[index] = unit
+        # The first operand of S that is not a source, after `not O` and as many units as the cut disjuncts:
+        # tried from the most sources down. At least two literals are left: a clause of one literal cut out of
+        # the or is left to the prover, which proves a lemma that narrow cheaply.
+        for front in range(len(units) + 1, position, -1):
+            sources = {index: unit for index, unit in units.items() if index < front}
+            if len(sources) != front - 1 or len(clause) - front < 2:
+                continue
+            cut = set(sources.values())
+            literals = [disjunct for disjunct in disjuncts if disjunct not in cut]
+            if len(literals) == len(clause) - front and tuple(clause[front:]) == tuple(literals):
+                return _cut_disjunction_steps(graph, node, conclusion, disjunction, position, sources, front)
     return None
 
 
 def _cut_disjunction_steps(graph, node, conclusion, disjunction, position, units, front):
-    """The declarations and tactic lines of _cut_disjunction_proof, with the shape checked."""
+    """The declarations and tactic lines of _cut_disjunction_proof, with the shape checked.
+
+    O is walked once, a disjunct at a time, against S from its operand
+    front: a kept disjunct by Or.imp_right, a cut one by Or.resolve_left
+    with its unit. Over an or in chunks the walk of chunk k of O starts in
+    chunk k of S, delta operands in (delta = front less the cut disjuncts
+    before the chunk, from 1 to front <= 31), and leaves it before O's
+    chunk ends: the disjuncts of O's chunk after that go to the first
+    operands of S's next chunk (Or.elim, each injected at its operand), and
+    the next chunk of O to all of it by the next relay theorem.
+    """
     applied = " _atoms%s" % graph.valuation
     binder = "(_atoms : Nat -> Prop)%s" % _valuation_binder(graph)
     disjuncts = graph.arguments(disjunction)
-    cut = front - 1
+    clause = graph.arguments(conclusion)
+    count, width = len(disjuncts), len(clause)
 
     def injected(index, proof):
         return "%s(Or.inl %s)%s" % ("(Or.inr " * index, proof, ")" * index)
@@ -9767,33 +9783,80 @@ def _cut_disjunction_steps(graph, node, conclusion, disjunction, position, units
     lines = ["refine (fun (_f1 : (Not %s)) => ?_)" % _formula(graph, conclusion),
              "have _f2 : %s := Classical.byContradiction (fun _g => _f1 %s)" % (
                  _formula(graph, disjunction), injected(position, "_g"))]
-    names = {}
+    names, statements = {}, {}
     for index, disjunct in units.items():
         names[disjunct] = "_f%d" % (len(lines) + 1)
+        statements[disjunct] = _formula(graph, graph.arguments(clause[index])[0])
         lines.append("have %s : %s := Classical.byContradiction (fun _g => _f1 %s)" % (
-            names[disjunct], _formula(graph, graph.arguments(graph.arguments(conclusion)[index])[0]),
-            injected(index, "_g")))
-    resolved = "_f2"
-    for disjunct in disjuncts[:cut]:
-        resolved = "(Or.resolve_left %s %s)" % (resolved, names[disjunct])
+            names[disjunct], statements[disjunct], injected(index, "_g")))
+    wide = disjunction in graph.wide_disjunctions
+    stride = _AND_ELIM_STRIDE if wide else count + 1  # O's chunks: one when written out
+    # S's chunks as the walk meets them: over an or written out (of 256 disjuncts, against a clause of 257 in
+    # chunks) S's chunks are unfolded one at a time as the walk passes them.
+    clause_stride = _AND_ELIM_STRIDE if wide else width + 1
+    cut = [index for index, disjunct in enumerate(disjuncts) if disjunct in names]
+    last_cut = cut[-1] if cut else -1
+    last_kept = max(index for index, disjunct in enumerate(disjuncts) if disjunct not in names)
+    relay = "th_lemma_%d_r%%d" % node
+
+    def hypotheses(chunk):
+        """The units of the cut disjuncts in chunk `chunk` of O or after it, in order."""
+        after = {disjuncts[index] for index in cut if index >= chunk * stride}
+        return [disjunct for disjunct in units.values() if disjunct in after]
+
+    def relayed(chunk):
+        return "(%s%s%s)" % (relay % chunk, applied, "".join(" " + names[disjunct] for disjunct in hypotheses(chunk)))
+
+    def refuted(index):
+        """O from disjunct index on, every one cut: refuted by the units, across O's chunks (at most 30 of them)."""
+        left = "(fun _x => absurd _x %s)" % names[disjuncts[index]]
+        return left if index == count - 1 else "(fun _t => Or.elim _t %s %s)" % (left, refuted(index + 1))
+
+    def split(index, operand, last):
+        """O from disjunct index to all of a chunk of S, the next kept disjunct its operand `operand`.
+
+        last: the last operand of that chunk when it is the last chunk of S, else None.
+        """
+        if index > last_kept:
+            return refuted(index)
+        if index % stride == 0:
+            return relayed(index // stride)
+        if disjuncts[index] in names:
+            left, operand_after = "(fun _x => absurd _x %s)" % names[disjuncts[index]], operand
+        else:
+            left = ("(fun _x => %s_x%s)" % ("Or.inr (" * operand, ")" * operand) if operand == last else
+                    "(fun _x => %s)" % injected(operand, "_x"))
+            operand_after = operand + 1
+        if index == count - 1:
+            return left
+        return "(fun _t => Or.elim _t %s %s)" % (left, split(index + 1, operand_after, last))
+
+    def walk(index, operand):
+        """O from disjunct index to S from operand `operand`, both in the same chunk."""
+        if conclusion not in graph.wide_disjunctions and index > last_cut:
+            return "id"  # the same disjuncts written out: the tails are one term
+        if disjuncts[index] in names:
+            return "(fun _t => %s (Or.resolve_left _t %s))" % (walk(index + 1, operand), names[disjuncts[index]])
+        if operand == width - 1:  # the last operand of S: every disjunct after this one is cut
+            return "id" if index == count - 1 else "(fun _t => Or.elim _t id %s)" % refuted(index + 1)
+        if (operand + 1) % clause_stride == 0:  # S's chunk ends: the rest of O's chunk goes to its next chunk
+            chunk = (operand + 1) // clause_stride
+            last = width - 1 - chunk * clause_stride if width <= (chunk + 1) * clause_stride else None
+            return "(Or.imp_right %s)" % split(index + 1, 0, last)
+        return "(Or.imp_right %s)" % walk(index + 1, operand + 1)
+
     declarations = []
-    if disjunction in graph.wide_disjunctions:
-        chunks = len(_formula_names(graph, disjunction))
-        relay = "th_lemma_%d_r%%d" % node
-
-        def kept(count, proof):
-            return "%s%s%s" % ("Or.imp_right (" * (count - 1) + "Or.imp_right ", proof, ")" * (count - 1))
-
-        for chunk in reversed(range(1, chunks)):
-            body = "Or.inr _h" if chunk == chunks - 1 else "Or.inr (%s _h)" % kept(
-                _AND_ELIM_STRIDE - 1, "(fun _t => Or.elim _t Or.inl (%s%s))" % (relay % (chunk + 1), applied))
-            declarations.extend(["", "private theorem %s %s" % (relay % chunk, binder),
-                                 "    : (formula_%d_c%d%s) -> (formula_%d_c%d%s) :=" % (
-                                     disjunction, chunk, applied, conclusion, chunk, applied),
-                                 "  fun _h => " + body])
-        resolved = "(%s %s)" % (kept(_AND_ELIM_STRIDE - front, "(fun _t => Or.elim _t Or.inl (%s%s))" % (
-            relay % 1, applied)), resolved)
-    lines.append("exact _f1 %s%s%s" % ("(Or.inr " * front, resolved, ")" * front))
+    # A relay for each chunk of O with a kept disjunct (one with cut disjuncts alone is refuted where it is reached).
+    for chunk in reversed(range(1, last_kept // stride + 1)):
+        # Its first disjunct walks to S's operand front less the cut disjuncts before the chunk, in S's chunk too.
+        offset = front - sum(1 for index in cut if index < chunk * stride)
+        declarations.extend(["", "private theorem %s %s%s" % (relay % chunk, binder, "".join(
+            " (%s : %s)" % (names[disjunct], statements[disjunct]) for disjunct in hypotheses(chunk))),
+                             "    : (formula_%d_c%d%s) -> (formula_%d_c%d%s) :=" % (
+                                 disjunction, chunk, applied, conclusion, chunk, applied),
+                             "  fun _h => %s%s _h%s" % ("Or.inr (" * offset,
+                                                         walk(chunk * stride, chunk * stride + offset), ")" * offset)])
+    lines.append("exact _f1 %s(%s _f2)%s" % ("(Or.inr " * front, walk(0, front), ")" * front))
     return declarations, ["refine Classical.byContradiction ?_"] + lines
 
 

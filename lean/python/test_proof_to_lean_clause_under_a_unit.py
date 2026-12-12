@@ -157,6 +157,19 @@ def clause_under_units(count, units, position=0):
     return "\n".join(lines + ["(check-sat)", ""])
 
 
+def units_scattered(count, positions):
+    """As clause_under_units, but the b's at the given positions of the final or, one unit each."""
+    lines = ["(set-logic QF_LRA)"] + ["(declare-const b%d Bool)" % index for index in range(len(positions))]
+    lines += ["(declare-const x%d Real)" % index for index in range(count)]
+    disjuncts = ["(<= 1.0 x%d)" % index for index in range(count)]
+    for unit, position in sorted(enumerate(positions), key=lambda pair: pair[1]):
+        disjuncts.insert(position, "b%d" % unit)
+    lines.append("(assert (and %s (or %s) %s))" % (
+        " ".join("(not b%d)" % index for index in range(len(positions))), " ".join(disjuncts),
+        " ".join("(< x%d 1.0)" % index for index in range(count))))
+    return "\n".join(lines + ["(check-sat)", ""])
+
+
 class TestCutDisjunctionProof(unittest.TestCase):
     """The direct proof of a cnf lemma tying a clause cut under units (proof_to_lean._cut_disjunction_proof).
 
@@ -210,17 +223,120 @@ class TestCutDisjunctionProof(unittest.TestCase):
                              "the cnf lemma of %d bounds and its relays take %d characters, %.1f a bound"
                              % (count, size, size / count))
 
+
+
+class TestDisjunctCutInsideTheOr(unittest.TestCase):
+    """A clause Z3 cut out of a leaf or under a unit whose disjunct is not the or's first.
+
+    The replay ties the clause to the or and the units by their literal keys
+    wherever the cut disjuncts are (proof_clause_log._Replay._cut_disjunction),
+    but the direct proof of the cnf lemma (proof_to_lean._cut_disjunction_proof)
+    takes cut disjuncts off the front of the or only. With b anywhere else
+    (wide_clause_under_a_unit(n, position), position > 0) the lemma goes to the
+    propositional prover, about 162 characters a bound, and above its budget
+    (_STRUCTURAL_REWRITE_CHARS) near 6,400 bounds it is the grind fallback
+    alone. Measured 2026-12-11 on the build of d49246751 (state/iter-164):
+
+        bounds, position of b    1,600, 800    8,000, 4,000
+        export                   1.8 s         9.4 s
+        reconstruct              1.3 s         5.2 s
+        Lean text                2.57 MB       11.96 MB
+        cnf lemma                259,209       198,994 characters, the grind
+                                 (162.0 a      fallback alone
+                                 bound)
+        Lean                                   see the slow test
+
+    With b first (position 0) the same lemma takes the direct proof since
+    iter-163: about 24 characters a bound and 22 more in its relay theorems
+    th_lemma_N_rK; 8,000 bounds verify in 48.2 s at 1.52 GB.
+
+    This class replaces iter-163's test_a_disjunct_cut_inside_the_or_keeps_the_prover_proof
+    of TestCutDisjunctionProof, which asserted that limit (the prover's `(mt `
+    proof for b at position 50 of 100).
+    """
+
+    def lemma_and_relays(self, text, count):
+        """The cnf lemma with its relay theorems: a structural proof of at most CHARACTERS_A_BOUND a bound in all."""
+        lemmas = lemma_texts(text)
+        self.assertEqual(len(lemmas), 1, count)
+        proof = lemmas[0].split(":= by\n", 1)[1]
+        if proof.lstrip().startswith("unfold "):
+            self.fail("the cnf lemma of %d bounds is its grind fallback alone (%d characters): %s ..."
+                      % (count, len(lemmas[0]), lemmas[0][:200]))
+        relays = re.findall(r"^private theorem th_lemma_\d+_r\d+ .*?(?=^\S)", text, flags=re.M | re.S)
+        size = len(lemmas[0]) + sum(len(relay) for relay in relays)
+        self.assertLessEqual(size, TestWideClauseUnderAUnitAtScale.CHARACTERS_A_BOUND * count,
+                             "the cnf lemma of %d bounds and its relays take %d characters, %.1f a bound"
+                             % (count, size, size / count))
+        return lemmas[0]
+
     @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
-    def test_a_disjunct_cut_inside_the_or_keeps_the_prover_proof(self):
-        # The replay ties the clause to the or and the unit wherever the cut
-        # disjunct is, but the direct proof takes the cut ones off the front
-        # only: b in the middle of the or is left to the prover, as before.
-        source = wide_clause_under_a_unit(100, 50)
-        _, text, _ = self.structural(source)
-        lemma = lemma_texts(text)[0]
-        self.assertTrue("(mt " in lemma and "Or.imp_right" not in lemma and "Or.resolve_left" not in lemma,
-                        lemma[:300])
-        self.assertNotRegex(text, r"th_lemma_\d+_r\d+ ")
+    def test_the_cnf_lemma_of_a_disjunct_cut_inside_the_or_takes_at_most_eighty_characters_a_bound(self):
+        # Today 259,209 characters at 1,600 bounds for b at 800 (162.0 a
+        # bound), the prover's proof; the same at position 1. Export and
+        # reconstruction about 3 s each, no Lean.
+        count = 1600
+        for position in (1, count // 2, count - 1, count):
+            source = wide_clause_under_a_unit(count, position)
+            text = proof_to_lean.reconstruct(source, proof_certificate.export_clause_log_certificate(source))
+            with self.subTest(position=position):
+                self.lemma_and_relays(text, count)
+
+    @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
+    def test_a_disjunct_cut_inside_the_or_is_proved_without_the_prover(self):
+        # The structural proof alone (the grind fallback, if any, dropped) is
+        # checked by Lean, about a second each: b in the middle and last of an
+        # or written out (100 bounds), in a chunk after the first of an or in
+        # chunks (300 bounds, b at 150), and two units together inside it
+        # (clause_under_units). Today each lemma is the prover's proof, 162
+        # characters a bound, and the size assertion fails first.
+        for source, count in ((wide_clause_under_a_unit(100, 50), 100), (wide_clause_under_a_unit(100, 100), 100),
+                              (wide_clause_under_a_unit(300, 150), 300), (clause_under_units(300, 2, 170), 300)):
+            certificate = proof_certificate.export_clause_log_certificate(source)
+            text = proof_to_lean.reconstruct(source, certificate)
+            self.lemma_and_relays(text, count)
+            structural = _FALLBACK.sub("", text)
+            self.assertNotRegex(structural, r"\n\s+\| \(unfold ")
+            _, report = lean_test_support.check(self, source, certificate, text=structural, timeout=300)
+            self.assertNotIn("sorryAx", report)
+
+    @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
+    def test_cut_disjuncts_at_the_edges_of_the_chunks_are_proved_without_the_prover(self):
+        # The walk's edges, each checked by Lean with the fallback dropped
+        # (about 2 s each): units on both sides of a chunk boundary of the or
+        # (300 bounds: b's at 31, 32, 63, 64); b alone in the or's last chunk,
+        # which the walk refutes without a relay (288 bounds, b at 288); and an
+        # or of 256 disjuncts, written out, against a clause of 257 in chunks
+        # (254 bounds, b's at 10 and 100).
+        for count, positions in ((300, [31, 32, 63, 64]), (288, [288]), (254, [10, 100])):
+            source = units_scattered(count, positions)
+            certificate = proof_certificate.export_clause_log_certificate(source)
+            text = proof_to_lean.reconstruct(source, certificate)
+            with self.subTest(count=count, positions=positions):
+                self.assertNotIn("(mt ", self.lemma_and_relays(text, count))
+                structural = _FALLBACK.sub("", text)
+                self.assertNotRegex(structural, r"\n\s+\| \(unfold ")
+                _, report = lean_test_support.check(self, source, certificate, text=structural, timeout=300)
+                self.assertNotIn("sorryAx", report)
+
+    @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
+    @lean_test_support.slow("8,000 bounds with b in the middle of the or, about 12 MB of Lean: today the cnf lemma is "
+                            "its grind fallback alone and Lean fails; about 50 s once it keeps a direct proof")
+    def test_a_clause_of_eight_thousand_bounds_cut_in_the_middle_verifies(self):
+        # Export 9.4 s, reconstruction 5.2 s; then today the cnf lemma
+        # assertion fails (198,994 characters, the fallback alone). With b
+        # first the same size verifies in 48.2 s at 1.52 GB (iter-163). A wide
+        # margin for Lean.
+        count = 8000
+        source = wide_clause_under_a_unit(count, count // 2)
+        certificate = proof_certificate.export_clause_log_certificate(source, timeout=120)
+        self.assertEqual(certificate["fragment"], "qf_lra")
+        text = proof_to_lean.reconstruct(source, certificate)
+        self.lemma_and_relays(text, count)
+        _, report = lean_test_support.check(self, source, certificate, text=text, timeout=420)
+        self.assertNotIn("sorryAx", report)
+        axioms = report.split("depends on axioms: [", 1)[1].split("]", 1)[0] if "depends on axioms" in report else ""
+        self.assertLessEqual({name.strip() for name in axioms.split(",") if name.strip()}, _STANDARD_AXIOMS)
 
 
 if __name__ == "__main__":

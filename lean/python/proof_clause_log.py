@@ -125,9 +125,10 @@ _CHECKED_CONJUNCTS = 8192
 # once: a clause whose leaves were tried that way skips this step.
 _LEAF_FIRST_SOURCES = 64
 # At most this many disjuncts of a leaf or cut under unit leaves
-# (_cut_disjunction): the cut ones and the or come first in the cnf lemma,
-# whose direct proof (proof_to_lean._cut_disjunction_proof) takes them out of
-# the first chunk of the or's definition.
+# (_cut_disjunction): their units and the or come first in the cnf lemma, and
+# its direct proof (proof_to_lean._cut_disjunction_proof) takes these sources
+# from the first chunk of the clause's definition. The cut disjuncts
+# themselves may sit anywhere in the or.
 _CUT_DISJUNCTS = 30
 # Limits of every z3 run below unless the caller passes its own: seconds (-T)
 # and megabytes (-memory). Z3 stops itself at either; a run that outlives its

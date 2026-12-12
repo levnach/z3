@@ -6842,6 +6842,21 @@ relay theorems 35 kB); 6,400 bounds 9.69 MB, 38.6 s, 1.50 GB (51.3 s,
 No smtlib-sample input reaches either new path. Tests:
 `test_proof_to_lean_clause_under_a_unit.py`.
 
+(2026-12-11, later) The cut disjuncts may now be anywhere in the or: the
+lemma walks O once to the clause's tail (`Or.imp_right` past a kept
+disjunct, `Or.resolve_left` with its unit at a cut one), and each relay
+walks one chunk of O into the same chunk of the clause, which O's chunk
+leaves early (the clause runs up to c + 1 operands ahead, one less after
+each cut disjunct): the rest of O's chunk goes to the first operands of the
+clause's next chunk by `Or.elim`, the next chunk of O to all of it by the
+next relay, which takes the units of the cut disjuncts from its chunk on.
+With b at 4,000 of 8,000 bounds the lemma was the prover's grind fallback
+alone and Lean failed (146.9 s, 9.18 GB); now 12.15 MB, 12 modules, 48.6
+s, 1.53 GB (the lemma 200 kB with its fallback, 250 relays). 1,600 bounds,
+b at 800: 2.57 MB, 9.6 s, 1.86 GB -> 2.39 MB, 8.3 s, 1.60 GB. No
+smtlib-sample input reaches the direct proof. Tests:
+`TestDisjunctCutInsideTheOr`.
+
 ### A farkas lemma over a negative difference cycle is summed along it (2026-12-11)
 
 Scale, not breadth. Over QF_IDL Z3 refutes difference bounds whose weights
