@@ -6857,6 +6857,26 @@ b at 800: 2.57 MB, 9.6 s, 1.86 GB -> 2.39 MB, 8.3 s, 1.60 GB. No
 smtlib-sample input reaches the direct proof. Tests:
 `TestDisjunctCutInsideTheOr`.
 
+### The clause of a leaf equivalence is tied without a solver (2026-12-12)
+
+Scale, not breadth. For `(assert (= q (or a0 ... a(n-1))))` Z3 logs the
+clause `(or (not q) (or a0 ...))`, one direction of the equivalence, as
+assumed (`true_disjunction_of_false_atoms(n)`). The replay tied it by a
+bounded check of `Implies(conjunct, clause)` under the fixed `_RLIMIT`,
+whose cost grows with the width: cut off from about 18,500 atoms, then
+every leaf checked alone (cut off too) and the last resort's core cut off,
+"resource limit reached while tying an assumed clause". Now
+`_Replay._equivalence_direction` looks a two-literal clause up by its
+literal keys in an index built once over the leaf equivalences `x = y` over
+Bool (`(or (not x) y)` and `(or x (not y))`, either order), before any
+check, and makes the cnf lemma over the leaf the decided check made: the
+texts are the same, and Lean proves the lemma as before. 20,000 atoms:
+export failed after 125.5 s (the 120 s limit) -> 12.4 s, reconstruct
+4.1 s, 10.65 MB, 10 modules, 89.8 s, 3.03 GB.
+Of the 130 smtlib-sample inputs four reach the new tie (Rodin QF_AUFLIA,
+three Goel QF_UF; 4 to 134 clauses each), all with texts byte-identical
+to before. Tests: `test_proof_to_lean_wide_equivalence.py`.
+
 ### A farkas lemma over a negative difference cycle is summed along it (2026-12-11)
 
 Scale, not breadth. Over QF_IDL Z3 refutes difference bounds whose weights
