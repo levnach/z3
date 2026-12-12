@@ -793,7 +793,10 @@ directory (Z3_LEAN_CHAIN_DIR, see ../README.md).
 
 Each module holds whole declarations of the one text, in its namespace and
 under its options, with `private` dropped from the declarations (later modules
-name them); nothing else differs from the single file. See "Check proofs" in
+name them) and `set_option Elab.async false` dropped unless the module is
+itself above 5 MB (see below; a module of at most 1 MB is elaborated in
+parallel, at about half the time and within 15% of the serial memory);
+nothing else differs from the single file. See "Check proofs" in
 ../README.md for what --chain does.
 
 The generated file imports only Init. It contains shared formula definitions
@@ -1182,11 +1185,13 @@ Quot.sound, so arithmetic theorems necessarily report those three standard
 axioms (Int theorems do as well, through omega and the classical ite
 instance). The propositional slice remains axiom-free. Long refutations elaborate
 under set_option maxRecDepth 100000; this is an elaborator limit, not a trust
-setting. A file of more than 8 MB of Lean text also sets Elab.async false, so
+setting. A file of more than 5 MB of Lean text also sets Elab.async false, so
 Lean elaborates its declarations one at a time instead of in parallel tasks:
 that is a schedule, not a trust setting, and keeps a third less memory alive
-(z3test's QF_UF NEQ004_size4, 21 MB, peaks at about 7 GB under the 8 GB
---memory cap of scripts/check_lean.sh, at the cost of three times the time).
+(z3test's QF_UF NEQ004_size4 as one 21 MB file peaked at about 7 GB under the
+8 GB --memory cap of scripts/check_lean.sh, at the cost of three times the
+time). The modules of a chain drop the option unless one is itself above
+5 MB.
 
 Refutations with more than 500 proof steps, in every fragment, are split into
 separately checked lemmas: one at each shared subproof, and one whenever a
@@ -1207,7 +1212,13 @@ chains, see below). Each lemma abstracts
 its open hypotheses explicitly, as the premises of its statement; steps the
 root never uses are not outlined. A step under hypotheses that only one other
 step uses is bound inside that step, where its hypotheses are in scope, rather
-than as a function of them that the other step re-applies, and a hypothesis
+than as a function of them that the other step re-applies. Likewise a step,
+shared or not, that only one `lemma` step's derivation reaches, and whose
+users are all in it, is bound once inside the block of that lemma step's
+premise, where the hypotheses it discharges are bound, rather than outlined
+with them restated in its statement and every re-application (45% of
+plan-21's 86 MB of Lean before; chunk ends among such steps stay outlined
+lemmas, so the chunk size still bounds each lemma), and a hypothesis
 step is not bound as a step: its users name the hypothesis's binder (except a
 lemma's premise, which the lemma discharges). A lemma used once in the lemma
 importing it is applied at that use rather than let-bound, a literal (not p)
