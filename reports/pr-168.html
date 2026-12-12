@@ -7,12 +7,12 @@
 <style>
   :root {
     --bg: #ffffff; --fg: #1d2127; --muted: #5a6270; --accent: #0b5cad;
-    --code-bg: #f3f5f8; --border: #d8dde4; --pass: #1a7f37; --fail: #c62828; --warn: #9a6700;
+    --code-bg: #f3f5f8; --border: #d8dde4; --pass: #1a7f37; --fail: #c62828; --merged: #8250df;
   }
   @media (prefers-color-scheme: dark) {
     :root {
       --bg: #14171c; --fg: #e3e6ea; --muted: #9aa3b0; --accent: #6cb6ff;
-      --code-bg: #1e232b; --border: #343b46; --pass: #56d364; --fail: #ff7b72; --warn: #e3b341;
+      --code-bg: #1e232b; --border: #343b46; --pass: #56d364; --fail: #ff7b72; --merged: #b392f0;
     }
   }
   body { background: var(--bg); color: var(--fg); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -22,8 +22,8 @@
   h3 { font-size: 1.05rem; margin-top: 1.4rem; }
   a { color: var(--accent); }
   .meta { color: var(--muted); font-size: .95rem; }
-  .badge { display: inline-block; padding: .05rem .5rem; border-radius: .8rem; border: 1px solid var(--warn);
-           color: var(--warn); font-weight: 600; font-size: .85rem; }
+  .badge { display: inline-block; padding: .05rem .5rem; border-radius: .8rem; border: 1px solid var(--merged);
+           color: var(--merged); font-weight: 600; font-size: .85rem; }
   code { background: var(--code-bg); padding: .05rem .25rem; border-radius: 3px; font-size: .9em; }
   pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: 6px; padding: .7rem .9rem;
         overflow-x: auto; font-size: .82rem; line-height: 1.45; }
@@ -34,7 +34,6 @@
   td.num { text-align: right; font-variant-numeric: tabular-nums; }
   .pass { color: var(--pass); font-weight: 600; }
   .fail { color: var(--fail); font-weight: 600; }
-  .pending { color: var(--warn); font-weight: 600; }
   .explain { margin-top: -.3rem; color: var(--muted); }
   dt { font-weight: 600; margin-top: .6rem; }
   dd { margin-left: 1.2rem; }
@@ -47,13 +46,12 @@
   <h1>Lean: prove a farkas lemma over a negative difference cycle along it</h1>
   <p class="meta">
     Pull request <a href="https://github.com/levnach/z3/pull/168">levnach/z3#168</a>
-    · State: <span class="badge">OPEN</span>
-    · Opened 2026-12-11T22:16:18Z · Loop iteration 162
+    · State: <span class="badge">MERGED</span>
+    · Loop iteration 162
   </p>
   <p class="meta">
-    This PR is open and not merged.
-    Its change commit is
-    <a href="https://github.com/levnach/z3/commit/ca5ffc6518d1f8000df7c565f18c57f029d6a17b"><code>ca5ffc651</code></a>.
+    Merged on 2026-12-12T03:09:02Z as commit
+    <a href="https://github.com/levnach/z3/commit/0e56846223f7752891d3a4cc34be5e57b15f9c3c"><code>0e5684622</code></a>.
   </p>
 </header>
 
@@ -75,9 +73,9 @@
 
 <h2 id="background">Background</h2>
 <p>
-  Before this PR, every <a href="#g-farkas-lemma">Farkas lemma</a> without a special proof went through the same path.
-  The reconstructor unfolded every <a href="#g-definition">definition</a> in the lemma's statement,
-  then asked <a href="#g-omega">omega</a> to find the contradiction.
+  Before this PR, most <a href="#g-farkas-lemma">Farkas lemmas</a> over Int went through one generic path.
+  The reconstructor unfolded every <a href="#g-definition">definition</a> in the lemma's statement.
+  Then it asked <a href="#g-omega">omega</a> to find the contradiction.
   This worked on small inputs, but its cost grew much faster than the cycle.
   On real QF_IDL benchmarks, such lemmas took a third to half of all Lean time.
   The work serves Milestone 3 of the plan, "Equality and linear arithmetic".
@@ -86,37 +84,37 @@
 <h2 id="changes">What changed</h2>
 <ul>
   <li>A Farkas or bound lemma over exactly one negative cycle of difference bounds of <a href="#g-sort">sort</a> Int is now proved along the cycle, with no <code>unfold</code>.</li>
-  <li>The cycle may mix strict and non-strict bounds, equalities with a numeral, and comparisons of two terms, including <a href="#g-uninterpreted-function">uninterpreted function</a> applications such as <code>(f x) &lt;= (g y)</code>.</li>
+  <li>The cycle may mix strict and non-strict bounds, equalities with a numeral, and comparisons of two terms, such as applications of an <a href="#g-uninterpreted-function">uninterpreted function</a>.</li>
   <li>A cycle of 2048 bounds, which exceeded its heartbeat budget before, now verifies in about 19 s.</li>
   <li>Lemmas that are not exactly one negative cycle keep the old proof, so nothing that worked before is lost.</li>
   <li>Two new <a href="#g-pinned-test">pinned tests</a> hold the lemma's cost to a budget that grows linearly with the cycle.</li>
 </ul>
 <p>
   Think of the cycle as a round trip on a hiking map.
-  Each bound says how much the height can change on one leg.
-  Adding the legs as you walk gives the total change for the whole trip.
-  A round trip must end at the height where it started, so a negative total is impossible.
-  Python only picks the order of the legs. Lean checks each sum with <a href="#g-rfl">rfl</a>.
+  Each bound limits how much the height can change on one leg.
+  Adding the legs as you walk gives a limit for the whole trip.
+  A round trip ends at the height where it started, so a negative limit is impossible.
+  Python only picks the order of the legs. Lean checks each partial sum with <a href="#g-rfl">rfl</a>.
 </p>
 <table>
   <tr><th>file</th><th>role</th><th>added</th><th>removed</th></tr>
   <tr><td><code>lean/python/proof_to_lean.py</code></td><td>reconstructor: cycle detection and the 16 helper theorems</td><td class="num">225</td><td class="num">9</td></tr>
   <tr><td><code>lean/python/test_proof_to_lean_difference_cycle.py</code></td><td>new tests: pinned cycles of 256 and 2048 bounds, mixed and QF_UFLIA cycles</td><td class="num">233</td><td class="num">0</td></tr>
-  <tr><td><code>lean/python/test_proof_to_lean_lia.py</code></td><td>shape test accepts the new proof for two-literal lemmas</td><td class="num">5</td><td class="num">0</td></tr>
-  <tr><td><code>lean/python/test_proof_to_lean_uflia.py</code></td><td>slow shape test accepts the new proof (gate fix)</td><td class="num">6</td><td class="num">0</td></tr>
+  <tr><td><code>lean/python/test_proof_to_lean_lia.py</code></td><td>fast shape test accepts the new proof for two-literal lemmas</td><td class="num">5</td><td class="num">0</td></tr>
+  <tr><td><code>lean/python/test_proof_to_lean_uflia.py</code></td><td>slow shape test accepts the new proof (fix after the first local gate)</td><td class="num">6</td><td class="num">0</td></tr>
   <tr><td><code>lean/python/README.md</code></td><td>describes the new proof</td><td class="num">10</td><td class="num">0</td></tr>
   <tr><td><code>doc/lean-proof-plan.md</code></td><td>plan note with measurements</td><td class="num">36</td><td class="num">0</td></tr>
 </table>
-<p>The PR has five commits: a pinned test first, then the code, a plan update, review follow-ups, and a test fix after the first local gate.</p>
+<p>The PR had five commits, squashed on merge: the pinned tests, the code, a plan update, review follow-ups, and a test fix after the first local gate.</p>
 
 <h2 id="example">Worked example</h2>
 <p>
   This PR makes an existing kind of input cheap, so a tiny input checks both before and after.
-  What differs is the shape of the proof, which decides the cost on long cycles.
+  What differs is the shape of the proof, so the rejection under "Before" comes from the 256-bound pinned test.
 </p>
 
 <h3>(a) The input</h3>
-<p>Three difference bounds around the cycle x, y, z. Read the strict bound as z - x &lt;= 0, and the weights add up to 1 - 2 + 0 = -1.</p>
+<p>Three difference bounds around the cycle x, y, z. Over Int, z - x &lt; 1 means z - x &lt;= 0, so the bounds add up to 1 - 2 + 0 = -1.</p>
 <pre><code>(set-logic QF_IDL)
 (declare-const x Int)
 (declare-const y Int)
@@ -127,19 +125,19 @@
 (check-sat)</code></pre>
 
 <h3>(b) Before</h3>
-<p>The base reconstructor, run on this input, accepted it. It proved the Farkas lemma like this:</p>
+<p>The base commit's scripts accepted this tiny input. Their reconstructor proved the Farkas lemma like this:</p>
 <pre><code>set_option maxHeartbeats 1000000 in
 private theorem th_lemma_38 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int)
     : (formula_37 _atoms _vars) := by
   unfold formula_37 formula_36 formula_35 formula_30 term_29 term_28 formula_23 term_22 term_21 formula_16 term_15 term_14 term_13 term_8 term_7 term_5 term_3 term_1 term_0
   first | omega | grind (splits := 64)</code></pre>
-<p class="explain">The lemma unfolds every definition it reaches, then asks omega to find the contradiction alone.</p>
-<p>That shape breaks on long cycles. On the base code, the pinned test with 256 bounds failed like this:</p>
+<p class="explain">The lemma unfolds every definition it reaches, then asks omega to find the contradiction on its own.</p>
+<p>That shape breaks on long cycles. Before the change, the pinned test with 256 bounds failed like this:</p>
 <pre><code>.../checked.lean:1393:180: error: (deterministic) timeout at `transform`, maximum number of heartbeats (25600) has been reached</code></pre>
-<p class="explain">The timeout is at <code>transform</code>, which is inside the unfold step. The 2048-bound test failed the same way at its budget of 204,800.</p>
+<p class="explain">The timeout is at <code>transform</code>, inside the unfold step. The 2048-bound test failed the same way at its budget of 204,800.</p>
 
 <h3>(c) After</h3>
-<p>The current reconstructor generated this file, and Lean accepted it: <code>check_lean.sh</code> printed "Lean checks passed."</p>
+<p>The merged reconstructor generated this file, and Lean accepted it: <code>check_lean.sh</code> printed "Lean checks passed."</p>
 <pre><code>def term_0 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int) : Int := _vars 0
 ...
 def formula_30 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int) : Prop := ((term_3 _atoms _vars) &lt;= (term_29 _atoms _vars))
@@ -154,7 +152,7 @@ private theorem dl_trans {a y z k l : Int} (m : Int) (h : a - y &lt;= k) (g : y 
 private theorem dl_neg_strict_upper {a b c : Int} (h : a + -1 * b &lt; c) : a - b &lt;= c - 1 := by omega
 
 private theorem dl_neg_upper {a b c : Int} (h : a + -1 * b &lt;= c) : a - b &lt;= c := by omega</code></pre>
-<p class="explain">These helpers are ordinary theorems: one restates a bound, one adds two bounds, and one finishes the proof.</p>
+<p class="explain">These helpers are ordinary theorems: two restate a bound, one adds two bounds, and one finishes the proof.</p>
 <pre><code>set_option maxHeartbeats 1000000 in
 private theorem th_lemma_38 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int)
     : (formula_37 _atoms _vars) := by
@@ -182,7 +180,6 @@ private theorem th_lemma_38 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int)
   <tr><td>Certificate exporter tests</td><td class="pass">130 OK</td></tr>
   <tr><td>z3test proof script tests</td><td class="pass">50 OK</td></tr>
   <tr><td>Reviewer fuzzing over QF_IDL, QF_UFLIA, QF_LIA</td><td class="pass">90 certificates, 0 Lean failures</td></tr>
-  <tr><td><code>proof_matrix.py --lean</code></td><td>not run: no cell has an Int Farkas lemma</td></tr>
 </table>
 <p>Measured Lean time and peak memory, base against this PR:</p>
 <table>
@@ -194,24 +191,22 @@ private theorem th_lemma_38 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int)
 </table>
 <p>
   The fork runs no GitHub workflows, so the PR has no CI checks.
-  The loop's local gate decides the merge.
-  Its first run, before the last commit, failed one slow-tier test.
-  That test, <code>test_wide_farkas_lemmas_over_mod_atoms_omit_the_redundant_bounds</code>, expected the old proof for every Farkas lemma over opaque atoms.
-  Four of its two-<a href="#g-literal">literal</a> lemmas now form a tiny negative cycle and take the new proof.
-  Commit <code>ca5ffc651</code> lets that test accept the new proof, as the fast LIA shape test already did.
-  When this report was written, the gate was running again on the fixed tree. Its result is not known yet.
+  The loop's local gate decided the merge.
+  Its first run failed one slow-tier test that expected the old proof for every Farkas lemma over opaque atoms.
+  Some of its two-<a href="#g-literal">literal</a> lemmas now form a tiny negative cycle and take the new proof.
+  Commit <code>ca5ffc651</code> let that test accept the new proof, and the second run passed every step.
+  The first run's log was overwritten, so its exact failure count is unknown.
 </p>
 <table>
-  <tr><th>local gate step (first run)</th><th>result</th><th>time</th></tr>
+  <tr><th>local gate step (second run)</th><th>result</th><th>time</th></tr>
   <tr><td>Lean script tests</td><td class="pass">pass</td><td class="num">3 s</td></tr>
-  <tr><td>Certificate exporter tests</td><td class="pass">pass</td><td class="num">30 s</td></tr>
-  <tr><td>Lean reconstruction</td><td class="pass">pass</td><td class="num">1224 s</td></tr>
-  <tr><td>Lean reconstruction, slow tier</td><td class="fail">fail: 4 subtests of one test</td><td class="num">1857 s</td></tr>
+  <tr><td>Python example tests: certificate exporter</td><td class="pass">pass</td><td class="num">29 s</td></tr>
+  <tr><td>Python example tests: Lean reconstruction</td><td class="pass">pass</td><td class="num">1199 s</td></tr>
+  <tr><td>Python example tests: Lean reconstruction, slow tier</td><td class="pass">pass</td><td class="num">1739 s</td></tr>
   <tr><td>No test over 10 minutes</td><td class="pass">pass</td><td class="num">0 s</td></tr>
   <tr><td>z3test proof script tests</td><td class="pass">pass</td><td class="num">18 s</td></tr>
-  <tr><td>Lean-certified Boolean matrix</td><td class="pass">pass</td><td class="num">5 s</td></tr>
-  <tr><td>Lean-certified QF_LRA matrix</td><td class="pass">pass</td><td class="num">7 s</td></tr>
-  <tr><td>Second run, on <code>ca5ffc651</code></td><td class="pending">in progress at report time</td><td>-</td></tr>
+  <tr><td>Lean-certified Boolean matrix (legacy proof object)</td><td class="pass">pass</td><td class="num">5 s</td></tr>
+  <tr><td>Lean-certified QF_LRA matrix (clause log)</td><td class="pass">pass</td><td class="num">7 s</td></tr>
 </table>
 
 <h2 id="review">Review</h2>
@@ -219,7 +214,7 @@ private theorem th_lemma_38 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int)
 <ul>
   <li><strong>Nit: a stale number in a commit message.</strong>
     The reviewer compared a commit message with the plan and found an old DTP memory figure, about 30% too low.
-    It was not fixed, because the squash merge replaces that message with the PR body.</li>
+    It was not fixed, because the squash merge replaced that message with the PR body.</li>
   <li><strong>Nit: the module split was not tested.</strong>
     Large certificates are split into Lean <a href="#g-module">modules</a>, but the new test skipped the split check.
     A layout change could then break only very large certificates, which no fast test reaches.
@@ -266,7 +261,7 @@ private theorem th_lemma_38 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int)
   <dt id="g-module">module</dt>
   <dd>One Lean file of a certificate that is split into several files and checked in order.</dd>
   <dt id="g-negative-cycle">negative cycle</dt>
-  <dd>Difference bounds that lead from a term back to itself with a negative total, such as x - y &lt;= 1, y - x &lt;= -2. Together they claim x - x &lt; 0, which is impossible.</dd>
+  <dd>Difference bounds that lead from a term back to itself with a negative total, such as x - y &lt;= 1 and y - x &lt;= -2. Together they claim x - x &lt;= -1, which is impossible.</dd>
   <dt id="g-omega">omega</dt>
   <dd>A Lean tactic that decides linear integer arithmetic. It is complete but can be slow on large goals.</dd>
   <dt id="g-pinned-test">pinned test</dt>
