@@ -6813,6 +6813,35 @@ looks for a point of the bounds first (`_integer_solution`): bounds with one
 have no tree, and on dense random bounds over twenty atoms the search spent
 48 to 70 s before giving up, where z3 finds such a point within 0.3 s.
 
+### A clause cut out of a leaf or under units is tied and proved directly (2026-12-11)
+
+Scale, not breadth. Z3 simplifies a disjunction under the unit conjuncts that
+refute some of its disjuncts before it logs it: `(and (not b) (or b L1 ...
+Ln) ...)` logs the clause `L1 ... Ln` (`wide_clause_under_a_unit(n)`). The
+replay tied it to the or and `not b` by an unsat core over every leaf
+conjunct, which its fixed rlimit cut off between 6,400 and 8,000 leaves; above
+8,192 conjuncts it then checked every conjunct alone, each check cut off too,
+and ran past its time limit (12,800 bounds: no export). The cnf lemma over
+the sources was proved by the propositional prover at about 156 characters a
+bound, over its budget near 6,400 bounds, and its unfold+grind fallback
+alone failed in Lean (8,000 bounds: 110.5 s, 7.62 GB). Now
+`_Replay._cut_disjunction` finds the or and a unit leaf negating each missing
+disjunct by literal keys (no solver), and `_cut_disjunction_proof` proves the
+lemma directly when the cut disjuncts lead the or: `Or.resolve_left` against
+each unit, and, for an or defined in chunks, one small theorem per chunk
+(`th_lemma_N_rK`) relaying the or's chunks to the clause's, which start one
+operand earlier (unifying the two chunkings at once reaches Lean's maximum
+recursion depth from about 800 disjuncts). The grind fallback stays after the
+direct proof. Anything else keeps the prover's proof.
+
+Measured 2026-12-11, one Lean at a time, as chains: 1,600 bounds 2.57 MB,
+9.4 s, 1.86 GB -> 2.38 MB, 8.2 s, 1.59 GB (the cnf lemma 259 kB -> 39 kB, its
+relay theorems 35 kB); 6,400 bounds 9.69 MB, 38.6 s, 1.50 GB (51.3 s,
+1.69 GB before); 8,000 bounds 12.14 MB, 48.2 s, 1.52 GB (failed before);
+12,800 bounds export 15.4 s, 19.48 MB, 79.2 s, 1.60 GB (no export before).
+No smtlib-sample input reaches either new path. Tests:
+`test_proof_to_lean_clause_under_a_unit.py`.
+
 ### A farkas lemma over a negative difference cycle is summed along it (2026-12-11)
 
 Scale, not breadth. Over QF_IDL Z3 refutes difference bounds whose weights
