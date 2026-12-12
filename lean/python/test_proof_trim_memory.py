@@ -83,7 +83,7 @@ class TestProofTrimmerMemory(unittest.TestCase):
     family_trim.py), z3's `:max-memory` of `z3 -st -smt2 solver.proof.trim=true LOG`:
 
         wide_clause_then_units      2,000     4,000     8,000
-          today                     59 MB     226 MB    568 MB
+          before iter-167           59 MB     226 MB    568 MB
           units first (same log
           with the wide clause last) 20 MB    38 MB     66 MB
 
@@ -98,10 +98,10 @@ class TestProofTrimmerMemory(unittest.TestCase):
     capacity, so after an n-literal clause every short clause copied is n literals of allocation (most
     of it never touched, hence the resident peak below the accounted one). The exporter runs the
     trimmer under -memory:8192, which z3 checks against the accounted size: the export of
-    false_conjunction_of_true_atoms(28000) fails "native proof trimming exceeded the memory limit of
-    8192 MB" after 2.4 s (true_disjunction_of_false_atoms(40000) the same). A scratch build that copies
-    m_clause at its size: 20 / 39 / 68 MB on wide_clause_then_units, 48 / 86 / 165 / 182 MB on the
-    family (resident 65 / 114 / 211 / 267 MB), and both exports succeed (14.2 s and 30.7 s).
+    false_conjunction_of_true_atoms(28000) failed "native proof trimming exceeded the memory limit of
+    8192 MB" after 2.4 s (true_disjunction_of_false_atoms(40000) the same). Since iter-167 the trimmer
+    copies m_clause at its size (clause_copy): 20 / 39 / 68 MB on wide_clause_then_units, 48 / 86 / 165 /
+    182 MB on the family (resident 65 / 114 / 211 / 267 MB), and both exports succeed (14.2 s and 30.7 s).
     """
 
     def test_a_wide_clause_does_not_cost_its_width_for_every_later_clause(self):
@@ -119,8 +119,8 @@ class TestProofTrimmerMemory(unittest.TestCase):
         self.assertLess(large, 600, "z3 accounts %.1f MB to trim the log of 16,000 atoms" % large)
         self.assertLess(large / small, 6.0, "4,000 atoms: %.1f MB, 16,000 atoms: %.1f MB" % (small, large))
 
-    @lean_test_support.slow("q = (and a0 ... a27999), about 20 MB of Lean as a chain of modules: today the export "
-                            "fails in z3's trimmer, which accounts 9.8 GB for a 1.1 GB process")
+    @lean_test_support.slow("q = (and a0 ... a27999), about 20 MB of Lean as a chain of modules: until iter-167 the "
+                            "export failed in z3's trimmer, which accounted 9.8 GB for a 1.1 GB process")
     def test_false_conjunction_of_twenty_eight_thousand_atoms_exports_and_verifies(self):
         # The exporter's default limits (8,192 MB and 600 s for each z3 run).
         # Today: "native proof trimming exceeded the memory limit of 8192 MB"
