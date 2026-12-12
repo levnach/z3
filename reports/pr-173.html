@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PR #173: Proof trimmer: store clause copies at their size, not buffer capacity</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --accent: #0b5cad;
+    --code-bg: #f3f4f6; --border: #d1d9e0; --ok: #1a7f37; --warn: #9a6700; --bad: #cf222e;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --accent: #58a6ff;
+      --code-bg: #161b22; --border: #30363d; --ok: #3fb950; --warn: #d29922; --bad: #f85149;
+    }
+  }
+  body { background: var(--bg); color: var(--fg); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+         max-width: 52rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+  h1 { font-size: 1.6rem; line-height: 1.3; margin-bottom: .3rem; }
+  h2 { font-size: 1.25rem; margin-top: 2.2rem; border-bottom: 1px solid var(--border); padding-bottom: .2rem; }
+  h3 { font-size: 1.05rem; margin-top: 1.4rem; }
+  a { color: var(--accent); }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .9em;
+         background: var(--code-bg); padding: .05rem .25rem; border-radius: 4px; }
+  pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: 6px; padding: .8rem; overflow-x: auto; }
+  pre code { background: none; padding: 0; font-size: .85rem; line-height: 1.45; }
+  table { border-collapse: collapse; margin: .8rem 0; width: 100%; font-size: .92rem; }
+  th, td { border: 1px solid var(--border); padding: .35rem .55rem; text-align: left; vertical-align: top; }
+  th { background: var(--code-bg); }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .meta { color: var(--muted); margin: 0; }
+  .state { display: inline-block; font-weight: 600; color: var(--warn); border: 1px solid var(--warn);
+           border-radius: 999px; padding: 0 .6rem; font-size: .85rem; }
+  .ok { color: var(--ok); font-weight: 600; }
+  .bad { color: var(--bad); font-weight: 600; }
+  .note { color: var(--muted); font-size: .92rem; }
+  dt { font-weight: 600; margin-top: .6rem; }
+  dd { margin-left: 1.2rem; }
+  footer { margin-top: 3rem; color: var(--muted); font-size: .85rem; border-top: 1px solid var(--border); padding-top: .6rem; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Proof trimmer: store clause copies at their size, not buffer capacity</h1>
+  <p class="meta">Pull request <a href="https://github.com/levnach/z3/pull/173">levnach/z3#173</a>
+    · <span class="state">OPEN</span> · 2026-12-12T16:32:36Z · loop iteration 167</p>
+  <p class="meta">This pull request is open and not merged. Its change commit is
+    <a href="https://github.com/levnach/z3/commit/e0d1ce61052381804d3bb7774b0dfcfd9a7c7779">e0d1ce610</a>.</p>
+</header>
+
+<h2 id="summary">In one paragraph</h2>
+<p>Z3's native proof <a href="#g-trimming">trimming</a> step used far more memory than it needed on
+<a href="#g-clause-log">clause logs</a> that contain one very wide <a href="#g-clause">clause</a>.
+The trimmer kept copies of every clause, and each copy was as large as the widest clause seen so far.
+Z3 counts these allocations against its memory limit, so the exporter stopped with an error before any
+<a href="#g-certificate">certificate</a> existed. A <a href="#g-refutation">refutation</a> of a
+<a href="#g-conjunction">conjunction</a> of 28,000 <a href="#g-atom">atoms</a> failed this way.
+This PR makes each stored copy only as large as its own clause.
+The trimmer's output does not change, only its memory does.
+The 28,000-atom input now exports, and Lean checks the resulting <a href="#g-theorem">theorem</a> with only the
+standard <a href="#g-axiom">axioms</a>.</p>
+
+<h2 id="background">Background</h2>
+<p>Before this PR, the pipeline could already certify this family of <a href="#g-boolean">Boolean</a> inputs at small
+and medium widths. The <a href="#g-gate-clause">gate clause</a> of a wide <code>and</code> made the trimmer's memory grow with
+the clause's width times the number of clauses after it. At 16,000 atoms Z3 counted 2.7 GB. At 28,000 atoms it
+passed the 8,192 MB limit and the export failed. The fix serves milestone 2 of the plan, the kernel-checked
+Boolean slice. The plan's note calls this work "scale, not breadth": no new kind of input, but bigger inputs of a
+kind already supported.</p>
+
+<h2 id="changes">What changed</h2>
+<ul>
+  <li>Z3's trimmer can now read a clause log with a very wide clause followed by many short clauses without
+    counting the wide clause's size again for each short one.</li>
+  <li>The exporter can now certify <code>(and a0 ... a27999)</code> refutations that it previously
+    rejected for lack of memory.</li>
+  <li>Two new C++ unit tests catch a return of the old behavior on both paths that store a clause: adding one and deleting one.</li>
+  <li>Three new Python tests pin the memory numbers and the full 28,000-atom export and Lean check.</li>
+  <li>The CI workflow file now has a step that runs the two fast Python memory tests on the releaseClang build.</li>
+</ul>
+<p>An analogy helps. Imagine a clerk who copies every form onto paper cut to the size of the biggest form
+seen that day. After one huge form, even a one-line note uses a huge sheet. The fix cuts each sheet to fit its form.
+In code terms, the trimmer reads each clause into one reused buffer. Copying a Z3 vector allocates the source's
+capacity, not its length. The new helper <code>clause_copy()</code> builds a copy from the clause's length instead.</p>
+
+<table>
+  <thead><tr><th>File</th><th>Component</th><th>Added</th><th>Removed</th></tr></thead>
+  <tbody>
+    <tr><td><code>src/sat/sat_proof_trim.h</code></td><td>Trimmer: the sized-copy helper</td><td class="num">7</td><td class="num">1</td></tr>
+    <tr><td><code>src/sat/sat_proof_trim.cpp</code></td><td>Trimmer: three call sites use it</td><td class="num">7</td><td class="num">5</td></tr>
+    <tr><td><code>src/test/proof_replay.cpp</code></td><td>C++ unit tests</td><td class="num">71</td><td class="num">0</td></tr>
+    <tr><td><code>lean/python/test_proof_trim_memory.py</code></td><td>Python tests (new file)</td><td class="num">146</td><td class="num">0</td></tr>
+    <tr><td><code>.github/workflows/ci.yml</code></td><td>CI step</td><td class="num">8</td><td class="num">0</td></tr>
+    <tr><td><code>doc/lean-proof-plan.md</code></td><td>Plan note</td><td class="num">17</td><td class="num">0</td></tr>
+  </tbody>
+</table>
+<p class="note">The PR has six commits. It changes no reconstruction script, no Lean rule, and no limit.</p>
+
+<h2 id="example">Worked example</h2>
+<p>This is a native C++ fix, so the tiny input below was already certified before the PR. Its Lean text is the
+same before and after. The failure appears only when the same shape is scaled up to thousands of atoms.
+So the "before" and "after" here show the real trimmer and exporter output at large widths. The "after" Lean is a real
+run on the tiny version.</p>
+
+<h3>(a) The input</h3>
+<p>This is <code>false_conjunction_of_true_atoms(3)</code>, the generator the new slow test calls with 28,000.</p>
+<pre><code>(declare-const q Bool)
+(declare-const a0 Bool)
+(declare-const a1 Bool)
+(declare-const a2 Bool)
+(assert (= q (and a0 a1 a2)))
+(assert (not q))
+(assert a0)
+(assert a1)
+(assert a2)
+(check-sat)</code></pre>
+<p>The trimmer reads a clause log. This is the test's <code>wide_clause_then_units(3)</code> log: one wide clause,
+then <a href="#g-unit-clause">unit clauses</a>, then the <a href="#g-empty-clause">empty clause</a> by
+<a href="#g-unit-propagation">unit propagation</a>.</p>
+<pre><code>(declare-fun a0 () Bool)
+(declare-fun a1 () Bool)
+(declare-fun a2 () Bool)
+(declare-fun rup () Proof)
+(assume (not a0) (not a1) (not a2))
+(assume a0)
+(assume a1)
+(assume a2)
+(infer rup)</code></pre>
+
+<h3>(b) Before</h3>
+<p>Logged by the pinned tests on the base build. First, the 28,000-atom export:</p>
+<pre><code>ERROR: test_false_conjunction_of_twenty_eight_thousand_atoms_exports_and_verifies
+proof_certificate.ProofExportError: native proof trimming exceeded the memory limit of 8192 MB
+Ran 1 test in 2.432s</code></pre>
+<p>Second, the trimmer alone on the 8,000-literal version of the clause log above:</p>
+<pre><code>AssertionError: 567.74 not less than 200 : z3 accounts 567.7 MB to trim a clause of 8,000 literals and 8,000 units</code></pre>
+
+<h3>(c) After</h3>
+<p>The current trimmer on the same 8,000-literal log, measured for this report:</p>
+<pre><code>:max-memory 67.96   (MB, wide_clause_then_units(8000))</code></pre>
+<p>The 28,000-atom export, from the implementer's measurement log:</p>
+<pre><code>n=28000 export 14.3 s, reconstruct 4.7 s, text 21489607 chars (767 an atom)
+Lean 307.8 s, axioms: [propext, Classical.choice, Quot.sound] Lean checks passed.</code></pre>
+<p>Lean generated for the tiny input, trimmed. First, some declarations:</p>
+<pre><code>def formula_1 (_atoms : Nat -&gt; Prop) : Prop := _atoms 1
+...
+def formula_4 (_atoms : Nat -&gt; Prop) : Prop := (And (formula_1 _atoms) (And (formula_2 _atoms) (formula_3 _atoms)))
+def formula_5 (_atoms : Nat -&gt; Prop) : Prop := (Iff (formula_0 _atoms) (formula_4 _atoms))
+...
+def formula_10 (_atoms : Nat -&gt; Prop) : Prop := (Or (formula_7 _atoms) (Or (formula_8 _atoms) (formula_9 _atoms)))
+def formula_11 (_atoms : Nat -&gt; Prop) : Prop := (Not (formula_10 _atoms))
+def formula_12 (_atoms : Nat -&gt; Prop) : Prop := (Or (formula_11 _atoms) (Or (formula_7 _atoms) (Or (formula_8 _atoms) (formula_9 _atoms))))</code></pre>
+<p>Each formula gets a name. <code>formula_12</code> is the wide clause, one <a href="#g-literal">literal</a> per atom plus one.</p>
+<pre><code>private theorem def_axiom_13 (_atoms : Nat -&gt; Prop)
+    [_df10 : Decidable (formula_10 _atoms)]
+    [_df12 : Decidable (formula_12 _atoms)]
+    : (formula_12 _atoms) :=
+  @Decidable.byContradiction (formula_12 _atoms) _df12 fun _not_clause =&gt;
+  _not_clause (Or.inr (@Decidable.byContradiction (formula_10 _atoms) _df10 (fun _value =&gt; _not_clause (Or.inl _value))))</code></pre>
+<p>This lemma proves the wide gate clause. At 28,000 atoms, this is the clause whose copies used to overflow the trimmer.</p>
+<pre><code>theorem unsat (_atoms : Nat -&gt; Prop)
+    (_h0 : (formula_5 _atoms))
+    (_h1 : (formula_6 _atoms))
+    (_h2 : (formula_1 _atoms))
+    (_h3 : (formula_2 _atoms))
+    (_h4 : (formula_3 _atoms))
+    : False :=
+  ...
+  let _step_38 : (formula_37 _atoms) :=
+    (False.elim ((((_step_13.neg_resolve_left _step_36).neg_resolve_left _step_15).neg_resolve_left _step_14) _step_16))
+  _step_38</code></pre>
+<p>The theorem says the five assertions imply <code>False</code>. The last step uses <a href="#g-resolution">resolution</a> on the wide clause with each unit.</p>
+<p><span class="ok">Lean accepted the file:</span> <code>check_lean.sh</code> printed "Lean checks passed."</p>
+
+<h2 id="verification">How it was verified</h2>
+<p>All new tests passed on the final tree, and every existing suite that was run still passed. The three
+pinned Python tests failed on the base build and pass now. The trimmer's output was byte-identical before and after on
+five real logs, so nothing downstream should move.</p>
+<table>
+  <thead><tr><th>Check</th><th>Result</th></tr></thead>
+  <tbody>
+    <tr><td>Pinned tests, <code>test_proof_trim_memory</code> with the slow tier</td><td class="ok">3 OK, 315.0 s</td></tr>
+    <tr><td>The new CI step's command, run locally without the slow tier</td><td class="ok">2 OK, 1 skipped, 1.5 s</td></tr>
+    <tr><td><code>test-z3 /a</code> C++ unit tests</td><td class="ok">149 passed, 0 failed</td></tr>
+    <tr><td><code>test_proof_to_lean*.py</code></td><td class="ok">814 OK, 55 skipped, 1,258 s</td></tr>
+    <tr><td><code>test_proof_certificate.py</code></td><td class="ok">130 OK</td></tr>
+    <tr><td><code>check_lean.sh</code></td><td class="ok">Lean checks passed</td></tr>
+    <tr><td>z3test proof tests</td><td class="ok">50 OK</td></tr>
+    <tr><td>z3test smt2 regressions</td><td class="ok">960 files, no failure</td></tr>
+    <tr><td>Proof matrix with Lean: <code>boolean_*</code> and <code>lra_*</code></td><td class="ok">5 of 5 and 8 of 8</td></tr>
+  </tbody>
+</table>
+<table>
+  <thead><tr><th>Trimmer accounted memory</th><th>Before</th><th>After</th></tr></thead>
+  <tbody>
+    <tr><td>Conjunction, 4,000 / 16,000 / 28,000 atoms</td><td class="num">235 / 2,665 / 9,807 MB</td><td class="num">48 / 165 / 182 MB</td></tr>
+    <tr><td>Disjunction, 40,000 atoms</td><td>fails at 8,192 MB</td><td class="num">340 MB</td></tr>
+    <tr><td>sokoban.3.prop1_ab_br_max</td><td class="num">344 MB</td><td class="num">123 MB</td></tr>
+    <tr><td>PO4-10-PO4</td><td class="num">67 MB</td><td class="num">33 MB</td></tr>
+  </tbody>
+</table>
+<p>This PR is on the levnach/z3 fork, which runs no GitHub workflows, so it has no CI checks. Its local gate decides
+the merge. The local gate's result has not been recorded yet. The table above shows the implementer's and
+integrator's local runs.</p>
+
+<h2 id="review">Review</h2>
+<p>The reviewer approved. There were no blockers and no major findings.</p>
+<ul>
+  <li><strong>Minor: the new tests ran nowhere in CI.</strong> The reviewer searched the workflows and found no step
+    that runs the new Python file. Someone could bring the old copying back, and CI would not notice. It was fixed
+    by adding a releaseClang step that runs the two fast tests. Renaming the file, the other option, would have
+    renamed pinned tests.</li>
+  <li><strong>Nit: stale wording.</strong> Three test comments still said "Today" next to the old base numbers. A reader
+    could take old numbers for current behavior. The comments now use the past tense. No assertion changed.</li>
+  <li><strong>Nit: the deletion path was untested.</strong> Only adding a clause had a memory test. A later edit could
+    revert the deletion copy silently. A second unit test now covers deletions, and it was checked to fail with the old copy.</li>
+  <li><strong>Suggestion: Windows.</strong> The test helper uses <code>os.killpg</code>, which Windows lacks. It was
+    left unchanged, because the new step runs only on Ubuntu.</li>
+</ul>
+
+<h2 id="risks">Risks and open questions</h2>
+<ul>
+  <li>A sized copy grows by appending, so it can hold up to about 1.5 times its length. That is still linear.</li>
+  <li>The trimmer only gives a hint. Replay and Lean re-check everything, so the trust boundary does not change.</li>
+  <li>Lean needed a 6.9 GB peak for one module of the 28,000-atom proof.</li>
+  <li>Other reused buffers on the clause-log path may copy at capacity too. They have not been audited.</li>
+</ul>
+
+<h2 id="next">What comes next</h2>
+<p>The backlog keeps three follow-ups. The trimmer's time on the disjunction family grows quadratically: 0.58 s at 8,000 atoms
+and 10.51 s at 40,000. The Lean memory peak of the large conjunction needs work. The other buffers named above need an audit.</p>
+
+<h2 id="glossary">Glossary</h2>
+<dl>
+  <dt id="g-atom">atom</dt><dd>A Boolean variable or other formula with no logical connective at its top, such as <code>a0</code>.</dd>
+  <dt id="g-axiom">axiom</dt><dd>A statement Lean accepts without proof. The standard ones are <code>propext</code>, <code>Classical.choice</code> and <code>Quot.sound</code>.</dd>
+  <dt id="g-boolean">Boolean</dt><dd>The sort with two values, true and false. SMT-LIB writes it <code>Bool</code>.</dd>
+  <dt id="g-certificate">certificate</dt><dd>A file of proof evidence that a separate checker can verify without trusting the solver.</dd>
+  <dt id="g-clause">clause</dt><dd>A disjunction of literals, such as <code>(or (not a0) a1)</code>.</dd>
+  <dt id="g-clause-log">clause log</dt><dd>Z3's record of the clauses it assumed, inferred and deleted while solving, in order.</dd>
+  <dt id="g-conjunction">conjunction</dt><dd>An "and" of formulas, such as <code>(and a0 a1 a2)</code>.</dd>
+  <dt id="g-disjunction">disjunction</dt><dd>An "or" of formulas, such as <code>(or a0 a1)</code>.</dd>
+  <dt id="g-empty-clause">empty clause</dt><dd>The clause with no literals. It is always false, so deriving it ends a refutation.</dd>
+  <dt id="g-gate-clause">gate clause</dt><dd>A clause that ties a name to a connective. For <code>S = (and a0 a1)</code>, one is <code>(or S (not a0) (not a1))</code>. Z3 calls its proof rule <code>def-axiom</code>.</dd>
+  <dt id="g-literal">literal</dt><dd>An atom or its negation, such as <code>a0</code> or <code>(not a0)</code>.</dd>
+  <dt id="g-refutation">refutation</dt><dd>A proof that a set of assertions implies false.</dd>
+  <dt id="g-resolution">resolution</dt><dd>A rule that combines a clause with a literal's negation to drop that literal.</dd>
+  <dt id="g-theorem">theorem</dt><dd>A statement together with a proof that Lean has checked.</dd>
+  <dt id="g-trimming">trimming</dt><dd>Removing the steps of a clause log that the final empty clause does not depend on.</dd>
+  <dt id="g-unit-clause">unit clause</dt><dd>A clause with one literal, such as <code>a0</code>.</dd>
+  <dt id="g-unit-propagation">unit propagation</dt><dd>Repeatedly using unit clauses to make other literals false until a clause becomes empty. A step justified this way is called <code>rup</code>.</dd>
+</dl>
+
+<footer>Generated by the Lean certificate improvement loop on 2026-12-12.</footer>
+</body>
+</html>
