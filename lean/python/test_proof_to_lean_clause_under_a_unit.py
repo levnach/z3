@@ -145,5 +145,65 @@ class TestWideClauseUnderAUnitAtScale(unittest.TestCase):
         self.certify(12800, export_timeout=120, lean_timeout=480)
 
 
+def clause_under_units(count, units, position=0):
+    """One assertion: not b0 ... not b(units-1), an or of the b's (from position on) and count bounds 1 <= xi, every xi < 1."""
+    lines = ["(set-logic QF_LRA)"] + ["(declare-const b%d Bool)" % index for index in range(units)]
+    lines += ["(declare-const x%d Real)" % index for index in range(count)]
+    disjuncts = ["(<= 1.0 x%d)" % index for index in range(count)]
+    disjuncts[position:position] = ["b%d" % index for index in range(units)]
+    lines.append("(assert (and %s (or %s) %s))" % (
+        " ".join("(not b%d)" % index for index in range(units)), " ".join(disjuncts),
+        " ".join("(< x%d 1.0)" % index for index in range(count))))
+    return "\n".join(lines + ["(check-sat)", ""])
+
+
+class TestCutDisjunctionProof(unittest.TestCase):
+    """The direct proof of a cnf lemma tying a clause cut under units (proof_to_lean._cut_disjunction_proof).
+
+    The replay ties the clause to the or and the units by their literal keys
+    (proof_clause_log._Replay._cut_disjunction); the lemma resolves the cut
+    disjuncts off the or and, over an or defined in chunks, relays its chunks
+    to the clause's, one theorem th_lemma_N_rK a chunk. Lean checks each
+    text with the lemma's grind fallback dropped, so the direct proof is what
+    is checked (about a second each).
+    """
+
+    def structural(self, source):
+        certificate = proof_certificate.export_clause_log_certificate(source)
+        text = proof_to_lean.reconstruct(source, certificate)
+        lemmas = lemma_texts(text)
+        self.assertEqual(len(lemmas), 1)
+        structural, dropped = _FALLBACK.subn("", text)
+        self.assertEqual(dropped, 1)
+        return certificate, text, structural
+
+    @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
+    def test_the_cut_disjuncts_are_resolved_and_the_chunks_relayed(self):
+        # 255 bounds: the or (256 disjuncts) is written out, the clause's
+        # lemma (257) in chunks, so no relay. Two units at 300 bounds: three
+        # sources before the clause, the or in chunks from its third disjunct.
+        for source, units, relays in ((wide_clause_under_a_unit(255), 1, 0), (clause_under_units(300, 2), 2, 9)):
+            certificate, text, structural = self.structural(source)
+            lemma = lemma_texts(text)[0]
+            self.assertIn("refine Classical.byContradiction", lemma)
+            self.assertEqual(lemma.count("(Or.resolve_left "), units)
+            self.assertNotIn("(mt ", lemma)
+            self.assertEqual(len(re.findall(r"^private theorem th_lemma_\d+_r\d+ ", text, re.M)), relays)
+            _, report = lean_test_support.check(self, source, certificate, text=structural, timeout=300)
+            self.assertNotIn("sorryAx", report)
+
+    @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
+    def test_a_disjunct_cut_inside_the_or_keeps_the_prover_proof(self):
+        # The replay ties the clause to the or and the unit wherever the cut
+        # disjunct is, but the direct proof takes the cut ones off the front
+        # only: b in the middle of the or is left to the prover, as before.
+        source = wide_clause_under_a_unit(100, 50)
+        _, text, _ = self.structural(source)
+        lemma = lemma_texts(text)[0]
+        self.assertTrue("(mt " in lemma and "Or.imp_right" not in lemma and "Or.resolve_left" not in lemma,
+                        lemma[:300])
+        self.assertNotRegex(text, r"th_lemma_\d+_r\d+ ")
+
+
 if __name__ == "__main__":
     unittest.main()
