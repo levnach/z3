@@ -13,14 +13,14 @@ def KNode.members : KNode → List Nat
   | .or ks => ks.toList
   | _ => []
 
-theorem KNode.evalWith_congr (ρ : Nat → Int) (β nv : Nat → Bool) (k : KNode) (s s' : Nat → Bool)
+theorem KNode.evalWith_congr (ρ : IVal) (β nv : Nat → Bool) (k : KNode) (s s' : Nat → Bool)
     (h : ∀ c ∈ k.members, s c = s' c) : k.evalWith ρ β nv s = k.evalWith ρ β nv s' := by
   cases k <;> simp_all [KNode.evalWith, KNode.members, Array.all_eq, Array.any_eq] <;>
     first
     | (apply congrArg; funext i; split <;> simp_all)
     | skip
 
-theorem keyEval_unfold (ks : Array KNode) (ρ : Nat → Int) (β nv : Nat → Bool) (i : Nat) :
+theorem keyEval_unfold (ks : Array KNode) (ρ : IVal) (β nv : Nat → Bool) (i : Nat) :
     keyEval ks ρ β nv i = match ks[i]? with
       | none => false
       | some k => k.evalWith ρ β nv (fun c => if c < i then keyEval ks ρ β nv c else false) := by
@@ -29,7 +29,7 @@ theorem keyEval_unfold (ks : Array KNode) (ρ : Nat → Int) (β nv : Nat → Bo
 /-- `b` extends `a`. -/
 def Prefix (a b : Array KNode) : Prop := ∀ i, i < a.size → b[i]? = a[i]?
 
-theorem keyEval_prefix (ρ : Nat → Int) (β nv : Nat → Bool) {a b : Array KNode} (h : Prefix a b) :
+theorem keyEval_prefix (ρ : IVal) (β nv : Nat → Bool) {a b : Array KNode} (h : Prefix a b) :
     ∀ i, i < a.size → keyEval b ρ β nv i = keyEval a ρ β nv i := by
   intro i
   induction i using Nat.strongRecOn with
@@ -45,7 +45,7 @@ theorem keyEval_prefix (ρ : Nat → Int) (β nv : Nat → Bool) {a b : Array KN
       · simp [hc]
 
 /-- With members below `i`, key `i` evaluates through `keyEval` itself. -/
-theorem keyEval_of_get (ks : Array KNode) (ρ : Nat → Int) (β nv : Nat → Bool) {i : Nat} {k : KNode}
+theorem keyEval_of_get (ks : Array KNode) (ρ : IVal) (β nv : Nat → Bool) {i : Nat} {k : KNode}
     (hk : ks[i]? = some k) (hm : ∀ c ∈ k.members, c < i) :
     keyEval ks ρ β nv i = k.evalWith ρ β nv (keyEval ks ρ β nv) := by
   rw [keyEval_unfold, hk]
@@ -59,7 +59,7 @@ structure Tab.Good (tab : Tab) : Prop where
   size_eq : tab.neg.size = tab.nodes.size
   wf : ∀ (i : Nat) (k : KNode), tab.nodes[i]? = some k → ∀ c ∈ k.members, c < i
   neg_lt : ∀ i, i < tab.nodes.size → tab.negOf i < tab.nodes.size
-  neg_eval : ∀ (ρ : Nat → Int) (β nv : Nat → Bool) i, i < tab.nodes.size →
+  neg_eval : ∀ (ρ : IVal) (β nv : Nat → Bool) i, i < tab.nodes.size →
     keyEval tab.nodes ρ β nv (tab.negOf i) = !keyEval tab.nodes ρ β nv i
 
 /-- `t'` extends `t`. -/
@@ -75,30 +75,14 @@ theorem Tab.Le.trans {a b c : Tab} (h1 : a.Le b) (h2 : b.Le c) : a.Le c :=
    Nat.le_trans h1.size h2.size,
    fun i hi => by rw [h2.negOf i (by have := h1.size; omega), h1.negOf i hi]⟩
 
-theorem Tab.Le.keyEval {t t' : Tab} (h : t.Le t') (ρ : Nat → Int) (β nv : Nat → Bool) {i : Nat}
+theorem Tab.Le.keyEval {t t' : Tab} (h : t.Le t') (ρ : IVal) (β nv : Nat → Bool) {i : Nat}
     (hi : i < t.nodes.size) : keyEval t'.nodes ρ β nv i = keyEval t.nodes ρ β nv i :=
   keyEval_prefix ρ β nv h.nodes i hi
 
-theorem normLe_eval (ρ : Nat → Int) (β nv s : Nat → Bool) (t : Lin) :
-    (normLe t).evalWith ρ β nv s = decide (t.eval ρ ≤ 0) := by
-  unfold normLe
-  split
-  · rename_i h
-    simp [KNode.evalWith, Lin.eval_of_coefs_nil ρ t (by simpa using h)]
-  · simp [KNode.evalWith]
-
-theorem normEq_eval (ρ : Nat → Int) (β nv s : Nat → Bool) (t : Lin) (p : Bool) :
-    (normEq t p).evalWith ρ β nv s = (decide (t.eval ρ = 0) == p) := by
-  unfold normEq
-  split
-  · rename_i h
-    simp [KNode.evalWith, Lin.eval_of_coefs_nil ρ t h]
-  · split
-    · simp [KNode.evalWith]; try omega
-    · simp [KNode.evalWith]
-
 @[simp] theorem normLe_members (t : Lin) : (normLe t).members = [] := by
   unfold normLe; split <;> rfl
+@[simp] theorem normLt_members (t : Lin) : (normLt t).members = [] := by
+  unfold normLt; repeat (first | rfl | split)
 @[simp] theorem normEq_members (t : Lin) (p : Bool) : (normEq t p).members = [] := by
   unfold normEq; repeat (first | rfl | split)
 
@@ -112,6 +96,7 @@ theorem negNode_members {tab : Tab} (hg : tab.Good) (k : KNode)
     rintro c ⟨a, ha, rfl⟩
     exact hg.neg_lt a (hk a ha)
   | le t => simp [Tab.negNode]
+  | lt t => simp [Tab.negNode]
   | _ => simp [Tab.negNode, KNode.members]
 
 theorem List.any_eq_not_all_of {l : List Nat} {f g : Nat → Bool} {P : Nat → Prop}
@@ -126,14 +111,17 @@ theorem List.all_eq_not_any_of {l : List Nat} {f g : Nat → Bool} {P : Nat → 
   | nil => rfl
   | cons x xs ih => simp_all
 
-theorem negNode_eval {tab : Tab} (hg : tab.Good) (ρ : Nat → Int) (β nv : Nat → Bool) (k : KNode)
+theorem negNode_eval {tab : Tab} (hg : tab.Good) (ρ : IVal) (β nv : Nat → Bool) (k : KNode)
     (hk : ∀ c ∈ k.members, c < tab.nodes.size) :
     (tab.negNode k).evalWith ρ β nv (keyEval tab.nodes ρ β nv) =
       !(k.evalWith ρ β nv (keyEval tab.nodes ρ β nv)) := by
   cases k with
   | le t =>
-    simp only [Tab.negNode]; rw [normLe_eval]; simp only [KNode.evalWith, Lin.eval_addConst, Lin.eval_neg]
-    by_cases h : t.eval ρ ≤ 0 <;> simp [h] <;> omega
+    simp only [Tab.negNode]; rw [normLt_eval]; simp only [KNode.evalWith, Lin.eval_neg]
+    by_cases h : t.eval ρ ≤ 0 <;> simp [h] <;> grind
+  | lt t =>
+    simp only [Tab.negNode]; rw [normLe_eval]; simp only [KNode.evalWith, Lin.eval_neg]
+    by_cases h : t.eval ρ < 0 <;> simp [h] <;> grind
   | eq t p => cases p <;> simp [Tab.negNode, KNode.evalWith]
   | b v p => cases p <;> simp [Tab.negNode, KNode.evalWith]
   | atom n p => cases p <;> simp [Tab.negNode, KNode.evalWith]
@@ -168,7 +156,7 @@ theorem Tab.Good.extend {tab tab' : Tab} (hg : tab.Good) (hle : tab.Le tab')
     (hsize : tab'.neg.size = tab'.nodes.size)
     (hwf : ∀ i, tab.nodes.size ≤ i → ∀ (k : KNode), tab'.nodes[i]? = some k → ∀ c ∈ k.members, c < i)
     (hlt : ∀ i, tab.nodes.size ≤ i → i < tab'.nodes.size → tab'.negOf i < tab'.nodes.size)
-    (heval : ∀ (ρ : Nat → Int) (β nv : Nat → Bool) i, tab.nodes.size ≤ i → i < tab'.nodes.size →
+    (heval : ∀ (ρ : IVal) (β nv : Nat → Bool) i, tab.nodes.size ≤ i → i < tab'.nodes.size →
       keyEval tab'.nodes ρ β nv (tab'.negOf i) = !keyEval tab'.nodes ρ β nv i) : tab'.Good where
   size_eq := hsize
   wf := by
@@ -202,7 +190,7 @@ theorem negOf_push (t : Tab) (hs : t.neg.size = t.nodes.size) (j : Nat) (nodes :
     ({ nodes := nodes, neg := t.neg.push j, idx := idx } : Tab).negOf i = t.negOf i := by
   simp [Tab.negOf, Array.getD_eq_getD_getElem?, Array.getElem?_push, show i ≠ t.neg.size by omega]
 
-theorem evalWith_le {t t' : Tab} (h : t.Le t') (ρ : Nat → Int) (β nv : Nat → Bool) (k : KNode)
+theorem evalWith_le {t t' : Tab} (h : t.Le t') (ρ : IVal) (β nv : Nat → Bool) (k : KNode)
     (hk : ∀ c ∈ k.members, c < t.nodes.size) :
     k.evalWith ρ β nv (keyEval t'.nodes ρ β nv) = k.evalWith ρ β nv (keyEval t.nodes ρ β nv) :=
   KNode.evalWith_congr ρ β nv k _ _ fun c hc => h.keyEval ρ β nv (hk c hc)
@@ -210,7 +198,7 @@ theorem evalWith_le {t t' : Tab} (h : t.Le t') (ρ : Nat → Int) (β nv : Nat �
 /-- What `intern` returns: a good table extending the old one, and an id denoting `k`. -/
 def InternSpec (tab : Tab) (k : KNode) (r : Nat × Tab) : Prop :=
   r.2.Good ∧ tab.Le r.2 ∧ r.1 < r.2.nodes.size ∧
-    ∀ (ρ : Nat → Int) (β nv : Nat → Bool),
+    ∀ (ρ : IVal) (β nv : Nat → Bool),
       keyEval r.2.nodes ρ β nv r.1 = k.evalWith ρ β nv (keyEval r.2.nodes ρ β nv)
 
 theorem intern_spec {tab : Tab} (hg : tab.Good) (k : KNode)
@@ -233,7 +221,7 @@ theorem intern_spec {tab : Tab} (hg : tab.Good) (k : KNode)
       let t' : Tab := { nodes := tab.nodes.push k, neg := tab.neg.push j, idx := tab.idx.insert k tab.nodes.size }
       have hle : tab.Le t' := ⟨prefix_push _ _, by simp [t'], fun i hi => negOf_push tab hs j _ _ i hi⟩
       have hget : t'.nodes[tab.nodes.size]? = some k := by simp [t']
-      have hden : ∀ (ρ : Nat → Int) (β nv : Nat → Bool), keyEval t'.nodes ρ β nv tab.nodes.size =
+      have hden : ∀ (ρ : IVal) (β nv : Nat → Bool), keyEval t'.nodes ρ β nv tab.nodes.size =
           k.evalWith ρ β nv (keyEval tab.nodes ρ β nv) := fun ρ β nv => by
         rw [keyEval_of_get _ ρ β nv hget hk, evalWith_le hle ρ β nv k hk]
       have hneg : t'.negOf tab.nodes.size = j := by
@@ -283,10 +271,10 @@ theorem intern_spec {tab : Tab} (hg : tab.Good) (k : KNode)
         show ((tab.neg.push (tab.nodes.size + 1)).push tab.nodes.size).getD (tab.nodes.size + 1) (tab.nodes.size + 1) = _
         conv => lhs; arg 2; rw [this]
         rw [getD_push_size]
-      have hden1 : ∀ (ρ : Nat → Int) (β nv : Nat → Bool), keyEval t'.nodes ρ β nv tab.nodes.size =
+      have hden1 : ∀ (ρ : IVal) (β nv : Nat → Bool), keyEval t'.nodes ρ β nv tab.nodes.size =
           k.evalWith ρ β nv (keyEval tab.nodes ρ β nv) := fun ρ β nv => by
         rw [keyEval_of_get _ ρ β nv hg1 hk, evalWith_le hle ρ β nv k hk]
-      have hden2 : ∀ (ρ : Nat → Int) (β nv : Nat → Bool), keyEval t'.nodes ρ β nv (tab.nodes.size + 1) =
+      have hden2 : ∀ (ρ : IVal) (β nv : Nat → Bool), keyEval t'.nodes ρ β nv (tab.nodes.size + 1) =
           !k.evalWith ρ β nv (keyEval tab.nodes ρ β nv) := fun ρ β nv => by
         rw [keyEval_of_get _ ρ β nv hg2 (fun c hc => by have := hnm c hc; omega),
           evalWith_le hle ρ β nv _ hnm, negNode_eval hg ρ β nv k hk]

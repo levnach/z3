@@ -13,11 +13,14 @@ and writes one line-based text certificate:
     n ID KIND ARG...          a node of the shared term/formula graph (see NODE KINDS)
     A NODE                    an input assertion, in order
     a ID ASSERTION LIT...     an input clause: the assertion implies the clause
+    d ID NODE LIT...          a definitional clause of the arithmetic ite NODE (c ? a : b): its
+                              definition (c -> ite = a) and (not c -> ite = b) implies the clause
     t ID LIT...               a tautology (Tseitin gate clauses, small Boolean lemmas)
     f ID LIT... ; C...        a linear-arithmetic lemma: the premises (the complements of the
                               literals) times the coefficients C sum to a contradiction
     s ID LIT... ; C... ; C... the same, split on the one premise that is a disequality t != 0:
-                              the first vector refutes t <= -1, the second t >= 1
+                              the first vector refutes t < 0, the second t > 0 (over the
+                              integers, t <= -1 and t >= 1)
     r ID LIT... ; HINT...     reverse unit propagation, the clauses HINT in propagation order
     o ID LIT... ; REASON      an obligation: the checker takes the clause as a hypothesis, and the
                               final theorem assumes that the assertions imply it
@@ -25,8 +28,9 @@ and writes one line-based text certificate:
 
 A literal of node n is n + 1 (true) or -(n + 1) (false). Clause ids are those of earlier steps.
 
-NODE KINDS: iv NAME, bv NAME, k INT, + A.., - A.., ~ A, * INT A, T, F, ! A, & A.., | A..,
+NODE KINDS: iv NAME, rv NAME, bv NAME, k Q, + A.., - A.., ~ A, * Q A, T, F, ! A, & A.., | A..,
 => A B, <=> A B, xor A B, ite C A B, <= A B, < A B, >= A B, > A B, = A B, distinct A..
+(iv, rv: an integer or real variable; Q: a rational constant, written P or P/Q).
 """
 import argparse
 import math
@@ -77,16 +81,21 @@ def from_z3(graph, expr, memo):
             stack.append((e, True))
             stack.extend((c, False) for c in children if c.get_id() not in memo)
             continue
-        sort = "Bool" if z3.is_bool(e) else "Int"
+        sort = "Bool" if z3.is_bool(e) else ("Real" if z3.is_real(e) else "Int")
         if z3.is_int_value(e):
-            memo[key] = graph.node("k", [e.as_long()], sort)
+            memo[key] = graph.node("k", [Fraction(e.as_long())], sort)
+        elif z3.is_rational_value(e):
+            memo[key] = graph.node("k", [Fraction(e.numerator_as_long(), e.denominator_as_long())], sort)
         elif z3.is_const(e) and e.decl().kind() == z3.Z3_OP_UNINTERPRETED:
-            if not (z3.is_bool(e) or z3.is_int(e)):
+            if not (z3.is_bool(e) or z3.is_int(e) or z3.is_real(e)):
                 raise ValueError("unsupported sort: %s" % e.sort())
-            memo[key] = graph.node("bv" if z3.is_bool(e) else "iv", [e.decl().name()], sort)
+            memo[key] = graph.node(VAR_KIND[sort], [e.decl().name()], sort)
         elif e.decl().kind() == z3.Z3_OP_MUL:
             args = [memo[c.get_id()] for c in children]
-            memo[key] = mul_node(graph, args)
+            memo[key] = mul_node(graph, args, sort)
+        elif e.decl().kind() == z3.Z3_OP_DIV:
+            args = [memo[c.get_id()] for c in children]
+            memo[key] = div_node(graph, args)
         elif e.decl().kind() in _Z3_KINDS:
             kind = _Z3_KINDS[e.decl().kind()]
             args = [memo[c.get_id()] for c in children]
@@ -100,19 +109,22 @@ def from_z3(graph, expr, memo):
     return memo[expr.get_id()]
 
 
+VAR_KIND = {"Bool": "bv", "Int": "iv", "Real": "rv"}
+
+
 def numeral_of(graph, n):
     kind, args = graph.nodes[n]
     if kind == "k":
-        return args[0]
+        return Fraction(args[0])
     if kind == "~":
         inner = numeral_of(graph, args[0])
         return None if inner is None else -inner
     return None
 
 
-def mul_node(graph, args):
+def mul_node(graph, args, sort):
     """Linear products only: all factors but one are numerals."""
-    scale, rest = 1, []
+    scale, rest = Fraction(1), []
     for a in args:
         value = numeral_of(graph, a)
         if value is None:
@@ -122,8 +134,18 @@ def mul_node(graph, args):
     if len(rest) > 1:
         raise ValueError("nonlinear product")
     if not rest:
-        return graph.node("k", [scale], "Int")
-    return graph.node("*", [scale, rest[0]], "Int")
+        return graph.node("k", [scale], sort)
+    return graph.node("*", [scale, rest[0]], sort)
+
+
+def div_node(graph, args):
+    """Real division by numerals only: a product with the inverse."""
+    if len(args) != 2:
+        raise ValueError("division of %d arguments" % len(args))
+    d = numeral_of(graph, args[1])
+    if d is None or d == 0:
+        raise ValueError("division by a term that is not a nonzero numeral")
+    return mul_node(graph, [args[0], graph.node("k", [1 / d], "Real")], "Real")
 
 
 # --- the clause log ---------------------------------------------------------------------------
@@ -168,25 +190,30 @@ class Log:
             if s in self.names:
                 return self.names[s]
             if s.lstrip("-").isdigit():
-                return g.node("k", [int(s)], "Int")
+                return g.node("k", [Fraction(s)], "Int")
+            if s.lstrip("-").replace(".", "", 1).isdigit():
+                return g.node("k", [Fraction(s)], "Real")
             if s in ("true", "false"):
                 return g.node("T" if s == "true" else "F", [], "Bool")
             raise ValueError("unknown symbol in the log: %s" % s)
         head, args = s[0], [self.term(a) for a in s[1:]]
+        sort = "Real" if any(g.sorts[a] == "Real" for a in args) else "Int"
         if head == "-" and len(args) == 1:
             value = numeral_of(g, args[0])
-            return g.node("k", [-value], "Int") if value is not None else g.node("~", args, "Int")
+            return g.node("k", [-value], sort) if value is not None else g.node("~", args, sort)
         if head == "-":
-            return g.node("-", args, "Int")
+            return g.node("-", args, sort)
         if head == "*":
-            return mul_node(g, args)
+            return mul_node(g, args, sort)
+        if head == "/":
+            return div_node(g, args)
         if head == "=":
             if len(args) != 2:
                 raise ValueError("n-ary equality in the log")
             return g.node("<=>" if g.sorts[args[0]] == "Bool" else "=", args, "Bool")
         if head in _LOG_KINDS:
             kind = _LOG_KINDS[head]
-            return g.node(kind, args, "Int" if kind == "+" else ("Bool" if kind != "ite" else g.sorts[args[1]]))
+            return g.node(kind, args, sort if kind == "+" else ("Bool" if kind != "ite" else g.sorts[args[1]]))
         raise ValueError("unsupported log operator: %s" % head)
 
     def literal(self, s):
@@ -204,7 +231,9 @@ class Log:
                     continue
                 if params:
                     raise ValueError("uninterpreted function in the log: %s" % name)
-                self.names[name] = self.graph.node("bv" if sort == "Bool" else "iv", [name], sort)
+                if sort not in VAR_KIND:
+                    raise ValueError("unsupported sort in the log: %s" % sort)
+                self.names[name] = self.graph.node(VAR_KIND[sort], [name], sort)
             elif head == "define-const":
                 name, sort, body = c[1], c[2], c[3]
                 if sort == "Proof":
@@ -260,7 +289,7 @@ class Normalizer:
 
     # assumed clauses
     def find_assertion(self, lits):
-        keys = {self.k.lit_key(l) for l in lits}
+        keys = self.k.target([self.k.lit_key(l) for l in lits])
         for i in self.candidates(lits):
             if self.k.implies(self.k.key(self.assertions[i], True), keys):
                 return i
@@ -301,12 +330,12 @@ class Normalizer:
                         except ValueError:
                             continue
                         self._lit_of.setdefault(key, ((m + 1) if positive else -(m + 1), i))
-                if kind not in ("iv", "bv", "k"):
+                if kind not in ("iv", "rv", "bv", "k"):
                     stack.extend(args[1:] if kind == "*" else args)
             root = self.k.key(a, True)
             kn = self.k.kn
             for member in (kn[root][1] if kn[root][0] == "and" else (root,)):
-                if kn[member][0] in ("le", "eq", "b") and member in self._lit_of:
+                if kn[member][0] in ("le", "lt", "eq", "b") and member in self._lit_of:
                     self._facts.append((member, self._lit_of[member][0], i))
 
     def simplified_assumption(self, lits):
@@ -356,9 +385,9 @@ class Normalizer:
         lit = self._lit_of[key][0]
         members = kn[key][1] if kn[key][0] == "and" else (key,)
         for m in members:
-            if kn[m][0] not in ("le", "eq") or m not in self._lit_of:
+            if kn[m][0] not in ("le", "lt", "eq") or m not in self._lit_of:
                 continue
-            facts = [f for f in self._facts if kn[f[0]][0] in ("le", "eq")]
+            facts = [f for f in self._facts if kn[f[0]][0] in ("le", "lt", "eq")]
             premises = [kn[m]] + [kn[f[0]] for f in facts]
             coeffs = farkas(premises)
             if coeffs is None:
@@ -392,7 +421,7 @@ class Normalizer:
         if self.k.valid(keys):
             return self.emit("t", lits)
         premises = [self.k.kn[self.k.neg(key)] for key in keys]
-        if not all(p[0] in ("le", "eq", "const") for p in premises):
+        if not all(p[0] in ("le", "lt", "eq", "const") for p in premises):
             return None
         diseqs = [i for i, p in enumerate(premises) if p[0] == "eq" and not p[2]]
         if not diseqs:
@@ -401,8 +430,8 @@ class Normalizer:
         if len(diseqs) == 1:
             i = diseqs[0]
             t = premises[i][1]
-            below = list(premises); below[i] = ("le", refcheck.lin_add_const(t, 1))         # t + 1 <= 0
-            above = list(premises); above[i] = ("le", refcheck.lin_add_const(refcheck.lin_neg(t), 1))  # -t + 1 <= 0
+            below = list(premises); below[i] = refcheck.norm_lt(t)                    # t < 0
+            above = list(premises); above[i] = refcheck.norm_lt(refcheck.lin_neg(t))  # t > 0
             c1, c2 = farkas(below), farkas(above)
             if c1 is None or c2 is None:
                 return None
@@ -478,33 +507,49 @@ class Normalizer:
             pending = frontier
         return chosen or [root]
 
-    def by_cases(self, lits, conflict_limit=5000, assertion=None, radius=None):
+    def rup_from_assertions(self, lits, assertions):
+        """The clause by unit propagation from the clauses so far and the given assertions, each
+        assumed as a unit clause (`a` steps); its id, or None (nothing emitted)."""
+        mark = (len(self.out), self.next_id, dict(self.clauses), {k: list(v) for k, v in self.occurrences.items()})
+        units = []
+        for i in assertions:
+            units.append(self.emit("a", [self.lit(self.assertions[i] + 1)], prefix="%d " % i))
+            self.index(units[-1])
+        hint = self.rup_hint(lits, units)
+        if hint is not None:
+            return self.emit("r", lits, " ; " + " ".join(map(str, hint)))
+        del self.out[mark[0]:]
+        self.next_id, self.clauses, self.occurrences = mark[1:]
+        return None
+
+    def by_cases(self, lits, conflict_limit=5000, assertion=None, radius=None, theory=0):
         """Derive the propositional consequence `lits` from the gate clauses of its subformulas
         (tautology steps) and leaf equivalences, and, with `assertion`, from that input
         assertion as a unit clause: CDCL under the complement of `lits`, each learned clause
         (with `lits` added) a RUP step. Returns the id of the step for `lits`, or None."""
         if not hasattr(self, "_gate_ids"):
-            self._gate_ids, self._leaf_of_key, self._leaf_ids = {}, {}, {}
+            self._gate_ids, self._leaf_of_key, self._leaf_ids, self._ite_ids = {}, {}, {}, {}
         if any(-l in lits for l in lits):
             return None
         mark = (len(self.out), self.next_id, dict(self.clauses), {k: list(v) for k, v in self.occurrences.items()},
-                dict(self._gate_ids), dict(self._leaf_of_key), dict(self._leaf_ids))
+                dict(self._gate_ids), dict(self._leaf_of_key), dict(self._leaf_ids), dict(self._ite_ids))
 
         def rollback():
             del self.out[mark[0]:]
-            self.next_id, self.clauses, self.occurrences, self._gate_ids, self._leaf_of_key, self._leaf_ids = mark[1:]
+            (self.next_id, self.clauses, self.occurrences, self._gate_ids, self._leaf_of_key, self._leaf_ids,
+             self._ite_ids) = mark[1:]
             return None
 
         local = []
         cone, order, stack = set(), [], [abs(l) - 1 for l in lits]
-        if assertion is not None:
-            for c in self.assertion_parts(assertion, lits, radius):
+        for a in ([] if assertion is None else assertion if isinstance(assertion, list) else [assertion]):
+            for c in self.assertion_parts(a, lits, radius):
                 stack.append(c)
                 unit = [self.lit(c + 1)]
                 if self.k.valid([self.k.lit_key(unit[0])]):
                     local.append(self.emit("t", unit))  # a conjunct that is a tautology by itself
                 else:
-                    local.append(self.emit("a", unit, prefix="%d " % assertion))
+                    local.append(self.emit("a", unit, prefix="%d " % a))
                 self.index(local[-1])
         while stack:
             m = stack.pop()
@@ -517,6 +562,14 @@ class Normalizer:
                 stack.append(args[0])
             elif kind in self.CONNECTIVES and (kind != "ite" or self.g.sorts[m] == "Bool"):
                 stack.extend(args)
+            elif kind in ("=", "<=", "<", ">=", ">", "distinct"):
+                # arithmetic ites under a comparison: their definitional clauses
+                for a in args:
+                    if self.g.nodes[a][0] == "ite" and self.g.sorts[a] != "Bool" and a not in self._ite_ids:
+                        self._ite_ids[a] = self.ite_clauses(a)
+                    if a in self._ite_ids:
+                        local.extend(self._ite_ids[a][0])
+                        stack.extend(self._ite_ids[a][1])
         for m in order:
             kind = self.g.nodes[m][0]
             if kind == "!" or self.g.sorts[m] != "Bool":
@@ -545,8 +598,20 @@ class Normalizer:
                     self._leaf_of_key.setdefault(k, m)
                     self._leaf_ids[m] = ids
                 local.extend(self._leaf_ids[m])
-        got = cdcl(self, list(lits), local, conflict_limit)
+        got = cdcl(self, list(lits), local, conflict_limit, theory)
         return rollback() if got is None else got
+
+    def ite_clauses(self, n):
+        """The definitional clauses of the arithmetic ite n = (c ? a : b), as `d` steps over the
+        equality nodes (= n a) and (= n b): their ids, and the nodes they mention."""
+        c, a, b = self.g.nodes[n][1]
+        ea = self.g.node("=", [n, a], "Bool")
+        eb = self.g.node("=", [n, b], "Bool")
+        ids = []
+        for lits in ([-(c + 1), ea + 1], [c + 1, eb + 1]):
+            ids.append(self.emit("d", lits, prefix="%d " % n))
+            self.index(ids[-1])
+        return ids, [c, ea, eb]
 
     # unit propagation hints
     def rup_hint(self, lits, preferred):
@@ -575,6 +640,17 @@ class Normalizer:
                             cid = self.by_cases(lits, conflict_limit=2000, assertion=i, radius=radius)
                             if cid is not None:
                                 break
+                        if cid is not None:
+                            break
+                    together = list(self.candidates(lits))
+                    if cid is None and len(together) <= 64:
+                        cid = self.rup_from_assertions(lits, together)
+                    if cid is None and 1 < len(together) <= 64:
+                        # simplified against several assertions at once
+                        cid = self.by_cases(lits, conflict_limit=2000, assertion=together)
+                    for i in (self.candidates(lits) if cid is None else ()):
+                        # simplified with arithmetic: the search with Farkas lemmas as theory conflicts
+                        cid = self.by_cases(lits, conflict_limit=500, assertion=i, theory=50)
                         if cid is not None:
                             break
                     if cid is None:
@@ -613,6 +689,10 @@ class Normalizer:
                 return got
             if premises and sorted(lemma) != sorted(lits):
                 got = self.by_cases(lemma)
+            if got is None:  # with Farkas lemmas as theory conflicts
+                got = self.by_cases(lits, conflict_limit=500, theory=50)
+                if got is not None:
+                    return got
         if got is None:
             return self.fail(lits, "%s lemma not justified" % name)
         self.index(got)
@@ -626,7 +706,7 @@ class Normalizer:
         return self.emit("x", lits, " ; " + reason)
 
 
-def cdcl(norm, target, local, conflict_limit):
+def cdcl(norm, target, local, conflict_limit, theory_limit=0):
     """CDCL over the clauses `local` of the normalizer, under the complement of `target`. Each
     learned clause, with `target` added, is emitted as a RUP step whose hint is its resolution
     chain in trail order; the last step is `target` itself. Returns its id, or None."""
@@ -695,9 +775,61 @@ def cdcl(norm, target, local, conflict_limit):
             assign(c[0], cid)
         elif all(val(x) is False for x in c):
             return emit(target, [cid])
+    def theory_conflict():
+        """A Farkas lemma refuting the arithmetic literals of the current model, emitted and added
+        to the clauses (all its literals false now); its id, or None if they are consistent."""
+        kn = norm.k.kn
+        true_lits = []
+        for v, b in value.items():
+            l = v if b else -v
+            key = norm.k.lit_key(l)
+            if kn[key][0] in ("le", "lt", "eq"):
+                true_lits.append((l, kn[key]))
+        plain = [(l, p) for l, p in true_lits if not (p[0] == "eq" and not p[2])]
+        diseqs = [(l, p) for l, p in true_lits if p[0] == "eq" and not p[2]]
+        core = None
+        coeffs = farkas([p for _, p in plain]) if plain else None
+        if coeffs is not None:
+            core = [l for (l, _), c in zip(plain, coeffs) if c]
+        else:
+            for l, p in diseqs:
+                t = p[1]
+                ps = [q for _, q in plain]
+                c1 = farkas(ps + [refcheck.norm_lt(t)])
+                c2 = farkas(ps + [refcheck.norm_lt(refcheck.lin_neg(t))]) if c1 is not None else None
+                if c1 is not None and c2 is not None:
+                    core = [x for (x, _), a, b in zip(plain, c1, c2) if a or b] + [l]
+                    break
+        if core is None:
+            return None
+        lemma = [-l for l in core]
+        cid = norm.theory(lemma)
+        if cid is None:
+            return None
+        norm.index(cid)
+        clauses[cid] = lemma
+        for l in lemma:
+            occ.setdefault(l, []).append(cid)
+        return cid
+
     conflicts = 0
     while True:
         confl = propagate_local()
+        if confl is None and len(value) == len(variables):
+            if theory_limit <= 0:
+                return None
+            theory_limit -= 1
+            confl = theory_conflict()
+            if confl is None:
+                return None
+            # the lemma's literals may all be below the current level: backjump to the highest
+            top = max(level[abs(x)] for x in clauses[confl])
+            if top < len(lims):
+                while trail and level[abs(trail[-1])] > top:
+                    v = abs(trail.pop())
+                    del value[v], level[v], reason[v]
+                del lims[top:]
+                qhead[0] = len(trail)
         if confl is not None:
             if not lims:
                 return emit(target, [confl])
@@ -740,8 +872,6 @@ def cdcl(norm, target, local, conflict_limit):
             assign(-p, cid)
             continue
         free = [v for v in variables if v not in value]
-        if not free:
-            return None
         v = max(free, key=lambda x: activity[x])
         lims.append(len(trail))
         assign(-v, None)
@@ -830,30 +960,38 @@ def propagate(clauses, lits, pool, occurrences, values=None):
 
 
 def farkas(premises):
-    """Nonnegative integer multipliers (any sign on equalities) that sum premises t_i <= 0 / t_i = 0
-    to a contradiction (no variable left, constant > 0), or None. Exact rational LP through z3."""
+    """Nonnegative integer multipliers (any sign on equalities) that sum the premises t_i <= 0,
+    t_i < 0 and t_i = 0 to a contradiction (no variable left, and a positive constant, or zero with
+    a strict premise used), or None. Exact rational LP through z3."""
     variables = sorted({v for p in premises if p[0] != "const" for v, _ in p[1][0]})
     for i, p in enumerate(premises):  # a false constant premise alone suffices
         if p[0] == "const" and not p[1]:
             return [1 if j == i else 0 for j in range(len(premises))]
-    s = z3.Solver()
-    ys = [z3.Real("y%d" % i) for i in range(len(premises))]
-    for y, p in zip(ys, premises):
-        if p[0] == "le":
-            s.add(y >= 0)
-        elif p[0] == "const":
-            s.add(y == 0)
-    for v in variables:
-        s.add(z3.Sum([y * dict(p[1][0]).get(v, 0) for y, p in zip(ys, premises) if p[0] != "const"] or [z3.RealVal(0)]) == 0)
-    s.add(z3.Sum([y * p[1][1] for y, p in zip(ys, premises) if p[0] != "const"]) >= 1)
-    if s.check() != z3.sat:
-        return None
-    m = s.model()
-    values = [Fraction(str(m.eval(y, model_completion=True).as_fraction())) for y in ys]
-    scale = 1
-    for v in values:
-        scale = scale * v.denominator // math.gcd(scale, v.denominator)
-    return [int(v * scale) for v in values]
+    strict = [i for i, p in enumerate(premises) if p[0] == "lt"]
+    for use_strict in ([False, True] if strict else [False]):
+        s = z3.Solver()
+        ys = [z3.Real("y%d" % i) for i in range(len(premises))]
+        for y, p in zip(ys, premises):
+            if p[0] in ("le", "lt"):
+                s.add(y >= 0)
+            elif p[0] == "const":
+                s.add(y == 0)
+        for v in variables:
+            s.add(z3.Sum([y * dict(p[1][0]).get(v, 0) for y, p in zip(ys, premises) if p[0] != "const"] or [z3.RealVal(0)]) == 0)
+        const = z3.Sum([y * p[1][1] for y, p in zip(ys, premises) if p[0] != "const"] or [z3.RealVal(0)])
+        if use_strict:
+            s.add(const >= 0, z3.Sum([ys[i] for i in strict]) >= 1)
+        else:
+            s.add(const >= 1)
+        if s.check() != z3.sat:
+            continue
+        m = s.model()
+        values = [Fraction(str(m.eval(y, model_completion=True).as_fraction())) for y in ys]
+        scale = 1
+        for v in values:
+            scale = scale * v.denominator // math.gcd(scale, v.denominator)
+        return [int(v * scale) for v in values]
+    return None
 
 
 def certificate(source, log_text):

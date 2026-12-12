@@ -9,7 +9,8 @@ theorem accepted : (match parse (include_str "ex.cert") with
 
 /-- The assertions in `ex.cert` are unsatisfiable. -/
 theorem unsat : ∃ c, parse (include_str "ex.cert") = .ok c ∧
-    ¬ ∃ (ρ : Nat → Int) (β : Nat → Bool), ∀ a ∈ c.assertions.toList, holds c.nodes ρ β a = true := by
+    ¬ ∃ (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool),
+      ∀ a ∈ c.assertions.toList, holds c.nodes ρ σ β a = true := by
   have h := accepted
   split at h
   · rename_i c hc

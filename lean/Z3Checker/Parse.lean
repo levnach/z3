@@ -18,14 +18,23 @@ private def nats (ws : List String) : Except String (Array Nat) :=
     | some i => pure (acc.push i)
     | none => throw s!"not a natural number: {w}") #[]
 
+/-- A rational `P` or `P/Q`. -/
+private def rat (w : String) : Option Rat :=
+  match w.splitOn "/" with
+  | [p] => p.toInt?.map (fun k => (k : Rat))
+  | [p, q] => match p.toInt?, q.toNat? with
+    | some p, some q => if q == 0 then none else some (mkRat p q)
+    | _, _ => none
+  | _ => none
+
 private def node (kind : String) (args : List String) : Except String Node := do
   if kind == "k" then
     match args with
-    | [w] => match w.toInt? with | some k => return .num k | none => throw "k: integer"
+    | [w] => match rat w with | some k => return .num k | none => throw "k: rational"
     | _ => throw "k: one argument"
   if kind == "*" then
     match args with
-    | [k, a] => match k.toInt?, a.toNat? with
+    | [k, a] => match rat k, a.toNat? with
       | some k, some a => return .mul k a
       | _, _ => throw "*: scale and node"
     | _ => throw "*: two arguments"
@@ -34,6 +43,7 @@ private def node (kind : String) (args : List String) : Except String Node := do
   let two : Except String (Nat × Nat) := match xs.toList with | [a, b] => pure (a, b) | _ => throw s!"{kind}: two arguments"
   match kind with
   | "iv" => pure .iv
+  | "rv" => pure .rv
   | "bv" => pure .bv
   | "+" => pure (.add xs)
   | "-" => pure (.sub xs)
@@ -70,8 +80,8 @@ def parse (text : String) : Except String Cert := do
       match sections with
       | ("n" :: i :: kind :: args) :: _ =>
         if i.toNat? != some cert.nodes.size then throw s!"node out of order: {line}"
-        let nd ← node kind (if kind == "iv" || kind == "bv" then [] else args)
-        if kind == "iv" || kind == "bv" then
+        let nd ← node kind (if kind == "iv" || kind == "rv" || kind == "bv" then [] else args)
+        if kind == "iv" || kind == "rv" || kind == "bv" then
           cert := { cert with names := cert.names.push (cert.nodes.size, " ".intercalate args) }
         cert := { cert with nodes := cert.nodes.push nd }
       | ["A", a] :: _ =>
@@ -86,6 +96,11 @@ def parse (text : String) : Except String Cert := do
               let some a := a.toNat? | throw s!"bad assertion index: {line}"
               pure (Step.assume id a (← ints lits))
             | [] => throw s!"assume without assertion: {line}"
+          | "d", [] => match first with
+            | n :: lits => do
+              let some n := n.toNat? | throw s!"bad node: {line}"
+              pure (Step.defn id n (← ints lits))
+            | [] => throw s!"definition without node: {line}"
           | "t", [] => pure (Step.taut id (← ints first))
           | "f", [cs] => pure (Step.farkas id (← ints first) (← ints cs))
           | "s", [b, a] => pure (Step.split id (← ints first) (← ints b) (← ints a))

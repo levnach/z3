@@ -13,13 +13,20 @@ namespace Z3Checker
 
 /-- `t ≤ 0`, as a constant when `t` has no variable. -/
 def normLe (t : Lin) : KNode :=
-  if t.coefs.isEmpty then .const (decide (t.const ≤ 0)) else .le t
+  if t.coefs.isEmpty then .const (decide (t.const ≤ 0)) else .le t.reduce
+
+/-- `t < 0`, as a constant when `t` has no variable, tightened to `t + 1 ≤ 0` when `t` is
+integer-valued. -/
+def normLt (t : Lin) : KNode :=
+  if t.coefs.isEmpty then .const (decide (t.const < 0))
+  else if t.isInt then .le (t.addConst 1).reduce
+  else .lt t.reduce
 
 /-- `t = 0` (or `t ≠ 0`), the first coefficient made positive. -/
 def normEq (t : Lin) (pos : Bool) : KNode :=
   match t.coefs with
   | [] => .const (decide (t.const = 0) == pos)
-  | (_, c) :: _ => if c < 0 then .eq t.neg pos else .eq t pos
+  | (_, c) :: _ => if c < 0 then .eq t.neg.reduce pos else .eq t.reduce pos
 
 /-- The key table. `nodes[i]` is key `i`, `neg[i]` the id of its complement, and `idx` finds
 the id of a key; `idx` is only a cache: every answer is checked against `nodes`. -/
@@ -36,7 +43,8 @@ def negOf (tab : Tab) (i : Nat) : Nat := tab.neg.getD i i
 
 /-- The complement of a key whose members are in the table. -/
 def negNode (tab : Tab) : KNode → KNode
-  | .le t => normLe (t.neg.addConst 1)
+  | .le t => normLt t.neg
+  | .lt t => normLe t.neg
   | .eq t p => .eq t (!p)
   | .b v p => .b v (!p)
   | .atom n p => .atom n (!p)
@@ -107,37 +115,54 @@ def internAll (tab : Tab) : List KNode → List Nat × Tab
     let r2 := internAll r1.2 ks
     (r1.1 :: r2.1, r2.2)
 
-/-- What the forward pass stores per node: its linear form (integer nodes that are linear)
-and the key id of the node as a positive literal. -/
+/-- What the forward pass stores per node: its linear form (arithmetic nodes that are linear),
+the key id of the node as a positive literal, and the key id of its definition (true but for an
+arithmetic `ite`, which is a variable of its own: its definition says which branch it equals). -/
 structure Info where
-  lin : Option Lin
+  lin : Option Frac
   key : Nat
+  defn : Nat := 1
   deriving Inhabited
+
+/-- The variable of term node `n`: even when integer-valued. -/
+def termVar (n : Nat) (isInt : Bool) : Frac := Frac.var (2 * n + if isInt then 0 else 1)
+
+/-- The info of an arithmetic `ite` node `n` (condition key `kc`, its complement `nc`, branch
+keys `ka`, `kb`, branch forms `la`, `lb`): a variable of its own, defined by
+`(c → n = a) ∧ (¬c → n = b)`. -/
+def iteInfo (tab : Tab) (n nc kc ka kb : Nat) (la lb : Frac) : Info × Tab :=
+  let r := andOfOrs tab nc ka kc kb
+  let v := termVar n (la.isInt && lb.isInt)
+  let ea := r.2.intern (normEq (v.diff la) true)
+  let eb := ea.2.intern (normEq (v.diff lb) true)
+  let d := andOfOrs eb.2 nc ea.1 kc eb.1
+  ({ lin := some v, key := r.1, defn := d.1 }, d.2)
 
 /-- The info of node `n`, given that of the nodes before it. A child not below `n` reads as
 `(0, false)`, as in `value`. -/
 def nodeInfo (infos : Array Info) (n : Nat) (node : Node) (tab : Tab) : Info × Tab :=
-  let lin := fun (a : Nat) => if a < n then (infos[a]?.bind (·.lin)) else some (Lin.num 0)
+  let lin := fun (a : Nat) => if a < n then (infos[a]?.bind (·.lin)) else some (Frac.num 0)
   let key := fun (a : Nat) => if a < n then (infos[a]?.map (·.key)).getD 0 else 0
   let neg := fun (a : Nat) => tab.negOf (key a)
   let lins := fun (xs : Array Nat) => xs.toList.mapM lin
   let rel := fun (a b : Nat) (f : Lin → KNode) =>
     match lin a, lin b with
-    | some la, some lb => tab.intern (f (la.sub lb))
+    | some la, some lb => tab.intern (f (la.diff lb))
     | _, _ => tab.intern (.atom n true)
-  let arith := fun (l : Option Lin) =>
+  let arith := fun (l : Option Frac) =>
     let r := tab.intern (.atom n true)
     (({ lin := l, key := r.1 } : Info), r.2)
   let formula := fun (r : Nat × Tab) => (({ lin := none, key := r.1 } : Info), r.2)
   match node with
-  | .iv => arith (some (Lin.var n))
-  | .num k => arith (some (Lin.num k))
-  | .add xs => arith ((lins xs).map (·.foldl Lin.add (Lin.num 0)))
+  | .iv => arith (some (termVar n true))
+  | .rv => arith (some (termVar n false))
+  | .num k => arith (some (Frac.num k))
+  | .add xs => arith ((lins xs).map (·.foldl Frac.add (Frac.num 0)))
   | .sub xs => arith ((lins xs).bind fun ls => match ls with
       | [] => none
-      | l :: rest => some (rest.foldl Lin.sub l))
-  | .neg a => arith ((lin a).map Lin.neg)
-  | .mul k a => arith ((lin a).map (Lin.smul k))
+      | l :: rest => some (rest.foldl Frac.sub l))
+  | .neg a => arith ((lin a).map Frac.neg)
+  | .mul k a => arith ((lin a).map (Frac.smul k))
   | .bv => formula (tab.intern (.b n true))
   | .tt => formula (1, tab)
   | .ff => formula (0, tab)
@@ -147,11 +172,14 @@ def nodeInfo (infos : Array Info) (n : Nat) (node : Node) (tab : Tab) : Info × 
   | .imp a b => formula (flatten tab false [neg a, key b])
   | .iff a b => formula (andOfOrs tab (neg a) (key b) (key a) (neg b))
   | .xor a b => formula (andOfOrs tab (key a) (key b) (neg a) (neg b))
-  | .ite c a b => formula (andOfOrs tab (neg c) (key a) (key c) (key b))
+  | .ite c a b =>
+    match lin a, lin b with
+    | some la, some lb => iteInfo tab n (neg c) (key c) (key a) (key b) la lb
+    | _, _ => formula (andOfOrs tab (neg c) (key a) (key c) (key b))
   | .le a b => formula (rel a b normLe)
-  | .lt a b => formula (rel a b fun d => normLe (d.addConst 1))
+  | .lt a b => formula (rel a b normLt)
   | .ge a b => formula (rel a b fun d => normLe d.neg)
-  | .gt a b => formula (rel a b fun d => normLe (d.neg.addConst 1))
+  | .gt a b => formula (rel a b fun d => normLt d.neg)
   | .eq a b => formula (rel a b fun d => normEq d true)
   | .distinct xs =>
     match xs.toList with
@@ -160,7 +188,7 @@ def nodeInfo (infos : Array Info) (n : Nat) (node : Node) (tab : Tab) : Info × 
       match ys.mapM lin with
       | none => formula (tab.intern (.atom n true))
       | some ls =>
-        let pairs := ls.zipIdx.flatMap fun (x, i) => (ls.drop (i + 1)).map fun y => normEq (x.sub y) false
+        let pairs := ls.zipIdx.flatMap fun (x, i) => (ls.drop (i + 1)).map fun y => normEq (x.diff y) false
         let r := internAll tab pairs
         formula (flatten r.2 true r.1)
 

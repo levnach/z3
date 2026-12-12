@@ -10,7 +10,7 @@ import Std.Data.HashSet.Lemmas
 namespace Z3Checker
 
 section
-variable {tab : Tab} (hg : tab.Good) (ρ : Nat → Int) (β nv : Nat → Bool)
+variable {tab : Tab} (hg : tab.Good) (ρ : IVal) (β nv : Nat → Bool)
 include hg
 
 theorem keyEval_and {k : Nat} {ms : Array Nat} (h : tab.nodes[k]? = some (.and ms)) :
@@ -58,7 +58,7 @@ theorem smallestAnd_spec (tab : Tab) (flat : List Nat) {best : Nat} {ms : Array 
       · cases hb'; exact ⟨hx, hms⟩
     · exact hinit b' bs' hb'
 
-theorem valid_sound {tab : Tab} (hg : tab.Good) (ρ : Nat → Int) (β nv : Nat → Bool) :
+theorem valid_sound {tab : Tab} (hg : tab.Good) (ρ : IVal) (β nv : Nat → Bool) :
     ∀ (fuel : Nat) (ks : List Nat), (∀ k ∈ ks, k < tab.nodes.size) → valid tab fuel ks = true →
       ks.any (keyEval tab.nodes ρ β nv) = true := by
   intro fuel
@@ -163,7 +163,7 @@ theorem valid_sound {tab : Tab} (hg : tab.Good) (ρ : Nat → Int) (β nv : Nat 
 /-! ## `implies` -/
 
 section
-variable (tab : Tab) (target : List Nat) (ρ : Nat → Int) (β nv : Nat → Bool)
+variable (tab : Tab) (target : List Nat) (ρ : IVal) (β nv : Nat → Bool)
 
 /-- Key `x` implies the target clause in the model. -/
 def Imp (x : Nat) : Prop :=
@@ -181,7 +181,7 @@ end
 
 theorem id_bind' {α γ : Type} (x : Id α) (f : α → Id γ) : x >>= f = f x := rfl
 
-theorem memoOk_insert {tab : Tab} {target : List Nat} {ρ : Nat → Int} {β nv : Nat → Bool}
+theorem memoOk_insert {tab : Tab} {target : List Nat} {ρ : IVal} {β nv : Nat → Bool}
     {s : Std.HashMap Nat Bool} (hs : MemoOk tab target ρ β nv s) {k : Nat} {r : Bool}
     (h : r = true → Imp tab target ρ β nv k) : MemoOk tab target ρ β nv (s.insert k r) := by
   intro x hx
@@ -191,7 +191,7 @@ theorem memoOk_insert {tab : Tab} {target : List Nat} {ρ : Nat → Int} {β nv 
   · have : (k == x) = false := by simpa using hkx
     rw [this] at hx; exact hs x hx
 
-theorem impliesList_spec {tab : Tab} {target : List Nat} {ρ : Nat → Int} {β nv : Nat → Bool}
+theorem impliesList_spec {tab : Tab} {target : List Nat} {ρ : IVal} {β nv : Nat → Bool}
     (bound : Nat) (isAny : Bool) (ih : ∀ c, c < bound → GoSpec tab target ρ β nv c) :
     ∀ (ms : List Nat) (s : Std.HashMap Nat Bool), MemoOk tab target ρ β nv s →
       MemoOk tab target ρ β nv ((impliesList tab target bound isAny ms).run s).2 ∧
@@ -243,7 +243,7 @@ theorem impliesList_spec {tab : Tab} {target : List Nat} {ρ : Nat → Int} {β 
           exact ⟨c, by simp [hc], hic⟩
         · subst ha; simp at hne
 
-theorem impliesGo_spec {tab : Tab} (hg : tab.Good) (target : List Nat) (ρ : Nat → Int)
+theorem impliesGo_spec {tab : Tab} (hg : tab.Good) (target : List Nat) (ρ : IVal)
     (β nv : Nat → Bool) : ∀ k, GoSpec tab target ρ β nv k := by
   intro k
   induction k using Nat.strongRecOn with
@@ -298,7 +298,7 @@ theorem impliesGo_spec {tab : Tab} (hg : tab.Good) (target : List Nat) (ρ : Nat
 
 /-- A key that `implies` accepts implies the target clause, in every model. -/
 theorem implies_sound {tab : Tab} (hg : tab.Good) {target : List Nat} {k : Nat}
-    (h : implies tab target k = true) (ρ : Nat → Int) (β nv : Nat → Bool)
+    (h : implies tab target k = true) (ρ : IVal) (β nv : Nat → Bool)
     (hk : keyEval tab.nodes ρ β nv k = true) : target.any (keyEval tab.nodes ρ β nv) = true :=
   (impliesGo_spec hg target ρ β nv k {} (by intro x hx; simp at hx)).2 h hk
 

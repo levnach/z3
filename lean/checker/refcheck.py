@@ -9,16 +9,21 @@ It is the specification the Lean code follows step for step, and the oracle its 
 against; it is not part of the trusted base. usage: refcheck.py CERTIFICATE
 
 Literal keys. Every literal (a node and a polarity) has a canonical key with the same truth
-value under every assignment of the Int and Bool variables:
-    ("le", LIN)        LIN <= 0, LIN = (((var, coef), ...), const), coefficients with gcd 1
-    ("eq", LIN, POS)   LIN = 0 (POS) or LIN != 0, first coefficient positive, gcd 1
+value under every assignment of the Int, Real and Bool variables:
+    ("le", LIN)        LIN <= 0, LIN = (((var, coef), ...), const) with integer coefficients
+    ("lt", LIN)        LIN < 0, only for a LIN that is not integer-valued
+    ("eq", LIN, POS)   LIN = 0 (POS) or LIN != 0, first coefficient positive
     ("b", NODE, POS)   a Bool variable or its negation
     ("const", VALUE)   a literal without variables
     ("and", KEYS) / ("or", KEYS)   flattened, no constants among KEYS, at least two KEYS
-Strict and negated integer inequalities are tightened (t < 0 is t + 1 <= 0), and dividing by the
-gcd rounds the constant up, both exact over the integers.
+The variable of integer node n is 2n, of real node n 2n + 1, so a LIN whose variables are all
+even is integer-valued; its strict inequalities are tightened (t < 0 is t + 1 <= 0). A term's
+linear form is a pair (LIN, DEN): the value LIN / DEN, with DEN a positive integer; comparisons
+clear the denominators.
 """
+import math
 import sys
+from fractions import Fraction
 
 
 def lin_add(a, b, scale=1):
@@ -36,11 +41,59 @@ def lin_add_const(a, k):
     return a[0], a[1] + k
 
 
+def lin_scale(a, k):
+    return lin_add(((), 0), a, k)
+
+
+def lin_is_int(t):
+    """Integer-valued: every variable is an integer one (Lean: Lin.isInt)."""
+    return all(v % 2 == 0 for v, _ in t[0])
+
+
+def frac_is_int(f):
+    """An integer-valued term: denominator 1, integer variables only (Lean: Frac.isInt)."""
+    return f[1] == 1 and lin_is_int(f[0])
+
+
+def frac_add(a, b, scale=1):
+    """(LIN, DEN) + scale * (LIN, DEN) (Lean: Frac.add)."""
+    (la, da), (lb, db) = a, b
+    if da == db:
+        return lin_add(la, lb, scale), da
+    return lin_add(lin_scale(la, db), lb, scale * da), da * db
+
+
+def frac_diff(a, b):
+    """A form whose sign is that of a - b: the denominators cleared (Lean: Frac.diff)."""
+    (la, da), (lb, db) = a, b
+    return lin_add(lin_scale(la, db), lb, -da)
+
+
+def lin_reduce(t):
+    """t divided by the gcd of its coefficients and constant (Lean: Lin.reduce)."""
+    g = 0
+    for _, c in t[0]:
+        g = math.gcd(g, c)
+    g = math.gcd(g, t[1])
+    if g <= 1:
+        return t
+    return tuple((v, c // g) for v, c in t[0]), t[1] // g
+
+
 def norm_le(t):
-    """Key tuple of t <= 0 (no gcd division, as lean/Z3Checker)."""
+    """Key tuple of t <= 0."""
     if not t[0]:
         return ("const", t[1] <= 0)
-    return ("le", t)
+    return ("le", lin_reduce(t))
+
+
+def norm_lt(t):
+    """Key tuple of t < 0: tightened to t + 1 <= 0 when t is integer-valued."""
+    if not t[0]:
+        return ("const", t[1] < 0)
+    if lin_is_int(t):
+        return ("le", lin_reduce(lin_add_const(t, 1)))
+    return ("lt", lin_reduce(t))
 
 
 def norm_eq(t, positive):
@@ -48,7 +101,7 @@ def norm_eq(t, positive):
         return ("const", (t[1] == 0) == positive)
     if t[0][0][1] < 0:
         t = lin_neg(t)
-    return ("eq", t, positive)
+    return ("eq", lin_reduce(t), positive)
 
 
 # Nested and/or keys with at most this many members are spliced into their parent (Lean:
@@ -63,7 +116,7 @@ class Keys:
     def __init__(self, nodes):
         self.nodes = nodes
         self.kn, self.kidx, self.kneg = [], {}, []
-        self.lins, self.pos = [], []
+        self.lins, self.pos, self.defs = [], [], []
         self.extend()
 
     def intern(self, t):
@@ -85,7 +138,9 @@ class Keys:
     def neg_tuple(self, t):
         tag = t[0]
         if tag == "le":
-            return norm_le(lin_add_const(lin_neg(t[1]), 1))
+            return norm_lt(lin_neg(t[1]))
+        if tag == "lt":
+            return norm_le(lin_neg(t[1]))
         if tag in ("eq", "b", "atom"):
             return (tag, t[1], not t[2])
         if tag == "const":
@@ -117,30 +172,32 @@ class Keys:
             n = len(self.pos)
             kind, args = self.nodes[n]
             # a child not below n reads as (0, false), as in the Lean semantics
-            lin = lambda a: self.lins[a] if a < n else ((), 0)
+            lin = lambda a: self.lins[a] if a < n else (((), 0), 1)
             key = lambda a: self.pos[a] if a < n else I(("const", False))
             neg = lambda a: self.kneg[key(a)]
-            L, K = None, None
-            if kind == "iv":
-                L, K = (((n, 1),), 0), I(("atom", n, True))
+            L, K, D = None, None, None
+            if kind in ("iv", "rv"):
+                L, K = ((((2 * n + (kind == "rv"), 1),), 0), 1), I(("atom", n, True))
             elif kind == "k":
-                L, K = ((), args[0]), I(("atom", n, True))
+                q = Fraction(args[0])
+                L, K = (((), q.numerator), q.denominator), I(("atom", n, True))
             elif kind in ("+", "-", "~", "*"):
                 K = I(("atom", n, True))
                 subs = [lin(a) for a in (args[1:] if kind == "*" else args)]
                 if all(x is not None for x in subs):
                     if kind == "+":
-                        L = ((), 0)
+                        L = (((), 0), 1)
                         for x in subs:
-                            L = lin_add(L, x)
+                            L = frac_add(L, x)
                     elif kind == "-":
                         L = subs[0] if subs else None
                         for x in subs[1:]:
-                            L = lin_add(L, x, -1)
+                            L = frac_add(L, x, -1)
                     elif kind == "~":
-                        L = lin_neg(subs[0])
+                        L = (lin_neg(subs[0][0]), subs[0][1])
                     else:
-                        L = lin_add(((), 0), subs[0], args[0])
+                        q = Fraction(args[0])
+                        L = (lin_scale(subs[0][0], q.numerator), subs[0][1] * q.denominator)
             elif kind == "bv":
                 K = I(("b", n, True))
             elif kind == "T":
@@ -164,35 +221,43 @@ class Keys:
             elif kind == "ite":
                 c, a, b = args
                 K = F(True, [F(False, [neg(c), key(a)]), F(False, [key(c), key(b)])])
+                la, lb = lin(a), lin(b)
+                if la is not None and lb is not None:
+                    # an arithmetic ite: a variable of its own, valued by the term; its definition
+                    # (c -> ite = a) and (not c -> ite = b) is the key D (Lean: Info.defn)
+                    L = ((((2 * n + (not (frac_is_int(la) and frac_is_int(lb))), 1),), 0), 1)
+                    D = F(True, [F(False, [neg(c), I(norm_eq(frac_diff(L, la), True))]),
+                                 F(False, [key(c), I(norm_eq(frac_diff(L, lb), True))])])
             elif kind in ("<=", "<", ">=", ">", "="):
                 la, lb = lin(args[0]), lin(args[1])
                 if la is None or lb is None:
                     K = I(("atom", n, True))
                 else:
-                    d = lin_add(la, lb, -1)
+                    d = frac_diff(la, lb)
                     if kind == "<=":
                         K = I(norm_le(d))
                     elif kind == "<":
-                        K = I(norm_le(lin_add_const(d, 1)))
+                        K = I(norm_lt(d))
                     elif kind == ">=":
                         K = I(norm_le(lin_neg(d)))
                     elif kind == ">":
-                        K = I(norm_le(lin_add_const(lin_neg(d), 1)))
+                        K = I(norm_lt(lin_neg(d)))
                     else:
                         K = I(norm_eq(d, True))
             elif kind == "distinct":
                 ls = [lin(a) for a in args]
                 if len(args) == 2:
-                    K = I(("atom", n, True)) if None in ls else I(norm_eq(lin_add(ls[0], ls[1], -1), False))
+                    K = I(("atom", n, True)) if None in ls else I(norm_eq(frac_diff(ls[0], ls[1]), False))
                 elif None in ls:
                     K = I(("atom", n, True))
                 else:
-                    K = F(True, [I(norm_eq(lin_add(ls[i], ls[j], -1), False))
+                    K = F(True, [I(norm_eq(frac_diff(ls[i], ls[j]), False))
                                  for i in range(len(ls)) for j in range(i + 1, len(ls))])
             else:
                 raise ValueError("unknown node kind %s" % kind)
             self.lins.append(L)
             self.pos.append(K)
+            self.defs.append(I(("const", True)) if D is None else D)
 
     def key(self, n, positive):
         self.extend()
@@ -204,6 +269,14 @@ class Keys:
 
     def neg(self, k):
         return self.kneg[k]
+
+    def target(self, keys):
+        """The key ids of a clause, with the members of its disjunctions (Lean: Z3Checker.target)."""
+        out = set(keys)
+        for k in keys:
+            if self.kn[k][0] == "or":
+                out.update(self.kn[k][1])
+        return out
 
     def implies(self, k, target):
         """Whether key k implies the disjunction of the key ids in target (a set)."""
@@ -267,7 +340,7 @@ class Keys:
                 continue
             seen.add(m)
             kind, args = self.nodes[m]
-            if kind in ("iv", "bv"):
+            if kind in ("iv", "rv", "bv"):
                 out.add(m)
             elif kind not in ("k",):
                 stack.extend(args[1:] if kind == "*" else args)
@@ -275,10 +348,11 @@ class Keys:
 
 
 def farkas_ok(premises, coeffs):
-    """Do the coefficients sum the premises (le: t <= 0, eq: t = 0, const) to a contradiction?"""
+    """Do the coefficients sum the premises (le: t <= 0, lt: t < 0, eq: t = 0, const) to a
+    contradiction: no variable left and a positive constant, or zero with a strict premise?"""
     if len(coeffs) != len(premises):
         return False
-    total = ((), 0)
+    total, strict = ((), 0), False
     for p, c in zip(premises, coeffs):
         if p[0] == "const":
             if c != 0:
@@ -286,12 +360,14 @@ def farkas_ok(premises, coeffs):
                     return False
                 return True  # a false premise
             continue
-        if p[0] == "le" and c < 0:
+        if p[0] in ("le", "lt") and c < 0:
             return False
+        if p[0] == "lt" and c > 0:
+            strict = True
         if p[0] == "eq" and not p[2]:
             return False
         total = lin_add(total, p[1], c)
-    return not total[0] and total[1] > 0
+    return not total[0] and (total[1] > 0 or (total[1] == 0 and strict))
 
 
 def check(text):
@@ -310,12 +386,12 @@ def check(text):
             i, kind = int(parts[0]), parts[1]
             if i != len(nodes):
                 raise ValueError("nodes out of order")
-            if kind in ("iv", "bv"):
+            if kind in ("iv", "rv", "bv"):
                 args = (parts[2],)
             elif kind in ("k",):
-                args = (int(parts[2]),)
+                args = (Fraction(parts[2]),)
             elif kind == "*":
-                args = (int(parts[2]), int(parts[3]))
+                args = (Fraction(parts[2]), int(parts[3]))
             else:
                 args = tuple(int(a) for a in parts[2:])
             nodes.append((kind, args))
@@ -326,7 +402,7 @@ def check(text):
         sections = [s.split() for s in rest.split(" ; ")]
         first = [int(x) for x in sections[0]] if head != "x" else [int(x) for x in sections[0]]
         cid = first[0]
-        if head == "a":
+        if head in ("a", "d"):
             idx, lits = first[1], first[2:]
         else:
             lits = first[1:]
@@ -334,7 +410,10 @@ def check(text):
         if head == "o":
             ok = True  # an obligation: a hypothesis of the final theorem
         elif head == "a":
-            ok = keys.implies(keys.key(assertions[idx], True), {keys.lit_key(l) for l in lits})
+            ok = keys.implies(keys.key(assertions[idx], True), keys.target([keys.lit_key(l) for l in lits]))
+        elif head == "d":
+            keys.extend()
+            ok = idx < len(nodes) and keys.implies(keys.defs[idx], keys.target([keys.lit_key(l) for l in lits]))
         elif head == "t":
             ok = keys.valid([keys.lit_key(l) for l in lits])
         elif head == "f":
@@ -345,8 +424,8 @@ def check(text):
             split = [i for i, p in enumerate(premises) if p[0] == "eq" and not p[2]]
             if len(split) == 1:
                 i, t = split[0], premises[split[0]][1]
-                below = list(premises); below[i] = ("le", lin_add_const(t, 1))
-                above = list(premises); above[i] = ("le", lin_add_const(lin_neg(t), 1))
+                below = list(premises); below[i] = norm_lt(t)            # t < 0
+                above = list(premises); above[i] = norm_lt(lin_neg(t))   # t > 0
                 ok = farkas_ok(below, [int(c) for c in sections[1]]) and farkas_ok(above, [int(c) for c in sections[2]])
         elif head == "r":
             value = {}
