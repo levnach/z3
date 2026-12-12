@@ -6875,6 +6875,23 @@ values keep grind. Tests: `test_proof_to_lean_congruence.py`
 (`test_value_conflicts_check_without_the_grind_fallback`,
 `test_a_value_conflict_of_*`).
 
+### Trimmer memory linear in a wide clause (2026-12-12)
+
+Scale, not breadth. `sat::proof_trim` reads every clause into one reused
+buffer and kept copies of it (the trail entry and the key of its clause
+map); a z3 vector copy allocates the source's capacity, so after a clause
+of n literals every later clause cost 2 n literals of accounted memory,
+and z3's `-memory` limit (8,192 MB in `trim_clause_log`) stopped the
+trimmer on wide and gates: `false_conjunction_of_true_atoms(28000)`
+needed 9.8 GB of accounting for a 1.1 GB process. The copies are now
+sized to the clause (`clause_copy`). Accounted max-memory of the trimmer:
+conjunction 4,000 / 16,000 / 28,000 atoms 235 / 2,665 / 9,807 -> 48 /
+165 / 182 MB; sokoban.3.prop1_ab_br_max 344 -> 123 MB; PO4-10-PO4 67 ->
+33 MB; trim times unchanged. The 28,000-atom conjunction now exports and
+verifies, and `true_disjunction_of_false_atoms(40000)` gets past the
+trimmer (340 MB). Tests: `test_proof_trim_memory.py`, `test-z3
+proof_replay` (`tst_trim_memory_after_a_wide_clause`).
+
 ### The clause of a leaf equivalence is tied without a solver (2026-12-12)
 
 Scale, not breadth. For `(assert (= q (or a0 ... a(n-1))))` Z3 logs the
