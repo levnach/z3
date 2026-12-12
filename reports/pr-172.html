@@ -5,179 +5,156 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PR #172: Lean: prove an euf value conflict by the path between its two numerals</title>
 <style>
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff; --fg: #1d2129; --muted: #5a6270; --accent: #0b5cad;
+  --code-bg: #f3f5f8; --border: #d8dde4; --ok: #1a7f37; --warn: #9a6700; --head-bg: #f7f9fb;
+}
+@media (prefers-color-scheme: dark) {
   :root {
-    --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --accent: #0969da;
-    --code-bg: #f6f8fa; --border: #d1d9e0; --ok: #1a7f37; --warn: #9a6700; --bad: #cf222e;
+    --bg: #14171c; --fg: #e3e6ea; --muted: #9aa3ae; --accent: #6cb6ff;
+    --code-bg: #1e232b; --border: #343b45; --ok: #57c26a; --warn: #d6a640; --head-bg: #1a1f26;
   }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --accent: #4493f8;
-      --code-bg: #161b22; --border: #3d444d; --ok: #3fb950; --warn: #d29922; --bad: #f85149;
-    }
-  }
-  html { background: var(--bg); color: var(--fg); }
-  body { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; line-height: 1.6;
-         max-width: 52rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
-  h1 { font-size: 1.6rem; line-height: 1.3; margin-bottom: .4rem; }
-  h2 { font-size: 1.25rem; border-bottom: 1px solid var(--border); padding-bottom: .25rem; margin-top: 2.2rem; }
-  h3 { font-size: 1.05rem; margin-top: 1.4rem; }
-  a { color: var(--accent); }
-  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .88em;
-         background: var(--code-bg); padding: .1em .3em; border-radius: 4px; }
-  pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: 6px; padding: .8rem;
-        overflow-x: auto; font-size: .82rem; line-height: 1.45; }
-  pre code { background: none; padding: 0; font-size: inherit; }
-  table { border-collapse: collapse; margin: .8rem 0; font-size: .92rem; }
-  th, td { border: 1px solid var(--border); padding: .35rem .6rem; text-align: left; vertical-align: top; }
-  th { background: var(--code-bg); }
-  td.num { text-align: right; font-variant-numeric: tabular-nums; }
-  .meta { color: var(--muted); font-size: .95rem; }
-  .badge { display: inline-block; padding: .05rem .5rem; border-radius: 1rem; font-size: .85rem;
-           font-weight: 600; border: 1px solid var(--border); }
-  .open { color: var(--ok); border-color: var(--ok); }
-  .ok { color: var(--ok); font-weight: 600; }
-  .bad { color: var(--bad); font-weight: 600; }
-  .warn { color: var(--warn); font-weight: 600; }
-  .note { color: var(--muted); font-size: .92rem; }
-  dt { font-weight: 600; margin-top: .6rem; }
-  dd { margin-left: 1.2rem; }
-  footer { margin-top: 3rem; border-top: 1px solid var(--border); padding-top: .8rem; color: var(--muted);
-           font-size: .88rem; }
+}
+body { background: var(--bg); color: var(--fg); font: 16px/1.6 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+  max-width: 50rem; margin: 0 auto; padding: 1.5rem 1.2rem 3rem; }
+h1 { font-size: 1.5rem; line-height: 1.3; margin-bottom: 0.4rem; }
+h2 { font-size: 1.2rem; margin-top: 2.2rem; border-bottom: 1px solid var(--border); padding-bottom: 0.2rem; }
+h3 { font-size: 1.05rem; margin-top: 1.4rem; }
+a { color: var(--accent); }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.88em;
+  background: var(--code-bg); padding: 0.05em 0.3em; border-radius: 3px; }
+pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: 6px; padding: 0.8rem;
+  overflow-x: auto; line-height: 1.4; }
+pre code { background: none; padding: 0; font-size: 0.82em; }
+table { border-collapse: collapse; margin: 0.8rem 0; width: 100%; font-size: 0.93em; }
+th, td { border: 1px solid var(--border); padding: 0.35rem 0.6rem; text-align: left; vertical-align: top; }
+th { background: var(--head-bg); }
+td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.meta { color: var(--muted); font-size: 0.95em; }
+.meta dt { font-weight: 600; float: left; clear: left; width: 9rem; }
+.meta dd { margin: 0 0 0.2rem 9.5rem; }
+.badge { display: inline-block; padding: 0.05rem 0.55rem; border-radius: 1rem; font-size: 0.85em; font-weight: 600;
+  border: 1px solid var(--ok); color: var(--ok); }
+.pass { color: var(--ok); font-weight: 600; }
+.caption { color: var(--muted); font-size: 0.93em; margin-top: -0.3rem; }
+dl.glossary dt { font-weight: 600; margin-top: 0.6rem; }
+dl.glossary dd { margin-left: 1.2rem; }
+footer { margin-top: 3rem; color: var(--muted); font-size: 0.88em; border-top: 1px solid var(--border); padding-top: 0.8rem; }
 </style>
 </head>
 <body>
 
 <header>
 <h1>Lean: prove an euf value conflict by the path between its two numerals</h1>
-<p class="meta">
-  Pull request <a href="https://github.com/levnach/z3/pull/172">levnach/z3#172</a>
-  &middot; state <span class="badge open">OPEN</span>
-  &middot; opened 2026-12-12T13:59:12Z
-  &middot; loop iteration 166
-</p>
-<p class="meta">
-  This pull request is open and <strong>not merged</strong>.
-  The change it proposes is commit
-  <a href="https://github.com/levnach/z3/commit/0b61a1ea1c34682263a81de21c3151c770925ac3"><code>0b61a1ea1</code></a>,
-  on top of base <code>5240c0082</code>.
-</p>
+<dl class="meta">
+  <dt>Pull request</dt><dd><a href="https://github.com/levnach/z3/pull/172">levnach/z3 #172</a></dd>
+  <dt>State</dt><dd><span class="badge">MERGED</span></dd>
+  <dt>Merge commit</dt><dd><a href="https://github.com/levnach/z3/commit/5571becea659f2ac6d84387590d24e72084af808"><code>5571becea</code></a></dd>
+  <dt>Merge date</dt><dd>2026-12-12T14:54:27Z</dd>
+  <dt>Loop iteration</dt><dd>166</dd>
+</dl>
 </header>
 
 <h2 id="summary">In one paragraph</h2>
-<p>
-Sometimes Z3 finds a contradiction because two different <a href="#g-numeral">numerals</a>,
-such as <code>0</code> and <code>1</code>, end up in one class of its <a href="#g-egraph">e-graph</a>.
-The <a href="#g-theory-lemma">theory lemma</a> it records is then a <a href="#g-value-conflict">value conflict</a>.
-Its <a href="#g-clause">clause</a> holds only negated equality <a href="#g-literal">literals</a>.
-Before this PR, the Lean side proved such a lemma with the <a href="#g-grind">grind</a>
-<a href="#g-tactic">tactic</a>, whose cost grows with the square of the clause width.
-At 800 literals it ran out of <a href="#g-heartbeat">heartbeats</a> and the certificate failed.
-Now the reconstructor reuses its <a href="#g-congruence-closure">congruence closure</a>.
-It writes the <a href="#g-proof-forest">proof forest</a> path between the two numerals of
-<a href="#g-sort">sort</a> Int.
-Lean's <a href="#g-decide">decide</a> then gives the <a href="#g-refutation">refutation</a> of "0 = 1".
-Lean checks every step, and the 800-literal certificate now verifies in about 2 seconds.
-This removes a size wall for <a href="#g-uf">uninterpreted function</a> problems over Int.
-</p>
+<p>This PR gives Lean a fast, direct proof for one kind of <a href="#g-euf">EUF</a>
+<a href="#g-theory-lemma">theory lemma</a>: the <a href="#g-value-conflict">value conflict</a>.
+In such a lemma the <a href="#g-e-graph">e-graph</a> has merged two Int <a href="#g-numeral">numerals</a>
+with different values, such as 0 and 1. The lemma's <a href="#g-clause">clause</a> then holds only negated equality
+<a href="#g-literal">literals</a>. So the reconstructor had no positive equality to aim a
+<a href="#g-congruence">congruence</a> path at. Until now it proved the lemma by <a href="#g-unfold">unfold</a>
+and the <a href="#g-grind">grind</a> <a href="#g-tactic">tactic</a>, whose cost grows with the square of the clause width.
+Now it writes the path of equalities that links the two numerals. It states the path's result as <code>0 = 1</code>
+with a <a href="#g-type-ascription">type ascription</a>, and <a href="#g-decide">decide</a> supplies the
+<a href="#g-refutation">refutation</a>. The grind proof stays behind as a <a href="#g-fallback">fallback</a>.
+For an 800-step chain, the <a href="#g-certificate">certificate</a> that Lean used to reject after a
+<a href="#g-heartbeat">heartbeat</a> timeout now checks in about two seconds.</p>
 
 <h2 id="background">Background</h2>
-<p>
-Earlier iterations taught the reconstructor to prove an <a href="#g-euf">euf</a> <a href="#g-theory-lemma">theory lemma</a>
-by a <a href="#g-congruence">congruence</a> path, without <a href="#g-grind">grind</a>.
-That path had to end in the one positive equality <a href="#g-literal">literal</a> of the
-<a href="#g-clause">clause</a>.
-A <a href="#g-value-conflict">value conflict</a> has no positive literal.
-So these lemmas still went to the grind <a href="#g-fallback">fallback</a>, which is
-<a href="#g-quadratic">quadratic</a> in the clause width.
-Small ones were fine. Wide ones timed out.
-This serves milestone 3 of the plan, "Equality and linear arithmetic".
-The plan calls this change "scale, not breadth".
-</p>
+<p>For each EUF lemma the reconstructor already built a <a href="#g-union-find">union-find</a> and a
+<a href="#g-proof-forest">proof forest</a>. It turned them into a path only when the clause had a positive equality
+whose two sides ended up merged. A value conflict has no such literal, so its lemma always went to grind.
+That was cheap for small lemmas but not for wide ones. At 800 literals grind ran out of its heartbeat budget.
+The work serves milestone 3 of the plan, equality and linear arithmetic. The plan calls it "scale, not breadth".</p>
 
-<h2 id="changes">What changed</h2>
+<h2 id="changed">What changed</h2>
 <ul>
-  <li>An euf lemma with only negated equalities is no longer turned away by the congruence prover.</li>
-  <li>When two different Int numerals share a class, Lean gets the equality chain between them and rejects "v = w" by computation.</li>
-  <li>Negative numerals, written with <a href="#g-unary-minus">unary minus</a>, count too, but a constant sum such as <code>(+ 1 2)</code> does not.</li>
-  <li>The old grind proof stays as the fallback, so Real and Boolean value conflicts work as before.</li>
-  <li>Three new <a href="#g-pinned-test">pinned tests</a> and a storecomm sample show the new proof checks alone, within a linear heartbeat budget.</li>
+  <li><strong>Proof reconstruction.</strong> A value conflict between two Int numerals now gets a direct proof
+    from its congruence path, and Lean checks every step of that path.</li>
+  <li><strong>Numerals.</strong> A numeral can be a plain integer or its negation, such as <code>(- 5)</code>,
+    but a constant sum or product is not taken, because unfolding alone does not reveal its value.</li>
+  <li><strong>Wide clauses.</strong> Clauses wider than 256 literals are still cut into pieces, so the new proof
+    also works on the 802-literal lemma of the worked example.</li>
+  <li><strong>Unchanged cases.</strong> Real and Boolean value conflicts, a <a href="#g-distinct">distinct</a>,
+    and a <a href="#g-predicate">predicate</a> conflict still use grind alone.</li>
+  <li><strong>Tests and docs.</strong> Three new tests pin the behavior, with a new 4 KB array sample from
+    the z3test benchmarks, and the README and the plan describe the new path.</li>
 </ul>
-<p>
-An analogy: two labels, "0" and "1", are stuck to the same box.
-Grind searched the whole warehouse to show this is impossible.
-The new proof just follows the chain of hand-offs that put both labels on that box.
-</p>
-
 <table>
-  <thead><tr><th>File</th><th>What it is</th><th class="num">Added</th><th class="num">Removed</th></tr></thead>
+  <thead><tr><th>File</th><th>What it is</th><th>Added</th><th>Removed</th></tr></thead>
   <tbody>
-    <tr><td><code>lean/python/proof_to_lean.py</code></td><td>The reconstructor: new value-conflict path and <code>_congruence_numeral</code></td><td class="num">44</td><td class="num">10</td></tr>
-    <tr><td><code>lean/python/test_proof_to_lean_congruence.py</code></td><td>New input generators and three pinned tests</td><td class="num">113</td><td class="num">0</td></tr>
-    <tr><td><code>lean/python/data/QF_AUFLIA_storecomm_t1_np_sf_ni_00020_006.cvc.smt2</code></td><td>New sample input from the z3test smtlib samples</td><td class="num">117</td><td class="num">0</td></tr>
-    <tr><td><code>lean/python/test_proof_to_lean_lia.py</code></td><td>A size bound raised, with the measurement in a comment</td><td class="num">6</td><td class="num">2</td></tr>
-    <tr><td><code>lean/python/README.md</code></td><td>The euf paragraph now describes Int value conflicts</td><td class="num">7</td><td class="num">3</td></tr>
-    <tr><td><code>doc/lean-proof-plan.md</code></td><td>A dated plan section for this change</td><td class="num">18</td><td class="num">0</td></tr>
+    <tr><td><code>lean/python/proof_to_lean.py</code></td><td>Lean reconstructor</td><td class="num">44</td><td class="num">10</td></tr>
+    <tr><td><code>lean/python/test_proof_to_lean_congruence.py</code></td><td>new pinned tests</td><td class="num">113</td><td class="num">0</td></tr>
+    <tr><td><code>lean/python/data/QF_AUFLIA_storecomm_t1_np_sf_ni_00020_006.cvc.smt2</code></td><td>new test sample</td><td class="num">117</td><td class="num">0</td></tr>
+    <tr><td><code>lean/python/test_proof_to_lean_lia.py</code></td><td>raised a size bound</td><td class="num">6</td><td class="num">2</td></tr>
+    <tr><td><code>lean/python/README.md</code></td><td>docs</td><td class="num">7</td><td class="num">3</td></tr>
+    <tr><td><code>doc/lean-proof-plan.md</code></td><td>plan entry</td><td class="num">18</td><td class="num">0</td></tr>
+    <tr><th>Total</th><th>6 files</th><th class="num">305</th><th class="num">15</th></tr>
   </tbody>
 </table>
-<p class="note">The PR has three commits: the pinned tests first, then the reconstructor change, then a README fix after review.</p>
 
 <h2 id="example">Worked example</h2>
-<p>
-The input comes from the PR's test generator <code>value_conflict_chain_source(800)</code>.
-Its 1,606 lines are trimmed to their shape here.
-</p>
+<p>Small value conflicts already passed with grind, so the failing input must be wide. This one comes from the PR's
+generator <code>value_conflict_chain_source(800)</code>, as in the slow pinned test. It has 1,606 lines, trimmed below.
+Picture 801 boxes joined by equal signs, with the first labeled 0 and the last labeled 1.</p>
 
-<h3>(a) The input</h3>
+<h3>(a) The input, trimmed</h3>
 <pre><code>(set-logic QF_UFLIA)
 (declare-fun f (Int) Int)
 (declare-const x0 Int)
-...                              ; x1 to x799
+...
 (declare-const x800 Int)
-(assert (= x14 x15))
-...                              ; 800 links x(i) = x(i+1), shuffled, either way round
+(assert (= x50 x49))
+...
 (assert (= (f x0) 0))
 ...
 (assert (= (f x800) 1))
 ...
 (check-sat)</code></pre>
-<p class="note">Since x0 = x800 by the chain, <a href="#g-congruence">congruence</a> gives f x0 = f x800, so 0 = 1.</p>
+<p class="caption">Here <code>f</code> is an <a href="#g-uninterpreted-function">uninterpreted function</a> over the
+<a href="#g-sort">sort</a> Int. The 800 chain equalities are shuffled. Congruence makes <code>f x0</code> equal
+<code>f x800</code>, which merges 0 with 1.</p>
 
-<h3>(b) Before</h3>
-<p>
-With the base commit's scripts, the export worked, but Lean rejected the reconstructed file after about 89 seconds:
-</p>
-<pre><code>.../old_example.lean:3276:2: error: `grind` failed
+<h3>(b) Before: the base commit's pipeline</h3>
+<p>The base exporter gave the same certificate as the new one. Lean rejected the base reconstructor's text after about 77 seconds:</p>
+<pre><code>old_example.lean:3276:2: error: `grind` failed
 case grind
 ...
-left : 1 = _m.ifuns 0 [_m.int (_vars 190)]
-left_1 : 0 = _m.ifuns 0 [_m.int (_vars 94)]
-left_2 : _vars 190 = _vars 191
-left_3 : _vars 191 = _vars 10
-...
-[grind] Issues
   [issue] (deterministic) timeout at `grind`, maximum number of heartbeats (1000000) has been reached
 ...
 Lean checking failed; no proof was published.</code></pre>
-<p>
-Grind ran out of its <a href="#g-heartbeat">heartbeat</a> budget before connecting 0 and 1.
-Another Lean job shared the machine, so the time is approximate. The PR measured 75.9 seconds.
-</p>
 
-<h3>(c) After</h3>
-<p>The current reconstructor wrote 784,657 bytes of Lean and printed:</p>
-<pre><code>Lean checked the refutation; wrote .../example.lean</code></pre>
-<p>A separate run of <code>scripts/check_lean.sh</code> also ended with <code>Lean checks passed.</code> In the excerpts, "..." marks cuts and some line breaks were added.</p>
-
-<pre><code>def term_142 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int) (_m : Interpretation) : Int := _vars 94
+<h3>(c) After: the Lean code generated now</h3>
+<p>On the current code, the Lean check of the same input reported "Lean checks passed." Excerpts of the 785 KB file:</p>
+<pre><code>-- Variable 94: "x0"
+...
+-- Variable 190: "x800"
+...
+def term_142 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int) (_m : Interpretation) : Int := _vars 94
 def term_143 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int) (_m : Interpretation) : Int := _m.ifuns 0 [(_m.int (term_142 _atoms _vars _m))]
 def term_144 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int) (_m : Interpretation) : Int := ((0 : Int))
-def formula_145 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int) (_m : Interpretation) : Prop := ((term_143 _atoms _vars _m) = (term_144 _atoms _vars _m))
+...
+def term_297 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int) (_m : Interpretation) : Int := _vars 190
 ...
 def term_1149 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int) (_m : Interpretation) : Int := _m.ifuns 0 [(_m.int (term_297 _atoms _vars _m))]
 def term_1150 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int) (_m : Interpretation) : Int := ((1 : Int))
-def formula_1151 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int) (_m : Interpretation) : Prop := ((term_1149 _atoms _vars _m) = (term_1150 _atoms _vars _m))
+...
+def formula_1607 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int) (_m : Interpretation) : Prop := ((term_1150 _atoms _vars _m) = (term_1149 _atoms _vars _m))
+def formula_1608 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int) (_m : Interpretation) : Prop := (Not (formula_1607 _atoms _vars _m))
+def formula_1609 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int) (_m : Interpretation) : Prop := ((term_144 _atoms _vars _m) = (term_143 _atoms _vars _m))
+def formula_1610 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int) (_m : Interpretation) : Prop := (Not (formula_1609 _atoms _vars _m))
 ...</code></pre>
-<p>These declarations name <code>f x0</code> as <code>term_143</code>, <code>f x800</code> as <code>term_1149</code>, and the numerals 0 and 1.</p>
+<p class="caption">These name <code>f x0</code>, <code>f x800</code>, 0, 1, and the clause's literals <code>1 ≠ f x800</code> and <code>0 ≠ f x0</code>.</p>
 
 <pre><code>theorem unsat (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int) (_m : Interpretation)
     (_h0 : (formula_2 _atoms _vars _m))
@@ -185,158 +162,126 @@ def formula_1151 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int) (_m : Interpr
     ...
     (_h801 : (formula_1606 _atoms _vars _m))
     : False :=
-  @proof_step_3223 _atoms _vars _m (Inputs.mk ...)</code></pre>
-<p>The main theorem says that the 802 assertions together imply False.</p>
+  @proof_step_3223 _atoms _vars _m (Inputs.mk ...</code></pre>
+<p class="caption">The theorem states that the 802 assertions of the input together imply False.</p>
 
-<pre><code>set_option maxHeartbeats 1000000 in
+<pre><code>def formula_2411 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int) (_m : Interpretation) : Prop := (Or (formula_1608 _atoms _vars _m) (Or (formula_1610 _atoms _vars _m) (Or (formula_1611 _atoms _vars _m) ...
+...
+set_option maxHeartbeats 1000000 in
 private theorem th_lemma_2412 (_atoms : Nat -&gt; Prop) (_vars : Nat -&gt; Int) (_m : Interpretation)
     : (formula_2411 _atoms _vars _m) := by
   first
-    | (exact (congruence_2412_p0 _atoms _vars _m (fun _h0 _h1 _h2 ... _h800 _h801 =&gt;
-        (absurd ((Eq.trans (Eq.trans _h1 ((congrArg (fun (_x : Int) =&gt; _m.ifuns 0 [(_m.int _x)])
-          (Eq.trans (Eq.trans ... (Eq.trans (Eq.symm _h3) (Eq.symm _h2)) ...))
-          : (term_143 _atoms _vars _m) = (term_1149 _atoms _vars _m)))
-          (Eq.symm _h0))
-          : ((0 : Int) = (1 : Int)))
-        (by decide)))))
+    | (exact (congruence_2412_p0 _atoms _vars _m (fun _h0 _h1 _h2 ... _h800 _h801 =&gt; (absurd ((Eq.trans (Eq.trans _h1 ((congrArg (fun (_x : Int) =&gt; _m.ifuns 0 [(_m.int _x)]) (Eq.trans (Eq.trans ... _h355 (Eq.symm _h356)) ...
+       ... : (term_143 _atoms _vars _m) = (term_1149 _atoms _vars _m))) (Eq.symm _h0)) : ((0 : Int) = (1 : Int))) (by decide)))))
     | (unfold formula_2411 formula_2411_c1 formula_2411_c2 ...
        grind (splits := 64))</code></pre>
-<p>
-This 802-literal lemma is the value conflict.
-The new first alternative chains x0 = ... = x800 by <a href="#g-transitivity">transitivity</a> and lifts it to f x0 = f x800.
-The <a href="#g-ascription">ascription</a> states the result as <code>0 = 1</code> over plain Int literals.
-<code>absurd</code> pairs it with <code>by decide</code>, which computes that 0 = 1 is false.
-The old grind proof follows as the fallback.
-</p>
+<p class="caption">The new first alternative chains the 800 equalities, lifts them through <code>f</code>, and ends at
+<code>(0 : Int) = (1 : Int)</code>, which <code>decide</code> refutes. Grind is now the second alternative.</p>
 
-<h2 id="verification">How it was verified</h2>
-<p>
-In plain terms: every test suite that was run passed, including the new proofs with the grind fallback stripped out.
-Wrong values planted in the proof were rejected by Lean.
-</p>
-<p>
-The fork runs no GitHub workflows, so there are no CI checks. Its local gate decides the merge.
-That gate's result had not been recorded when this page was written.
-The table lists the checks the implementer and reviewer reported on the final tree.
-</p>
+<h2 id="verified">How it was verified</h2>
+<p>Every local check passed, including all Lean reconstruction tests and their slow tier. The fork runs no GitHub
+workflows, so this PR has no CI checks. The loop's local gate decided the merge.</p>
 <table>
-  <thead><tr><th>Check</th><th>Result</th></tr></thead>
+  <thead><tr><th>Local gate step</th><th>Result</th><th>Time</th></tr></thead>
   <tbody>
-    <tr><td>The 3 pinned tests, slow tier on</td><td class="ok">3 OK, 9.0 s</td></tr>
-    <tr><td>Full fast suite, <code>test_proof_to_lean*.py</code></td><td class="ok">814 run, OK, 55 skipped, 1,260.9 s</td></tr>
-    <tr><td><code>test_proof_certificate.py</code></td><td class="ok">130 OK</td></tr>
-    <tr><td><code>scripts/check_lean.sh</code></td><td class="ok">Lean checks passed</td></tr>
-    <tr><td>z3test proof tests</td><td class="ok">50 OK</td></tr>
-    <tr><td>Slow tier of the congruence, uf, and array modules</td><td class="ok">138 OK</td></tr>
-    <tr><td>Slow lia tests with thousands of value conflicts</td><td class="ok">OK</td></tr>
-    <tr><td>Edge cases, fallback stripped: 10^30 vs -(10^30)+1, -5 vs -7, 0 vs -1, nested <code>g (f x)</code></td><td class="ok">accepted, standard axioms only</td></tr>
-    <tr><td>Tampered ascriptions <code>-5 = -5</code> and swapped values</td><td class="ok">rejected by Lean</td></tr>
-    <tr><td><code>proof_matrix.py --lean</code></td><td class="warn">not run, its inputs have no Int value conflicts</td></tr>
-    <tr><td>This page's worked example</td><td class="ok">Lean checks passed</td></tr>
+    <tr><td>Lean script tests</td><td class="pass">pass</td><td class="num">3 s</td></tr>
+    <tr><td>Python example tests: certificate exporter</td><td class="pass">pass</td><td class="num">29 s</td></tr>
+    <tr><td>Python example tests: Lean reconstruction</td><td class="pass">pass</td><td class="num">1,253 s</td></tr>
+    <tr><td>Python example tests: Lean reconstruction, slow tier</td><td class="pass">pass</td><td class="num">1,994 s</td></tr>
+    <tr><td>No test over 10 minutes</td><td class="pass">pass</td><td class="num">0 s</td></tr>
+    <tr><td>z3test proof script tests</td><td class="pass">pass</td><td class="num">18 s</td></tr>
+    <tr><td>Lean-certified Boolean matrix, legacy proof object</td><td class="pass">pass</td><td class="num">5 s</td></tr>
+    <tr><td>Lean-certified QF_LRA matrix, clause log</td><td class="pass">pass</td><td class="num">7 s</td></tr>
   </tbody>
 </table>
-
-<p>Size and time of whole certificates, measured by the implementer:</p>
+<p>The three new pinned tests failed before the change and were not edited afterwards. One strips every grind
+fallback and still passes Lean. The PR reports these whole-certificate timings:</p>
 <table>
   <thead><tr><th>Input</th><th>Before</th><th>After</th></tr></thead>
   <tbody>
-    <tr><td>value chain 200</td><td>124,281 B, 1.8 s, 0.58 GB</td><td>134,635 B, 0.7 s, 0.49 GB</td></tr>
-    <tr><td>value chain 400</td><td>247,935 B, 10.7 s, 0.97 GB</td><td>302,457 B, 1.2 s, 0.56 GB</td></tr>
-    <tr><td>value chain 800</td><td>674,895 B, <span class="bad">fails</span> after 75.9 s, 1.66 GB</td><td>784,657 B, 2.0 s, 0.77 GB</td></tr>
-    <tr><td>value chain 3200</td><td>2,728,239 B, Lean not run</td><td>3,170,169 B, 8.6 s, 1.95 GB</td></tr>
-    <tr><td>storecomm_t1_np_sf_ni_00020_006</td><td>629,226 B, 1.3 s, 0.65 GB</td><td>649,901 B, 1.3 s, 0.64 GB</td></tr>
-    <tr><td>storecomm_t3_pp_sf_ni_00040_003</td><td>2,242,989 B, 3.3 s, 1.19 GB</td><td>2,324,536 B, 3.2 s, 1.21 GB</td></tr>
-    <tr><td>negated distinct 40, lia test</td><td>1,496,169 B, 3.2 s, 1.01 GB</td><td>1,661,430 B, 3.0 s, 1.03 GB</td></tr>
+    <tr><td>value chain 400</td><td>248 KB, 10.7 s</td><td>302 KB, 1.2 s</td></tr>
+    <tr><td>value chain 800</td><td>675 KB, fails after 75.9 s</td><td>785 KB, 2.0 s, 0.77 GB</td></tr>
+    <tr><td>value chain 3,200</td><td>2.73 MB, not run</td><td>3.17 MB, 8.6 s, 1.95 GB</td></tr>
+    <tr><td>storecomm_t3_pp_sf_ni_00040_003</td><td>2.24 MB, 3.3 s</td><td>2.32 MB, 3.2 s</td></tr>
   </tbody>
 </table>
-<p class="note">The 802-literal pinned test is in the slow tier, which runs only locally.</p>
+<p>The reviewer also checked edge cases such as -5 against -7 without the fallback. Hand-tampered values were rejected by Lean.</p>
 
 <h2 id="review">Review</h2>
-<p>The reviewer approved the PR, with no blockers and no major findings.</p>
-<p>
-<strong>Minor, fixed.</strong>
-The reviewer compared the README with the new code.
-It still said every conflict over values keeps the grind proof alone.
-A reader meeting the new <code>absurd ... (by decide)</code> proof could not tell if it was intended.
-The third commit fixed the README.
-</p>
-<p>
-<strong>Nit, accepted as is.</strong>
-The reviewer measured text sizes.
-Small value conflicts were already cheap for grind, yet each now also carries a path of about 210 bytes.
-One unpinned lia test needed its size bound raised for this.
-Lean time stayed the same or improved, and no pinned test was loosened.
-Dropping the fallback needs evidence that every path checks alone, so it was left for later.
-</p>
-<p>
-The reviewer also planted wrong values in the ascription, and Lean rejected the text with "Application type mismatch".
-That matters: it shows the new proof is checked by Lean, not trusted.
-</p>
+<p>The reviewer approved, with no blocker and no major finding.</p>
+<ul>
+  <li><strong>Minor, fixed.</strong> The reviewer compared the README with the new code. It still said every value
+    conflict keeps grind alone. A reader seeing the new <code>decide</code> proof could not tell if it was intended.
+    The README now says only Real and Boolean values keep grind.</li>
+  <li><strong>Nit, accepted.</strong> The reviewer measured text sizes. Small value conflicts now carry a path beside
+    the grind fallback, even where grind was cheap. Array sample texts grew by about 3.5 percent and one LIA test by
+    11 percent, so its size bound was raised. Lean times did not get worse, and no pinned test was loosened.
+    Dropping the fallback is left for a later change.</li>
+</ul>
 
 <h2 id="risks">Risks and open questions</h2>
 <ul>
-  <li>Texts with many small Int value conflicts grow by about 210 bytes a lemma while the fallback stays.</li>
-  <li>Size pins in the slow tier of modules other than congruence, uf, array, and two lia tests were not run.</li>
-  <li>Each new proof adds one <code>by decide</code>. That is one per lemma, not the known slow pattern of thousands in one term.</li>
+  <li>Texts with many small Int value conflicts grow by about 210 bytes per lemma while the fallback stays.</li>
+  <li>Each new proof adds one small <code>decide</code> check per lemma, not thousands in a single term.</li>
+  <li>No CI job runs the slow tier, so the 802-literal test runs only on the loop machine.</li>
+  <li>This change goes upstream later in a batch, where upstream CI will run. That result is not known here.</li>
 </ul>
 
 <h2 id="next">What comes next</h2>
 <ul>
-  <li>Drop the grind fallback for value conflicts, a backlog candidate.</li>
-  <li>Give Real and Boolean value conflicts a path too.</li>
-  <li>Handle predicate conflicts the same way.</li>
+  <li>Drop the grind fallback for value conflicts, once every path is shown to verify alone.</li>
+  <li>Give Real and Boolean value conflicts the same direct proof.</li>
+  <li>Handle predicate conflicts.</li>
 </ul>
 
 <h2 id="glossary">Glossary</h2>
-<dl>
-  <dt id="g-ascription">ascription</dt>
-  <dd>Writing a term's type explicitly, as in <code>(p : ((0 : Int) = (1 : Int)))</code>, so the checker sees exactly that statement.</dd>
+<dl class="glossary">
+  <dt id="g-certificate">certificate</dt>
+  <dd>The proof record exported from Z3 that the pipeline turns into a Lean file.</dd>
   <dt id="g-clause">clause</dt>
-  <dd>A disjunction of literals: it is true when at least one literal is true. Example: <code>x ≠ y ∨ f x = f y</code>.</dd>
+  <dd>A disjunction of literals. It is true when at least one literal is true. Example: <code>a ∨ ¬b</code>.</dd>
   <dt id="g-congruence">congruence</dt>
-  <dd>The rule that equal arguments give equal function values: from x = y it follows that f x = f y.</dd>
-  <dt id="g-congruence-closure">congruence closure</dt>
-  <dd>The process of merging all terms forced equal by the given equalities and congruence, until nothing more changes.</dd>
+  <dd>The rule that equal arguments give equal function results. If <code>x = y</code> then <code>f x = f y</code>.</dd>
   <dt id="g-decide">decide</dt>
-  <dd>A Lean tactic that settles a closed, computable statement by evaluating it. It proves <code>¬ (0 = 1)</code> for Int literals.</dd>
-  <dt id="g-egraph">e-graph</dt>
-  <dd>The solver's data structure of terms grouped into classes of terms known to be equal.</dd>
-  <dt id="g-euf">euf</dt>
-  <dd>The theory of equality with uninterpreted functions, and the part of the solver that handles it.</dd>
+  <dd>A Lean tactic that settles a closed, computable statement by evaluating it. It shows that <code>0 = 1</code> is false.</dd>
+  <dt id="g-distinct">distinct</dt>
+  <dd>The SMT-LIB constraint that all its arguments differ, written <code>(distinct a b c)</code>.</dd>
+  <dt id="g-e-graph">e-graph</dt>
+  <dd>The solver's data structure for equalities. It groups terms known to be equal into classes.</dd>
+  <dt id="g-euf">EUF</dt>
+  <dd>The theory of equality with uninterpreted functions.</dd>
   <dt id="g-fallback">fallback</dt>
-  <dd>A second proof tried only if the first fails. Here Lean's <code>first | A | B</code> tries A, then B.</dd>
+  <dd>A second proof that Lean tries only if the first one fails, here written with <code>first | ... | ...</code>.</dd>
   <dt id="g-grind">grind</dt>
-  <dd>A general-purpose Lean tactic that searches for a proof automatically. Powerful, but its cost can grow fast with input size.</dd>
+  <dd>A general-purpose Lean tactic that searches for a proof by itself. It is powerful but can be slow on large goals.</dd>
   <dt id="g-heartbeat">heartbeat</dt>
-  <dd>Lean's unit of work. Each declaration has a heartbeat budget, and running out is an error.</dd>
+  <dd>Lean's unit of work. A proof that exceeds its heartbeat budget is stopped with a timeout error.</dd>
   <dt id="g-literal">literal</dt>
-  <dd>An atomic formula or its negation, such as <code>x = y</code> or <code>¬ (x = y)</code>.</dd>
+  <dd>An atomic formula or its negation. Example: <code>x = y</code> or <code>¬(x = y)</code>.</dd>
   <dt id="g-numeral">numeral</dt>
-  <dd>A constant written as a number, such as <code>0</code>, <code>5</code>, or <code>(- 7)</code>.</dd>
-  <dt id="g-pinned-test">pinned test</dt>
-  <dd>A test written before the fix that fails on the old code. It must not be edited afterwards, so it proves the fix is real.</dd>
+  <dd>A constant written as a number, such as <code>0</code>, <code>7</code>, or <code>(- 5)</code>.</dd>
+  <dt id="g-predicate">predicate</dt>
+  <dd>A function that returns a Boolean, such as <code>p(x)</code>.</dd>
   <dt id="g-proof-forest">proof forest</dt>
-  <dd>A record, kept beside the <a href="#g-union-find">union-find</a>, of which equality caused each merge. Following it between two terms gives a chain of equalities that proves them equal.</dd>
-  <dt id="g-quadratic">quadratic</dt>
-  <dd>Growing with the square of the input size: twice the width costs about four times as much.</dd>
+  <dd>A record of why each pair of terms was merged. Following it gives the chain of equalities between two terms.</dd>
   <dt id="g-refutation">refutation</dt>
-  <dd>A proof that a set of assumptions leads to False.</dd>
+  <dd>A proof that some statements cannot all hold, because they lead to False.</dd>
   <dt id="g-sort">sort</dt>
-  <dd>The type of a value in SMT-LIB, such as Int, Real, or Bool.</dd>
+  <dd>The type of a value, such as Int, Real, or Bool.</dd>
   <dt id="g-tactic">tactic</dt>
-  <dd>A Lean command that builds part of a proof, such as <code>exact</code>, <code>decide</code>, or <code>grind</code>.</dd>
+  <dd>A Lean command that builds part of a proof, such as <code>exact</code>, <code>unfold</code>, or <code>grind</code>.</dd>
   <dt id="g-theory-lemma">theory lemma</dt>
-  <dd>A clause that a theory solver, here euf (equality with uninterpreted functions), adds as a fact of its theory. Each must be proved again in Lean.</dd>
-  <dt id="g-transitivity">transitivity</dt>
-  <dd>The rule that a = b and b = c give a = c. In Lean, <code>Eq.trans</code>.</dd>
-  <dt id="g-unary-minus">unary minus</dt>
-  <dd>Negation of one number, written <code>(- 7)</code> in SMT-LIB.</dd>
-  <dt id="g-uf">uninterpreted function</dt>
-  <dd>A function symbol with no fixed meaning, such as <code>f</code> declared by <code>declare-fun</code>. The only rule about it is congruence.</dd>
+  <dd>A clause that a theory solver adds because it is valid in its theory. Example: <code>x ≠ y ∨ f x = f y</code>.</dd>
+  <dt id="g-type-ascription">type ascription</dt>
+  <dd>Writing <code>(t : T)</code> to tell Lean which type a term must have. Lean checks that the term fits.</dd>
+  <dt id="g-unfold">unfold</dt>
+  <dd>A Lean tactic that replaces named definitions by their bodies.</dd>
+  <dt id="g-uninterpreted-function">uninterpreted function</dt>
+  <dd>A function symbol with no fixed meaning. The only rule it obeys is congruence. Example: <code>f</code> in <code>(declare-fun f (Int) Int)</code>.</dd>
   <dt id="g-union-find">union-find</dt>
-  <dd>A data structure that keeps track of which items are in the same class and merges classes quickly.</dd>
+  <dd>A data structure that keeps track of which items are in the same group and merges groups fast.</dd>
   <dt id="g-value-conflict">value conflict</dt>
-  <dd>A contradiction where two numerals with different values, such as 0 and 1, are forced into one equality class.</dd>
+  <dd>A case where reasoning about equality makes two different constants equal, such as 0 and 1.</dd>
 </dl>
 
 <footer>
