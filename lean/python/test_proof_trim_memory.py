@@ -88,6 +88,7 @@ class TestProofTrimmerMemory(unittest.TestCase):
           with the wide clause last) 20 MB    38 MB     66 MB
 
         false_conjunction_of_true_atoms   4,000    8,000    16,000     28,000
+          before iter-167:
           max-memory                       235 MB   586 MB   2,665 MB   9,807 MB
           resident peak                    191 MB   365 MB   723 MB     1,118 MB
           trim time                        0.13 s   0.29 s   0.67 s     1.39 s
@@ -105,14 +106,14 @@ class TestProofTrimmerMemory(unittest.TestCase):
     """
 
     def test_a_wide_clause_does_not_cost_its_width_for_every_later_clause(self):
-        # Today 568 MB at 8,000; 68 MB with the clause copied at its size, the
-        # same as the log with the wide clause last (66 MB).
+        # Before iter-167 568 MB at 8,000; 68 MB with the clause copied at its
+        # size, the same as the log with the wide clause last (66 MB).
         memory = trimmer_memory(self, wide_clause_then_units(8000))
         self.assertLess(memory, 200, "z3 accounts %.1f MB to trim a clause of 8,000 literals and 8,000 units"
                         % memory)
 
     def test_trimmer_memory_grows_linearly_on_a_wide_and_gate(self):
-        # Today 235 -> 2,665 MB (11.3 times) from 4,000 to 16,000 atoms; 48 ->
+        # Before iter-167 235 -> 2,665 MB (11.3 times) from 4,000 to 16,000 atoms; 48 ->
         # 165 MB (3.5 times) with the clause copied at its size.
         small = trimmer_memory(self, family_log(4000))
         large = trimmer_memory(self, family_log(16000))
@@ -123,7 +124,7 @@ class TestProofTrimmerMemory(unittest.TestCase):
                             "export failed in z3's trimmer, which accounted 9.8 GB for a 1.1 GB process")
     def test_false_conjunction_of_twenty_eight_thousand_atoms_exports_and_verifies(self):
         # The exporter's default limits (8,192 MB and 600 s for each z3 run).
-        # Today: "native proof trimming exceeded the memory limit of 8192 MB"
+        # Before iter-167: "native proof trimming exceeded the memory limit of 8192 MB"
         # after 2.4 s. With the clause copied at its size (scratch build,
         # 2026-12-12): export 14.0 s (the trimmer 182 MB), reconstruct 4.6 s,
         # 21,489,607 characters (767 an atom), Lean 296.6 s as a chain of
