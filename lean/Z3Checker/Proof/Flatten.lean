@@ -24,18 +24,18 @@ theorem comb_cons (isAnd : Bool) (e : Nat → Bool) (x : Nat) (l : List Nat) :
   cases isAnd <;> simp [comb]
 
 /-- Which keys a table built: id `i` below the size, evaluating as `f` in every model. -/
-def Den (tab : Tab) (i : Nat) (f : (Nat → Int) → (Nat → Bool) → (Nat → Bool) → Bool) : Prop :=
-  i < tab.nodes.size ∧ ∀ ρ β nv, keyEval tab.nodes ρ β nv i = f ρ β nv
+def Den (tab : Tab) (i : Nat) (f : IVal → (Nat → Bool) → (Nat → Bool) → Bool) : Prop :=
+  i < tab.nodes.size ∧ ∀ (ρ : IVal) β nv, keyEval tab.nodes ρ β nv i = f ρ β nv
 
 /-- The step result of `flatten`: the members so far denote the same combination. -/
 theorem flatten_fold {tab : Tab} (hg : tab.Good) (isAnd : Bool) :
     ∀ (ids : List Nat) (acc : Array Nat), (∀ x ∈ acc.toList, x < tab.nodes.size) →
       (∀ x ∈ ids, x < tab.nodes.size) →
       match ids.foldl (flattenStep tab isAnd) (some acc) with
-      | some out => (∀ x ∈ out.toList, x < tab.nodes.size) ∧ ∀ (ρ : Nat → Int) (β nv : Nat → Bool),
+      | some out => (∀ x ∈ out.toList, x < tab.nodes.size) ∧ ∀ (ρ : IVal) (β nv : Nat → Bool),
           comb isAnd (keyEval tab.nodes ρ β nv) out.toList =
             comb isAnd (keyEval tab.nodes ρ β nv) (acc.toList ++ ids)
-      | none => ∀ (ρ : Nat → Int) (β nv : Nat → Bool),
+      | none => ∀ (ρ : IVal) (β nv : Nat → Bool),
           comb isAnd (keyEval tab.nodes ρ β nv) (acc.toList ++ ids) = !isAnd := by
   intro ids
   induction ids with
@@ -53,20 +53,20 @@ theorem flatten_fold {tab : Tab} (hg : tab.Good) (isAnd : Bool) :
     cases hk : tab.nodes[i]? with
     | none => exact absurd hk (by simp [hi])
     | some k =>
-      have hev : ∀ (ρ : Nat → Int) (β nv : Nat → Bool), keyEval tab.nodes ρ β nv i =
+      have hev : ∀ (ρ : IVal) (β nv : Nat → Bool), keyEval tab.nodes ρ β nv i =
           k.evalWith ρ β nv (keyEval tab.nodes ρ β nv) :=
         fun ρ β nv => keyEval_of_get _ ρ β nv hk (hg.wf i k hk)
       have hmem : ∀ c ∈ k.members, c < tab.nodes.size := fun c hc => by
         have := hg.wf i k hk c hc; omega
       have key : ∀ (acc' : Array Nat), (∀ x ∈ acc'.toList, x < tab.nodes.size) →
-          (∀ (ρ : Nat → Int) (β nv : Nat → Bool), comb isAnd (keyEval tab.nodes ρ β nv) (acc'.toList ++ is) =
+          (∀ (ρ : IVal) (β nv : Nat → Bool), comb isAnd (keyEval tab.nodes ρ β nv) (acc'.toList ++ is) =
             comb isAnd (keyEval tab.nodes ρ β nv) (acc.toList ++ i :: is)) →
           flattenStep tab isAnd (some acc) i = some acc' →
           match is.foldl (flattenStep tab isAnd) (flattenStep tab isAnd (some acc) i) with
-          | some out => (∀ x ∈ out.toList, x < tab.nodes.size) ∧ ∀ (ρ : Nat → Int) (β nv : Nat → Bool),
+          | some out => (∀ x ∈ out.toList, x < tab.nodes.size) ∧ ∀ (ρ : IVal) (β nv : Nat → Bool),
               comb isAnd (keyEval tab.nodes ρ β nv) out.toList =
                 comb isAnd (keyEval tab.nodes ρ β nv) (acc.toList ++ i :: is)
-          | none => ∀ (ρ : Nat → Int) (β nv : Nat → Bool),
+          | none => ∀ (ρ : IVal) (β nv : Nat → Bool),
               comb isAnd (keyEval tab.nodes ρ β nv) (acc.toList ++ i :: is) = !isAnd := by
         intro acc' hacc' hsame hstep
         rw [hstep]
@@ -78,7 +78,7 @@ theorem flatten_fold {tab : Tab} (hg : tab.Good) (isAnd : Bool) :
         intro x hx; simp at hx; rcases hx with hx | hx
         · exact hacc x (by simpa using hx)
         · omega
-      have hpushEq : ∀ (ρ : Nat → Int) (β nv : Nat → Bool),
+      have hpushEq : ∀ (ρ : IVal) (β nv : Nat → Bool),
           comb isAnd (keyEval tab.nodes ρ β nv) ((acc.push i).toList ++ is) =
             comb isAnd (keyEval tab.nodes ρ β nv) (acc.toList ++ i :: is) := by
         intro ρ β nv; simp
@@ -118,12 +118,12 @@ theorem flatten_fold {tab : Tab} (hg : tab.Good) (isAnd : Bool) :
               simp [comb, hev, KNode.evalWith, Array.any_eq]
           · exact key (acc.push i) hpush hpushEq (by simp [flattenStep, hk, hs])
         · exact key (acc.push i) hpush hpushEq (by simp [flattenStep, hk])
-      | le _ | eq _ _ | b _ _ | atom _ _ =>
+      | le _ | lt _ | eq _ _ | b _ _ | atom _ _ =>
         exact key (acc.push i) hpush hpushEq (by simp [flattenStep, hk])
 
 /-- What a table operation returns: a good table extending the old one, and an id denoting `f`
 (old keys evaluated in the old table). -/
-def Builds (tab : Tab) (r : Nat × Tab) (f : (Nat → Int) → (Nat → Bool) → (Nat → Bool) → Bool) : Prop :=
+def Builds (tab : Tab) (r : Nat × Tab) (f : IVal → (Nat → Bool) → (Nat → Bool) → Bool) : Prop :=
   r.2.Good ∧ tab.Le r.2 ∧ Den r.2 r.1 f
 
 theorem intern_builds {tab : Tab} (hg : tab.Good) (k : KNode)
@@ -177,11 +177,11 @@ theorem flatten_builds {tab : Tab} (hg : tab.Good) (isAnd : Bool) (ids : List Na
         cases isAnd <;> simp [KNode.evalWith, comb, Array.all_eq, Array.any_eq]
 
 theorem Builds.mono {tab : Tab} {r : Nat × Tab} {f} (h : Builds tab r f) {i : Nat}
-    (hi : i < tab.nodes.size) (ρ : Nat → Int) (β nv : Nat → Bool) :
+    (hi : i < tab.nodes.size) (ρ : IVal) (β nv : Nat → Bool) :
     keyEval r.2.nodes ρ β nv i = keyEval tab.nodes ρ β nv i := h.2.1.keyEval ρ β nv hi
 
 theorem Builds.congr {tab : Tab} {r : Nat × Tab} {f g} (h : Builds tab r f)
-    (e : ∀ ρ β nv, f ρ β nv = g ρ β nv) : Builds tab r g :=
+    (e : ∀ (ρ : IVal) β nv, f ρ β nv = g ρ β nv) : Builds tab r g :=
   ⟨h.1, h.2.1, h.2.2.1, fun ρ β nv => (h.2.2.2 ρ β nv).trans (e ρ β nv)⟩
 
 theorem Builds.trans {a : Tab} {r1 r2 : Nat × Tab} {f g} (h1 : Builds a r1 f) (h2 : Builds r1.2 r2 g) :

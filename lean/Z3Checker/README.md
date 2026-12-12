@@ -2,8 +2,8 @@
 
 `Z3Checker.check : Cert → Result` checks a certificate of unsatisfiability, and
 `Z3Checker.check_sound` (in `Proof/Sound.lean`) proves it sound: if `check c` derives the
-empty clause, no assignment of integers and truth values satisfies the certificate's
-assertions together with the obligations it reports. `check_unsat` states the case without
+empty clause, no assignment of integers, rationals (for Real variables) and truth values
+satisfies the certificate's assertions together with the obligations it reports. `check_unsat` states the case without
 obligations. Both depend only on `propext`, `Classical.choice` and `Quot.sound`.
 
 ## Pieces
@@ -33,9 +33,10 @@ P=PATH/TO/z3test/regressions/smtlib-sample/QF_IDL/non-incremental/QF_IDL/Averest
 D=lean/checker/demo
 ```
 
-`P` can be any unsatisfiable problem over Booleans and integer difference logic (QF_IDL), for
-example the `boolean_*.smt2` files in z3test `regressions/proofs/lean`. Reals (QF_LRA) and
-other theories are not supported yet: `z3cert.py` stops with `unsupported operator`.
+`P` can be any unsatisfiable problem over Booleans, integer difference logic (QF_IDL) or
+linear real arithmetic (QF_LRA), for example the `boolean_*.smt2` and `lra_*.smt2` files in
+z3test `regressions/proofs/lean`. Other theories are not supported yet: `z3cert.py` stops with
+`unsupported operator`.
 Each run writes `ex.*` into `D`, overwriting the
 previous one.
 
@@ -82,3 +83,7 @@ operations, hashing).
 
 The assertions are the certificate's graph. That this graph is the SMT-LIB input is not
 proved: the normalizer builds it from Z3's parse of the input.
+
+Real variables range over the rationals. For linear arithmetic this loses nothing: a set of
+linear constraints with rational coefficients that has a real solution has a rational one, so
+the assertions are unsatisfiable over the reals as well.

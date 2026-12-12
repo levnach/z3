@@ -11,6 +11,7 @@ namespace Z3Checker
 /-- A step; `id` is its clause id, the number of steps before it. -/
 inductive Step where
   | assume (id assertion : Nat) (lits : Array Int)
+  | defn (id node : Nat) (lits : Array Int)
   | taut (id : Nat) (lits : Array Int)
   | farkas (id : Nat) (lits : Array Int) (coeffs : Array Int)
   | split (id : Nat) (lits : Array Int) (below above : Array Int)
@@ -20,11 +21,11 @@ inductive Step where
   deriving Repr, Inhabited
 
 def Step.lits : Step → Array Int
-  | .assume _ _ l | .taut _ l | .farkas _ l _ | .split _ l _ _ | .rup _ l _ | .obligation _ l
+  | .assume _ _ l | .defn _ _ l | .taut _ l | .farkas _ l _ | .split _ l _ _ | .rup _ l _ | .obligation _ l
   | .unjustified _ l => l
 
 def Step.id : Step → Nat
-  | .assume i _ _ | .taut i _ | .farkas i _ _ | .split i _ _ _ | .rup i _ _ | .obligation i _
+  | .assume i _ _ | .defn i _ _ | .taut i _ | .farkas i _ _ | .split i _ _ _ | .rup i _ _ | .obligation i _
   | .unjustified i _ => i
 
 structure Cert where
@@ -34,21 +35,23 @@ structure Cert where
   steps : Array Step
   deriving Inhabited
 
-/-- Do the coefficients sum the premises (`le t`: `t ≤ 0`, `eq t true`: `t = 0`) to a
-contradiction: no variable left and a positive constant? A false constant premise with a
-nonzero coefficient is a contradiction by itself. -/
-def farkasGo : List KNode → List Int → Lin → Bool
-  | [], [], acc => acc.coefs.isEmpty && decide (acc.const > 0)
-  | p :: ps, c :: cs, acc =>
+/-- Do the coefficients sum the premises (`le t`: `t ≤ 0`, `lt t`: `t < 0`, `eq t true`:
+`t = 0`) to a contradiction: no variable left and a positive constant, or a zero constant with a
+strict premise of positive coefficient (`strict`)? A false constant premise with a nonzero
+coefficient is a contradiction by itself. -/
+def farkasGo : List KNode → List Int → Lin → Bool → Bool
+  | [], [], acc, strict => acc.coefs.isEmpty && (decide (acc.const > 0) || (acc.const == 0 && strict))
+  | p :: ps, c :: cs, acc, strict =>
     match p with
-    | .const v => if c != 0 then !v else farkasGo ps cs acc
-    | .le t => if c < 0 then false else farkasGo ps cs (acc.add (t.smul c))
-    | .eq t true => farkasGo ps cs (acc.add (t.smul c))
+    | .const v => if c != 0 then !v else farkasGo ps cs acc strict
+    | .le t => if c < 0 then false else farkasGo ps cs (acc.add (t.smul c)) strict
+    | .lt t => if c < 0 then false else farkasGo ps cs (acc.add (t.smul c)) (strict || decide (c > 0))
+    | .eq t true => farkasGo ps cs (acc.add (t.smul c)) strict
     | _ => false
-  | _, _, _ => false
+  | _, _, _, _ => false
 
 def farkasOk (premises : List KNode) (coeffs : Array Int) : Bool :=
-  farkasGo premises coeffs.toList (Lin.num 0)
+  farkasGo premises coeffs.toList (Lin.num 0) false
 
 /-- The key ids of a clause's literals; none if a literal is out of range. -/
 def clauseKeys (inf : Array Info) (tab : Tab) (lits : Array Int) : Option (List Nat) :=
@@ -59,7 +62,7 @@ def premisesOf (inf : Array Info) (tab : Tab) (lits : Array Int) : Option (List 
   lits.toList.mapM fun l => (litKey inf tab l).bind fun k => tab.nodes[tab.negOf k]?
 
 /-- A lemma refuting its premises in two cases of its one disequality premise `t ≠ 0`:
-`t ≤ -1` (`t + 1 ≤ 0`) and `t ≥ 1` (`-t + 1 ≤ 0`). -/
+`t < 0` and `-t < 0`. -/
 def splitOk (premises : List KNode) (below above : Array Int) : Bool :=
   let isDiseq := fun (k : KNode) => match k with | .eq _ false => true | _ => false
   match premises.findIdx? isDiseq with
@@ -68,8 +71,8 @@ def splitOk (premises : List KNode) (below above : Array Int) : Bool :=
     if (premises.drop (i + 1)).any isDiseq then false
     else match premises[i]? with
       | some (.eq t false) =>
-        farkasOk (premises.set i (.le (t.addConst 1))) below &&
-        farkasOk (premises.set i (.le (t.neg.addConst 1))) above
+        farkasOk (premises.set i (normLt t)) below &&
+        farkasOk (premises.set i (normLt t.neg)) above
       | _ => false
 
 /-- A clause under a partial assignment of nodes. -/
@@ -112,11 +115,21 @@ structure Result where
   obligations : Array (Array Int)
   deriving Repr
 
+/-- The keys whose disjunction implies a clause: its keys, and the members of its disjunctions. -/
+def target (tab : Tab) (ks : List Nat) : List Nat :=
+  ks ++ ks.flatMap fun k => match (tab.nodes[k]? : Option KNode) with
+    | some (.or ms) => ms.toList.filter (· < k)
+    | _ => []
+
 /-- Check one step against the clauses so far. -/
 def stepOk (c : Cert) (inf : Array Info) (tab : Tab) (db : Array (Option (Array Int))) : Step → Bool
   | .assume _ i lits =>
     match c.assertions[i]?.bind (inf[·]?), clauseKeys inf tab lits with
-    | some a, some ks => implies tab ks a.key
+    | some a, some ks => implies tab (target tab ks) a.key
+    | _, _ => false
+  | .defn _ n lits =>
+    match inf[n]?, clauseKeys inf tab lits with
+    | some a, some ks => implies tab (target tab ks) a.defn
     | _, _ => false
   | .taut _ lits => match clauseKeys inf tab lits with
     | some ks => valid tab validFuel ks
