@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PR #171: Tie a clause of a Bool leaf equivalence by literal keys, not a solver</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --border: #d1d9e0;
+  --code-bg: #f6f8fa; --link: #0969da; --accent-bg: #ddf4ff; --ok: #1a7f37; --warn: #9a6700;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --border: #3d444d;
+    --code-bg: #161b22; --link: #4493f8; --accent-bg: #0c2d4a; --ok: #3fb950; --warn: #d29922;
+  }
+}
+body { background: var(--bg); color: var(--fg); font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
+       max-width: 52rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.55; }
+a { color: var(--link); }
+h1 { font-size: 1.6rem; line-height: 1.3; margin-bottom: .4rem; }
+h2 { font-size: 1.25rem; border-bottom: 1px solid var(--border); padding-bottom: .25rem; margin-top: 2.2rem; }
+h3 { font-size: 1.05rem; margin-top: 1.4rem; }
+.meta { color: var(--muted); font-size: .95rem; }
+.status { display: inline-block; background: var(--accent-bg); border: 1px solid var(--border); border-radius: 1rem;
+          padding: .05rem .7rem; font-weight: 600; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .9em;
+       background: var(--code-bg); padding: .05rem .3rem; border-radius: .25rem; }
+pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: .4rem; padding: .8rem;
+      overflow-x: auto; line-height: 1.4; }
+pre code { background: none; padding: 0; font-size: .85em; }
+table { border-collapse: collapse; margin: .8rem 0; width: 100%; }
+th, td { border: 1px solid var(--border); padding: .35rem .6rem; text-align: left; vertical-align: top; }
+th { background: var(--code-bg); }
+td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.ok { color: var(--ok); font-weight: 600; }
+.warn { color: var(--warn); font-weight: 600; }
+.explain { margin-top: -.3rem; color: var(--muted); }
+dl dt { font-weight: 600; margin-top: .7rem; }
+dl dd { margin-left: 1.2rem; }
+footer { margin-top: 3rem; border-top: 1px solid var(--border); padding-top: .8rem; color: var(--muted); font-size: .9rem; }
+</style>
+</head>
+<body>
+
+<header>
+<h1>Tie a clause of a Bool leaf equivalence by literal keys, not a solver</h1>
+<p class="meta">
+Pull request <a href="https://github.com/levnach/z3/pull/171">levnach/z3#171</a> into <code>master</code> ·
+<span class="status">OPEN</span> · opened 2026-12-12T11:15:39Z · loop iteration 165
+</p>
+<p>This pull request is open and <strong>not merged</strong>.
+The change under review is commit
+<a href="https://github.com/levnach/z3/commit/1f688daa30590436f13c4d239dbb501688ead427"><code>1f688daa3</code></a>.</p>
+</header>
+
+<h2 id="summary">In one paragraph</h2>
+<p>
+When the input asserts an <a href="#g-equivalence">equivalence</a> such as <code>q = (or a0 ... an)</code>,
+Z3's <a href="#g-clause-log">clause log</a> records one direction of it, the <a href="#g-clause">clause</a>
+<code>(or (not q) (or a0 ...))</code>, as assumed.
+The exporter's <a href="#g-replay">replay</a> must <a href="#g-tie">tie</a> that clause to an
+<a href="#g-assertion">assertion</a>.
+Before this PR it did so with a bounded solver check, and that check's cost grew with the number of
+<a href="#g-atom">atoms</a>.
+From about 18,500 atoms the check was <a href="#g-cut-off">cut off</a>, and the whole export failed.
+Now the replay recognizes such a two-<a href="#g-literal">literal</a> clause by its literal keys alone, with no solver.
+It emits the same <a href="#g-cnf-lemma">cnf lemma</a> as before, and Lean still proves that lemma.
+So nothing new is trusted, and the <a href="#g-refutation">refutation</a> of a 20,000-atom input now certifies end to end.
+</p>
+
+<h2 id="background">Background</h2>
+<p>
+The previous PRs taught the pipeline to prove wide <a href="#g-gate-clause">gate clauses</a> over
+<a href="#g-disjunction">disjunctions</a> of the <a href="#g-boolean">Boolean</a> <a href="#g-sort">sort</a> in Lean at large widths.
+For the family <code>true_disjunction_of_false_atoms(n)</code>, the Lean side could already handle 20,000 atoms.
+The export stopped first, at the tie of one assumed clause of the <a href="#g-leaf-conjunct">leaf</a> equivalence.
+A larger fixed budget would only move that cliff.
+This is scale work on milestone 2 of the project plan, the kernel-checked Boolean vertical slice.
+The plan's own entry calls it "scale, not breadth".
+</p>
+
+<h2 id="changes">What changed</h2>
+<ul>
+<li>The exporter can now tie a two-literal clause that is one direction of a leaf equivalence over <code>Bool</code> by looking it up in an index, before any solver check.</li>
+<li>An input like <code>q = (or a0 ... a19999)</code> now exports in about 12 seconds, where before the export failed after its 120-second limit.</li>
+<li>Lean receives exactly the same lemma as before, so on every input measured the generated Lean text is byte for byte unchanged.</li>
+<li>A new test file pins the behavior at 400 atoms with the solver's budget cut to 1, and at 20,000 atoms in the slow tier.</li>
+<li>The project plan gained a dated section with the before and after measurements.</li>
+</ul>
+<p>
+An analogy: before, the replay proved each assumed clause by asking a solver to search, a search that grows with the width of the clause.
+Now it first checks a table of contents.
+Each equivalence <code>x = y</code> lists its two directions, <code>(or (not x) y)</code> and <code>(or x (not y))</code>, in either literal order.
+Building that table takes one pass over the leaves, and each lookup is immediate.
+</p>
+<table>
+<tr><th>File</th><th>Component</th><th>Lines added</th><th>Lines removed</th></tr>
+<tr><td><code>lean/python/proof_clause_log.py</code></td><td>Exporter (clause-log replay)</td><td class="num">36</td><td class="num">0</td></tr>
+<tr><td><code>lean/python/test_proof_to_lean_wide_equivalence.py</code></td><td>Tests (new file)</td><td class="num">116</td><td class="num">0</td></tr>
+<tr><td><code>doc/lean-proof-plan.md</code></td><td>Documentation</td><td class="num">20</td><td class="num">0</td></tr>
+<tr><th>Total, 3 files</th><th></th><th class="num">172</th><th class="num">0</th></tr>
+</table>
+<p>The PR has three commits: the failing tests first, then the fix, then a date correction in the plan.</p>
+
+<h2 id="example">Worked example</h2>
+<p>
+The real cliff needs about 18,500 atoms, far too large to show.
+The PR's fast test models it differently: it cuts the replay's solver budget, <code>_RLIMIT</code>, from 200,000 to 1, so every bounded check is cut off at any width.
+The example below uses that same model on three atoms.
+I ran the exporter on the clause-log path with the budget patched to 1, once with the base code and once with this PR's code.
+The input is propositional, so the default command line would pick the legacy proof object, which this PR does not touch.
+That is why the runs force the clause log.
+At the default budget, the base code also accepts this small input and produces the identical certificate.
+</p>
+
+<h3>(a) The input</h3>
+<pre><code>(declare-const q Bool)
+(declare-const a0 Bool)
+(declare-const a1 Bool)
+(declare-const a2 Bool)
+(assert (= q (or a0 a1 a2)))
+(assert q)
+(assert (not a0))
+(assert (not a1))
+(assert (not a2))
+(check-sat)</code></pre>
+<p class="explain">This is <code>true_disjunction_of_false_atoms(3)</code> from the tests: <code>q</code> equals an or that every unit assertion makes false.</p>
+
+<h3>(b) Before: the base exporter, budget 1</h3>
+<pre><code>proof_certificate.py: error: resource limit reached while tying an assumed clause to the assertions: Or(Not(q), Or(a0, a1, a2))</code></pre>
+<p class="explain">The clause <code>(or (not q) (or a0 a1 a2))</code> could not be tied, so no certificate was written. At 20,000 atoms and the default budget the same error ends the real export.</p>
+
+<h3>(c) After: the Lean text the reconstructor now generates</h3>
+<pre><code>def formula_0 (_atoms : Nat -&gt; Prop) : Prop := _atoms 0
+...
+def formula_4 (_atoms : Nat -&gt; Prop) : Prop := (Or (formula_1 _atoms) (Or (formula_2 _atoms) (formula_3 _atoms)))
+def formula_5 (_atoms : Nat -&gt; Prop) : Prop := (Iff (formula_0 _atoms) (formula_4 _atoms))
+...
+def formula_27 (_atoms : Nat -&gt; Prop) : Prop := (Not (formula_5 _atoms))
+def formula_28 (_atoms : Nat -&gt; Prop) : Prop := (Not (formula_0 _atoms))
+def formula_29 (_atoms : Nat -&gt; Prop) : Prop := (Or (formula_27 _atoms) (Or (formula_28 _atoms) (formula_4 _atoms)))
+def formula_31 (_atoms : Nat -&gt; Prop) : Prop := (Or (formula_28 _atoms) (formula_4 _atoms))
+...</code></pre>
+<p class="explain"><code>formula_5</code> is the equivalence <code>q ↔ (a0 ∨ a1 ∨ a2)</code>, and <code>formula_31</code> is the clause Z3 assumed.</p>
+
+<pre><code>set_option maxHeartbeats 1000000 in
+private theorem th_lemma_30 (_atoms : Nat -&gt; Prop)
+    : (formula_29 _atoms) := by
+  first
+    | (refine Classical.byContradiction ?_
+       refine (fun (_f1 : (Not (formula_29 _atoms))) =&gt; ?_)
+       have _f2 := (mt (@Or.inl _ _) _f1)
+       have _f3 := (mt (@Or.inl _ _) (mt (@Or.inr _ _) _f1))
+       have _f4 := (mt (@Or.inr _ _) (mt (@Or.inr _ _) _f1))
+       have _f8 : (_atoms 0) := (Classical.byContradiction (fun _g =&gt; _f3 _g))
+       have _f9 : (Not (formula_5 _atoms)) := (fun _g =&gt; _f4 (Iff.mp _g _f8))
+       exact (False.elim (_f9 (Classical.byContradiction (fun _g =&gt; _f2 _g)))))
+    | (unfold formula_29 formula_28 formula_27 formula_5 formula_4 formula_3 formula_2 formula_1 formula_0
+       grind (splits := 64))</code></pre>
+<p class="explain">This is the cnf lemma the new tie emits: "either the equivalence is false, or <code>q</code> is false, or the or holds", and Lean proves it from scratch.</p>
+
+<pre><code>theorem unsat (_atoms : Nat -&gt; Prop)
+    (_h0 : (formula_5 _atoms))
+    (_h1 : (formula_0 _atoms))
+    (_h2 : (formula_6 _atoms))
+    (_h3 : (formula_7 _atoms))
+    (_h4 : (formula_8 _atoms))
+    : False :=
+  ...
+  let _step_26 : (formula_5 _atoms) :=
+    _h0
+  let _step_30 : (formula_29 _atoms) :=
+    (th_lemma_30 _atoms)
+  let _step_32 : (formula_31 _atoms) :=
+    (Or.elim (_step_30.neg_resolve_left _step_26) (fun _literal =&gt; (Or.inl _literal)) (fun _tail =&gt; (Or.inr _tail)))
+  ...</code></pre>
+<p class="explain">The theorem states that the five assertions imply <code>False</code>. Step 32 combines the lemma with the asserted equivalence <code>_h0</code> to obtain the assumed clause.</p>
+<p>
+Lean accepted the file: the reconstructor reported "Lean checked the refutation", and <code>scripts/check_lean.sh</code> ended with "Lean checks passed".
+The second direction, <code>(or q (not S))</code>, gets a matching lemma, <code>th_lemma_34</code>, which is omitted here.
+The certificate from this PR's code at budget 1 is byte-identical to the one from the base code at the default budget.
+</p>
+
+<h2 id="verification">How it was verified</h2>
+<p>
+In plain terms: both new tests failed on the base code and pass with the fix.
+The full Lean reconstruction suite of 811 tests passed.
+Comparisons of the old and new Lean texts found no differences on any input measured.
+</p>
+<table>
+<tr><th>Check (implementer, 2026-12-12)</th><th>Result</th></tr>
+<tr><td>Two pinned tests, slow tier enabled</td><td class="ok">2 OK, 109.4 s</td></tr>
+<tr><td>Fast pinned test against the base exporter</td><td class="warn">FAILED (errors=2), as expected</td></tr>
+<tr><td><code>test_proof_to_lean*.py</code> suite</td><td class="ok">811 run, OK, 54 skipped, 1,248.8 s</td></tr>
+<tr><td><code>test_proof_certificate.py</code></td><td class="ok">130 run, OK</td></tr>
+<tr><td><code>scripts/check_lean.sh</code></td><td class="ok">Lean checks passed</td></tr>
+<tr><td>z3test proof scripts</td><td class="ok">50 run, OK, 18.0 s</td></tr>
+<tr><td>Matrix, 8 <code>lra_*.smt2</code> inputs, clause log, Lean</td><td class="ok">8 of 8 verified</td></tr>
+<tr><td>Reviewer: base vs. new texts, 6 adversarial shapes and both families at 2, 3, 50, 1,000 atoms</td><td class="ok">14 of 14 hashes identical</td></tr>
+</table>
+<table>
+<tr><th><code>true_disjunction_of_false_atoms(20000)</code></th><th>Before</th><th>After</th></tr>
+<tr><td>Export</td><td>failed after 125.5 s</td><td>12.4 s</td></tr>
+<tr><td>Reconstruction</td><td>none</td><td>4.1 s, 10.65 MB of text</td></tr>
+<tr><td>Lean, 10 modules</td><td>none</td><td>verified, 89.8 s, 3.03 GB peak</td></tr>
+</table>
+<p>
+Four of the 130 smtlib-sample inputs reach the new tie. Their texts are byte-identical to before.
+</p>
+<p>
+This PR is on the fork, which runs no GitHub workflows, so it has no CI checks.
+Its local gate decides the merge.
+When this report was written, the local gate had started but no result had been recorded, so its outcome is unknown here.
+</p>
+
+<h2 id="review">Review</h2>
+<p>The reviewer approved the change, with no blockers and no major findings.</p>
+<ul>
+<li><strong>Minor: the real cliff is tested only in the slow tier.</strong>
+The reviewer noticed that no workflow enables the 20,000-atom test, so CI only sees the 400-atom model at budget 1.
+A later change could keep the solver-free tie but add a per-width cost in front of it, and only the slow test would catch that.
+It was left as is, because it matches how the repository treats every other scale test, which costs about 110 seconds each.</li>
+<li><strong>Nit: the lookup matches raw term identities.</strong>
+The reviewer built an equivalence over arithmetic atoms, <code>(= (&lt;= x 3) (or p (&gt;= y 2)))</code>.
+Z3 rewrote an atom in the logged clause, so the new tie did not fire.
+That clause still goes through the old bounded checks, so nothing got worse.
+It was recorded as a follow-up: also key the index through the normalizer.</li>
+<li><strong>Suggestion: the plan section was dated a day before its commit.</strong>
+This was fixed in the last commit, which dates it 2026-12-12.</li>
+</ul>
+
+<h2 id="risks">Risks and open questions</h2>
+<ul>
+<li>The new tie now runs before the rewrite path and before a wider <a href="#g-conjunct">conjunct</a> a solver check might have chosen. Some input could get a different lemma. It would still be checked by Lean. On every input measured the texts were identical.</li>
+<li>The index keeps term identities of the leaves. They stay valid because the leaves themselves are kept alive.</li>
+<li>Equivalences over rewritten theory atoms still depend on the bounded check and its cliff.</li>
+<li>The local gate result was not available when this page was written.</li>
+</ul>
+
+<h2 id="next">What comes next</h2>
+<ul>
+<li>Key the index through the normalizer, for rewritten theory atoms.</li>
+<li>Tie leaves of the form <code>(=&gt; x y)</code>, and other one-step consequences of a leaf, without a solver.</li>
+<li>Avoid the long run of cut-off per-leaf checks after an undecided check.</li>
+<li>Z3's trimmer memory is the next limit for these families, at about 28,000 conjunction or 40,000 disjunction atoms.</li>
+</ul>
+
+<h2 id="glossary">Glossary</h2>
+<dl>
+<dt id="g-assertion">assertion</dt>
+<dd>A formula the input states as true, written <code>(assert ...)</code> in SMT-LIB.</dd>
+<dt id="g-atom">atom</dt>
+<dd>A formula with no Boolean connective inside, such as a Boolean constant <code>a0</code> or <code>(&lt;= x 3)</code>.</dd>
+<dt id="g-boolean">Boolean</dt>
+<dd>The sort with two values, true and false. SMT-LIB calls it <code>Bool</code>.</dd>
+<dt id="g-clause">clause</dt>
+<dd>A disjunction of literals, such as <code>(or (not q) a0 a1)</code>.</dd>
+<dt id="g-clause-log">clause log</dt>
+<dd>Z3's record of the clauses it assumed, derived, and used while finding the refutation.</dd>
+<dt id="g-cnf-lemma">cnf lemma</dt>
+<dd>A <a href="#g-theory-lemma">theory lemma</a> stating that a formula implies a clause, written in conjunctive normal form (CNF). Here: "not the equivalence, or not <code>q</code>, or the or".</dd>
+<dt id="g-conjunct">conjunct</dt>
+<dd>One part of a conjunction. In <code>(and A B)</code>, <code>A</code> and <code>B</code> are conjuncts.</dd>
+<dt id="g-cut-off">cut off (resource limit)</dt>
+<dd>A solver check that used up its fixed budget of work before deciding. It answers "unknown", not yes or no.</dd>
+<dt id="g-disjunction">disjunction</dt>
+<dd>An "or" of formulas. It is true when at least one part is true.</dd>
+<dt id="g-equivalence">equivalence</dt>
+<dd>A statement that two formulas have the same truth value. Over Bool, <code>(= x y)</code> means "x if and only if y".</dd>
+<dt id="g-gate-clause">gate clause</dt>
+<dd>One of the clauses that define a connective. For <code>S = (or a0 a1)</code>, one gate clause is <code>(or (not S) a0 a1)</code>.</dd>
+<dt id="g-leaf-conjunct">leaf conjunct</dt>
+<dd>A conjunct of an assertion that is not itself a conjunction, so it cannot be split further.</dd>
+<dt id="g-literal">literal</dt>
+<dd>An atom or its negation, such as <code>q</code> or <code>(not q)</code>.</dd>
+<dt id="g-refutation">refutation</dt>
+<dd>A proof that a set of assertions leads to a contradiction, that is, to <code>False</code>.</dd>
+<dt id="g-replay">replay</dt>
+<dd>The exporter step that walks through the clause log and justifies each step for Lean.</dd>
+<dt id="g-sort">sort</dt>
+<dd>The type of a value, such as <code>Int</code>, <code>Real</code>, or <code>Bool</code>.</dd>
+<dt id="g-theory-lemma">theory lemma</dt>
+<dd>A clause that holds by the rules of logic or of a theory alone, with no assertion needed. Lean must prove each one.</dd>
+<dt id="g-tie">tie (an assumed clause)</dt>
+<dd>To show that a clause Z3 assumed follows from one of the original assertions, so the proof rests only on the input.</dd>
+</dl>
+
+<footer>
+Generated by the Lean certificate improvement loop on 2026-12-12.
+</footer>
+
+</body>
+</html>
