@@ -9708,15 +9708,17 @@ def _cut_disjunction_proof(graph, node):
     S begin one operand before those of O (S has c + 1 operands before L1, O
     has c), so the tails are equal only through every chunk definition, and
     Lean's unifier, which recurses once a disjunct, reaches its maximum
-    recursion depth from about 500 disjuncts. So chunk k of O (k >= 1)
+    recursion depth from about 800 disjuncts (a scratch model of Prop atoms;
+    400 passes). So chunk k of O (k >= 1)
     implies chunk k of S by a theorem of its own, th_lemma_N_rK: the first
     operand of S's chunk skipped (Or.inr), the 31 shared ones kept
     (Or.imp_right), and the last of O's chunk with the next chunk of O
     taken to the next chunk of S, which starts with that operand, by the
     next theorem; the last chunk is the rest of S's by unfolding. Chunk 0
     is taken the same way in the lemma, after the resolutions. Each step
-    is over types of a chunk, and the text is about 25 characters a
-    bound. (Lean, one file: a scratch copy of 12,800 Prop atoms, 4.8 s.)
+    is over types of a chunk; the relays take about 22 characters a bound
+    and the lemma about 24 more. (Lean, one file: a scratch copy of 12,800
+    Prop atoms, 4.8 s.)
     """
     conclusion = graph.conclusion(node)
     if graph.kind(conclusion) != z3.Z3_OP_OR:
@@ -9734,6 +9736,8 @@ def _cut_disjunction_proof(graph, node):
         if len(clause) != len(disjuncts) + 1:  # c + 1 sources and n literals, against c cut disjuncts and n
             continue
         # The first operand of S that is not a source: the first that is L1, the operand after the cut ones in O.
+        # front < len(disjuncts) leaves at least two literals: a clause of one literal cut out of the or is
+        # left to the prover, which proves a lemma that narrow cheaply.
         front = next((front for front in range(position + 1, min(len(disjuncts), _AND_ELIM_STRIDE))
                       if clause[front] == disjuncts[front - 1] and clause[front:] == disjuncts[front - 1:]), None)
         if front is None:

@@ -6831,7 +6831,7 @@ lemma directly when the cut disjuncts lead the or: `Or.resolve_left` against
 each unit, and, for an or defined in chunks, one small theorem per chunk
 (`th_lemma_N_rK`) relaying the or's chunks to the clause's, which start one
 operand earlier (unifying the two chunkings at once reaches Lean's maximum
-recursion depth from about 500 disjuncts). The grind fallback stays after the
+recursion depth from about 800 disjuncts). The grind fallback stays after the
 direct proof. Anything else keeps the prover's proof.
 
 Measured 2026-12-11, one Lean at a time, as chains: 1,600 bounds 2.57 MB,

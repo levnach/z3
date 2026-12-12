@@ -193,6 +193,24 @@ class TestCutDisjunctionProof(unittest.TestCase):
             self.assertNotIn("sorryAx", report)
 
     @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
+    def test_the_cnf_lemma_with_its_relays_takes_at_most_eighty_characters_a_bound(self):
+        # TestWideClauseUnderAUnitAtScale.cnf_lemma measures the lemma alone;
+        # its relay theorems th_lemma_N_rK carry the chunks of the proof, so
+        # the same bound holds for both together (1,600 bounds: about 24 + 22
+        # characters a bound). Export and reconstruction, about 3 s, no Lean.
+        count = 1600
+        source = wide_clause_under_a_unit(count)
+        text = proof_to_lean.reconstruct(source, proof_certificate.export_clause_log_certificate(source))
+        lemmas = lemma_texts(text)
+        self.assertEqual(len(lemmas), 1)
+        relays = re.findall(r"^private theorem th_lemma_\d+_r\d+ .*?(?=^\S)", text, flags=re.M | re.S)
+        self.assertGreater(len(relays), 40)  # 50 today, one a chunk of the or
+        size = len(lemmas[0]) + sum(len(relay) for relay in relays)
+        self.assertLessEqual(size, TestWideClauseUnderAUnitAtScale.CHARACTERS_A_BOUND * count,
+                             "the cnf lemma of %d bounds and its relays take %d characters, %.1f a bound"
+                             % (count, size, size / count))
+
+    @unittest.skipUnless(_z3_available(), "the z3 executable is required for the clause log")
     def test_a_disjunct_cut_inside_the_or_keeps_the_prover_proof(self):
         # The replay ties the clause to the or and the unit wherever the cut
         # disjunct is, but the direct proof takes the cut ones off the front
