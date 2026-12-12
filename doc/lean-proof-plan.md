@@ -6857,7 +6857,7 @@ b at 800: 2.57 MB, 9.6 s, 1.86 GB -> 2.39 MB, 8.3 s, 1.60 GB. No
 smtlib-sample input reaches the direct proof. Tests:
 `TestDisjunctCutInsideTheOr`.
 
-### The clause of a leaf equivalence is tied without a solver (2026-12-11)
+### The clause of a leaf equivalence is tied without a solver (2026-12-12)
 
 Scale, not breadth. For `(assert (= q (or a0 ... a(n-1))))` Z3 logs the
 clause `(or (not q) (or a0 ...))`, one direction of the equivalence, as
