@@ -6204,6 +6204,218 @@ def _farkas_combination(graph, node):
     ]
 
 
+def _difference_cycle(graph, node):
+    """An Int farkas or bound th-lemma over one negative cycle of difference bounds proved along it, or None.
+
+    Over QF_IDL Z3 refutes bounds x0 - x1 <= c0, x1 - x2 <= c1, ..., whose
+    weights sum to a negative number around a cycle, by one farkas lemma:
+    its clause negates every bound. Proved by `unfold` of the statement and
+    omega, such a lemma cost Lean the square of the cycle or more (the
+    unfold alone four times the heartbeats per doubling; a cycle of 512
+    bounds 36.9 s at 6 GB, 2,048 far beyond the lemma's budget; the Farkas
+    combination no less). Here each literal's refutation is bound by name
+    through the clause (_classical_chain, or _classical_pieces when wide),
+    each bound is stated as u - v <= w by a helper theorem that Lean applies
+    by unification against the folded definitions (_DIFFERENCE_LEMMAS: one
+    per comparison and shape of the difference Z3 writes), and the bounds
+    are summed along the cycle, one helper application a bound, the partial
+    sums numerals Python computes whose identities Lean evaluates (`rfl`: a
+    `(by decide)` per bound is postponed to the end of the term and was
+    quadratic), until u0 - u0 <= the negative total. An equality c = a - b
+    (QF_IDL plan-21) serves as whichever of its two bounds the cycle takes.
+    Nothing in Python is trusted: Lean checks every application. There is
+    no unfolded fallback: it doubled the text of a small lemma, and a wide
+    lemma's would exhaust the heartbeats, which `first` does not catch.
+    A lemma with premises, a disequality, a bound over another linear form
+    than one difference of two terms (a numeral side) or than two terms,
+    bounds that are not exactly one cycle, or a nonnegative cycle gets None.
+    Returns the lemma's declarations and its term, as _grind_lemma.
+    """
+    decl = graph.decl(node)
+    literals = graph.clause(graph.conclusion(node))
+    if (decl.name != "th-lemma" or decl.parameters[0] not in ("farkas", "bound") or len(graph.arguments(node)) != 1
+            or len(literals) < 2 or _lemma_numeric(graph, node) != "Int"):
+        return None
+    bounds, incident, negations = [], {}, set()
+    for position, literal in enumerate(literals):
+        bound = _difference_bound(graph, literal, "_n%d" % position)
+        if bound is None:
+            return None
+        bounds.append(bound[:3])
+        for end in bound[:2]:
+            incident.setdefault(end, []).append(position)
+        if bound[3]:
+            negations.add(position)
+    # One cycle: every term ends two bounds, and the walk from the first
+    # bound meets every bound before it returns. It is taken in the direction
+    # of the inequalities; an equality goes either way.
+    if len(incident) != len(bounds) or any(len(positions) != 2 for positions in incident.values()):
+        return None
+    for start in bounds[0][:2]:
+        steps, position, current = [], 0, start
+        while not steps or position != 0:
+            a, b, directions = bounds[position]
+            following = b if current == a else a
+            if (current, following) not in directions:
+                break
+            steps.append(directions[current, following])
+            current = following
+            position = next(other for other in incident[current] if other != position)
+        if len(steps) == len(bounds) and sum(weight for weight, _ in steps) < 0:
+            break
+    else:
+        return None
+    chain, total = None, 0
+    for weight, proof in steps:
+        total += weight
+        chain = [proof] if chain is None else ["(dl_trans (%d)" % total] + chain + [proof + " rfl)"]
+    words = (["(fun"] + ["_n%d" % position for position in range(len(literals))] + ["=>", "dl_close"] + chain
+             + ["(by decide))"])
+    # Over lines of _DIFFERENCE_LINE_WORDS words (a line of thousands of
+    # names parses in time quadratic in its length), past the column of the
+    # tactic block (_unfold_tactic).
+    refuted = ("\n" + " " * 4).join(" ".join(words[start:start + _DIFFERENCE_LINE_WORDS])
+                                    for start in range(0, len(words), _DIFFERENCE_LINE_WORDS))
+    if len(literals) > _AND_ELIM_STRIDE:
+        lines, term = _classical_pieces(graph, "difference_%d" % node, literals, refuted, negations)
+    else:
+        lines, term = [], _classical_chain(len(literals), refuted, negations)
+    lines += [
+        "",
+        "set_option maxHeartbeats 1000000 in",
+        "private theorem th_lemma_%d (_atoms : Nat -> Prop)%s" % (node, _valuation_binder(graph)),
+        "    : %s := by" % _formula(graph, graph.conclusion(node)),
+        "  exact " + term,
+    ]
+    return lines, "(th_lemma_%d _atoms%s)" % (node, graph.valuation)
+
+
+def _difference_bound(graph, literal, binder):
+    """A clause literal of _difference_cycle as the bound its refutation states, or None.
+
+    Returns (a, b, directions, negated): the bound is over a - b, and
+    directions maps (u, v), (a, b) or (b, a), to (w, proof), proof showing
+    u - v <= w (w the folded constant of the comparison, rendered by the
+    helper) from binder, which is the literal's atom when the literal is a
+    negation (negated), else the literal's refutation. An inequality has one
+    direction, an equality both.
+    """
+    negated = graph.kind(literal) == z3.Z3_OP_NOT
+    atom = graph.arguments(literal)[0] if negated else literal
+    kind = graph.kind(atom)
+    if (kind not in (z3.Z3_OP_LE, z3.Z3_OP_GE, z3.Z3_OP_LT, z3.Z3_OP_GT, z3.Z3_OP_EQ)
+            or len(graph.arguments(atom)) != 2 or (kind == z3.Z3_OP_EQ and not negated)):
+        return None  # A disequality bounds nothing.
+    left, right = graph.arguments(atom)
+    if kind == z3.Z3_OP_EQ:
+        if _compared_terms(graph, left, right):
+            return left, right, {(left, right): (0, "(dl_cmp (Int.le_of_eq %s))" % binder),
+                                 (right, left): (0, "(dl_cmp (Int.le_of_eq (Eq.symm %s)))" % binder)}, negated
+        # The helpers take c = s, the order Z3 writes.
+        for difference, constant, proof in ((right, left, binder), (left, right, "(Eq.symm %s)" % binder)):
+            terms = _difference_terms(graph, difference)
+            value = _integer_value(graph, constant)
+            if terms is not None and value is not None:
+                a, b, shape = terms
+                return a, b, {(a, b): (value, "(dl_%s_equal_upper %s)" % (shape, proof)),
+                              (b, a): (-value, "(dl_%s_equal_lower %s)" % (shape, proof))}, negated
+        return None
+    if kind in (z3.Z3_OP_GE, z3.Z3_OP_GT):
+        # a >= b is b <= a by definition (GE.ge is reducible), and a > b is b < a.
+        left, right, kind = right, left, {z3.Z3_OP_GE: z3.Z3_OP_LE, z3.Z3_OP_GT: z3.Z3_OP_LT}[kind]
+    proof = binder
+    if not negated:
+        # The literal is refuted: Not (left <= right) is right < left, Not (left < right) is right <= left.
+        proof = "(%s.mp %s)" % ("Int.not_le" if kind == z3.Z3_OP_LE else "Int.not_lt", binder)
+        left, right, kind = right, left, {z3.Z3_OP_LE: z3.Z3_OP_LT, z3.Z3_OP_LT: z3.Z3_OP_LE}[kind]
+    strict = kind == z3.Z3_OP_LT
+    if _compared_terms(graph, left, right):
+        # a <= b (a < b) is a - b <= 0 (-1).
+        return left, right, {(left, right): (-1 if strict else 0,
+                                             "(dl_%scmp %s)" % ("strict_" if strict else "", proof))}, negated
+    for difference, constant, upper in ((left, right, True), (right, left, False)):
+        terms = _difference_terms(graph, difference)
+        value = _integer_value(graph, constant)
+        if terms is not None and value is not None:
+            break
+    else:
+        return None
+    a, b, shape = terms
+    # s <= c (s < c) is a - b <= c (c - 1); c <= s (c < s) is b - a <= -c (-c - 1).
+    weight = (value if upper else -value) - (1 if strict else 0)
+    return a, b, {(a, b) if upper else (b, a): (weight, "(dl_%s_%s%s %s)" % (
+        shape, "strict_" if strict else "", "upper" if upper else "lower", proof))}, negated
+
+
+def _difference_terms(graph, node):
+    """(a, b, shape) for an Int node a - b ("sub") or a + -1 * b ("neg") of two terms that are no numerals, or None."""
+    if not graph.is_term(node) or not graph.is_arith(node) or not graph.is_int(node):
+        return None
+    arguments = graph.arguments(node)
+    if graph.kind(node) == z3.Z3_OP_SUB and len(arguments) == 2:
+        a, b, shape = arguments[0], arguments[1], "sub"
+    elif (graph.kind(node) == z3.Z3_OP_ADD and len(arguments) == 2 and graph.kind(arguments[1]) == z3.Z3_OP_MUL
+          and len(graph.arguments(arguments[1])) == 2 and _integer_value(graph, graph.arguments(arguments[1])[0]) == -1):
+        a, b, shape = arguments[0], graph.arguments(arguments[1])[1], "neg"
+    else:
+        return None
+    if a == b or _integer_value(graph, a) is not None or _integer_value(graph, b) is not None:
+        return None
+    return a, b, shape
+
+
+def _compared_terms(graph, left, right):
+    """Whether a comparison of left and right is one of two Int terms, neither a numeral nor a difference."""
+    return left != right and all(
+        graph.is_term(side) and graph.is_arith(side) and graph.is_int(side) and _integer_value(graph, side) is None
+        and _difference_terms(graph, side) is None for side in (left, right))
+
+
+def _integer_value(graph, node):
+    """The value of an Int term without atoms (a numeral, its negation, ...), or None."""
+    if not graph.is_term(node) or not graph.is_arith(node) or not graph.is_int(node):
+        return None
+    terms = {}
+    try:
+        value = _linear_term(graph, node, Fraction(1), terms)
+    except ReconstructionError:
+        return None
+    if terms or value.denominator != 1:
+        return None
+    return int(value)
+
+
+# The words of a line of _difference_cycle's term.
+_DIFFERENCE_LINE_WORDS = 16
+# The helpers of _difference_cycle (dl: difference logic). For the difference
+# s of each shape, a + -1 * b (neg) or a - b (sub), a bound s <= c, c <= s,
+# s < c, c < s, or either half of c = s as a difference u - v <= w; the same
+# for a comparison of two terms a <= b, a < b; one step along the cycle; and
+# its end. No name is part of another (the helpers are written when a lemma
+# names them).
+_DIFFERENCE_KINDS = (("upper", "%s <= c", "a - b <= c"), ("lower", "c <= %s", "b - a <= -c"),
+                     ("strict_upper", "%s < c", "a - b <= c - 1"), ("strict_lower", "c < %s", "b - a <= -c - 1"),
+                     ("equal_upper", "c = %s", "a - b <= c"), ("equal_lower", "c = %s", "b - a <= -c"))
+_DIFFERENCE_LEMMAS = tuple(
+    ("dl_%s_%s" % (shape, kind), (
+        "",
+        "private theorem dl_%s_%s {a b c : Int} (h : %s) : %s := by omega" % (
+            shape, kind, hypothesis % difference, conclusion),
+    ))
+    for shape, difference in (("neg", "a + -1 * b"), ("sub", "a - b"))
+    for kind, hypothesis, conclusion in _DIFFERENCE_KINDS
+) + (
+    ("dl_cmp", ("", "private theorem dl_cmp {a b : Int} (h : a <= b) : a - b <= 0 := by omega")),
+    ("dl_strict_cmp", ("", "private theorem dl_strict_cmp {a b : Int} (h : a < b) : a - b <= -1 := by omega")),
+    ("dl_trans", (
+        "",
+        "private theorem dl_trans {a y z k l : Int} (m : Int) (h : a - y <= k) (g : y - z <= l) (e : k + l = m) :",
+        "    a - z <= m := by omega",
+    )),
+    ("dl_close", ("", "private theorem dl_close {a k : Int} (h : a - a <= k) (e : k < 0) : False := by omega")),
+)
+
+
 def _polynomial_certificate(graph, node):
     """The polynomial refutation of an Int th-lemma over products, or None: (premises, bounds, refutation).
 
@@ -12634,13 +12846,17 @@ def reconstruct(source, certificate):
                 lemma, term = _pseudo_boolean_lemma(graph, node, "th_lemma", atom_indices)
             else:
                 pieces, congruence = _congruence_proof(graph, node, variable_indices)
-                lemma, term = _grind_lemma(graph, node, "th_lemma", atom_indices, variable_indices,
-                                           opaque_tactic=_opaque_tactic(graph, node),
-                                           structural=(congruence
-                                                       or _farkas_combination(graph, node)
-                                                       or _product_combination(graph, node)
-                                                       or _split_combination(graph, node)))
-                lemma = pieces + lemma
+                cycle = None if congruence else _difference_cycle(graph, node)
+                if cycle is not None:
+                    lemma, term = cycle
+                else:
+                    lemma, term = _grind_lemma(graph, node, "th_lemma", atom_indices, variable_indices,
+                                               opaque_tactic=_opaque_tactic(graph, node),
+                                               structural=(congruence
+                                                           or _farkas_combination(graph, node)
+                                                           or _product_combination(graph, node)
+                                                           or _split_combination(graph, node)))
+                    lemma = pieces + lemma
             lines.extend(lemma)
             th_lemmas[node] = term
         elif graph.kind(node) == z3.Z3_OP_PR_REWRITE:
@@ -12785,8 +13001,8 @@ def reconstruct(source, certificate):
         if any(name in line for line in lines[lemmas:]):
             lines[lemmas:lemmas] = lemma
     # And the alldiff gate lemmas' chains (_distinct_pairs_chain) and the and
-    # gate's (_and_gate_lemma).
-    for name, lemma in _DISTINCT_LEMMAS + _AND_GATE_LEMMAS:
+    # gate's (_and_gate_lemma), and the difference cycles' (_difference_cycle).
+    for name, lemma in _DISTINCT_LEMMAS + _AND_GATE_LEMMAS + _DIFFERENCE_LEMMAS:
         if any(name in line for line in lines[lemmas:]):
             lines[lemmas:lemmas] = lemma
     lines.extend(["", "end " + namespace, ""])
