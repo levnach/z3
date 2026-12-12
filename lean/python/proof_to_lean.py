@@ -3781,10 +3781,15 @@ def _congruence_proof(graph, node, variable_indices):
     proofs' text over the sample's swap files) and applies the positive
     literal's refutation to the path; no definition is unfolded but by
     unification.
+    When none is, two Int numerals of different values merged are the
+    conflict (a value conflict, the clause's equalities all refuted): their
+    path ascribed with the two values as Int literals, refuted by `absurd
+    ... (by decide)`.
     Lean checks the proof like any other and the grind proof stays the
-    fallback (_grind_lemma), taken when there is no such equality (a
-    conflict over Booleans, a distinct, or values; an ite is a leaf, as in
-    the egraph), or over the limits, or when Lean rejects the attempt.
+    fallback (_grind_lemma), taken when there is no such equality or values
+    (a conflict over Booleans, a distinct, or Real values; an ite is a
+    leaf, as in the egraph), or over the limits, or when Lean rejects the
+    attempt.
     Returns the declarations to write before the lemma (the pieces) and
     the attempt's tactic lines, or ([], None).
     """
@@ -3801,7 +3806,7 @@ def _congruence_proof(graph, node, variable_indices):
                 refuted[position] = sides
             else:
                 targets.append((position,) + sides)
-    if not targets:
+    if not targets and not refuted:
         return [], None
     universe, pending = set(), [side for sides in list(refuted.values()) + [target[1:] for target in targets]
                                 for side in sides]
@@ -3844,9 +3849,19 @@ def _congruence_proof(graph, node, variable_indices):
             if find(other) != find(term):
                 merge(other, term, None)
                 changed = True
-    target = next((target for target in targets if find(target[1]) == find(target[2])), None)
+    target, clash = next((target for target in targets if find(target[1]) == find(target[2])), None), None
     if target is None:
-        return [], None
+        # A value conflict: two Int numerals of different values merged.
+        values = {}
+        for term in sorted(universe):
+            value = _congruence_numeral(graph, term)
+            if value is not None:
+                other = values.setdefault(find(term), (term, value))
+                if other[1] != value:
+                    clash = (other[0], term)
+                    break
+        if clash is None:
+            return [], None
 
     def path(source, destination):
         """The forest's edges from source to destination, each (from, to, reason)."""
@@ -3907,18 +3922,37 @@ def _congruence_proof(graph, node, variable_indices):
         return proof
 
     try:
-        proof = equality(target[1], target[2], 0)
+        proof = equality(*(clash if target is None else target[1:]), 0)
     except _CongruenceLimit:
         return [], None
     # A refuted equality's binder is the equality itself (_CLASSICAL_NEGATION),
     # the positive literal's its refutation.
-    refutation = "(fun %s => (_n%d %s))" % (
-        " ".join("_h%d" % position if position in used else "_n%d" % position if position == target[0] else "_"
-                 for position in range(len(literals))), target[0], proof)
+    binders = " ".join("_h%d" % position if position in used else
+                       "_n%d" % position if target is not None and position == target[0] else "_"
+                       for position in range(len(literals)))
+    if target is None:
+        # The path ascribed with the two values, so that decide sees closed Int literals.
+        refutation = "(fun %s => (absurd (%s : ((%d : Int) = (%d : Int))) (by decide)))" % (
+            binders, proof, _congruence_numeral(graph, clash[0]), _congruence_numeral(graph, clash[1]))
+    else:
+        refutation = "(fun %s => (_n%d %s))" % (binders, target[0], proof)
     if len(literals) > _CHUNKED_OPERANDS:
         declarations, term = _classical_pieces(graph, "congruence_%d" % node, literals, refutation, used)
         return declarations, ["exact " + term]
     return [], ["exact " + _classical_chain(len(literals), refutation, used)]
+
+
+def _congruence_numeral(graph, term):
+    """The value of an Int numeral, -2 too (a uminus of a numeral), as an int, or None.
+
+    The egraph's values; a constant sum or product is not one, its value
+    would not be its term's by unfolding alone.
+    """
+    numeral = graph.arguments(term)[0] if graph.kind(term) == z3.Z3_OP_UMINUS else term
+    if not graph.is_int(term) or graph.kind(numeral) != z3.Z3_OP_ANUM:
+        return None
+    value = _numeral_value(graph, term)
+    return None if value is None else int(value)
 
 
 def _grind_lemma(graph, node, prefix, atom_indices, variable_indices, opaque_tactic=None, structural=None):

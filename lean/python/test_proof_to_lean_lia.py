@@ -1846,8 +1846,12 @@ class TestIntegerValidation(unittest.TestCase):
         self.assertNotIn("(fun _not_clause => ", text)
         self.assertLess(max(len(line) for line in text.split("\n")), 30000)  # 161,130 before
         # Without the pieces' declarations: 1,561,718 before iter-144, and
-        # 1,362,070 with the three lemmas as single chains.
-        self.assertLess(len(text) - sum(len(block) + 2 for block in pieces), 1400000)
+        # 1,362,070 with the three lemmas as single chains. Since iter-166 the
+        # 780 euf value conflicts (two pinned numerals merged, three
+        # literals) each have a congruence path, about 210 bytes next to
+        # their grind fallback: 1,337,052 -> 1,502,313, and Lean checks the
+        # text in 3.0 s at 1.03 GB (3.2 s at 1.01 GB before).
+        self.assertLess(len(text) - sum(len(block) + 2 for block in pieces), 1550000)
         boundaries = proof_to_lean._outline_boundaries(graph)
         # A lemma wider than a chunk is a chunk of its own.
         wide = [node for node in range(len(graph.nodes)) if graph.kind(node) == z3.Z3_OP_PR_LEMMA
