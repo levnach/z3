@@ -1650,6 +1650,7 @@ class _Replay:
         self.leaf_solvers = {}
         self.leaves_by_key = None  # literal key -> the first leaf conjunct of that key (_cut_disjunction)
         self.assumptions_by_key = None
+        self.equivalence_directions = None  # literal keys of a clause -> the leaf x = y it is a direction of
         self.sources_by_symbol = None  # declaration id (None: no symbol) -> source positions
         self.symbol_signatures = None  # source position -> hash of its symbol set, with the index
         self.clauses = {}        # entry id -> (proof node, literal expressions)
@@ -1795,6 +1796,8 @@ class _Replay:
         or conjunct (by canonical key, then by a bounded solver check) bridged
         with a rewrite, or an implying formula or conjunct bridged with a cnf
         theory lemma, for assertions that preprocessing split into clauses.
+        A two-literal clause that is one direction of a leaf equivalence over
+        Bool is tied to it before any check (_equivalence_direction).
         Before the first and above _LEAF_FIRST_SOURCES is checked (unless
         the leaves were tried already), and once an and is not decided (its
         check is cut off, or it is above _CHECKED_CONJUNCTS), leaf
@@ -1817,6 +1820,11 @@ class _Replay:
         if source is not None:
             assertion, conjunct, position = source
             return self._derive_assumption(assertion, position, conjunct, formula)
+        source = self._equivalence_direction(literals)
+        if source is not None:
+            assertion, conjunct, position = source
+            node = self._derive_assumption(assertion, position, conjunct, conjunct)
+            return self._cnf_lemma([(node, conjunct)], literals)
         # A clause Z3 assumed on its nonlinear solver's word (nlsat) is no
         # assertion's: when its literals have a polynomial refutation it is a
         # theorem about the products, an nla th-lemma as in infer.
@@ -1887,6 +1895,34 @@ class _Replay:
         if sources is not None:
             return self._cnf_lemma(sources, literals)
         raise ProofExportError("assumed clause does not match any original assertion: %s" % formula)
+
+    def _equivalence_direction(self, literals):
+        """The first leaf conjunct x = y over Bool of which a two-literal clause is one direction, or None.
+
+        The clauses (or (not x) y) and (or x (not y)), in either order of
+        the literals, follow from the leaf alone. Z3 logs one of them as
+        assumed for an asserted q = (or a0 ...) or q = (and a0 ...): a
+        bounded check of the implication costs in proportion to the width,
+        and _RLIMIT cut it off from about 18,500 atoms (iter-165), so the
+        clause is found by its literal keys in an index built once over
+        the leaves, in time linear in them. Nothing is trusted: Lean proves
+        the cnf lemma over the leaf, the one the solver's check makes.
+        """
+        if len(literals) != 2:
+            return None
+        keys = frozenset(self.literal_key(literal) for literal in literals)
+        if len(keys) != 2:
+            return None
+        if self.equivalence_directions is None:
+            self.equivalence_directions = {}
+            for source in self.assumption_sources:
+                conjunct = source[1]
+                if (self.source_leaves[source[2]] and z3.is_eq(conjunct) and conjunct.num_args() == 2
+                        and z3.is_bool(conjunct.arg(0))):
+                    (x, px), (y, py) = _key(conjunct.arg(0)), _key(conjunct.arg(1))
+                    self.equivalence_directions.setdefault(frozenset({(x, not px), (y, py)}), source)
+                    self.equivalence_directions.setdefault(frozenset({(x, px), (y, not py)}), source)
+        return self.equivalence_directions.get(keys)
 
     def _candidate_sources(self, formula):
         """Return the assumption sources that can be equivalent to formula or imply it.
