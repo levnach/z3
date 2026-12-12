@@ -1111,6 +1111,16 @@ where omega took minutes) gets the combination too. Smaller lemmas, and
 wide sparse ones with small coefficients, stay with omega, which is quick
 on them and whose proofs cost Lean less memory; a
 bound whose refutation needs rounding gets no such attempt.
+A farkas or bound without premises whose literals are difference bounds
+around one negative cycle (x - y or x + -1 * y against a numeral, an
+equality of the two used in either direction, or a comparison of two terms;
+QF_IDL) gets neither: it is proved along the cycle (since 2026-12-11), with
+nothing unfolded. Each literal's refutation is bound by name, a helper
+theorem (dl_neg_upper, dl_cmp, ...) applied by unification turns each bound
+into u - v <= w, and dl_trans sums them along the cycle with the partial
+sums as numerals checked by rfl, until dl_close refutes u0 - u0 <= a
+negative total. Unfolded, such a lemma cost Lean the square of the cycle or
+more (a cycle of 512 bounds: 36.9 s, 6 GB).
 A cut, and a farkas or bound without coefficients, is proved ahead of the
 same alternatives by one split (since 2026-10-30): z3, as an untrusted
 oracle, searches for an integer form s and an integer k such that each
