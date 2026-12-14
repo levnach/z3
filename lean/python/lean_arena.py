@@ -56,7 +56,7 @@ PICTURE = ROOT / "doc" / "lean-arena" / "progress.svg"
 PAGE = ROOT / "doc" / "lean-arena" / "progress.html"
 START, END = "<!-- lean-rules:start -->", "<!-- lean-rules:end -->"
 
-INSTANCES = 3          # unit tests per row, from different fixtures where possible
+INSTANCES = 2          # unit tests per class of a rule, from different fixtures where possible
 TIMEOUT = 120          # seconds for one Lean check
 
 PRELUDE = """
@@ -99,6 +99,20 @@ FIXTURES = OrderedDict([
     ("existential", "(assert (exists ((x Int)) (and (P x) (> x 2)))) (assert (forall ((x Int)) (=> (> x 0) (not (P x)))))"),
     ("tautology", "(assert (not (forall ((x Int)) (or (P x) (not (P x))))))"),
     ("quantified-or", "(assert (or p (forall ((x Int)) (P x)))) (assert (not p)) (assert (not (P 2)))"),
+    ("real-bounds", "(assert (<= (+ a b) 1.0)) (assert (>= a 1.0)) (assert (> b 0.5))"),
+    ("real-combination", "(assert (<= (+ (* 2.0 a) b) 1.0)) (assert (>= b (* 3.0 a))) (assert (> a 1.0))"),
+    ("real-ite", "(assert (> (ite p a b) 2.0)) (assert (< a 1.0)) (assert (< b 1.0))"),
+    ("real-disjunction", "(assert (or (< a 0.0) (> a 10.0))) (assert (>= a 1.0)) (assert (<= a 2.0))"),
+    ("store-select", "(assert (= (select (store A x y) z) 5)) (assert (= x z)) (assert (not (= y 5)))"),
+    ("array-extensionality", "(assert (= A (store A x 1))) (assert (not (= (select A x) 1)))"),
+    ("xor-chain", "(assert (xor p q)) (assert (xor q r)) (assert (xor p r))"),
+    ("iff-chain", "(assert (= p q)) (assert (= q r)) (assert p) (assert (not r))"),
+    ("implications", "(assert (=> p q)) (assert (=> q r)) (assert p) (assert (not r))"),
+    ("negated-and", "(assert (not (and p q))) (assert p) (assert q)"),
+    ("boolean-ite", "(assert (ite p q r)) (assert (not q)) (assert (not r))"),
+    ("int-distinct", "(assert (distinct x y z)) (assert (<= 0 x 1)) (assert (<= 0 y 1)) (assert (<= 0 z 1))"),
+    ("uf-reals", "(declare-fun h (Real) Real) (assert (= a b)) (assert (> (h a) (h b)))"),
+    ("difference-cycle", "(assert (<= (- x y) -1)) (assert (<= (- y z) -1)) (assert (<= (- z x) -1))"),
 ])
 
 CLAUSE_GROUP = "Clause log (sat.smt)"
@@ -154,6 +168,7 @@ GROUPS = [
          "an input bound of the LP solver's explanation"),
         ("th-lemma arith lp-linear", z3.Z3_OP_PR_TH_LEMMA, ("arith", "lp-linear"),
          "a linear combination of the LP solver's explanation"),
+        ("th-lemma array", z3.Z3_OP_PR_TH_LEMMA, ("array",), "an array axiom: read over write, extensionality"),
     ]),
     ("Quantifiers", [
         ("nnf-pos", z3.Z3_OP_PR_NNF_POS, None, "negation normal form of a formula"),
@@ -180,6 +195,7 @@ GROUPS = [
         ("log euf", None, ("log", "euf"), "an equality (congruence) lemma"),
         ("log tseitin", None, ("log", "tseitin"), "a Tseitin clause of a Boolean connective or ite"),
         ("log cnf", None, ("log", "cnf"), "a clause of the input's CNF conversion"),
+        ("log array", None, ("log", "array"), "an array axiom: read over write, extensionality"),
     ]),
 ]
 ROWS = [dict(key=key, kind=kind, hint=hint, description=description, group=group)
@@ -316,6 +332,13 @@ def _parameters(step, integer):
     return parameters
 
 
+def _flat(formula):
+    """The literals of a disjunction as Z3 prints it: nested disjunctions are flattened."""
+    if not z3.is_or(formula):
+        return [formula]
+    return [literal for argument in formula.children() for literal in _flat(argument)]
+
+
 def isolate(step, keep_subproof=False, mutant=False):
     """(source, certificate) of the unit test of one step (see the module docstring).
     With mutant, the step claims the negation of its conclusion, or drops its last premise
@@ -351,7 +374,9 @@ def isolate(step, keep_subproof=False, mutant=False):
     assumed = [_conclusion(node) for node in cut] + \
               [_conclusion(node) for node in inner if node.decl().kind() == z3.Z3_OP_PR_ASSERTED]
     # The negation of the claimed clause, one unit per literal.
-    literals = [] if z3.is_false(conclusion) else (conclusion.children() if z3.is_or(conclusion) else [conclusion])
+    # Z3 prints a nested disjunction (or (or a b) c) flat, so the clause the certificate states has
+    # the literals a, b, c: one unit each.
+    literals = [] if z3.is_false(conclusion) else _flat(conclusion)
     claim = [_complement(literal) for literal in literals]
     formulas = assumed + claim
     lines = _declarations(formulas + [claimed(node) for node in inner])
@@ -478,6 +503,157 @@ def _clause_log(body):
     entries = proof_clause_log._sexpressions(text)
     definitions = {entry[1]: entry[3] for entry in entries if entry[0] == "define-const"}
     return source, entries, definitions
+
+
+# ---------------------------------------------------------------- classes of steps
+#
+# A rule is split into classes by the shape of its steps, so that the figure has one point per
+# class: what a rewrite rewrites, which gate a Tseitin clause belongs to, over which arithmetic a
+# theory lemma reasons, and so on. The class is computed from the step itself.
+
+_CONNECTIVES = {z3.Z3_OP_AND: "and", z3.Z3_OP_OR: "or", z3.Z3_OP_NOT: "not", z3.Z3_OP_IMPLIES: "=>",
+                z3.Z3_OP_XOR: "xor", z3.Z3_OP_ITE: "ite", z3.Z3_OP_IFF: "iff", z3.Z3_OP_DISTINCT: "distinct"}
+
+
+def _sort_name(expr):
+    sort = expr.sort()
+    if sort.kind() == z3.Z3_BOOL_SORT:
+        return "Bool"
+    if sort.kind() == z3.Z3_INT_SORT:
+        return "Int"
+    if sort.kind() == z3.Z3_REAL_SORT:
+        return "Real"
+    if sort.kind() == z3.Z3_ARRAY_SORT:
+        return "Array"
+    return "uninterpreted"
+
+
+def _head(expr):
+    """A short name of the operator at the top of a term."""
+    if z3.is_quantifier(expr):
+        return "forall" if expr.is_forall() else ("exists" if expr.is_exists() else "lambda")
+    if not z3.is_app(expr):
+        return "variable"
+    decl = expr.decl()
+    if decl.kind() == z3.Z3_OP_UNINTERPRETED:
+        return "constant" if expr.num_args() == 0 else "function"
+    if z3.is_int_value(expr) or z3.is_rational_value(expr):
+        return "numeral"
+    if z3.is_true(expr) or z3.is_false(expr):
+        return "true/false"
+    if decl.kind() == z3.Z3_OP_EQ and z3.is_bool(expr.arg(0)):
+        return "iff"
+    if decl.kind() == z3.Z3_OP_ITE:
+        return "ite"
+    return str(decl.name())
+
+
+def _atoms_sorts(formula):
+    """The sorts of the arithmetic terms a formula compares (Int, Real), as one name."""
+    sorts, pending, seen = set(), [formula], set()
+    while pending:
+        expr = pending.pop()
+        if expr.get_id() in seen or not z3.is_app(expr):
+            continue
+        seen.add(expr.get_id())
+        if z3.is_arith(expr):
+            sorts.add(_sort_name(expr))
+            continue
+        pending.extend(expr.children())
+    return "/".join(sorted(sorts)) or "Bool"
+
+
+def _literals(clause):
+    return list(clause.children()) if z3.is_or(clause) else ([] if z3.is_false(clause) else [clause])
+
+
+def _size(count):
+    return "unit" if count == 1 else ("binary" if count == 2 else ("ternary" if count == 3 else "wide"))
+
+
+def classify(step):
+    """The class of a step of the legacy proof object, within its rule."""
+    kind = step.decl().kind()
+    conclusion = _conclusion(step)
+    premises = _premises(step)
+    if kind in (z3.Z3_OP_PR_REWRITE, z3.Z3_OP_PR_REWRITE_STAR, z3.Z3_OP_PR_MONOTONICITY,
+                z3.Z3_OP_PR_COMMUTATIVITY, z3.Z3_OP_PR_DISTRIBUTIVITY, z3.Z3_OP_PR_NNF_POS,
+                z3.Z3_OP_PR_NNF_NEG, z3.Z3_OP_PR_QUANT_INTRO):
+        side = conclusion.arg(0) if z3.is_app(conclusion) and conclusion.num_args() == 2 else conclusion
+        if z3.is_not(side) and kind == z3.Z3_OP_PR_NNF_NEG:
+            side = side.arg(0)
+        head = _head(side)
+        if head in ("=", "<=", ">=", "<", ">", "+", "*", "-", "ite", "distinct", "constant", "function"):
+            return "%s over %s" % (head, _atoms_sorts(side) if head not in ("constant", "function")
+                                   else _sort_name(side))
+        return head
+    if kind in (z3.Z3_OP_PR_REFLEXIVITY, z3.Z3_OP_PR_SYMMETRY, z3.Z3_OP_PR_TRANSITIVITY,
+                z3.Z3_OP_PR_TRANSITIVITY_STAR):
+        relation = conclusion.arg(0) if z3.is_not(conclusion) else conclusion
+        sort = _sort_name(relation.arg(0)) if z3.is_app(relation) and relation.num_args() == 2 else "?"
+        negated = " (disequality)" if z3.is_not(conclusion) else ""
+        return ("equivalence" if sort == "Bool" else "equality over " + sort) + negated
+    if kind == z3.Z3_OP_PR_DEF_AXIOM:
+        for literal in _literals(conclusion):
+            atom = literal.arg(0) if z3.is_not(literal) else literal
+            if z3.is_app(atom) and (atom.decl().kind() in _CONNECTIVES or _head(atom) == "iff"):
+                return "%s gate, %s" % (_head(atom), "negative" if z3.is_not(literal) else "positive")
+        return "other"
+    if kind == z3.Z3_OP_PR_TH_LEMMA:
+        literals = _literals(conclusion)
+        return "%s, %s" % (_atoms_sorts(conclusion), _size(len(literals)) if literals else "empty")
+    if kind == z3.Z3_OP_PR_MODUS_PONENS or kind == z3.Z3_OP_PR_MODUS_PONENS_OEQ:
+        via = str(premises[-1].decl().name()) if premises else "?"
+        return "via " + via
+    if kind == z3.Z3_OP_PR_UNIT_RESOLUTION:
+        units = len(premises) - 1
+        target = "to false" if z3.is_false(conclusion) else "to a clause"
+        return "%d unit%s, %s" % (units, "" if units == 1 else "s", target) if units < 4 else "4+ units, " + target
+    if kind in (z3.Z3_OP_PR_AND_ELIM, z3.Z3_OP_PR_NOT_OR_ELIM, z3.Z3_OP_PR_ASSERTED, z3.Z3_OP_PR_IFF_TRUE,
+                z3.Z3_OP_PR_IFF_FALSE):
+        atom = conclusion.arg(0) if z3.is_not(conclusion) else conclusion
+        head = _head(atom)
+        return head if head in _CONNECTIVES.values() or head in ("iff", "forall", "exists") else \
+            "atom over " + _atoms_sorts(atom)
+    if kind == z3.Z3_OP_PR_LEMMA:
+        hypotheses = sum(node.decl().kind() == z3.Z3_OP_PR_HYPOTHESIS for node in _subproof(step))
+        return "%d hypothes%s" % (hypotheses, "is" if hypotheses == 1 else "es") if hypotheses < 3 else "3+ hypotheses"
+    if kind in (z3.Z3_OP_PR_SKOLEMIZE, z3.Z3_OP_PR_QUANT_INST, z3.Z3_OP_PR_ELIM_UNUSED_VARS, z3.Z3_OP_PR_DER):
+        quantified = conclusion
+        while z3.is_app(quantified) and quantified.num_args() > 0 and not z3.is_quantifier(quantified):
+            quantified = quantified.arg(0)
+        return "%s, %d variable%s" % (_head(quantified), quantified.num_vars(),
+                                      "" if quantified.num_vars() == 1 else "s") if z3.is_quantifier(quantified) \
+            else "other"
+    return "all"
+
+
+def classify_log(entry, definitions, sorts):
+    """The class of a clause-log entry, within its row."""
+    literals = entry[1:] if entry[0] == "assume" else entry[1:-1]
+
+    def expand(expr):
+        if isinstance(expr, str):
+            return expand(definitions[expr]) if expr in definitions else expr
+        return [expand(item) for item in expr]
+
+    expanded = [expand(literal) for literal in literals]
+    names = set()
+    for literal in expanded:
+        _names(literal, names)
+    arithmetic = sorted({sorts[name] for name in names if sorts.get(name) in ("Int", "Real")})
+    theory = "/".join(arithmetic) if arithmetic else "Bool"
+    functions = any(sorts.get(name) == "function" for name in names)
+    key = _log_row(entry, definitions)
+    if key == "log tseitin":
+        for literal in expanded:
+            atom = literal[1] if isinstance(literal, list) and literal[0] == "not" else literal
+            if isinstance(atom, list) and atom[0] in ("and", "or", "ite", "xor", "=>", "=", "distinct"):
+                return "%s gate" % atom[0]
+        return "other"
+    if key == "log euf":
+        return "with applications" if functions else "equalities"
+    return "%s, %s%s" % (theory, _size(len(literals)), ", with applications" if functions else "")
 
 
 def _log_row(entry, definitions):
@@ -650,13 +826,18 @@ def collect_logs():
             source, entries, definitions = _clause_log(body)
         except Exception:  # noqa: BLE001 -- a fixture the clause log does not support adds no rows
             continue
+        sorts = {}
+        for entry in entries:
+            if entry[0] in ("declare-fun", "declare-const"):
+                arity = entry[2] if entry[0] == "declare-fun" else []
+                sorts[entry[1]] = "function" if arity else entry[-1]
         by_row = {}
         for index, entry in enumerate(entries):
             literals = entry[1:] if entry[0] == "assume" else entry[1:-1]
             degenerate = any(literal in ("true", "false", ["not", "true"], ["not", "false"]) for literal in literals)
             if entry[0] in ("assume", "infer") and literals and not degenerate:
                 key = _log_row(entry, definitions)
-                by_row.setdefault(key, []).append(index)
+                by_row.setdefault(key, []).append((classify_log(entry, definitions, sorts), index))
                 if key not in keys:
                     unlisted[key] += 1
         logs[name] = (source, entries, definitions, by_row)
@@ -669,15 +850,10 @@ def plan_logs(logs, rows):
     for row in rows:
         candidates = []
         for fixture, (source, entries, definitions, by_row) in logs.items():
-            for index in sorted(by_row.get(row["key"], []), key=lambda i: len(_sexpr_text(entries[i]))):
-                candidates.append((fixture, index))
-        chosen, used = [], Counter()
-        while candidates and len(chosen) < INSTANCES:
-            candidates.sort(key=lambda item: used[item[0]])
-            fixture, index = candidates.pop(0)
-            used[fixture] += 1
-            chosen.append((fixture, index))
-        for number, (fixture, index) in enumerate(chosen):
+            for kind, index in by_row.get(row["key"], []):
+                candidates.append((kind, fixture, index, len(_sexpr_text(entries[index]))))
+        chosen = _choose(candidates)
+        for number, (kind, fixture, index) in enumerate(chosen):
             source, entries, definitions, _ = logs[fixture]
             for mutant in (False, True):
                 try:
@@ -688,7 +864,7 @@ def plan_logs(logs, rows):
                     skip, failure = None, dict(outcome="UNSUPPORTED", by="exporter", detail=str(error)[:300])
                 for route in ROUTES:
                     entry = dict(row=row["key"], index=number, fixture=fixture, route=route, mutant=mutant,
-                                 conclusion=_sexpr_text(entries[index])[:400])
+                                 conclusion=_sexpr_text(entries[index])[:400], kind=kind)
                     if failure:
                         entry["result"] = failure
                     elif skip:
@@ -699,8 +875,31 @@ def plan_logs(logs, rows):
     return jobs
 
 
+def _choose(candidates):
+    """Up to INSTANCES (class, fixture, step) per class: the smallest steps, from different
+    fixtures where possible, without repeating a step. candidates: (class, fixture, step, size)."""
+    by_class = OrderedDict()
+    for kind, fixture, step, size in sorted(candidates, key=lambda item: (item[0], item[3])):
+        by_class.setdefault(kind, []).append((fixture, step, size))
+    chosen = []
+    for kind, members in by_class.items():
+        used, seen = Counter(), set()
+        picked = []
+        while members and len(picked) < INSTANCES:
+            members.sort(key=lambda item: (used[item[0]], item[2]))
+            fixture, step, size = members.pop(0)
+            text = step.sexpr() if hasattr(step, "sexpr") else (fixture, step)
+            if text in seen:
+                continue
+            seen.add(text)
+            used[fixture] += 1
+            picked.append((kind, fixture, step))
+        chosen += picked
+    return chosen
+
+
 def _instances(steps_by_fixture, row):
-    """Up to INSTANCES distinct steps of a row, smallest first, spread over fixtures."""
+    """The steps of a row to test: up to INSTANCES per class (classify)."""
     key = row["key"]
     keep = row["kind"] in (z3.Z3_OP_PR_LEMMA, z3.Z3_OP_PR_HYPOTHESIS)
     if row["kind"] == z3.Z3_OP_PR_HYPOTHESIS:
@@ -711,19 +910,9 @@ def _instances(steps_by_fixture, row):
         if row["kind"] == z3.Z3_OP_PR_HYPOTHESIS:
             found = [step for step in found
                      if any(node.decl().kind() == z3.Z3_OP_PR_HYPOTHESIS for node in _subproof(step))]
-        seen = set()
-        for step in sorted(found, key=lambda s: len(_conclusion(s).sexpr())):
-            text = _conclusion(step).sexpr()
-            if text not in seen:
-                seen.add(text)
-                candidates.append((fixture, step))
-    chosen, used = [], Counter()
-    while candidates and len(chosen) < INSTANCES:
-        candidates.sort(key=lambda item: used[item[0]])
-        fixture, step = candidates.pop(0)
-        used[fixture] += 1
-        chosen.append((fixture, step, keep))
-    return chosen
+        for step in found:
+            candidates.append((classify(step), fixture, step, len(_conclusion(step).sexpr())))
+    return [(kind, fixture, step, keep) for kind, fixture, step in _choose(candidates)]
 
 
 def collect():
@@ -742,10 +931,10 @@ def plan(steps_by_fixture, rows):
     """The unit tests of the rows: (row key, index, fixture, kind, job or failure)."""
     jobs = []
     for row in rows:
-        for index, (fixture, step, keep) in enumerate(_instances(steps_by_fixture, row)):
+        for index, (kind, fixture, step, keep) in enumerate(_instances(steps_by_fixture, row)):
             for mutant in (False, True):
                 entry = dict(row=row["key"], index=index, fixture=fixture, route="scripts",
-                             conclusion=_conclusion(step).sexpr()[:400], mutant=mutant)
+                             conclusion=_conclusion(step).sexpr()[:400], mutant=mutant, kind=kind)
                 try:
                     source, certificate = isolate(step, keep, mutant)
                     if mutant and _follows(source):
@@ -795,6 +984,16 @@ def route_status(row, route):
     return _row_status(pairs)
 
 
+def classes(row):
+    """The classes of a rule's steps, each with its status on both routes."""
+    by_kind = OrderedDict()
+    for item in row["instances"]:
+        by_kind.setdefault(item["kind"], []).append(item)
+    return [dict(kind=kind, status=route_status(dict(row, instances=items), "scripts"),
+                 verified=route_status(dict(row, instances=items), "verified"), tests=len(items))
+            for kind, items in sorted(by_kind.items())]
+
+
 def campaign(jobs=4, keys=None):
     """Check the unit tests of the rows (all, or those keyed by keys) on both routes; return the
     results and the rules no row lists."""
@@ -820,7 +1019,7 @@ def campaign(jobs=4, keys=None):
         for entry in entries:
             if entry["row"] != row["key"]:
                 continue
-            item = instances.setdefault(entry["index"], dict(fixture=entry["fixture"],
+            item = instances.setdefault(entry["index"], dict(fixture=entry["fixture"], kind=entry["kind"],
                                                              conclusion=entry["conclusion"]))
             if entry["route"] == "verified":
                 item = item.setdefault("verified", {})
@@ -833,6 +1032,7 @@ def campaign(jobs=4, keys=None):
         result = dict(key=row["key"], group=row["group"], description=row["description"], instances=instances)
         result["status"] = route_status(result, "scripts")
         result["verified"] = route_status(result, "verified")
+        result["classes"] = classes(result)
         results.append(result)
     return results, dict(unlisted)
 
@@ -870,11 +1070,15 @@ def _label(key):
     return key
 
 
-def _tooltip(row):
-    """The hover text of a rule: what it proves and, per route, its unit tests and mutants."""
-    lines = ["%s: %s" % (row["key"], row["description"]),
-             "Scripts: %s; verified checker: %s" % (row["status"], row.get("verified", "N/A"))]
-    for item in row["instances"]:
+def _tooltip(row, kind=None):
+    """The hover text of a class of a rule's steps (all of the rule's steps without kind):
+    what the rule proves and, per route, the unit tests and mutants."""
+    items = [item for item in row["instances"] if kind is None or item.get("kind") == kind]
+    statuses = {"scripts": route_status(dict(row, instances=items), "scripts"),
+                "verified": route_status(dict(row, instances=items), "verified")}
+    lines = ["%s%s: %s" % (row["key"], " / " + kind if kind else "", row["description"]),
+             "Scripts: %s; verified checker: %s" % (statuses["scripts"], statuses["verified"])]
+    for item in items:
         lines.append("- %s: %s" % (item["fixture"], item["conclusion"][:110]))
         for route in ROUTES:
             result = _route(item, route)
@@ -885,7 +1089,7 @@ def _tooltip(row):
             lines.append("  %s: %s%s; mutant %s" % (route, result.get("outcome", "-").lower(), timing, mutant.lower()))
             if result.get("outcome") != "ACCEPTED" and result.get("detail"):
                 lines.append("    " + result["detail"][:150])
-    if not row["instances"]:
+    if not items:
         lines.append("No fixture makes Z3 use this rule yet.")
     return "\n".join(lines)
 
@@ -903,56 +1107,76 @@ def _half(x, y, radius, side, fill):
             % (x, y - radius, radius, radius, 0 if side < 0 else 1, 2 * radius, fill))
 
 
+def _points(members):
+    """The points of a group: one per class of each rule's steps; a rule without steps is one point."""
+    points = []
+    for row in members:
+        for entry in row.get("classes") or [None]:
+            points.append((row, entry))
+    return points
+
+
 def picture(data):
-    """A static SVG in the style of ArenaCertified.md's figure: one core per rule, clustered by
-    group in a sunflower ellipse. The left half of a core is the scripts route, the right half the
-    verified checker; small satellites on each side are the rule's unit tests on that route."""
+    """A static SVG in the style of ArenaCertified.md's figure: one core per class of a rule's steps,
+    clustered by group in a sunflower ellipse. The left half of a core is the scripts route, the
+    right half the verified checker; small satellites on each side are its unit tests on that route."""
     rows = data["rows"]
     groups = OrderedDict()
     for row in rows:
         groups.setdefault(row["group"], []).append(row)
-    columns, panel_width, panel_height, top = 3, 400, 250, 170
-    spacing, core = 21, 8
-    parts = []
-    for index, (group, members) in enumerate(groups.items()):
-        x0 = 24 + (index % columns) * panel_width
-        y0 = top + (index // columns) * panel_height
-        title = group + (" (th-lemma arith)" if group == "Theory lemmas" else "")
-        scripts = sum(row["status"] == "ACCEPT" for row in members)
-        verified = sum(row.get("verified") == "ACCEPT" for row in members)
-        applicable = sum(row.get("verified", "N/A") != "N/A" for row in members)
-        parts.append('<text x="%d" y="%d" font-size="17" fill="%s">%s</text>' % (x0, y0, _TEXT, html.escape(title)))
-        parts.append('<text x="%d" y="%d" font-size="13" fill="%s">scripts: %d/%d accepted; verified: %s</text>'
-                     % (x0, y0 + 22, _MUTED, scripts, len(members),
-                        "%d/%d accepted" % (verified, applicable) if applicable else "n/a (reads clause logs)"))
-        cx, cy = x0 + panel_width / 2 - 24, y0 + 40 + (panel_height - 60) / 2
-        for row, (dx, dy) in zip(members, _sunflower(len(members), spacing)):
-            x, y = cx + dx, cy + dy
-            parts.append('<g data-rule="%s"><title>%s</title>' % (html.escape(row["key"]), html.escape(_tooltip(row))))
-            parts.append('<circle cx="%.1f" cy="%.1f" r="%d" fill="%s" fill-opacity="0"/>' % (x, y, core + 8, _BACKGROUND))
-            if not row["instances"]:
-                parts.append('<circle cx="%.1f" cy="%.1f" r="%d" fill="none" stroke="%s" stroke-width="1.2" '
-                             'stroke-dasharray="2 2"/>' % (x, y, core, _RING))
-            else:
+    columns, panel_width, top = 3, 420, 170
+    spacing, core = 13, 6
+    parts, y0, group_list = [], top, list(groups.items())
+    for start in range(0, len(group_list), columns):
+        line = group_list[start:start + columns]
+        height = max(2 * spacing * math.sqrt(len(_points(members)) + 0.5) for _, members in line) + 90
+        for column, (group, members) in enumerate(line):
+            x0 = 24 + column * panel_width
+            points = _points(members)
+            title = group
+            tested = [(row, entry) for row, entry in points if entry]
+            scripts = sum(entry["status"] == "ACCEPT" for _, entry in tested)
+            verified = sum(entry["verified"] == "ACCEPT" for _, entry in tested)
+            applicable = sum(entry["verified"] != "N/A" for _, entry in tested)
+            parts.append('<text x="%d" y="%d" font-size="17" fill="%s">%s</text>'
+                         % (x0, y0, _TEXT, html.escape(title)))
+            parts.append('<text x="%d" y="%d" font-size="13" fill="%s">%d rules, %d classes; scripts %d/%d accepted; '
+                         'verified %s</text>' % (x0, y0 + 22, _MUTED, len(members), len(tested), scripts, len(tested),
+                                                 "%d/%d" % (verified, applicable) if applicable else "n/a"))
+            cx, cy = x0 + panel_width / 2 - 24, y0 + 36 + (height - 50) / 2
+            for (row, entry), (dx, dy) in zip(points, _sunflower(len(points), spacing)):
+                x, y = cx + dx, cy + dy
+                kind = entry["kind"] if entry else None
+                name = row["key"] + (" / " + kind if kind else "")
+                parts.append('<g data-rule="%s"><title>%s</title>' % (html.escape(name), html.escape(_tooltip(row, kind))))
+                parts.append('<circle cx="%.1f" cy="%.1f" r="%d" fill="%s" fill-opacity="0"/>'
+                             % (x, y, core + 5, _BACKGROUND))
+                if not entry:
+                    parts.append('<circle cx="%.1f" cy="%.1f" r="%d" fill="none" stroke="%s" stroke-width="1.1" '
+                                 'stroke-dasharray="2 2"/>' % (x, y, core, _RING))
+                    parts.append("</g>")
+                    continue
+                items = [item for item in row["instances"] if item.get("kind") == kind]
                 for side, route in ((-1, "scripts"), (1, "verified")):
-                    status = row["status"] if route == "scripts" else row.get("verified", "N/A")
+                    status = entry["status"] if route == "scripts" else entry["verified"]
                     parts.append(_half(x, y, core, side, _CORE[status] or _BACKGROUND))
-                    for k, item in enumerate(row["instances"]):
+                    for k, item in enumerate(items):
                         result = _route(item, route)
-                        if not result:
-                            continue
-                        theta = (math.pi if side < 0 else 0) + (k - 1) * 0.55 * (-side)
-                        parts.append('<circle cx="%.1f" cy="%.1f" r="2.2" fill="%s"/>' % (
-                            x + (core + 4) * math.cos(theta), y + (core + 4) * math.sin(theta),
-                            _SATELLITE.get(result.get("outcome"), _RING)))
-                ring = "#ffffff" if "UNSOUND" in (row["status"], row.get("verified")) else _MUTED
-                parts.append('<circle cx="%.1f" cy="%.1f" r="%d" fill="none" stroke="%s" stroke-width="0.6"/>'
+                        if result:
+                            theta = (math.pi if side < 0 else 0) + (k - 0.5) * 0.7 * (-side)
+                            parts.append('<circle cx="%.1f" cy="%.1f" r="1.6" fill="%s"/>' % (
+                                x + (core + 3) * math.cos(theta), y + (core + 3) * math.sin(theta),
+                                _SATELLITE.get(result.get("outcome"), _RING)))
+                ring = "#ffffff" if "UNSOUND" in (entry["status"], entry["verified"]) else _MUTED
+                parts.append('<circle cx="%.1f" cy="%.1f" r="%d" fill="none" stroke="%s" stroke-width="0.5"/>'
                              % (x, y, core, ring))
-                parts.append('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="%s" stroke-width="0.8"/>'
+                parts.append('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="%s" stroke-width="0.7"/>'
                              % (x, y - core, x, y + core, _BACKGROUND))
-            parts.append("</g>")
-    height = top + ((len(groups) + columns - 1) // columns) * panel_height + 30
+                parts.append("</g>")
+        y0 += height
+    height = y0 + 10
     width = 24 * 2 + columns * panel_width
+    total_classes = sum(len(row.get("classes") or []) for row in rows)
 
     def tally(route):
         counts = summarize(rows, route)
@@ -962,20 +1186,21 @@ def picture(data):
         '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" role="img" '
         'aria-labelledby="title description">' % (width, height, width, height),
         '<title id="title">Lean Arena: Z3 proof rules checked in Lean</title>',
-        '<desc id="description">One core per proof rule, clustered by group. Left half: the scripts route; '
+        '<desc id="description">One core per class of a proof rule\'s steps, clustered by group. Left half: the scripts route; '
         'right half: the verified checker. Green ACCEPT, orange PARTIAL, purple UNSUPPORTED, red FAIL, '
         'dark gray not applicable, dashed: no fixture. Satellites: the rule\'s unit tests.</desc>',
         '<rect width="100%%" height="100%%" fill="%s"/>' % _BACKGROUND,
         '<g font-family="sans-serif">',
         '<text x="24" y="34" font-size="24" fill="%s">Lean Arena: Z3 proof rules checked in Lean</text>' % _TEXT,
-        '<text x="24" y="62" font-size="15" fill="%s">Round %s, %d rules. Scripts: %s.</text>'
-        % (_TEXT, html.escape(data["round"]), len(rows), tally("scripts")),
-        '<text x="24" y="84" font-size="15" fill="%s">Verified checker (clause-log rules only): %s.</text>'
+        '<text x="24" y="62" font-size="15" fill="%s">Round %s: %d rules split into %d classes of steps. '
+        'Rules on the scripts route: %s.</text>'
+        % (_TEXT, html.escape(data["round"]), len(rows), total_classes, tally("scripts")),
+        '<text x="24" y="84" font-size="15" fill="%s">Rules on the verified checker (clause-log rules only): %s.</text>'
         % (_TEXT, tally("verified")),
         '<text x="24" y="110" font-size="14" fill="%s">Left half: scripts (proof_to_lean.py writes a Lean proof, '
         'Lean\'s kernel checks it); right half: verified checker (z3check, proved sound in Lean)</text>' % _TEXT,
         '<text x="24" y="132" font-size="14" fill="%s">Colors: green ACCEPT; orange PARTIAL; purple UNSUPPORTED; red FAIL; '
-        'dark gray: not applicable; dashed: no fixture yet. Small dots: the unit tests.</text>' % _TEXT,
+        'dark gray: not applicable; dashed: a rule without fixture. One point per class; small dots: its unit tests.</text>' % _TEXT,
     ]
     return "\n".join(head + parts + ["</g>", "</svg>"]) + "\n"
 
@@ -1043,11 +1268,14 @@ def section(data, rounds):
              "",
              "[![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](doc/lean-arena/progress.html)",
              "",
-             "One core per proof rule, clustered by group. The left half of a core is the scripts route, "
-             "the right half the verified checker (dark gray where it does not apply); the small satellites "
-             "on each side are the rule's unit tests on that route. "
+             "Each rule is split into classes by the shape of the steps Z3 writes: a rewrite by operator "
+             "and theory, a Tseitin axiom by gate, a theory lemma by hint, arithmetic and size, a congruence by "
+             "function, and so on. One core per class, clustered by group. The left half of a core is the "
+             "scripts route, the right half the verified checker (dark gray where it does not apply); the small "
+             "satellites on each side are the class's unit tests on that route; a dashed circle is a rule no "
+             "fixture exercises yet. "
              "[`doc/lean-arena/progress.html`](doc/lean-arena/progress.html) is the same figure with hover "
-             "details: a rule's unit tests, their fixtures and outcomes on both routes, and the reason a step "
+             "details: a class's unit tests, their fixtures and outcomes on both routes, and the reason a step "
              "does not check. GitHub shows HTML files as source and SVG files as plain images, so download "
              "the HTML file and open it in a browser. It is self-contained and makes no network requests.",
              "",
@@ -1063,15 +1291,31 @@ def section(data, rounds):
     for position, row in enumerate(rows):
         if position == 0 or rows[position - 1]["group"] != row["group"]:
             lines += ["### %s" % row["group"], "",
-                      "| Rule | What it proves | Scripts | Verified checker | Unit tests, scripts | "
-                      "Unit tests, verified | Fixtures |",
-                      "|---|---|---|---|---|---|---|"]
-        lines.append("| `%s` | %s | %s | %s | %s | %s | %s |" % (
-            row["key"], _cell(row["description"]), row["status"], row.get("verified", "N/A"),
+                      "| Rule | What it proves | Classes accepted | Scripts | Verified checker | "
+                      "Unit tests, scripts | Unit tests, verified | Fixtures |",
+                      "|---|---|---:|---|---|---|---|---|"]
+        kinds = row.get("classes") or []
+        lines.append("| `%s` | %s | %s | %s | %s | %s | %s | %s |" % (
+            row["key"], _cell(row["description"]),
+            "%d/%d" % (sum(entry["status"] == "ACCEPT" for entry in kinds), len(kinds)) if kinds else "-",
+            row["status"], row.get("verified", "N/A"),
             _tests(row, "scripts"), _tests(row, "verified"),
             ", ".join(sorted({item["fixture"] for item in row["instances"]})) or "-"))
         if position + 1 == len(rows) or rows[position + 1]["group"] != row["group"]:
-            lines.append("")
+            members = [member for member in rows if member["group"] == row["group"]]
+            lines += ["", "<details>",
+                      "<summary>%d classes of steps in %s</summary>" % (
+                          sum(len(member.get("classes") or []) for member in members), html.escape(row["group"])),
+                      "", "| Rule | Class | Scripts | Verified checker | Unit tests | Fixtures |",
+                      "|---|---|---|---|---:|---|"]
+            for member in members:
+                for entry in member.get("classes") or []:
+                    fixtures = sorted({item["fixture"] for item in member["instances"]
+                                       if item.get("kind") == entry["kind"]})
+                    lines.append("| `%s` | %s | %s | %s | %d | %s |" % (
+                        member["key"], _cell(entry["kind"]), entry["status"], entry["verified"],
+                        entry["tests"], ", ".join(fixtures)))
+            lines += ["", "</details>", ""]
     reasons = []
     for row in rows:
         for route in ROUTES:
