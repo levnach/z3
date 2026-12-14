@@ -1,0 +1,1328 @@
+{
+ "version": 1,
+ "timestamp": "2026-12-14T20:09:28.334807+00:00",
+ "round": "1",
+ "revision": "5571becea659f2ac6d84387590d24e72084af808",
+ "z3_version": "Z3 5.5.0",
+ "lean_version": "Lean 4.34.0",
+ "fixtures": {
+  "bounds": "(assert (>= x 1)) (assert (<= x 0))",
+  "clauses": "(assert (or p q)) (assert (not p)) (assert (=> q (> y x))) (assert (< y 0)) (assert (> x 0))",
+  "contradiction": "(assert (and p (not p)))",
+  "denied-or": "(assert (not (or p q))) (assert (or p r)) (assert (or (not r) q))",
+  "congruence": "(assert (= x y)) (assert (not (= (f x) (f y))))",
+  "chain": "(assert (= x y)) (assert (= y z)) (assert (not (= (f x) (f z))))",
+  "binary-congruence": "(assert (= x y)) (assert (not (= (g x z) (g y z))))",
+  "ite-term": "(assert (> (ite p x y) 3)) (assert (< x 0)) (assert (< y 0))",
+  "ite-formula": "(assert (ite p (> x 2) (> x 3))) (assert (< x 1))",
+  "equivalence": "(assert (= p (> x 0))) (assert p) (assert (< x 0))",
+  "xor": "(assert (xor p q)) (assert (= p q))",
+  "distinct": "(assert (distinct x y z)) (assert (= x y))",
+  "sums": "(assert (or (> (+ x y) 2) (> z 1))) (assert (< (+ x y) 1)) (assert (< z 0))",
+  "parity": "(assert (= (* 2 x) 3))",
+  "division": "(assert (= (div x 2) 3)) (assert (< x 5))",
+  "reals": "(assert (> a b)) (assert (> b a))",
+  "opposite-bounds": "(assert (<= x y)) (assert (<= y x)) (assert (not (= (f x) (f y))))",
+  "doubled": "(assert (= (* 2 x) (+ y y))) (assert (not (= x y)))",
+  "distributivity": "(assert (or p (and q r))) (assert (not p)) (assert (not q))",
+  "array": "(assert (= (select (store A x 3) x) 4))",
+  "skolem": "(assert (not (forall ((x Int)) (exists ((y Int)) (and (> (f x) y) (=> (> (f y) 2) (> (f x) 1))))))) (assert (forall ((x Int)) (> (f x) 5)))",
+  "instance": "(assert (forall ((x Int)) (> (f x) x))) (assert (< (f 3) 2))",
+  "two-instances": "(assert (forall ((x Int) (y Int)) (=> (P x) (P (+ x y))))) (assert (P 0)) (assert (not (P 5)))",
+  "destructive-equality": "(assert (forall ((x Int)) (or (not (= x 3)) (P x)))) (assert (not (P 3)))",
+  "unused-variable": "(assert (forall ((x Int) (y Int)) (P x))) (assert (not (P 1)))",
+  "quantified-and": "(assert (and (forall ((x Int)) (P x)) (not (P 2))))",
+  "existential": "(assert (exists ((x Int)) (and (P x) (> x 2)))) (assert (forall ((x Int)) (=> (> x 0) (not (P x)))))",
+  "tautology": "(assert (not (forall ((x Int)) (or (P x) (not (P x))))))",
+  "quantified-or": "(assert (or p (forall ((x Int)) (P x)))) (assert (not p)) (assert (not (P 2)))"
+ },
+ "unlisted": {},
+ "rows": [
+  {
+   "key": "asserted",
+   "group": "Assertions and lemmas",
+   "description": "an assertion of the input",
+   "status": "ACCEPT",
+   "instances": [
+    {
+     "fixture": "bounds",
+     "conclusion": "(<= x 0)",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 578.4,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "asserted node 4 is not an original assertion",
+      "ms": 2.3
+     }
+    },
+    {
+     "fixture": "clauses",
+     "conclusion": "(not p)",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 579.7,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "asserted node 3 is not an original assertion",
+      "ms": 2.1
+     }
+    },
+    {
+     "fixture": "contradiction",
+     "conclusion": "(and p (not p))",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 579.5,
+     "mutant": {
+      "outcome": "SKIPPED",
+      "detail": "the mutated claim still follows"
+     }
+    }
+   ]
+  },
+  {
+   "key": "hypothesis",
+   "group": "Assertions and lemmas",
+   "description": "a local hypothesis; checked inside the subproofs of the lemma row",
+   "status": "ACCEPT",
+   "instances": [
+    {
+     "fixture": "ite-term",
+     "conclusion": "(not (= x (ite p x y)))",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 633.1,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "lemma does not discharge every hypothesis at node 57",
+      "ms": 3.2
+     }
+    },
+    {
+     "fixture": "xor",
+     "conclusion": "q",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 592.9,
+     "mutant": {
+      "outcome": "SKIPPED",
+      "detail": "the mutated claim still follows"
+     }
+    },
+    {
+     "fixture": "ite-term",
+     "conclusion": "(let ((a!1 (>= (+ x (* (- 1) (ite p x y))) 0)))\n  (not a!1))",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 624.8,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "lemma does not discharge every hypothesis at node 50",
+      "ms": 2.6
+     }
+    }
+   ]
+  },
+  {
+   "key": "lemma",
+   "group": "Assertions and lemmas",
+   "description": "discharges the hypotheses of a refutation; the unit test keeps its subproof",
+   "status": "ACCEPT",
+   "instances": [
+    {
+     "fixture": "ite-term",
+     "conclusion": "(not (= x (ite p x y)))",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 624.6,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "lemma does not discharge every hypothesis at node 57",
+      "ms": 5.8
+     }
+    },
+    {
+     "fixture": "xor",
+     "conclusion": "q",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 585.0,
+     "mutant": {
+      "outcome": "SKIPPED",
+      "detail": "the mutated claim still follows"
+     }
+    },
+    {
+     "fixture": "ite-term",
+     "conclusion": "(let ((a!1 (>= (+ x (* (- 1) (ite p x y))) 0)))\n  (not a!1))",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 606.2,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "lemma does not discharge every hypothesis at node 50",
+      "ms": 4.9
+     }
+    }
+   ]
+  },
+  {
+   "key": "true-axiom",
+   "group": "Assertions and lemmas",
+   "description": "proves true",
+   "status": "ACCEPT",
+   "instances": [
+    {
+     "fixture": "division",
+     "conclusion": "true",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 552.9,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "true-axiom must conclude true at node 2",
+      "ms": 3.2
+     }
+    }
+   ]
+  },
+  {
+   "key": "goal",
+   "group": "Assertions and lemmas",
+   "description": "a goal of a tactic",
+   "status": "NO FIXTURE",
+   "instances": []
+  },
+  {
+   "key": "mp",
+   "group": "Propositional reasoning",
+   "description": "from p and p = q (or p => q), q",
+   "status": "ACCEPT",
+   "instances": [
+    {
+     "fixture": "clauses",
+     "conclusion": "(not (>= y 0))",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 522.2,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "incorrect mp antecedent or conclusion at node 9",
+      "ms": 3.6
+     }
+    },
+    {
+     "fixture": "contradiction",
+     "conclusion": "false",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 518.4,
+     "mutant": {
+      "outcome": "SKIPPED",
+      "detail": "the mutated claim still follows"
+     }
+    },
+    {
+     "fixture": "denied-or",
+     "conclusion": "(or q (not r))",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 519.6,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "incorrect mp antecedent or conclusion at node 9",
+      "ms": 2.9
+     }
+    }
+   ]
+  },
+  {
+   "key": "unit-resolution",
+   "group": "Propositional reasoning",
+   "description": "resolves a clause with unit literals",
+   "status": "ACCEPT",
+   "instances": [
+    {
+     "fixture": "bounds",
+     "conclusion": "false",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 568.6,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "incorrect unit-resolution conclusion at node 11",
+      "ms": 3.0
+     }
+    },
+    {
+     "fixture": "clauses",
+     "conclusion": "q",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 564.4,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "incorrect unit-resolution conclusion at node 7",
+      "ms": 1.0
+     }
+    },
+    {
+     "fixture": "denied-or",
+     "conclusion": "r",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 563.6,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "incorrect unit-resolution conclusion at node 7",
+      "ms": 1.0
+     }
+    }
+   ]
+  },
+  {
+   "key": "and-elim",
+   "group": "Propositional reasoning",
+   "description": "a conjunct of a proved conjunction",
+   "status": "PARTIAL",
+   "instances": [
+    {
+     "fixture": "quantified-and",
+     "conclusion": "(not (P 2))",
+     "outcome": "UNSUPPORTED",
+     "by": "exporter",
+     "detail": "quantified formulas: the Lean checker states quantifier-free formulas only",
+     "mutant": {
+      "outcome": "UNSUPPORTED",
+      "by": "exporter",
+      "detail": "quantified formulas: the Lean checker states quantifier-free formulas only"
+     }
+    },
+    {
+     "fixture": "existential",
+     "conclusion": "(P x!0)",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 570.1,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "and-elim conclusion is not a conjunct at node 8",
+      "ms": 2.6
+     }
+    },
+    {
+     "fixture": "existential",
+     "conclusion": "(not (<= x!0 2))",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 559.1,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "and-elim conclusion is not a conjunct at node 8",
+      "ms": 2.3
+     }
+    }
+   ]
+  },
+  {
+   "key": "not-or-elim",
+   "group": "Propositional reasoning",
+   "description": "a negated disjunct of a denied disjunction",
+   "status": "ACCEPT",
+   "instances": [
+    {
+     "fixture": "denied-or",
+     "conclusion": "(not p)",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 526.3,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "not-or-elim conclusion does not complement a disjunct at node 7",
+      "ms": 2.6
+     }
+    },
+    {
+     "fixture": "denied-or",
+     "conclusion": "(not q)",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 568.1,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "not-or-elim conclusion does not complement a disjunct at node 7",
+      "ms": 2.6
+     }
+    }
+   ]
+  },
+  {
+   "key": "def-axiom",
+   "group": "Propositional reasoning",
+   "description": "a Tseitin clause of a Boolean connective",
+   "status": "ACCEPT",
+   "instances": [
+    {
+     "fixture": "ite-term",
+     "conclusion": "(or p (= y (ite p x y)))",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 567.1,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "unsupported or invalid def-axiom clause at node 7",
+      "ms": 1.2
+     }
+    },
+    {
+     "fixture": "ite-formula",
+     "conclusion": "(let ((a!1 (not (ite p (not (<= x 2)) (not (<= x 3))))))\n  (or p (not (<= x 3)) a!1))",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 570.1,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "unsupported or invalid def-axiom clause at node 12",
+      "ms": 1.6
+     }
+    },
+    {
+     "fixture": "equivalence",
+     "conclusion": "(or (= (<= x 0) p) (not (<= x 0)) (not p))",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 568.4,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "unsupported or invalid def-axiom clause at node 9",
+      "ms": 2.8
+     }
+    }
+   ]
+  },
+  {
+   "key": "iff-true",
+   "group": "Propositional reasoning",
+   "description": "from p, p = true",
+   "status": "NO FIXTURE",
+   "instances": []
+  },
+  {
+   "key": "iff-false",
+   "group": "Propositional reasoning",
+   "description": "from not p, p = false",
+   "status": "NO FIXTURE",
+   "instances": []
+  },
+  {
+   "key": "commutativity",
+   "group": "Propositional reasoning",
+   "description": "swaps the arguments of a commutative operator",
+   "status": "ACCEPT",
+   "instances": [
+    {
+     "fixture": "doubled",
+     "conclusion": "(= (= 0 (+ x (* (- 1) y))) (= (+ x (* (- 1) y)) 0))",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 563.2,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "commutativity requires an equivalence or equality at node 10",
+      "ms": 1.5
+     }
+    }
+   ]
+  },
+  {
+   "key": "distributivity",
+   "group": "Propositional reasoning",
+   "description": "distributes one operator over another",
+   "status": "NO FIXTURE",
+   "instances": []
+  },
+  {
+   "key": "intro-def",
+   "group": "Propositional reasoning",
+   "description": "introduces a name for a term",
+   "status": "NO FIXTURE",
+   "instances": []
+  },
+  {
+   "key": "apply-def",
+   "group": "Propositional reasoning",
+   "description": "replaces a term by its introduced name",
+   "status": "NO FIXTURE",
+   "instances": []
+  },
+  {
+   "key": "hyper-res",
+   "group": "Propositional reasoning",
+   "description": "hyper-resolution (Horn clause solving)",
+   "status": "NO FIXTURE",
+   "instances": []
+  },
+  {
+   "key": "refl",
+   "group": "Equality",
+   "description": "t = t",
+   "status": "UNSUPPORTED",
+   "instances": [
+    {
+     "fixture": "quantified-or",
+     "conclusion": "(~ p p)",
+     "outcome": "UNSUPPORTED",
+     "by": "exporter",
+     "detail": "equisatisfiability (~): the Lean checker states equivalences only",
+     "mutant": {
+      "outcome": "UNSUPPORTED",
+      "by": "exporter",
+      "detail": "equisatisfiability (~): the Lean checker states equivalences only"
+     }
+    }
+   ]
+  },
+  {
+   "key": "symm",
+   "group": "Equality",
+   "description": "from s = t, t = s",
+   "status": "ACCEPT",
+   "instances": [
+    {
+     "fixture": "chain",
+     "conclusion": "(= y x)",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 557.7,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "symm requires an equivalence or equality at node 5",
+      "ms": 2.6
+     }
+    },
+    {
+     "fixture": "opposite-bounds",
+     "conclusion": "(= y x)",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 575.6,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "symm requires an equivalence or equality at node 5",
+      "ms": 2.5
+     }
+    },
+    {
+     "fixture": "doubled",
+     "conclusion": "(= (= (+ x (* (- 1) y)) 0) (= 0 (+ x (* (- 1) y))))",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 573.4,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "symm requires an equivalence or equality at node 12",
+      "ms": 3.1
+     }
+    }
+   ]
+  },
+  {
+   "key": "trans",
+   "group": "Equality",
+   "description": "from s = t and t = u, s = u",
+   "status": "ACCEPT",
+   "instances": [
+    {
+     "fixture": "clauses",
+     "conclusion": "(= (< y 0) (not (>= y 0)))",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 578.0,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "trans requires an equivalence or equality at node 12",
+      "ms": 3.0
+     }
+    },
+    {
+     "fixture": "ite-term",
+     "conclusion": "(= (< x 0) (not (>= x 0)))",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 572.0,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "trans requires an equivalence or equality at node 12",
+      "ms": 1.6
+     }
+    },
+    {
+     "fixture": "ite-formula",
+     "conclusion": "(= (< x 1) (not (>= x 1)))",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 571.8,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "trans requires an equivalence or equality at node 12",
+      "ms": 1.5
+     }
+    }
+   ]
+  },
+  {
+   "key": "trans*",
+   "group": "Equality",
+   "description": "transitivity along a chain of equalities",
+   "status": "ACCEPT",
+   "instances": [
+    {
+     "fixture": "chain",
+     "conclusion": "(= z x)",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 566.5,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "trans* requires an equivalence or equality at node 8",
+      "ms": 2.8
+     }
+    }
+   ]
+  },
+  {
+   "key": "monotonicity",
+   "group": "Equality",
+   "description": "congruence: equal arguments give equal applications",
+   "status": "ACCEPT",
+   "instances": [
+    {
+     "fixture": "clauses",
+     "conclusion": "(= (not (<= 0 y)) (not (>= y 0)))",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 562.7,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "monotonicity requires an equivalence or equality at node 9",
+      "ms": 2.9
+     }
+    },
+    {
+     "fixture": "congruence",
+     "conclusion": "(= (f x) (f y))",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 567.3,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "monotonicity requires an equivalence or equality at node 7",
+      "ms": 1.2
+     }
+    },
+    {
+     "fixture": "chain",
+     "conclusion": "(= (f z) (f x))",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 567.4,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "monotonicity requires an equivalence or equality at node 7",
+      "ms": 2.7
+     }
+    }
+   ]
+  },
+  {
+   "key": "rewrite",
+   "group": "Rewriting",
+   "description": "one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+   "status": "ACCEPT",
+   "instances": [
+    {
+     "fixture": "clauses",
+     "conclusion": "(= (<= 0 y) (>= y 0))",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 561.9,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "rewrite requires an equivalence or equality at node 5",
+      "ms": 2.7
+     }
+    },
+    {
+     "fixture": "contradiction",
+     "conclusion": "(= (and p (not p)) false)",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 556.1,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "rewrite requires an equivalence or equality at node 5",
+      "ms": 1.0
+     }
+    },
+    {
+     "fixture": "denied-or",
+     "conclusion": "(= (or (not r) q) (or q (not r)))",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 553.7,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "rewrite requires an equivalence or equality at node 6",
+      "ms": 2.9
+     }
+    }
+   ]
+  },
+  {
+   "key": "rewrite*",
+   "group": "Rewriting",
+   "description": "several rewriter steps at once",
+   "status": "NO FIXTURE",
+   "instances": []
+  },
+  {
+   "key": "th-lemma arith farkas",
+   "group": "Theory lemmas",
+   "description": "linear arithmetic conflict with Farkas coefficients",
+   "status": "ACCEPT",
+   "instances": [
+    {
+     "fixture": "bounds",
+     "conclusion": "(or (not (<= x 0)) (not (>= x 1)))",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 573.7,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "th-lemma farkas has 2 coefficients for 0 premises and 1 clause literals at node 9",
+      "ms": 3.1
+     }
+    },
+    {
+     "fixture": "clauses",
+     "conclusion": "(>= (* 1 x) 1)",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 570.9,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "th-lemma farkas coefficients do not refute its literals at node 9",
+      "ms": 1.2
+     }
+    },
+    {
+     "fixture": "ite-term",
+     "conclusion": "(<= (* 1 x) (- 1))",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 572.9,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "th-lemma farkas coefficients do not refute its literals at node 10",
+      "ms": 1.3
+     }
+    }
+   ]
+  },
+  {
+   "key": "th-lemma arith bound",
+   "group": "Theory lemmas",
+   "description": "a bound implied by other bounds",
+   "status": "NO FIXTURE",
+   "instances": []
+  },
+  {
+   "key": "th-lemma arith triangle-eq",
+   "group": "Theory lemmas",
+   "description": "x = y from x <= y and x >= y",
+   "status": "ACCEPT",
+   "instances": [
+    {
+     "fixture": "ite-term",
+     "conclusion": "(let ((a!1 (>= (+ x (* (- 1) (ite p x y))) 0)))\n  (or (not (= x (ite p x y))) a!1))",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 576.0,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "triangle-eq th-lemma must be a clause without premises at node 14",
+      "ms": 3.1
+     }
+    },
+    {
+     "fixture": "division",
+     "conclusion": "(or (not (= (div x 2) 3)) (>= (div x 2) 3))",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 565.8,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "triangle-eq th-lemma must be a clause without premises at node 9",
+      "ms": 1.3
+     }
+    },
+    {
+     "fixture": "doubled",
+     "conclusion": "(let ((a!1 (not (= 0 (+ x (* (- 1) y))))))\n  (or a!1 (<= (+ x (* (- 1) y)) 0)))",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 565.4,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "triangle-eq th-lemma must be a clause without premises at node 12",
+      "ms": 3.5
+     }
+    }
+   ]
+  },
+  {
+   "key": "th-lemma arith implied-eq",
+   "group": "Theory lemmas",
+   "description": "an equality implied by arithmetic, for congruence",
+   "status": "ACCEPT",
+   "instances": [
+    {
+     "fixture": "opposite-bounds",
+     "conclusion": "(= x y)",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 576.1,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "implied-eq th-lemma must end in an arithmetic equality",
+      "ms": 3.4
+     }
+    }
+   ]
+  },
+  {
+   "key": "th-lemma arith",
+   "group": "Theory lemmas",
+   "description": "an arithmetic lemma without a hint",
+   "status": "ACCEPT",
+   "instances": [
+    {
+     "fixture": "division",
+     "conclusion": "(or false (>= (mod x 2) 0))",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 566.8,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "th-lemma literal is not a linear arithmetic atom",
+      "ms": 2.9
+     }
+    },
+    {
+     "fixture": "division",
+     "conclusion": "(let ((a!1 (= x (+ (* 2 (div x 2)) (mod x 2)))))\n  (or false a!1))",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 571.2,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "th-lemma literal is not a linear arithmetic atom",
+      "ms": 1.7
+     }
+    }
+   ]
+  },
+  {
+   "key": "th-lemma arith lp-input",
+   "group": "Theory lemmas",
+   "description": "an input bound of the LP solver's explanation",
+   "status": "ACCEPT",
+   "instances": [
+    {
+     "fixture": "clauses",
+     "conclusion": "(>= (* 1 x) 1)",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 563.8,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "lean",
+      "detail": "unit.lean:21:18: error: `grind` failed",
+      "ms": 563.4
+     }
+    },
+    {
+     "fixture": "ite-term",
+     "conclusion": "(<= (* 1 x) (- 1))",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 561.2,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "lean",
+      "detail": "unit.lean:22:18: error: `grind` failed",
+      "ms": 573.0
+     }
+    },
+    {
+     "fixture": "division",
+     "conclusion": "(<= (* 1 x) 4)",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 572.9,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "lean",
+      "detail": "unit.lean:22:18: error: `grind` failed",
+      "ms": 572.8
+     }
+    }
+   ]
+  },
+  {
+   "key": "th-lemma arith lp-linear",
+   "group": "Theory lemmas",
+   "description": "a linear combination of the LP solver's explanation",
+   "status": "ACCEPT",
+   "instances": [
+    {
+     "fixture": "clauses",
+     "conclusion": "false",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 578.8,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "th-lemma farkas has 3 coefficients for 2 premises and 0 clause literals at node 11",
+      "ms": 2.9
+     }
+    },
+    {
+     "fixture": "ite-term",
+     "conclusion": "false",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 574.0,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "th-lemma farkas has 3 coefficients for 2 premises and 0 clause literals at node 14",
+      "ms": 1.5
+     }
+    },
+    {
+     "fixture": "division",
+     "conclusion": "false",
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 575.9,
+     "mutant": {
+      "outcome": "SKIPPED",
+      "detail": "the mutated claim still follows"
+     }
+    }
+   ]
+  },
+  {
+   "key": "nnf-pos",
+   "group": "Quantifiers",
+   "description": "negation normal form of a formula",
+   "status": "UNSUPPORTED",
+   "instances": [
+    {
+     "fixture": "skolem",
+     "conclusion": "(let ((a!1 (forall ((x Int)) (not (<= (f x) 5)))))\n  (~ a!1 a!1))",
+     "outcome": "UNSUPPORTED",
+     "by": "exporter",
+     "detail": "equisatisfiability (~): the Lean checker states equivalences only",
+     "mutant": {
+      "outcome": "UNSUPPORTED",
+      "by": "exporter",
+      "detail": "equisatisfiability (~): the Lean checker states equivalences only"
+     }
+    },
+    {
+     "fixture": "instance",
+     "conclusion": "(let ((a!1 (forall ((x Int))\n             (let ((a!1 (>= (+ x (* (- 1) (f x))) 0)))\n               (not a!1)))))\n  (~ a!1 a!1))",
+     "outcome": "UNSUPPORTED",
+     "by": "exporter",
+     "detail": "equisatisfiability (~): the Lean checker states equivalences only",
+     "mutant": {
+      "outcome": "UNSUPPORTED",
+      "by": "exporter",
+      "detail": "equisatisfiability (~): the Lean checker states equivalences only"
+     }
+    },
+    {
+     "fixture": "two-instances",
+     "conclusion": "(let ((a!1 (forall ((x Int) (y Int)) (or (P (+ x y)) (not (P x))))))\n  (~ a!1 a!1))",
+     "outcome": "UNSUPPORTED",
+     "by": "exporter",
+     "detail": "equisatisfiability (~): the Lean checker states equivalences only",
+     "mutant": {
+      "outcome": "UNSUPPORTED",
+      "by": "exporter",
+      "detail": "equisatisfiability (~): the Lean checker states equivalences only"
+     }
+    }
+   ]
+  },
+  {
+   "key": "nnf-neg",
+   "group": "Quantifiers",
+   "description": "negation normal form of a negated formula",
+   "status": "UNSUPPORTED",
+   "instances": [
+    {
+     "fixture": "skolem",
+     "conclusion": "(let ((a!1 (not (exists ((y Int))\n                  (let ((a!1 (>= (+ y (* (- 1) (f x!0))) 0))\n                        (a!2 (or (<= (f y) 2) (not (<= (f x!0) 1)))))\n                    (and (not a!1) a!2)))))\n      (a!2 (forall ((y Int))\n             (let ((a!1 (>= (+ y (* (- 1) (f x!0))) 0))\n                   (a!2 (or (<= (f y) 2) (not (<= (f x!0) 1)))))\n               (not (and (not a!1) a!2)))",
+     "outcome": "UNSUPPORTED",
+     "by": "exporter",
+     "detail": "equisatisfiability (~): the Lean checker states equivalences only",
+     "mutant": {
+      "outcome": "UNSUPPORTED",
+      "by": "exporter",
+      "detail": "equisatisfiability (~): the Lean checker states equivalences only"
+     }
+    }
+   ]
+  },
+  {
+   "key": "sk",
+   "group": "Quantifiers",
+   "description": "Skolemization: an existential becomes a fresh function",
+   "status": "UNSUPPORTED",
+   "instances": [
+    {
+     "fixture": "skolem",
+     "conclusion": "(let ((a!1 (forall ((x Int))\n             (exists ((y Int))\n               (let ((a!1 (>= (+ y (* (- 1) (f x))) 0))\n                     (a!2 (or (<= (f y) 2) (not (<= (f x) 1)))))\n                 (and (not a!1) a!2)))))\n      (a!2 (not (exists ((y Int))\n                  (let ((a!1 (>= (+ y (* (- 1) (f x!0))) 0))\n                        (a!2 (or (<= (f y) 2) (not (<= (f x!0) 1)))))\n             ",
+     "outcome": "UNSUPPORTED",
+     "by": "exporter",
+     "detail": "equisatisfiability (~): the Lean checker states equivalences only",
+     "mutant": {
+      "outcome": "UNSUPPORTED",
+      "by": "exporter",
+      "detail": "equisatisfiability (~): the Lean checker states equivalences only"
+     }
+    },
+    {
+     "fixture": "existential",
+     "conclusion": "(let ((a!1 (exists ((x Int)) (and (P x) (not (<= x 2))))))\n  (~ a!1 (and (P x!0) (not (<= x!0 2)))))",
+     "outcome": "UNSUPPORTED",
+     "by": "exporter",
+     "detail": "equisatisfiability (~): the Lean checker states equivalences only",
+     "mutant": {
+      "outcome": "UNSUPPORTED",
+      "by": "exporter",
+      "detail": "equisatisfiability (~): the Lean checker states equivalences only"
+     }
+    }
+   ]
+  },
+  {
+   "key": "mp~",
+   "group": "Quantifiers",
+   "description": "modus ponens over equisatisfiability (~)",
+   "status": "UNSUPPORTED",
+   "instances": [
+    {
+     "fixture": "skolem",
+     "conclusion": "(forall ((x Int)) (not (<= (f x) 5)))",
+     "outcome": "UNSUPPORTED",
+     "by": "exporter",
+     "detail": "quantified formulas: the Lean checker states quantifier-free formulas only",
+     "mutant": {
+      "outcome": "UNSUPPORTED",
+      "by": "exporter",
+      "detail": "quantified formulas: the Lean checker states quantifier-free formulas only"
+     }
+    },
+    {
+     "fixture": "instance",
+     "conclusion": "(forall ((x Int)) (let ((a!1 (>= (+ x (* (- 1) (f x))) 0))) (not a!1)))",
+     "outcome": "UNSUPPORTED",
+     "by": "exporter",
+     "detail": "quantified formulas: the Lean checker states quantifier-free formulas only",
+     "mutant": {
+      "outcome": "UNSUPPORTED",
+      "by": "exporter",
+      "detail": "quantified formulas: the Lean checker states quantifier-free formulas only"
+     }
+    },
+    {
+     "fixture": "two-instances",
+     "conclusion": "(forall ((x Int) (y Int)) (or (P (+ x y)) (not (P x))))",
+     "outcome": "UNSUPPORTED",
+     "by": "exporter",
+     "detail": "quantified formulas: the Lean checker states quantifier-free formulas only",
+     "mutant": {
+      "outcome": "UNSUPPORTED",
+      "by": "exporter",
+      "detail": "quantified formulas: the Lean checker states quantifier-free formulas only"
+     }
+    }
+   ]
+  },
+  {
+   "key": "iff~",
+   "group": "Quantifiers",
+   "description": "an equivalence is an equisatisfiability",
+   "status": "NO FIXTURE",
+   "instances": []
+  },
+  {
+   "key": "quant-intro",
+   "group": "Quantifiers",
+   "description": "rewrites under a binder",
+   "status": "UNSUPPORTED",
+   "instances": [
+    {
+     "fixture": "skolem",
+     "conclusion": "(let ((a!1 (forall ((x Int)) (not (<= (f x) 5)))))\n  (= (forall ((x Int)) (> (f x) 5)) a!1))",
+     "outcome": "UNSUPPORTED",
+     "by": "exporter",
+     "detail": "quantified formulas: the Lean checker states quantifier-free formulas only",
+     "mutant": {
+      "outcome": "UNSUPPORTED",
+      "by": "exporter",
+      "detail": "quantified formulas: the Lean checker states quantifier-free formulas only"
+     }
+    },
+    {
+     "fixture": "instance",
+     "conclusion": "(= (forall ((x Int)) (> (f x) x))\n   (forall ((x Int)) (let ((a!1 (>= (+ x (* (- 1) (f x))) 0))) (not a!1))))",
+     "outcome": "UNSUPPORTED",
+     "by": "exporter",
+     "detail": "quantified formulas: the Lean checker states quantifier-free formulas only",
+     "mutant": {
+      "outcome": "UNSUPPORTED",
+      "by": "exporter",
+      "detail": "quantified formulas: the Lean checker states quantifier-free formulas only"
+     }
+    },
+    {
+     "fixture": "two-instances",
+     "conclusion": "(let ((a!1 (forall ((x Int) (y Int)) (=> (P x) (P (+ x y)))))\n      (a!2 (forall ((x Int) (y Int)) (or (P (+ x y)) (not (P x))))))\n  (= a!1 a!2))",
+     "outcome": "UNSUPPORTED",
+     "by": "exporter",
+     "detail": "quantified formulas: the Lean checker states quantifier-free formulas only",
+     "mutant": {
+      "outcome": "UNSUPPORTED",
+      "by": "exporter",
+      "detail": "quantified formulas: the Lean checker states quantifier-free formulas only"
+     }
+    }
+   ]
+  },
+  {
+   "key": "proof-bind",
+   "group": "Quantifiers",
+   "description": "a proof abstracted over bound variables",
+   "status": "UNSUPPORTED",
+   "instances": [
+    {
+     "fixture": "skolem",
+     "conclusion": "(lambda ((x Int))\n  (let ((a!1 (= (> (f x) 5) (not (<= (f x) 5)))))\n    (rewrite a!1)))",
+     "outcome": "UNSUPPORTED",
+     "by": "exporter",
+     "detail": "quantified formulas: the Lean checker states quantifier-free formulas only",
+     "mutant": {
+      "outcome": "UNSUPPORTED",
+      "by": "exporter",
+      "detail": "quantified formulas: the Lean checker states quantifier-free formulas only"
+     }
+    },
+    {
+     "fixture": "instance",
+     "conclusion": "(lambda ((x Int))\n  (let ((a!1 (>= (+ x (* (- 1) (f x))) 0)))\n    (refl (= (not a!1) (not a!1)))))",
+     "outcome": "UNSUPPORTED",
+     "by": "exporter",
+     "detail": "quantified formulas: the Lean checker states quantifier-free formulas only",
+     "mutant": {
+      "outcome": "UNSUPPORTED",
+      "by": "exporter",
+      "detail": "quantified formulas: the Lean checker states quantifier-free formulas only"
+     }
+    },
+    {
+     "fixture": "two-instances",
+     "conclusion": "(lambda ((x Int) (y Int))\n  (let ((a!1 (= (=> (P x) (P (+ x y))) (or (P (+ x y)) (not (P x))))))\n    (rewrite a!1)))",
+     "outcome": "UNSUPPORTED",
+     "by": "exporter",
+     "detail": "quantified formulas: the Lean checker states quantifier-free formulas only",
+     "mutant": {
+      "outcome": "UNSUPPORTED",
+      "by": "exporter",
+      "detail": "quantified formulas: the Lean checker states quantifier-free formulas only"
+     }
+    }
+   ]
+  },
+  {
+   "key": "quant-inst",
+   "group": "Quantifiers",
+   "description": "instantiates a universal formula",
+   "status": "UNSUPPORTED",
+   "instances": [
+    {
+     "fixture": "skolem",
+     "conclusion": "(let ((a!1 (forall ((x Int)) (! (not (<= (f x) 5)) :pattern ((f x))))))\n  (or (not a!1) (not (<= (f x!0) 5))))",
+     "outcome": "UNSUPPORTED",
+     "by": "exporter",
+     "detail": "quantified formulas: the Lean checker states quantifier-free formulas only",
+     "mutant": {
+      "outcome": "UNSUPPORTED",
+      "by": "exporter",
+      "detail": "quantified formulas: the Lean checker states quantifier-free formulas only"
+     }
+    },
+    {
+     "fixture": "instance",
+     "conclusion": "(let ((a!1 (>= (+ 3 (* (- 1) (f 3))) 0)))\n  (or (not (forall ((x Int))\n             (! (let ((a!1 (>= (+ x (* (- 1) (f x))) 0)))\n                  (not a!1))\n                :pattern ((f x)))))\n      (not a!1)))",
+     "outcome": "UNSUPPORTED",
+     "by": "exporter",
+     "detail": "quantified formulas: the Lean checker states quantifier-free formulas only",
+     "mutant": {
+      "outcome": "UNSUPPORTED",
+      "by": "exporter",
+      "detail": "quantified formulas: the Lean checker states quantifier-free formulas only"
+     }
+    },
+    {
+     "fixture": "two-instances",
+     "conclusion": "(let ((a!1 (forall ((x Int) (y Int))\n             (! (or (P (+ x y)) (not (P x))) :pattern ((+ x y)) :weight 5))))\n  (or (not a!1) (P (+ 0 5)) (not (P 0))))",
+     "outcome": "UNSUPPORTED",
+     "by": "exporter",
+     "detail": "quantified formulas: the Lean checker states quantifier-free formulas only",
+     "mutant": {
+      "outcome": "UNSUPPORTED",
+      "by": "exporter",
+      "detail": "quantified formulas: the Lean checker states quantifier-free formulas only"
+     }
+    }
+   ]
+  },
+  {
+   "key": "pull-quant",
+   "group": "Quantifiers",
+   "description": "pulls a quantifier out of a connective",
+   "status": "NO FIXTURE",
+   "instances": []
+  },
+  {
+   "key": "push-quant",
+   "group": "Quantifiers",
+   "description": "pushes a quantifier into a conjunction",
+   "status": "NO FIXTURE",
+   "instances": []
+  },
+  {
+   "key": "elim-unused",
+   "group": "Quantifiers",
+   "description": "drops unused bound variables",
+   "status": "UNSUPPORTED",
+   "instances": [
+    {
+     "fixture": "destructive-equality",
+     "conclusion": "(= (forall ((x Int)) (P 3)) (P 3))",
+     "outcome": "UNSUPPORTED",
+     "by": "exporter",
+     "detail": "quantified formulas: the Lean checker states quantifier-free formulas only",
+     "mutant": {
+      "outcome": "UNSUPPORTED",
+      "by": "exporter",
+      "detail": "quantified formulas: the Lean checker states quantifier-free formulas only"
+     }
+    },
+    {
+     "fixture": "unused-variable",
+     "conclusion": "(= (forall ((x Int) (y Int)) (P x)) (forall ((x Int)) (P x)))",
+     "outcome": "UNSUPPORTED",
+     "by": "exporter",
+     "detail": "quantified formulas: the Lean checker states quantifier-free formulas only",
+     "mutant": {
+      "outcome": "UNSUPPORTED",
+      "by": "exporter",
+      "detail": "quantified formulas: the Lean checker states quantifier-free formulas only"
+     }
+    },
+    {
+     "fixture": "tautology",
+     "conclusion": "(= (forall ((x Int)) true) true)",
+     "outcome": "UNSUPPORTED",
+     "by": "exporter",
+     "detail": "quantified formulas: the Lean checker states quantifier-free formulas only",
+     "mutant": {
+      "outcome": "UNSUPPORTED",
+      "by": "exporter",
+      "detail": "quantified formulas: the Lean checker states quantifier-free formulas only"
+     }
+    }
+   ]
+  },
+  {
+   "key": "der",
+   "group": "Quantifiers",
+   "description": "destructive equality resolution",
+   "status": "UNSUPPORTED",
+   "instances": [
+    {
+     "fixture": "destructive-equality",
+     "conclusion": "(let ((a!1 (forall ((x Int)) (or (not (= x 3)) (P x)))))\n  (= a!1 (forall ((x Int)) (P 3))))",
+     "outcome": "UNSUPPORTED",
+     "by": "exporter",
+     "detail": "quantified formulas: the Lean checker states quantifier-free formulas only",
+     "mutant": {
+      "outcome": "UNSUPPORTED",
+      "by": "exporter",
+      "detail": "quantified formulas: the Lean checker states quantifier-free formulas only"
+     }
+    }
+   ]
+  }
+ ]
+}

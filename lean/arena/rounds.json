@@ -1,0 +1,16 @@
+[
+ {
+  "round": "1",
+  "timestamp": "2026-12-14T20:09:28.334807+00:00",
+  "revision": "5571becea659f2ac6d84387590d24e72084af808",
+  "counts": {
+   "ACCEPT": 20,
+   "PARTIAL": 1,
+   "FAIL": 0,
+   "UNSUPPORTED": 10,
+   "NO FIXTURE": 12,
+   "UNSOUND": 0
+  },
+  "note": "first measurement: 43 rules, 29 fixtures"
+ }
+]
