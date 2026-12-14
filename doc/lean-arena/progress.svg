@@ -1,1 +1,445 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1052" height="634" viewBox="0 0 1052 634" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif"><style>.t{font-size:16px;font-weight:600;fill:#0b0b0b}.u{font-size:12px;fill:#474747}.g{font-size:13px;font-weight:600;fill:#0b0b0b}.k{font-size:12px;font-weight:600}.s{font-size:11px}</style><rect width="100%" height="100%" fill="#ffffff"/><text x="16" y="26" class="t">Z3 proof rules checked in Lean, one step at a time</text><text x="16" y="46" class="u">43 rules: 20 accept, 1 partial, 10 unsupported, 12 no fixture (round 1).</text><text x="16" y="77" class="g">Assertions and lemmas</text><rect x="16" y="84" width="168" height="40" rx="4" fill="#0aac23"/><text x="24" y="100" class="k" fill="#ffffff">asserted</text><text x="24" y="116" class="s" fill="#ffffff">accept</text><rect x="186" y="84" width="168" height="40" rx="4" fill="#0aac23"/><text x="194" y="100" class="k" fill="#ffffff">hypothesis</text><text x="194" y="116" class="s" fill="#ffffff">accept</text><rect x="356" y="84" width="168" height="40" rx="4" fill="#0aac23"/><text x="364" y="100" class="k" fill="#ffffff">lemma</text><text x="364" y="116" class="s" fill="#ffffff">accept</text><rect x="526" y="84" width="168" height="40" rx="4" fill="#0aac23"/><text x="534" y="100" class="k" fill="#ffffff">true-axiom</text><text x="534" y="116" class="s" fill="#ffffff">accept</text><rect x="696" y="84" width="168" height="40" rx="4" fill="#ffffff" stroke="#c2c2c2" stroke-dasharray="4 3"/><text x="704" y="100" class="k" fill="#6b6b6b">goal</text><text x="704" y="116" class="s" fill="#6b6b6b">no fixture</text><text x="16" y="151" class="g">Propositional reasoning</text><rect x="16" y="158" width="168" height="40" rx="4" fill="#0aac23"/><text x="24" y="174" class="k" fill="#ffffff">mp</text><text x="24" y="190" class="s" fill="#ffffff">accept</text><rect x="186" y="158" width="168" height="40" rx="4" fill="#0aac23"/><text x="194" y="174" class="k" fill="#ffffff">unit-resolution</text><text x="194" y="190" class="s" fill="#ffffff">accept</text><rect x="356" y="158" width="168" height="40" rx="4" fill="#fbb315"/><text x="364" y="174" class="k" fill="#0b0b0b">and-elim</text><text x="364" y="190" class="s" fill="#0b0b0b">partial</text><rect x="526" y="158" width="168" height="40" rx="4" fill="#0aac23"/><text x="534" y="174" class="k" fill="#ffffff">not-or-elim</text><text x="534" y="190" class="s" fill="#ffffff">accept</text><rect x="696" y="158" width="168" height="40" rx="4" fill="#0aac23"/><text x="704" y="174" class="k" fill="#ffffff">def-axiom</text><text x="704" y="190" class="s" fill="#ffffff">accept</text><rect x="866" y="158" width="168" height="40" rx="4" fill="#ffffff" stroke="#c2c2c2" stroke-dasharray="4 3"/><text x="874" y="174" class="k" fill="#6b6b6b">iff-true</text><text x="874" y="190" class="s" fill="#6b6b6b">no fixture</text><rect x="16" y="200" width="168" height="40" rx="4" fill="#ffffff" stroke="#c2c2c2" stroke-dasharray="4 3"/><text x="24" y="216" class="k" fill="#6b6b6b">iff-false</text><text x="24" y="232" class="s" fill="#6b6b6b">no fixture</text><rect x="186" y="200" width="168" height="40" rx="4" fill="#0aac23"/><text x="194" y="216" class="k" fill="#ffffff">commutativity</text><text x="194" y="232" class="s" fill="#ffffff">accept</text><rect x="356" y="200" width="168" height="40" rx="4" fill="#ffffff" stroke="#c2c2c2" stroke-dasharray="4 3"/><text x="364" y="216" class="k" fill="#6b6b6b">distributivity</text><text x="364" y="232" class="s" fill="#6b6b6b">no fixture</text><rect x="526" y="200" width="168" height="40" rx="4" fill="#ffffff" stroke="#c2c2c2" stroke-dasharray="4 3"/><text x="534" y="216" class="k" fill="#6b6b6b">intro-def</text><text x="534" y="232" class="s" fill="#6b6b6b">no fixture</text><rect x="696" y="200" width="168" height="40" rx="4" fill="#ffffff" stroke="#c2c2c2" stroke-dasharray="4 3"/><text x="704" y="216" class="k" fill="#6b6b6b">apply-def</text><text x="704" y="232" class="s" fill="#6b6b6b">no fixture</text><rect x="866" y="200" width="168" height="40" rx="4" fill="#ffffff" stroke="#c2c2c2" stroke-dasharray="4 3"/><text x="874" y="216" class="k" fill="#6b6b6b">hyper-res</text><text x="874" y="232" class="s" fill="#6b6b6b">no fixture</text><text x="16" y="267" class="g">Equality</text><rect x="16" y="274" width="168" height="40" rx="4" fill="#e7e7e7"/><text x="24" y="290" class="k" fill="#0b0b0b">refl</text><text x="24" y="306" class="s" fill="#0b0b0b">unsupported</text><rect x="186" y="274" width="168" height="40" rx="4" fill="#0aac23"/><text x="194" y="290" class="k" fill="#ffffff">symm</text><text x="194" y="306" class="s" fill="#ffffff">accept</text><rect x="356" y="274" width="168" height="40" rx="4" fill="#0aac23"/><text x="364" y="290" class="k" fill="#ffffff">trans</text><text x="364" y="306" class="s" fill="#ffffff">accept</text><rect x="526" y="274" width="168" height="40" rx="4" fill="#0aac23"/><text x="534" y="290" class="k" fill="#ffffff">trans*</text><text x="534" y="306" class="s" fill="#ffffff">accept</text><rect x="696" y="274" width="168" height="40" rx="4" fill="#0aac23"/><text x="704" y="290" class="k" fill="#ffffff">monotonicity</text><text x="704" y="306" class="s" fill="#ffffff">accept</text><text x="16" y="341" class="g">Rewriting</text><rect x="16" y="348" width="168" height="40" rx="4" fill="#0aac23"/><text x="24" y="364" class="k" fill="#ffffff">rewrite</text><text x="24" y="380" class="s" fill="#ffffff">accept</text><rect x="186" y="348" width="168" height="40" rx="4" fill="#ffffff" stroke="#c2c2c2" stroke-dasharray="4 3"/><text x="194" y="364" class="k" fill="#6b6b6b">rewrite*</text><text x="194" y="380" class="s" fill="#6b6b6b">no fixture</text><text x="16" y="415" class="g">Theory lemmas (th-lemma arith, by hint)</text><rect x="16" y="422" width="168" height="40" rx="4" fill="#0aac23"/><text x="24" y="438" class="k" fill="#ffffff">farkas</text><text x="24" y="454" class="s" fill="#ffffff">accept</text><rect x="186" y="422" width="168" height="40" rx="4" fill="#ffffff" stroke="#c2c2c2" stroke-dasharray="4 3"/><text x="194" y="438" class="k" fill="#6b6b6b">bound</text><text x="194" y="454" class="s" fill="#6b6b6b">no fixture</text><rect x="356" y="422" width="168" height="40" rx="4" fill="#0aac23"/><text x="364" y="438" class="k" fill="#ffffff">triangle-eq</text><text x="364" y="454" class="s" fill="#ffffff">accept</text><rect x="526" y="422" width="168" height="40" rx="4" fill="#0aac23"/><text x="534" y="438" class="k" fill="#ffffff">implied-eq</text><text x="534" y="454" class="s" fill="#ffffff">accept</text><rect x="696" y="422" width="168" height="40" rx="4" fill="#0aac23"/><text x="704" y="438" class="k" fill="#ffffff">no hint</text><text x="704" y="454" class="s" fill="#ffffff">accept</text><rect x="866" y="422" width="168" height="40" rx="4" fill="#0aac23"/><text x="874" y="438" class="k" fill="#ffffff">lp-input</text><text x="874" y="454" class="s" fill="#ffffff">accept</text><rect x="16" y="464" width="168" height="40" rx="4" fill="#0aac23"/><text x="24" y="480" class="k" fill="#ffffff">lp-linear</text><text x="24" y="496" class="s" fill="#ffffff">accept</text><text x="16" y="531" class="g">Quantifiers</text><rect x="16" y="538" width="168" height="40" rx="4" fill="#e7e7e7"/><text x="24" y="554" class="k" fill="#0b0b0b">nnf-pos</text><text x="24" y="570" class="s" fill="#0b0b0b">unsupported</text><rect x="186" y="538" width="168" height="40" rx="4" fill="#e7e7e7"/><text x="194" y="554" class="k" fill="#0b0b0b">nnf-neg</text><text x="194" y="570" class="s" fill="#0b0b0b">unsupported</text><rect x="356" y="538" width="168" height="40" rx="4" fill="#e7e7e7"/><text x="364" y="554" class="k" fill="#0b0b0b">sk</text><text x="364" y="570" class="s" fill="#0b0b0b">unsupported</text><rect x="526" y="538" width="168" height="40" rx="4" fill="#e7e7e7"/><text x="534" y="554" class="k" fill="#0b0b0b">mp~</text><text x="534" y="570" class="s" fill="#0b0b0b">unsupported</text><rect x="696" y="538" width="168" height="40" rx="4" fill="#ffffff" stroke="#c2c2c2" stroke-dasharray="4 3"/><text x="704" y="554" class="k" fill="#6b6b6b">iff~</text><text x="704" y="570" class="s" fill="#6b6b6b">no fixture</text><rect x="866" y="538" width="168" height="40" rx="4" fill="#e7e7e7"/><text x="874" y="554" class="k" fill="#0b0b0b">quant-intro</text><text x="874" y="570" class="s" fill="#0b0b0b">unsupported</text><rect x="16" y="580" width="168" height="40" rx="4" fill="#e7e7e7"/><text x="24" y="596" class="k" fill="#0b0b0b">proof-bind</text><text x="24" y="612" class="s" fill="#0b0b0b">unsupported</text><rect x="186" y="580" width="168" height="40" rx="4" fill="#e7e7e7"/><text x="194" y="596" class="k" fill="#0b0b0b">quant-inst</text><text x="194" y="612" class="s" fill="#0b0b0b">unsupported</text><rect x="356" y="580" width="168" height="40" rx="4" fill="#ffffff" stroke="#c2c2c2" stroke-dasharray="4 3"/><text x="364" y="596" class="k" fill="#6b6b6b">pull-quant</text><text x="364" y="612" class="s" fill="#6b6b6b">no fixture</text><rect x="526" y="580" width="168" height="40" rx="4" fill="#ffffff" stroke="#c2c2c2" stroke-dasharray="4 3"/><text x="534" y="596" class="k" fill="#6b6b6b">push-quant</text><text x="534" y="612" class="s" fill="#6b6b6b">no fixture</text><rect x="696" y="580" width="168" height="40" rx="4" fill="#e7e7e7"/><text x="704" y="596" class="k" fill="#0b0b0b">elim-unused</text><text x="704" y="612" class="s" fill="#0b0b0b">unsupported</text><rect x="866" y="580" width="168" height="40" rx="4" fill="#e7e7e7"/><text x="874" y="596" class="k" fill="#0b0b0b">der</text><text x="874" y="612" class="s" fill="#0b0b0b">unsupported</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1052" height="634" viewBox="0 0 1052 634" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+<style>.t{font-size:16px;font-weight:600;fill:#0b0b0b}.u{font-size:12px;fill:#474747}.g{font-size:13px;font-weight:600;fill:#0b0b0b}.k{font-size:12px;font-weight:600}.s{font-size:11px}</style>
+<rect width="100%" height="100%" fill="#ffffff"/><text x="16" y="26" class="t">Z3 proof rules checked in Lean, one step at a time</text><text x="16" y="46" class="u">43 rules: 20 accept, 1 partial, 10 unsupported, 12 no fixture (round 1).</text>
+<text x="16" y="77" class="g">Assertions and lemmas</text>
+<g data-rule="asserted"><title>asserted: an assertion of the input
+Status: ACCEPT
+- bounds: accepted in 578 ms; mutant rejected
+  step: (&lt;= x 0)
+- clauses: accepted in 580 ms; mutant rejected
+  step: (not p)
+- contradiction: accepted in 580 ms; mutant skipped
+  step: (and p (not p))</title>
+<rect x="16" y="84" width="168" height="40" rx="4" fill="#0aac23"/>
+<text x="24" y="100" class="k" fill="#ffffff">asserted</text>
+<text x="24" y="116" class="s" fill="#ffffff">accept</text></g>
+<g data-rule="hypothesis"><title>hypothesis: a local hypothesis; checked inside the subproofs of the lemma row
+Status: ACCEPT
+- ite-term: accepted in 633 ms; mutant rejected
+  step: (not (= x (ite p x y)))
+- xor: accepted in 593 ms; mutant skipped
+  step: q
+- ite-term: accepted in 625 ms; mutant rejected
+  step: (let ((a!1 (&gt;= (+ x (* (- 1) (ite p x y))) 0)))
+  (not a!1))</title>
+<rect x="186" y="84" width="168" height="40" rx="4" fill="#0aac23"/>
+<text x="194" y="100" class="k" fill="#ffffff">hypothesis</text>
+<text x="194" y="116" class="s" fill="#ffffff">accept</text></g>
+<g data-rule="lemma"><title>lemma: discharges the hypotheses of a refutation; the unit test keeps its subproof
+Status: ACCEPT
+- ite-term: accepted in 625 ms; mutant rejected
+  step: (not (= x (ite p x y)))
+- xor: accepted in 585 ms; mutant skipped
+  step: q
+- ite-term: accepted in 606 ms; mutant rejected
+  step: (let ((a!1 (&gt;= (+ x (* (- 1) (ite p x y))) 0)))
+  (not a!1))</title>
+<rect x="356" y="84" width="168" height="40" rx="4" fill="#0aac23"/>
+<text x="364" y="100" class="k" fill="#ffffff">lemma</text>
+<text x="364" y="116" class="s" fill="#ffffff">accept</text></g>
+<g data-rule="true-axiom"><title>true-axiom: proves true
+Status: ACCEPT
+- division: accepted in 553 ms; mutant rejected
+  step: true</title>
+<rect x="526" y="84" width="168" height="40" rx="4" fill="#0aac23"/>
+<text x="534" y="100" class="k" fill="#ffffff">true-axiom</text>
+<text x="534" y="116" class="s" fill="#ffffff">accept</text></g>
+<g data-rule="goal"><title>goal: a goal of a tactic
+Status: NO FIXTURE
+No fixture makes Z3 use this rule yet.</title>
+<rect x="696" y="84" width="168" height="40" rx="4" fill="#ffffff" stroke="#c2c2c2" stroke-dasharray="4 3"/>
+<text x="704" y="100" class="k" fill="#6b6b6b">goal</text>
+<text x="704" y="116" class="s" fill="#6b6b6b">no fixture</text></g>
+<text x="16" y="151" class="g">Propositional reasoning</text>
+<g data-rule="mp"><title>mp: from p and p = q (or p =&gt; q), q
+Status: ACCEPT
+- clauses: accepted in 522 ms; mutant rejected
+  step: (not (&gt;= y 0))
+- contradiction: accepted in 518 ms; mutant skipped
+  step: false
+- denied-or: accepted in 520 ms; mutant rejected
+  step: (or q (not r))</title>
+<rect x="16" y="158" width="168" height="40" rx="4" fill="#0aac23"/>
+<text x="24" y="174" class="k" fill="#ffffff">mp</text>
+<text x="24" y="190" class="s" fill="#ffffff">accept</text></g>
+<g data-rule="unit-resolution"><title>unit-resolution: resolves a clause with unit literals
+Status: ACCEPT
+- bounds: accepted in 569 ms; mutant rejected
+  step: false
+- clauses: accepted in 564 ms; mutant rejected
+  step: q
+- denied-or: accepted in 564 ms; mutant rejected
+  step: r</title>
+<rect x="186" y="158" width="168" height="40" rx="4" fill="#0aac23"/>
+<text x="194" y="174" class="k" fill="#ffffff">unit-resolution</text>
+<text x="194" y="190" class="s" fill="#ffffff">accept</text></g>
+<g data-rule="and-elim"><title>and-elim: a conjunct of a proved conjunction
+Status: PARTIAL
+- quantified-and: unsupported; mutant unsupported
+  quantified formulas: the Lean checker states quantifier-free formulas only
+  step: (not (P 2))
+- existential: accepted in 570 ms; mutant rejected
+  step: (P x!0)
+- existential: accepted in 559 ms; mutant rejected
+  step: (not (&lt;= x!0 2))</title>
+<rect x="356" y="158" width="168" height="40" rx="4" fill="#fbb315"/>
+<text x="364" y="174" class="k" fill="#0b0b0b">and-elim</text>
+<text x="364" y="190" class="s" fill="#0b0b0b">partial</text></g>
+<g data-rule="not-or-elim"><title>not-or-elim: a negated disjunct of a denied disjunction
+Status: ACCEPT
+- denied-or: accepted in 526 ms; mutant rejected
+  step: (not p)
+- denied-or: accepted in 568 ms; mutant rejected
+  step: (not q)</title>
+<rect x="526" y="158" width="168" height="40" rx="4" fill="#0aac23"/>
+<text x="534" y="174" class="k" fill="#ffffff">not-or-elim</text>
+<text x="534" y="190" class="s" fill="#ffffff">accept</text></g>
+<g data-rule="def-axiom"><title>def-axiom: a Tseitin clause of a Boolean connective
+Status: ACCEPT
+- ite-term: accepted in 567 ms; mutant rejected
+  step: (or p (= y (ite p x y)))
+- ite-formula: accepted in 570 ms; mutant rejected
+  step: (let ((a!1 (not (ite p (not (&lt;= x 2)) (not (&lt;= x 3))))))
+  (or p (not (&lt;= x 3)) a!1))
+- equivalence: accepted in 568 ms; mutant rejected
+  step: (or (= (&lt;= x 0) p) (not (&lt;= x 0)) (not p))</title>
+<rect x="696" y="158" width="168" height="40" rx="4" fill="#0aac23"/>
+<text x="704" y="174" class="k" fill="#ffffff">def-axiom</text>
+<text x="704" y="190" class="s" fill="#ffffff">accept</text></g>
+<g data-rule="iff-true"><title>iff-true: from p, p = true
+Status: NO FIXTURE
+No fixture makes Z3 use this rule yet.</title>
+<rect x="866" y="158" width="168" height="40" rx="4" fill="#ffffff" stroke="#c2c2c2" stroke-dasharray="4 3"/>
+<text x="874" y="174" class="k" fill="#6b6b6b">iff-true</text>
+<text x="874" y="190" class="s" fill="#6b6b6b">no fixture</text></g>
+<g data-rule="iff-false"><title>iff-false: from not p, p = false
+Status: NO FIXTURE
+No fixture makes Z3 use this rule yet.</title>
+<rect x="16" y="200" width="168" height="40" rx="4" fill="#ffffff" stroke="#c2c2c2" stroke-dasharray="4 3"/>
+<text x="24" y="216" class="k" fill="#6b6b6b">iff-false</text>
+<text x="24" y="232" class="s" fill="#6b6b6b">no fixture</text></g>
+<g data-rule="commutativity"><title>commutativity: swaps the arguments of a commutative operator
+Status: ACCEPT
+- doubled: accepted in 563 ms; mutant rejected
+  step: (= (= 0 (+ x (* (- 1) y))) (= (+ x (* (- 1) y)) 0))</title>
+<rect x="186" y="200" width="168" height="40" rx="4" fill="#0aac23"/>
+<text x="194" y="216" class="k" fill="#ffffff">commutativity</text>
+<text x="194" y="232" class="s" fill="#ffffff">accept</text></g>
+<g data-rule="distributivity"><title>distributivity: distributes one operator over another
+Status: NO FIXTURE
+No fixture makes Z3 use this rule yet.</title>
+<rect x="356" y="200" width="168" height="40" rx="4" fill="#ffffff" stroke="#c2c2c2" stroke-dasharray="4 3"/>
+<text x="364" y="216" class="k" fill="#6b6b6b">distributivity</text>
+<text x="364" y="232" class="s" fill="#6b6b6b">no fixture</text></g>
+<g data-rule="intro-def"><title>intro-def: introduces a name for a term
+Status: NO FIXTURE
+No fixture makes Z3 use this rule yet.</title>
+<rect x="526" y="200" width="168" height="40" rx="4" fill="#ffffff" stroke="#c2c2c2" stroke-dasharray="4 3"/>
+<text x="534" y="216" class="k" fill="#6b6b6b">intro-def</text>
+<text x="534" y="232" class="s" fill="#6b6b6b">no fixture</text></g>
+<g data-rule="apply-def"><title>apply-def: replaces a term by its introduced name
+Status: NO FIXTURE
+No fixture makes Z3 use this rule yet.</title>
+<rect x="696" y="200" width="168" height="40" rx="4" fill="#ffffff" stroke="#c2c2c2" stroke-dasharray="4 3"/>
+<text x="704" y="216" class="k" fill="#6b6b6b">apply-def</text>
+<text x="704" y="232" class="s" fill="#6b6b6b">no fixture</text></g>
+<g data-rule="hyper-res"><title>hyper-res: hyper-resolution (Horn clause solving)
+Status: NO FIXTURE
+No fixture makes Z3 use this rule yet.</title>
+<rect x="866" y="200" width="168" height="40" rx="4" fill="#ffffff" stroke="#c2c2c2" stroke-dasharray="4 3"/>
+<text x="874" y="216" class="k" fill="#6b6b6b">hyper-res</text>
+<text x="874" y="232" class="s" fill="#6b6b6b">no fixture</text></g>
+<text x="16" y="267" class="g">Equality</text>
+<g data-rule="refl"><title>refl: t = t
+Status: UNSUPPORTED
+- quantified-or: unsupported; mutant unsupported
+  equisatisfiability (~): the Lean checker states equivalences only
+  step: (~ p p)</title>
+<rect x="16" y="274" width="168" height="40" rx="4" fill="#e7e7e7"/>
+<text x="24" y="290" class="k" fill="#0b0b0b">refl</text>
+<text x="24" y="306" class="s" fill="#0b0b0b">unsupported</text></g>
+<g data-rule="symm"><title>symm: from s = t, t = s
+Status: ACCEPT
+- chain: accepted in 558 ms; mutant rejected
+  step: (= y x)
+- opposite-bounds: accepted in 576 ms; mutant rejected
+  step: (= y x)
+- doubled: accepted in 573 ms; mutant rejected
+  step: (= (= (+ x (* (- 1) y)) 0) (= 0 (+ x (* (- 1) y))))</title>
+<rect x="186" y="274" width="168" height="40" rx="4" fill="#0aac23"/>
+<text x="194" y="290" class="k" fill="#ffffff">symm</text>
+<text x="194" y="306" class="s" fill="#ffffff">accept</text></g>
+<g data-rule="trans"><title>trans: from s = t and t = u, s = u
+Status: ACCEPT
+- clauses: accepted in 578 ms; mutant rejected
+  step: (= (&lt; y 0) (not (&gt;= y 0)))
+- ite-term: accepted in 572 ms; mutant rejected
+  step: (= (&lt; x 0) (not (&gt;= x 0)))
+- ite-formula: accepted in 572 ms; mutant rejected
+  step: (= (&lt; x 1) (not (&gt;= x 1)))</title>
+<rect x="356" y="274" width="168" height="40" rx="4" fill="#0aac23"/>
+<text x="364" y="290" class="k" fill="#ffffff">trans</text>
+<text x="364" y="306" class="s" fill="#ffffff">accept</text></g>
+<g data-rule="trans*"><title>trans*: transitivity along a chain of equalities
+Status: ACCEPT
+- chain: accepted in 566 ms; mutant rejected
+  step: (= z x)</title>
+<rect x="526" y="274" width="168" height="40" rx="4" fill="#0aac23"/>
+<text x="534" y="290" class="k" fill="#ffffff">trans*</text>
+<text x="534" y="306" class="s" fill="#ffffff">accept</text></g>
+<g data-rule="monotonicity"><title>monotonicity: congruence: equal arguments give equal applications
+Status: ACCEPT
+- clauses: accepted in 563 ms; mutant rejected
+  step: (= (not (&lt;= 0 y)) (not (&gt;= y 0)))
+- congruence: accepted in 567 ms; mutant rejected
+  step: (= (f x) (f y))
+- chain: accepted in 567 ms; mutant rejected
+  step: (= (f z) (f x))</title>
+<rect x="696" y="274" width="168" height="40" rx="4" fill="#0aac23"/>
+<text x="704" y="290" class="k" fill="#ffffff">monotonicity</text>
+<text x="704" y="306" class="s" fill="#ffffff">accept</text></g>
+<text x="16" y="341" class="g">Rewriting</text>
+<g data-rule="rewrite"><title>rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)
+Status: ACCEPT
+- clauses: accepted in 562 ms; mutant rejected
+  step: (= (&lt;= 0 y) (&gt;= y 0))
+- contradiction: accepted in 556 ms; mutant rejected
+  step: (= (and p (not p)) false)
+- denied-or: accepted in 554 ms; mutant rejected
+  step: (= (or (not r) q) (or q (not r)))</title>
+<rect x="16" y="348" width="168" height="40" rx="4" fill="#0aac23"/>
+<text x="24" y="364" class="k" fill="#ffffff">rewrite</text>
+<text x="24" y="380" class="s" fill="#ffffff">accept</text></g>
+<g data-rule="rewrite*"><title>rewrite*: several rewriter steps at once
+Status: NO FIXTURE
+No fixture makes Z3 use this rule yet.</title>
+<rect x="186" y="348" width="168" height="40" rx="4" fill="#ffffff" stroke="#c2c2c2" stroke-dasharray="4 3"/>
+<text x="194" y="364" class="k" fill="#6b6b6b">rewrite*</text>
+<text x="194" y="380" class="s" fill="#6b6b6b">no fixture</text></g>
+<text x="16" y="415" class="g">Theory lemmas (th-lemma arith, by hint)</text>
+<g data-rule="th-lemma arith farkas"><title>th-lemma arith farkas: linear arithmetic conflict with Farkas coefficients
+Status: ACCEPT
+- bounds: accepted in 574 ms; mutant rejected
+  step: (or (not (&lt;= x 0)) (not (&gt;= x 1)))
+- clauses: accepted in 571 ms; mutant rejected
+  step: (&gt;= (* 1 x) 1)
+- ite-term: accepted in 573 ms; mutant rejected
+  step: (&lt;= (* 1 x) (- 1))</title>
+<rect x="16" y="422" width="168" height="40" rx="4" fill="#0aac23"/>
+<text x="24" y="438" class="k" fill="#ffffff">farkas</text>
+<text x="24" y="454" class="s" fill="#ffffff">accept</text></g>
+<g data-rule="th-lemma arith bound"><title>th-lemma arith bound: a bound implied by other bounds
+Status: NO FIXTURE
+No fixture makes Z3 use this rule yet.</title>
+<rect x="186" y="422" width="168" height="40" rx="4" fill="#ffffff" stroke="#c2c2c2" stroke-dasharray="4 3"/>
+<text x="194" y="438" class="k" fill="#6b6b6b">bound</text>
+<text x="194" y="454" class="s" fill="#6b6b6b">no fixture</text></g>
+<g data-rule="th-lemma arith triangle-eq"><title>th-lemma arith triangle-eq: x = y from x &lt;= y and x &gt;= y
+Status: ACCEPT
+- ite-term: accepted in 576 ms; mutant rejected
+  step: (let ((a!1 (&gt;= (+ x (* (- 1) (ite p x y))) 0)))
+  (or (not (= x (ite p x y))) a!1))
+- division: accepted in 566 ms; mutant rejected
+  step: (or (not (= (div x 2) 3)) (&gt;= (div x 2) 3))
+- doubled: accepted in 565 ms; mutant rejected
+  step: (let ((a!1 (not (= 0 (+ x (* (- 1) y))))))
+  (or a!1 (&lt;= (+ x (* (- 1) y)) 0)))</title>
+<rect x="356" y="422" width="168" height="40" rx="4" fill="#0aac23"/>
+<text x="364" y="438" class="k" fill="#ffffff">triangle-eq</text>
+<text x="364" y="454" class="s" fill="#ffffff">accept</text></g>
+<g data-rule="th-lemma arith implied-eq"><title>th-lemma arith implied-eq: an equality implied by arithmetic, for congruence
+Status: ACCEPT
+- opposite-bounds: accepted in 576 ms; mutant rejected
+  step: (= x y)</title>
+<rect x="526" y="422" width="168" height="40" rx="4" fill="#0aac23"/>
+<text x="534" y="438" class="k" fill="#ffffff">implied-eq</text>
+<text x="534" y="454" class="s" fill="#ffffff">accept</text></g>
+<g data-rule="th-lemma arith"><title>th-lemma arith: an arithmetic lemma without a hint
+Status: ACCEPT
+- division: accepted in 567 ms; mutant rejected
+  step: (or false (&gt;= (mod x 2) 0))
+- division: accepted in 571 ms; mutant rejected
+  step: (let ((a!1 (= x (+ (* 2 (div x 2)) (mod x 2)))))
+  (or false a!1))</title>
+<rect x="696" y="422" width="168" height="40" rx="4" fill="#0aac23"/>
+<text x="704" y="438" class="k" fill="#ffffff">no hint</text>
+<text x="704" y="454" class="s" fill="#ffffff">accept</text></g>
+<g data-rule="th-lemma arith lp-input"><title>th-lemma arith lp-input: an input bound of the LP solver&#x27;s explanation
+Status: ACCEPT
+- clauses: accepted in 564 ms; mutant rejected
+  step: (&gt;= (* 1 x) 1)
+- ite-term: accepted in 561 ms; mutant rejected
+  step: (&lt;= (* 1 x) (- 1))
+- division: accepted in 573 ms; mutant rejected
+  step: (&lt;= (* 1 x) 4)</title>
+<rect x="866" y="422" width="168" height="40" rx="4" fill="#0aac23"/>
+<text x="874" y="438" class="k" fill="#ffffff">lp-input</text>
+<text x="874" y="454" class="s" fill="#ffffff">accept</text></g>
+<g data-rule="th-lemma arith lp-linear"><title>th-lemma arith lp-linear: a linear combination of the LP solver&#x27;s explanation
+Status: ACCEPT
+- clauses: accepted in 579 ms; mutant rejected
+  step: false
+- ite-term: accepted in 574 ms; mutant rejected
+  step: false
+- division: accepted in 576 ms; mutant skipped
+  step: false</title>
+<rect x="16" y="464" width="168" height="40" rx="4" fill="#0aac23"/>
+<text x="24" y="480" class="k" fill="#ffffff">lp-linear</text>
+<text x="24" y="496" class="s" fill="#ffffff">accept</text></g>
+<text x="16" y="531" class="g">Quantifiers</text>
+<g data-rule="nnf-pos"><title>nnf-pos: negation normal form of a formula
+Status: UNSUPPORTED
+- skolem: unsupported; mutant unsupported
+  equisatisfiability (~): the Lean checker states equivalences only
+  step: (let ((a!1 (forall ((x Int)) (not (&lt;= (f x) 5)))))
+  (~ a!1 a!1))
+- instance: unsupported; mutant unsupported
+  equisatisfiability (~): the Lean checker states equivalences only
+  step: (let ((a!1 (forall ((x Int))
+             (let ((a!1 (&gt;= (+ x (* (- 1) (f x))) 0)))
+               (not a!1)))))
+  (~ a!
+- two-instances: unsupported; mutant unsupported
+  equisatisfiability (~): the Lean checker states equivalences only
+  step: (let ((a!1 (forall ((x Int) (y Int)) (or (P (+ x y)) (not (P x))))))
+  (~ a!1 a!1))</title>
+<rect x="16" y="538" width="168" height="40" rx="4" fill="#e7e7e7"/>
+<text x="24" y="554" class="k" fill="#0b0b0b">nnf-pos</text>
+<text x="24" y="570" class="s" fill="#0b0b0b">unsupported</text></g>
+<g data-rule="nnf-neg"><title>nnf-neg: negation normal form of a negated formula
+Status: UNSUPPORTED
+- skolem: unsupported; mutant unsupported
+  equisatisfiability (~): the Lean checker states equivalences only
+  step: (let ((a!1 (not (exists ((y Int))
+                  (let ((a!1 (&gt;= (+ y (* (- 1) (f x!0))) 0))
+                        (</title>
+<rect x="186" y="538" width="168" height="40" rx="4" fill="#e7e7e7"/>
+<text x="194" y="554" class="k" fill="#0b0b0b">nnf-neg</text>
+<text x="194" y="570" class="s" fill="#0b0b0b">unsupported</text></g>
+<g data-rule="sk"><title>sk: Skolemization: an existential becomes a fresh function
+Status: UNSUPPORTED
+- skolem: unsupported; mutant unsupported
+  equisatisfiability (~): the Lean checker states equivalences only
+  step: (let ((a!1 (forall ((x Int))
+             (exists ((y Int))
+               (let ((a!1 (&gt;= (+ y (* (- 1) (f x))) 0))
+    
+- existential: unsupported; mutant unsupported
+  equisatisfiability (~): the Lean checker states equivalences only
+  step: (let ((a!1 (exists ((x Int)) (and (P x) (not (&lt;= x 2))))))
+  (~ a!1 (and (P x!0) (not (&lt;= x!0 2)))))</title>
+<rect x="356" y="538" width="168" height="40" rx="4" fill="#e7e7e7"/>
+<text x="364" y="554" class="k" fill="#0b0b0b">sk</text>
+<text x="364" y="570" class="s" fill="#0b0b0b">unsupported</text></g>
+<g data-rule="mp~"><title>mp~: modus ponens over equisatisfiability (~)
+Status: UNSUPPORTED
+- skolem: unsupported; mutant unsupported
+  quantified formulas: the Lean checker states quantifier-free formulas only
+  step: (forall ((x Int)) (not (&lt;= (f x) 5)))
+- instance: unsupported; mutant unsupported
+  quantified formulas: the Lean checker states quantifier-free formulas only
+  step: (forall ((x Int)) (let ((a!1 (&gt;= (+ x (* (- 1) (f x))) 0))) (not a!1)))
+- two-instances: unsupported; mutant unsupported
+  quantified formulas: the Lean checker states quantifier-free formulas only
+  step: (forall ((x Int) (y Int)) (or (P (+ x y)) (not (P x))))</title>
+<rect x="526" y="538" width="168" height="40" rx="4" fill="#e7e7e7"/>
+<text x="534" y="554" class="k" fill="#0b0b0b">mp~</text>
+<text x="534" y="570" class="s" fill="#0b0b0b">unsupported</text></g>
+<g data-rule="iff~"><title>iff~: an equivalence is an equisatisfiability
+Status: NO FIXTURE
+No fixture makes Z3 use this rule yet.</title>
+<rect x="696" y="538" width="168" height="40" rx="4" fill="#ffffff" stroke="#c2c2c2" stroke-dasharray="4 3"/>
+<text x="704" y="554" class="k" fill="#6b6b6b">iff~</text>
+<text x="704" y="570" class="s" fill="#6b6b6b">no fixture</text></g>
+<g data-rule="quant-intro"><title>quant-intro: rewrites under a binder
+Status: UNSUPPORTED
+- skolem: unsupported; mutant unsupported
+  quantified formulas: the Lean checker states quantifier-free formulas only
+  step: (let ((a!1 (forall ((x Int)) (not (&lt;= (f x) 5)))))
+  (= (forall ((x Int)) (&gt; (f x) 5)) a!1))
+- instance: unsupported; mutant unsupported
+  quantified formulas: the Lean checker states quantifier-free formulas only
+  step: (= (forall ((x Int)) (&gt; (f x) x))
+   (forall ((x Int)) (let ((a!1 (&gt;= (+ x (* (- 1) (f x))) 0))) (not a!1))))
+- two-instances: unsupported; mutant unsupported
+  quantified formulas: the Lean checker states quantifier-free formulas only
+  step: (let ((a!1 (forall ((x Int) (y Int)) (=&gt; (P x) (P (+ x y)))))
+      (a!2 (forall ((x Int) (y Int)) (or (P (+ x y)) (not </title>
+<rect x="866" y="538" width="168" height="40" rx="4" fill="#e7e7e7"/>
+<text x="874" y="554" class="k" fill="#0b0b0b">quant-intro</text>
+<text x="874" y="570" class="s" fill="#0b0b0b">unsupported</text></g>
+<g data-rule="proof-bind"><title>proof-bind: a proof abstracted over bound variables
+Status: UNSUPPORTED
+- skolem: unsupported; mutant unsupported
+  quantified formulas: the Lean checker states quantifier-free formulas only
+  step: (lambda ((x Int))
+  (let ((a!1 (= (&gt; (f x) 5) (not (&lt;= (f x) 5)))))
+    (rewrite a!1)))
+- instance: unsupported; mutant unsupported
+  quantified formulas: the Lean checker states quantifier-free formulas only
+  step: (lambda ((x Int))
+  (let ((a!1 (&gt;= (+ x (* (- 1) (f x))) 0)))
+    (refl (= (not a!1) (not a!1)))))
+- two-instances: unsupported; mutant unsupported
+  quantified formulas: the Lean checker states quantifier-free formulas only
+  step: (lambda ((x Int) (y Int))
+  (let ((a!1 (= (=&gt; (P x) (P (+ x y))) (or (P (+ x y)) (not (P x))))))
+    (rewrite a!1)))</title>
+<rect x="16" y="580" width="168" height="40" rx="4" fill="#e7e7e7"/>
+<text x="24" y="596" class="k" fill="#0b0b0b">proof-bind</text>
+<text x="24" y="612" class="s" fill="#0b0b0b">unsupported</text></g>
+<g data-rule="quant-inst"><title>quant-inst: instantiates a universal formula
+Status: UNSUPPORTED
+- skolem: unsupported; mutant unsupported
+  quantified formulas: the Lean checker states quantifier-free formulas only
+  step: (let ((a!1 (forall ((x Int)) (! (not (&lt;= (f x) 5)) :pattern ((f x))))))
+  (or (not a!1) (not (&lt;= (f x!0) 5))))
+- instance: unsupported; mutant unsupported
+  quantified formulas: the Lean checker states quantifier-free formulas only
+  step: (let ((a!1 (&gt;= (+ 3 (* (- 1) (f 3))) 0)))
+  (or (not (forall ((x Int))
+             (! (let ((a!1 (&gt;= (+ x (* (- 1) (f x
+- two-instances: unsupported; mutant unsupported
+  quantified formulas: the Lean checker states quantifier-free formulas only
+  step: (let ((a!1 (forall ((x Int) (y Int))
+             (! (or (P (+ x y)) (not (P x))) :pattern ((+ x y)) :weight 5))))
+  (or</title>
+<rect x="186" y="580" width="168" height="40" rx="4" fill="#e7e7e7"/>
+<text x="194" y="596" class="k" fill="#0b0b0b">quant-inst</text>
+<text x="194" y="612" class="s" fill="#0b0b0b">unsupported</text></g>
+<g data-rule="pull-quant"><title>pull-quant: pulls a quantifier out of a connective
+Status: NO FIXTURE
+No fixture makes Z3 use this rule yet.</title>
+<rect x="356" y="580" width="168" height="40" rx="4" fill="#ffffff" stroke="#c2c2c2" stroke-dasharray="4 3"/>
+<text x="364" y="596" class="k" fill="#6b6b6b">pull-quant</text>
+<text x="364" y="612" class="s" fill="#6b6b6b">no fixture</text></g>
+<g data-rule="push-quant"><title>push-quant: pushes a quantifier into a conjunction
+Status: NO FIXTURE
+No fixture makes Z3 use this rule yet.</title>
+<rect x="526" y="580" width="168" height="40" rx="4" fill="#ffffff" stroke="#c2c2c2" stroke-dasharray="4 3"/>
+<text x="534" y="596" class="k" fill="#6b6b6b">push-quant</text>
+<text x="534" y="612" class="s" fill="#6b6b6b">no fixture</text></g>
+<g data-rule="elim-unused"><title>elim-unused: drops unused bound variables
+Status: UNSUPPORTED
+- destructive-equality: unsupported; mutant unsupported
+  quantified formulas: the Lean checker states quantifier-free formulas only
+  step: (= (forall ((x Int)) (P 3)) (P 3))
+- unused-variable: unsupported; mutant unsupported
+  quantified formulas: the Lean checker states quantifier-free formulas only
+  step: (= (forall ((x Int) (y Int)) (P x)) (forall ((x Int)) (P x)))
+- tautology: unsupported; mutant unsupported
+  quantified formulas: the Lean checker states quantifier-free formulas only
+  step: (= (forall ((x Int)) true) true)</title>
+<rect x="696" y="580" width="168" height="40" rx="4" fill="#e7e7e7"/>
+<text x="704" y="596" class="k" fill="#0b0b0b">elim-unused</text>
+<text x="704" y="612" class="s" fill="#0b0b0b">unsupported</text></g>
+<g data-rule="der"><title>der: destructive equality resolution
+Status: UNSUPPORTED
+- destructive-equality: unsupported; mutant unsupported
+  quantified formulas: the Lean checker states quantifier-free formulas only
+  step: (let ((a!1 (forall ((x Int)) (or (not (= x 3)) (P x)))))
+  (= a!1 (forall ((x Int)) (P 3))))</title>
+<rect x="866" y="580" width="168" height="40" rx="4" fill="#e7e7e7"/>
+<text x="874" y="596" class="k" fill="#0b0b0b">der</text>
+<text x="874" y="612" class="s" fill="#0b0b0b">unsupported</text></g>
+</svg>

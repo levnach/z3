@@ -539,6 +539,22 @@ def _label(key):
     return key[len("th-lemma arith "):] if key.startswith("th-lemma arith ") else key
 
 
+def _tooltip(row):
+    """The hover text of a rule's cell: what it proves, its unit tests and mutants, and why
+    a unit test does not check."""
+    lines = ["%s: %s" % (row["key"], row["description"]), "Status: %s" % row["status"]]
+    for item in row["instances"]:
+        mutant = item.get("mutant", {}).get("outcome", "-")
+        timing = " in %.0f ms" % item["ms"] if item.get("outcome") == "ACCEPTED" and "ms" in item else ""
+        lines.append("- %s: %s%s; mutant %s" % (item["fixture"], item["outcome"].lower(), timing, mutant.lower()))
+        if item.get("outcome") != "ACCEPTED" and item.get("detail"):
+            lines.append("  " + item["detail"][:160])
+        lines.append("  step: " + item["conclusion"][:120])
+    if not row["instances"]:
+        lines.append("No fixture makes Z3 use this rule yet.")
+    return "\n".join(lines)
+
+
 def picture(data):
     """A static SVG (GitHub shows it inline): one cell per rule, grouped, labeled with its status."""
     rows = data["rows"]
@@ -557,11 +573,12 @@ def picture(data):
             status = row["status"]
             dash = ' stroke="#c2c2c2" stroke-dasharray="4 3"' if status == "NO FIXTURE" else ""
             ink = _INK[status]
+            parts.append('<g data-rule="%s"><title>%s</title>' % (html.escape(row["key"]), html.escape(_tooltip(row))))
             parts.append('<rect x="%d" y="%d" width="%d" height="%d" rx="4" fill="%s"%s/>'
                          % (x, cy, width, height, _FILL[status], dash))
             parts.append('<text x="%d" y="%d" class="k" fill="%s">%s</text>'
                          % (x + 8, cy + 16, ink, html.escape(_label(row["key"]))))
-            parts.append('<text x="%d" y="%d" class="s" fill="%s">%s</text>'
+            parts.append('<text x="%d" y="%d" class="s" fill="%s">%s</text></g>'
                          % (x + 8, cy + 32, ink, status.lower()))
         y += ((len(members) + columns - 1) // columns) * (height + gap) + 12
     total = left * 2 + columns * (width + gap)
@@ -576,7 +593,7 @@ def picture(data):
              '<text x="%d" y="26" class="t">Z3 proof rules checked in Lean, one step at a time</text>'
              '<text x="%d" y="46" class="u">%s rules: %s (round %s).</text>'
              % (left, left, len(rows), summary, html.escape(data["round"])))
-    return head + style + title + "".join(parts) + "</svg>\n"
+    return "\n".join([head, style, title] + parts + ["</svg>"]) + "\n"
 
 
 def _cell(text):
@@ -591,7 +608,10 @@ def section(data, rounds):
                  data["timestamp"][:16].replace("T", " ") + " UTC", (data["revision"] or "unknown")[:9],
                  data["z3_version"], data["lean_version"]),
              "",
-             "![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)",
+             "[![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](doc/lean-arena/progress.svg)",
+             "",
+             "Open the picture on its own (click it) to see, when hovering over a rule, its unit tests, "
+             "their fixtures and outcomes, and the reason a step does not check.",
              "",
              "| Status | Rules |", "|---|---:|"]
     lines += ["| %s | %d |" % (status, counts[status]) for status in STATUS_ORDER]

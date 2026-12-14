@@ -58,7 +58,9 @@ tseitin, pb); they are not in this table yet.
 
 Measured 2026-12-14 20:09 UTC on revision `5571becea` with Z3 5.5.0 and Lean 4.34.0.
 
-![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)
+[![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](doc/lean-arena/progress.svg)
+
+Open the picture on its own (click it) to see, when hovering over a rule, its unit tests, their fixtures and outcomes, and the reason a step does not check.
 
 | Status | Rules |
 |---|---:|
