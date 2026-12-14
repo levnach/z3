@@ -1107,6 +1107,62 @@ def _half(x, y, radius, side, fill):
             % (x, y - radius, radius, radius, 0 if side < 0 else 1, 2 * radius, fill))
 
 
+def _satellite(x, y, core, side, k, name, row, item, route, result):
+    """A unit test beside its class's core, on the side of its route, with its own hover text."""
+    theta = (math.pi if side < 0 else 0) + (k - 0.5) * 0.75 * (-side)
+    sx, sy = x + (core + 3.5) * math.cos(theta), y + (core + 3.5) * math.sin(theta)
+    outcome = result.get("outcome", "-")
+    lines = ["Unit test %d of %s" % (k + 1, name), "Route: %s" % _ROUTE_NAMES[route],
+             "Fixture: %s" % item["fixture"], "Step: %s" % item["conclusion"][:300],
+             "Outcome: %s%s" % (outcome.lower(), " in %.0f ms" % result["ms"]
+                                if outcome == "ACCEPTED" and "ms" in result else ""),
+             "Mutant: %s" % ((result.get("mutant") or {}).get("outcome") or "none").lower()]
+    if outcome != "ACCEPTED" and result.get("detail"):
+        lines.append("Reason: " + result["detail"][:300])
+    return ('<g data-rule="%s"><title>%s</title><circle cx="%.1f" cy="%.1f" r="4" fill="%s" fill-opacity="0"/>'
+            '<circle cx="%.1f" cy="%.1f" r="2" fill="%s"/></g>'
+            % (html.escape("%s, test %d, %s" % (name, k + 1, route)), html.escape("\n".join(lines)),
+               sx, sy, _BACKGROUND, sx, sy, _SATELLITE.get(outcome, _RING)))
+
+
+def _legend(y):
+    """A drawn key: a sample point with its halves and unit tests labeled, then the colors."""
+    x, core = 44, 13
+    parts = [_half(x, y, core, -1, _CORE["ACCEPT"]), _half(x, y, core, 1, _CORE["PARTIAL"]),
+             '<line x1="%d" y1="%d" x2="%d" y2="%d" stroke="%s" stroke-width="1"/>'
+             % (x, y - core, x, y + core, _BACKGROUND)]
+    for side in (-1, 1):
+        for k in range(2):
+            theta = (math.pi if side < 0 else 0) + (k - 0.5) * 0.75 * (-side)
+            color = _SATELLITE["ACCEPTED"] if side < 0 or k == 0 else _SATELLITE["REJECTED"]
+            parts.append('<circle cx="%.1f" cy="%.1f" r="2.6" fill="%s"/>'
+                         % (x + (core + 5) * math.cos(theta), y + (core + 5) * math.sin(theta), color))
+    text = [("One point per class of a rule's steps (hover it). Left half: the scripts route, "
+             "proof_to_lean.py writes a Lean proof and Lean's kernel checks it."),
+            "Right half: the verified checker z3check, proved sound in Lean; it reads clause logs only.",
+            ("Small dots: the class's unit tests, beside the half of their route, one dot per test "
+             "(hover one for its step, fixture and outcome).")]
+    for i, line in enumerate(text):
+        parts.append('<text x="%d" y="%d" font-size="14" fill="%s">%s</text>'
+                     % (x + 34, y - 12 + 19 * i, _TEXT, html.escape(line)))
+    swatches = [("ACCEPT: every test checks, every mutant rejected", _CORE["ACCEPT"]),
+                ("PARTIAL", _CORE["PARTIAL"]), ("UNSUPPORTED", _CORE["UNSUPPORTED"]), ("FAIL", _CORE["FAIL"]),
+                ("not applicable", _CORE["N/A"]), ("no fixture yet", None)]
+    cx, sy = 30, y + 52
+    for label, color in swatches:
+        if color:
+            parts.append('<circle cx="%d" cy="%d" r="6" fill="%s"/>' % (cx, sy - 5, color))
+        else:
+            parts.append('<circle cx="%d" cy="%d" r="6" fill="none" stroke="%s" stroke-dasharray="2 2"/>'
+                         % (cx, sy - 5, _RING))
+        parts.append('<text x="%d" y="%d" font-size="14" fill="%s">%s</text>' % (cx + 11, sy, _TEXT, label))
+        cx += 34 + sum(9.6 if c.isupper() else 7.2 for c in label)
+    parts.append('<text x="%d" y="%d" font-size="14" fill="%s">A half\'s color: the class\'s status on that route; '
+                 'a unit test\'s dot: green accepted, purple unsupported, red rejected.</text>'
+                 % (24, sy + 24, _MUTED))
+    return parts
+
+
 def _points(members):
     """The points of a group: one per class of each rule's steps; a rule without steps is one point."""
     points = []
@@ -1124,7 +1180,7 @@ def picture(data):
     groups = OrderedDict()
     for row in rows:
         groups.setdefault(row["group"], []).append(row)
-    columns, panel_width, top = 3, 420, 170
+    columns, panel_width, top = 3, 420, 254
     spacing, core = 13, 6
     parts, y0, group_list = [], top, list(groups.items())
     for start in range(0, len(group_list), columns):
@@ -1160,18 +1216,16 @@ def picture(data):
                 for side, route in ((-1, "scripts"), (1, "verified")):
                     status = entry["status"] if route == "scripts" else entry["verified"]
                     parts.append(_half(x, y, core, side, _CORE[status] or _BACKGROUND))
-                    for k, item in enumerate(items):
-                        result = _route(item, route)
-                        if result:
-                            theta = (math.pi if side < 0 else 0) + (k - 0.5) * 0.7 * (-side)
-                            parts.append('<circle cx="%.1f" cy="%.1f" r="1.6" fill="%s"/>' % (
-                                x + (core + 3) * math.cos(theta), y + (core + 3) * math.sin(theta),
-                                _SATELLITE.get(result.get("outcome"), _RING)))
                 ring = "#ffffff" if "UNSOUND" in (entry["status"], entry["verified"]) else _MUTED
                 parts.append('<circle cx="%.1f" cy="%.1f" r="%d" fill="none" stroke="%s" stroke-width="0.5"/>'
                              % (x, y, core, ring))
                 parts.append('<line x1="%.1f" y1="%.1f" x2="%.1f" y2="%.1f" stroke="%s" stroke-width="0.7"/>'
                              % (x, y - core, x, y + core, _BACKGROUND))
+                for side, route in ((-1, "scripts"), (1, "verified")):
+                    for k, item in enumerate(items):
+                        result = _route(item, route)
+                        if result:
+                            parts.append(_satellite(x, y, core, side, k, name, row, item, route, result))
                 parts.append("</g>")
         y0 += height
     height = y0 + 10
@@ -1188,7 +1242,7 @@ def picture(data):
         '<title id="title">Lean Arena: Z3 proof rules checked in Lean</title>',
         '<desc id="description">One core per class of a proof rule\'s steps, clustered by group. Left half: the scripts route; '
         'right half: the verified checker. Green ACCEPT, orange PARTIAL, purple UNSUPPORTED, red FAIL, '
-        'dark gray not applicable, dashed: no fixture. Satellites: the rule\'s unit tests.</desc>',
+        'dark gray not applicable, dashed: no fixture. Small dots: the class\'s unit tests, beside the half of their route.</desc>',
         '<rect width="100%%" height="100%%" fill="%s"/>' % _BACKGROUND,
         '<g font-family="sans-serif">',
         '<text x="24" y="34" font-size="24" fill="%s">Lean Arena: Z3 proof rules checked in Lean</text>' % _TEXT,
@@ -1197,11 +1251,7 @@ def picture(data):
         % (_TEXT, html.escape(data["round"]), len(rows), total_classes, tally("scripts")),
         '<text x="24" y="84" font-size="15" fill="%s">Rules on the verified checker (clause-log rules only): %s.</text>'
         % (_TEXT, tally("verified")),
-        '<text x="24" y="110" font-size="14" fill="%s">Left half: scripts (proof_to_lean.py writes a Lean proof, '
-        'Lean\'s kernel checks it); right half: verified checker (z3check, proved sound in Lean)</text>' % _TEXT,
-        '<text x="24" y="132" font-size="14" fill="%s">Colors: green ACCEPT; orange PARTIAL; purple UNSUPPORTED; red FAIL; '
-        'dark gray: not applicable; dashed: a rule without fixture. One point per class; small dots: its unit tests.</text>' % _TEXT,
-    ]
+    ] + _legend(128)
     return "\n".join(head + parts + ["</g>", "</svg>"]) + "\n"
 
 
