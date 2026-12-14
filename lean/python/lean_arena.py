@@ -1262,6 +1262,14 @@ def _cell(text):
 _PAGE_SCRIPT = """
 // One listener for the whole figure: the rule under the pointer, if any, shows its text.
 const tip = document.getElementById("tip");
+// The figure's own title and description would show as a second, browser tooltip: keep them as
+// accessible labels only.
+for (const svg of document.querySelectorAll("svg")) {
+  const title = svg.querySelector(":scope > title"), desc = svg.querySelector(":scope > desc");
+  if (title) { svg.setAttribute("aria-label", title.textContent); title.remove(); }
+  if (desc) { svg.setAttribute("aria-description", desc.textContent); desc.remove(); }
+  svg.removeAttribute("aria-labelledby");
+}
 for (const group of document.querySelectorAll("g[data-rule]")) {
   const title = group.querySelector("title");
   group.dataset.tip = title ? title.textContent : group.dataset.rule;
