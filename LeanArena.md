@@ -58,9 +58,9 @@ tseitin, pb); they are not in this table yet.
 
 Measured 2026-12-14 20:09 UTC on revision `5571becea` with Z3 5.5.0 and Lean 4.34.0.
 
-[![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](doc/lean-arena/progress.svg)
+[![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](doc/lean-arena/progress.html)
 
-One core per proof rule, clustered by group and colored by status; the small satellites around a core are its unit tests. Click the picture to open it on its own: hovering a rule then shows its unit tests, their fixtures and outcomes, and the reason a step does not check.
+One core per proof rule, clustered by group and colored by status; the small satellites around a core are its unit tests. [`doc/lean-arena/progress.html`](doc/lean-arena/progress.html) is the same figure with hover details: a rule's unit tests, their fixtures and outcomes, and the reason a step does not check. GitHub shows HTML files as source and SVG files as plain images, so download the HTML file and open it in a browser. It is self-contained and makes no network requests.
 
 | Status | Rules |
 |---|---:|

@@ -21,7 +21,7 @@ every mutant; an accepted mutant marks its row UNSOUND.
 
 `run` checks every row, writes lean/arena/results.json, appends the round to
 lean/arena/rounds.json, and regenerates the generated part of LeanArena.md
-(between its lean-rules markers) and doc/lean-arena/progress.svg. `report`
+(between its lean-rules markers), doc/lean-arena/progress.svg, and progress.html. `report`
 regenerates the last two from the checked-in results.
 """
 
@@ -53,6 +53,7 @@ DATA = ROOT / "lean" / "arena"
 RESULTS = DATA / "results.json"
 ROUNDS = DATA / "rounds.json"
 PICTURE = ROOT / "doc" / "lean-arena" / "progress.svg"
+PAGE = ROOT / "doc" / "lean-arena" / "progress.html"
 START, END = "<!-- lean-rules:start -->", "<!-- lean-rules:end -->"
 
 INSTANCES = 3          # unit tests per row, from different fixtures where possible
@@ -628,6 +629,38 @@ def _cell(text):
     return str(text).replace("|", "\\|").replace("\n", " ")
 
 
+_PAGE_SCRIPT = """
+const tip = document.getElementById("tip");
+for (const group of document.querySelectorAll("g[data-rule]")) {
+  const title = group.querySelector("title");
+  const text = title ? title.textContent : "";
+  if (title) title.remove();  // the page shows its own tooltip at once, not the browser's late one
+  group.style.cursor = "pointer";
+  group.addEventListener("mousemove", event => {
+    tip.textContent = text;
+    tip.style.display = "block";
+    const right = event.clientX + 16 + tip.offsetWidth > window.innerWidth;
+    tip.style.left = Math.max(8, right ? event.clientX - 16 - tip.offsetWidth : event.clientX + 16) + "px";
+    tip.style.top = Math.max(8, Math.min(event.clientY + 16, window.innerHeight - tip.offsetHeight - 8)) + "px";
+  });
+  group.addEventListener("mouseleave", () => { tip.style.display = "none"; });
+}
+"""
+
+
+def page(data):
+    """The figure as a self-contained HTML page whose rules show their details on hover."""
+    return "\n".join([
+        "<!DOCTYPE html>", '<html lang="en">', "<head>", '<meta charset="utf-8">',
+        "<title>Lean Arena: Z3 proof rules checked in Lean</title>",
+        "<style>body{margin:0;background:%s}#tip{position:fixed;display:none;max-width:560px;"
+        "padding:8px 10px;border-radius:6px;background:#1f2937;color:%s;border:1px solid %s;"
+        "font:13px/1.4 ui-monospace,Menlo,monospace;white-space:pre-wrap;pointer-events:none}"
+        "svg{display:block;max-width:100%%;height:auto}</style>" % (_BACKGROUND, _TEXT, _RING),
+        "</head>", "<body>", picture(data), '<div id="tip"></div>',
+        "<script>%s</script>" % _PAGE_SCRIPT, "</body>", "</html>", ""])
+
+
 def section(data, rounds):
     rows = data["rows"]
     counts = summarize(rows)
@@ -636,11 +669,13 @@ def section(data, rounds):
                  data["timestamp"][:16].replace("T", " ") + " UTC", (data["revision"] or "unknown")[:9],
                  data["z3_version"], data["lean_version"]),
              "",
-             "[![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](doc/lean-arena/progress.svg)",
+             "[![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](doc/lean-arena/progress.html)",
              "",
              "One core per proof rule, clustered by group and colored by status; the small satellites "
-             "around a core are its unit tests. Click the picture to open it on its own: hovering a "
-             "rule then shows its unit tests, their fixtures and outcomes, and the reason a step does not check.",
+             "around a core are its unit tests. [`doc/lean-arena/progress.html`](doc/lean-arena/progress.html) "
+             "is the same figure with hover details: a rule's unit tests, their fixtures and outcomes, and the "
+             "reason a step does not check. GitHub shows HTML files as source and SVG files as plain images, "
+             "so download the HTML file and open it in a browser. It is self-contained and makes no network requests.",
              "",
              "| Status | Rules |", "|---|---:|"]
     lines += ["| %s | %d |" % (status, counts[status]) for status in STATUS_ORDER]
@@ -699,6 +734,7 @@ def report():
     rounds = json.loads(ROUNDS.read_text(encoding="utf-8")) if ROUNDS.exists() else []
     PICTURE.parent.mkdir(parents=True, exist_ok=True)
     PICTURE.write_text(picture(data), encoding="utf-8")
+    PAGE.write_text(page(data), encoding="utf-8")
     text = REPORT.read_text(encoding="utf-8")
     if text.count(START) != 1 or text.count(END) != 1:
         raise ValueError("LeanArena.md must contain one %s and one %s marker" % (START, END))
