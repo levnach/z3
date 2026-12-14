@@ -1,8 +1,8 @@
 {
  "version": 1,
- "timestamp": "2026-12-14T22:04:08.854573+00:00",
+ "timestamp": "2026-12-14T22:32:15.477104+00:00",
  "round": "2",
- "revision": "5654d12e046e072d2a4dc4fd05f43c7709018364",
+ "revision": "8cef24df6639c940827f7c5915062e6dd2a94be1",
  "z3_version": "Z3 5.5.0",
  "lean_version": "Lean 4.34.0",
  "fixtures": {
@@ -61,37 +61,52 @@
      "fixture": "implications",
      "kind": "=>",
      "conclusion": "(=> p q)",
+     "explanation": {
+      "claim": "Implies(p, q)",
+      "why": "Z3 rule asserted: an assertion of the input",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 606.2,
+     "ms": 582.0,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "asserted node 4 is not an original assertion",
-      "ms": 2.3
+      "ms": 2.4
      }
     },
     {
      "fixture": "clauses",
      "kind": "=>",
      "conclusion": "(=> q (> y x))",
+     "explanation": {
+      "claim": "Implies(q, y > x)",
+      "why": "Z3 rule asserted: an assertion of the input",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 593.0,
+     "ms": 592.8,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "asserted node 6 is not an original assertion",
-      "ms": 2.5
+      "ms": 2.1
      }
     },
     {
      "fixture": "contradiction",
      "kind": "and",
      "conclusion": "(and p (not p))",
+     "explanation": {
+      "claim": "And(p, Not(p))",
+      "why": "Z3 rule asserted: an assertion of the input",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 591.7,
+     "ms": 589.0,
      "mutant": {
       "outcome": "SKIPPED",
       "detail": "the mutated claim still follows"
@@ -101,9 +116,14 @@
      "fixture": "negated-and",
      "kind": "and",
      "conclusion": "(not (and p q))",
+     "explanation": {
+      "claim": "Not(And(p, q))",
+      "why": "Z3 rule asserted: an assertion of the input",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 589.1,
+     "ms": 588.3,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -115,79 +135,109 @@
      "fixture": "equivalence",
      "kind": "atom over Bool",
      "conclusion": "p",
+     "explanation": {
+      "claim": "p",
+      "why": "Z3 rule asserted: an assertion of the input",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 587.3,
+     "ms": 586.1,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "asserted node 2 is not an original assertion",
-      "ms": 0.7
+      "ms": 0.6
      }
     },
     {
      "fixture": "negated-and",
      "kind": "atom over Bool",
      "conclusion": "q",
+     "explanation": {
+      "claim": "q",
+      "why": "Z3 rule asserted: an assertion of the input",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 585.8,
+     "ms": 584.9,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "asserted node 2 is not an original assertion",
-      "ms": 1.9
+      "ms": 2.0
      }
     },
     {
      "fixture": "two-instances",
      "kind": "atom over Int",
      "conclusion": "(P 0)",
+     "explanation": {
+      "claim": "P(0)",
+      "why": "Z3 rule asserted: an assertion of the input",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 590.1,
+     "ms": 588.9,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "asserted node 3 is not an original assertion",
-      "ms": 2.7
+      "ms": 3.7
      }
     },
     {
      "fixture": "clauses",
      "kind": "atom over Int",
      "conclusion": "(< y 0)",
+     "explanation": {
+      "claim": "y < 0",
+      "why": "Z3 rule asserted: an assertion of the input",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 567.3,
+     "ms": 573.2,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "asserted node 4 is not an original assertion",
-      "ms": 2.8
+      "ms": 4.1
      }
     },
     {
      "fixture": "reals",
      "kind": "atom over Real",
      "conclusion": "(> b a)",
+     "explanation": {
+      "claim": "b > a",
+      "why": "Z3 rule asserted: an assertion of the input",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 565.6,
+     "ms": 573.1,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "asserted node 4 is not an original assertion",
-      "ms": 2.5
+      "ms": 3.1
      }
     },
     {
      "fixture": "uf-reals",
      "kind": "atom over Real",
      "conclusion": "(= a b)",
+     "explanation": {
+      "claim": "a == b",
+      "why": "Z3 rule asserted: an assertion of the input",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 564.4,
+     "ms": 569.7,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -199,20 +249,30 @@
      "fixture": "distinct",
      "kind": "distinct",
      "conclusion": "(distinct x y z)",
+     "explanation": {
+      "claim": "Distinct(x, y, z)",
+      "why": "Z3 rule asserted: an assertion of the input",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 564.3,
+     "ms": 568.4,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "asserted node 5 is not an original assertion",
-      "ms": 1.0
+      "ms": 1.1
      }
     },
     {
      "fixture": "existential",
      "kind": "exists",
      "conclusion": "(exists ((x Int)) (and (P x) (> x 2)))",
+     "explanation": {
+      "claim": "Exists(x, And(P(x), x > 2))",
+      "why": "Z3 rule asserted: an assertion of the input",
+      "given": []
+     },
      "outcome": "UNSUPPORTED",
      "by": "exporter",
      "detail": "quantified formulas: the Lean checker states quantifier-free formulas only",
@@ -226,6 +286,11 @@
      "fixture": "skolem",
      "kind": "forall",
      "conclusion": "(forall ((x Int)) (> (f x) 5))",
+     "explanation": {
+      "claim": "ForAll(x, f(x) > 5)",
+      "why": "Z3 rule asserted: an assertion of the input",
+      "given": []
+     },
      "outcome": "UNSUPPORTED",
      "by": "exporter",
      "detail": "quantified formulas: the Lean checker states quantifier-free formulas only",
@@ -239,6 +304,11 @@
      "fixture": "instance",
      "kind": "forall",
      "conclusion": "(forall ((x Int)) (> (f x) x))",
+     "explanation": {
+      "claim": "ForAll(x, f(x) > x)",
+      "why": "Z3 rule asserted: an assertion of the input",
+      "given": []
+     },
      "outcome": "UNSUPPORTED",
      "by": "exporter",
      "detail": "quantified formulas: the Lean checker states quantifier-free formulas only",
@@ -252,37 +322,52 @@
      "fixture": "xor",
      "kind": "iff",
      "conclusion": "(= p q)",
+     "explanation": {
+      "claim": "p == q",
+      "why": "Z3 rule asserted: an assertion of the input",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 561.2,
+     "ms": 567.0,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "asserted node 4 is not an original assertion",
-      "ms": 2.2
+      "ms": 0.8
      }
     },
     {
      "fixture": "iff-chain",
      "kind": "iff",
      "conclusion": "(= q r)",
+     "explanation": {
+      "claim": "q == r",
+      "why": "Z3 rule asserted: an assertion of the input",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 558.1,
+     "ms": 566.6,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "asserted node 4 is not an original assertion",
-      "ms": 2.6
+      "ms": 2.7
      }
     },
     {
      "fixture": "boolean-ite",
      "kind": "ite",
      "conclusion": "(ite p q r)",
+     "explanation": {
+      "claim": "If(p, q, r)",
+      "why": "Z3 rule asserted: an assertion of the input",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 569.3,
+     "ms": 578.4,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -294,23 +379,33 @@
      "fixture": "ite-formula",
      "kind": "ite",
      "conclusion": "(ite p (> x 2) (> x 3))",
+     "explanation": {
+      "claim": "If(p, x > 2, x > 3)",
+      "why": "Z3 rule asserted: an assertion of the input",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 571.4,
+     "ms": 578.4,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "asserted node 8 is not an original assertion",
-      "ms": 3.1
+      "ms": 2.8
      }
     },
     {
      "fixture": "clauses",
      "kind": "or",
      "conclusion": "(or p q)",
+     "explanation": {
+      "claim": "Or(p, q)",
+      "why": "Z3 rule asserted: an assertion of the input",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 568.4,
+     "ms": 578.4,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -322,42 +417,57 @@
      "fixture": "denied-or",
      "kind": "or",
      "conclusion": "(or p r)",
+     "explanation": {
+      "claim": "Or(p, r)",
+      "why": "Z3 rule asserted: an assertion of the input",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 567.2,
+     "ms": 575.7,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "asserted node 4 is not an original assertion",
-      "ms": 0.8
+      "ms": 0.7
      }
     },
     {
      "fixture": "xor",
      "kind": "xor",
      "conclusion": "(xor p q)",
+     "explanation": {
+      "claim": "Xor(p, q)",
+      "why": "Z3 rule asserted: an assertion of the input",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 566.6,
+     "ms": 574.7,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "asserted node 4 is not an original assertion",
-      "ms": 0.9
+      "ms": 0.6
      }
     },
     {
      "fixture": "xor-chain",
      "kind": "xor",
      "conclusion": "(xor q r)",
+     "explanation": {
+      "claim": "Xor(q, r)",
+      "why": "Z3 rule asserted: an assertion of the input",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 564.5,
+     "ms": 574.0,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "asserted node 4 is not an original assertion",
-      "ms": 2.3
+      "ms": 2.8
      }
     }
    ],
@@ -447,9 +557,16 @@
      "fixture": "xor",
      "kind": "1 hypothesis",
      "conclusion": "q",
+     "explanation": {
+      "claim": "q",
+      "why": "Z3 rule lemma: discharges the hypotheses of a refutation; the unit test keeps its subproof",
+      "given": [
+       "its subproof, whose hypotheses the lemma discharges"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 579.2,
+     "ms": 582.8,
      "mutant": {
       "outcome": "SKIPPED",
       "detail": "the mutated claim still follows"
@@ -459,9 +576,16 @@
      "fixture": "xor-chain",
      "kind": "1 hypothesis",
      "conclusion": "r",
+     "explanation": {
+      "claim": "r",
+      "why": "Z3 rule lemma: discharges the hypotheses of a refutation; the unit test keeps its subproof",
+      "given": [
+       "its subproof, whose hypotheses the lemma discharges"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 597.5,
+     "ms": 596.1,
      "mutant": {
       "outcome": "SKIPPED",
       "detail": "the mutated claim still follows"
@@ -471,37 +595,58 @@
      "fixture": "ite-term",
      "kind": "2 hypotheses",
      "conclusion": "(not (= x (ite p x y)))",
+     "explanation": {
+      "claim": "Not(x == If(p, x, y))",
+      "why": "Z3 rule lemma: discharges the hypotheses of a refutation; the unit test keeps its subproof",
+      "given": [
+       "its subproof, whose hypotheses the lemma discharges"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 617.5,
+     "ms": 622.1,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "lemma does not discharge every hypothesis at node 57",
-      "ms": 4.4
+      "ms": 4.6
      }
     },
     {
      "fixture": "real-ite",
      "kind": "2 hypotheses",
      "conclusion": "(not (= a (ite p a b)))",
+     "explanation": {
+      "claim": "Not(a == If(p, a, b))",
+      "why": "Z3 rule lemma: discharges the hypotheses of a refutation; the unit test keeps its subproof",
+      "given": [
+       "its subproof, whose hypotheses the lemma discharges"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 609.0,
+     "ms": 607.2,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "lemma does not discharge every hypothesis at node 45",
-      "ms": 2.1
+      "ms": 2.4
      }
     },
     {
      "fixture": "int-distinct",
      "kind": "3+ hypotheses",
      "conclusion": "(<= (+ y (* (- 1) z)) 0)",
+     "explanation": {
+      "claim": "y + -1*z <= 0",
+      "why": "Z3 rule lemma: discharges the hypotheses of a refutation; the unit test keeps its subproof",
+      "given": [
+       "its subproof, whose hypotheses the lemma discharges"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 665.6,
+     "ms": 669.8,
      "mutant": {
       "outcome": "SKIPPED",
       "detail": "the mutated claim still follows"
@@ -511,9 +656,16 @@
      "fixture": "int-distinct",
      "kind": "3+ hypotheses",
      "conclusion": "(>= (+ x (* (- 1) y)) 0)",
+     "explanation": {
+      "claim": "x + -1*y >= 0",
+      "why": "Z3 rule lemma: discharges the hypotheses of a refutation; the unit test keeps its subproof",
+      "given": [
+       "its subproof, whose hypotheses the lemma discharges"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 689.5,
+     "ms": 696.1,
      "mutant": {
       "outcome": "SKIPPED",
       "detail": "the mutated claim still follows"
@@ -552,9 +704,16 @@
      "fixture": "xor",
      "kind": "1 hypothesis",
      "conclusion": "q",
+     "explanation": {
+      "claim": "q",
+      "why": "Z3 rule lemma: discharges the hypotheses of a refutation; the unit test keeps its subproof",
+      "given": [
+       "its subproof, whose hypotheses the lemma discharges"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 575.4,
+     "ms": 580.1,
      "mutant": {
       "outcome": "SKIPPED",
       "detail": "the mutated claim still follows"
@@ -564,9 +723,16 @@
      "fixture": "xor-chain",
      "kind": "1 hypothesis",
      "conclusion": "r",
+     "explanation": {
+      "claim": "r",
+      "why": "Z3 rule lemma: discharges the hypotheses of a refutation; the unit test keeps its subproof",
+      "given": [
+       "its subproof, whose hypotheses the lemma discharges"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 570.0,
+     "ms": 580.6,
      "mutant": {
       "outcome": "SKIPPED",
       "detail": "the mutated claim still follows"
@@ -576,23 +742,37 @@
      "fixture": "ite-term",
      "kind": "2 hypotheses",
      "conclusion": "(not (= x (ite p x y)))",
+     "explanation": {
+      "claim": "Not(x == If(p, x, y))",
+      "why": "Z3 rule lemma: discharges the hypotheses of a refutation; the unit test keeps its subproof",
+      "given": [
+       "its subproof, whose hypotheses the lemma discharges"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 580.0,
+     "ms": 591.9,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "lemma does not discharge every hypothesis at node 57",
-      "ms": 3.9
+      "ms": 4.1
      }
     },
     {
      "fixture": "real-ite",
      "kind": "2 hypotheses",
      "conclusion": "(not (= a (ite p a b)))",
+     "explanation": {
+      "claim": "Not(a == If(p, a, b))",
+      "why": "Z3 rule lemma: discharges the hypotheses of a refutation; the unit test keeps its subproof",
+      "given": [
+       "its subproof, whose hypotheses the lemma discharges"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 552.6,
+     "ms": 556.4,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -604,9 +784,16 @@
      "fixture": "int-distinct",
      "kind": "3+ hypotheses",
      "conclusion": "(<= (+ y (* (- 1) z)) 0)",
+     "explanation": {
+      "claim": "y + -1*z <= 0",
+      "why": "Z3 rule lemma: discharges the hypotheses of a refutation; the unit test keeps its subproof",
+      "given": [
+       "its subproof, whose hypotheses the lemma discharges"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 623.6,
+     "ms": 635.2,
      "mutant": {
       "outcome": "SKIPPED",
       "detail": "the mutated claim still follows"
@@ -616,9 +803,16 @@
      "fixture": "int-distinct",
      "kind": "3+ hypotheses",
      "conclusion": "(>= (+ x (* (- 1) y)) 0)",
+     "explanation": {
+      "claim": "x + -1*y >= 0",
+      "why": "Z3 rule lemma: discharges the hypotheses of a refutation; the unit test keeps its subproof",
+      "given": [
+       "its subproof, whose hypotheses the lemma discharges"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 634.6,
+     "ms": 640.7,
      "mutant": {
       "outcome": "SKIPPED",
       "detail": "the mutated claim still follows"
@@ -657,9 +851,14 @@
      "fixture": "division",
      "kind": "all",
      "conclusion": "true",
+     "explanation": {
+      "claim": "True",
+      "why": "Z3 rule true-axiom: proves true",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 539.1,
+     "ms": 518.6,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -697,6 +896,14 @@
      "fixture": "unused-variable",
      "kind": "via elim-unused",
      "conclusion": "(forall ((x Int)) (P x))",
+     "explanation": {
+      "claim": "ForAll(x, P(x))",
+      "why": "Z3 rule mp: from p and p = q (or p => q), q",
+      "given": [
+       "ForAll([x, y], P(x))",
+       "(ForAll([x, y], P(x))) == (ForAll(x, P(x)))"
+      ]
+     },
      "outcome": "UNSUPPORTED",
      "by": "exporter",
      "detail": "quantified formulas: the Lean checker states quantifier-free formulas only",
@@ -710,9 +917,17 @@
      "fixture": "int-distinct",
      "kind": "via monotonicity",
      "conclusion": "(and (>= z 0) (<= z 1))",
+     "explanation": {
+      "claim": "And(z >= 0, z <= 1)",
+      "why": "Z3 rule mp: from p and p = q (or p => q), q",
+      "given": [
+       "And(0 <= z, z <= 1)",
+       "And(0 <= z, z <= 1) == And(z >= 0, z <= 1)"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 527.6,
+     "ms": 508.1,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -724,20 +939,36 @@
      "fixture": "difference-cycle",
      "kind": "via monotonicity",
      "conclusion": "(<= (+ y (* (- 1) z)) (- 1))",
+     "explanation": {
+      "claim": "y + -1*z <= -1",
+      "why": "Z3 rule mp: from p and p = q (or p => q), q",
+      "given": [
+       "y - z <= -1",
+       "(y - z <= -1) == (y + -1*z <= -1)"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 521.8,
+     "ms": 503.4,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "incorrect mp antecedent or conclusion at node 13",
-      "ms": 3.0
+      "ms": 2.9
      }
     },
     {
      "fixture": "skolem",
      "kind": "via quant-intro",
      "conclusion": "(forall ((x Int)) (not (<= (f x) 5)))",
+     "explanation": {
+      "claim": "ForAll(x, Not(f(x) <= 5))",
+      "why": "Z3 rule mp: from p and p = q (or p => q), q",
+      "given": [
+       "ForAll(x, f(x) > 5)",
+       "(ForAll(x, f(x) > 5)) == (ForAll(x, Not(f(x) <= 5)))"
+      ]
+     },
      "outcome": "UNSUPPORTED",
      "by": "exporter",
      "detail": "quantified formulas: the Lean checker states quantifier-free formulas only",
@@ -751,6 +982,14 @@
      "fixture": "existential",
      "kind": "via quant-intro",
      "conclusion": "(forall ((x Int)) (or (not (P x)) (<= x 0)))",
+     "explanation": {
+      "claim": "ForAll(x, Or(Not(P(x)), x <= 0))",
+      "why": "Z3 rule mp: from p and p = q (or p => q), q",
+      "given": [
+       "ForAll(x, Implies(x > 0, Not(P(x))))",
+       "(ForAll(x, Implies(x > 0, Not(P(x))))) == (ForAll(x, Or(Not(P(x)), x <= 0)))"
+      ]
+     },
      "outcome": "UNSUPPORTED",
      "by": "exporter",
      "detail": "quantified formulas: the Lean checker states quantifier-free formulas only",
@@ -764,9 +1003,17 @@
      "fixture": "contradiction",
      "kind": "via rewrite",
      "conclusion": "false",
+     "explanation": {
+      "claim": "False",
+      "why": "Z3 rule mp: from p and p = q (or p => q), q",
+      "given": [
+       "And(p, Not(p))",
+       "And(p, Not(p)) == False"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 500.7,
+     "ms": 480.5,
      "mutant": {
       "outcome": "SKIPPED",
       "detail": "the mutated claim still follows"
@@ -776,9 +1023,17 @@
      "fixture": "parity",
      "kind": "via rewrite",
      "conclusion": "false",
+     "explanation": {
+      "claim": "False",
+      "why": "Z3 rule mp: from p and p = q (or p => q), q",
+      "given": [
+       "2*x == 3",
+       "(2*x == 3) == False"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 514.8,
+     "ms": 508.4,
      "mutant": {
       "outcome": "SKIPPED",
       "detail": "the mutated claim still follows"
@@ -788,23 +1043,39 @@
      "fixture": "doubled",
      "kind": "via symm",
      "conclusion": "(= 0 (+ x (* (- 1) y)))",
+     "explanation": {
+      "claim": "0 == x + -1*y",
+      "why": "Z3 rule mp: from p and p = q (or p => q), q",
+      "given": [
+       "x + -1*y == 0",
+       "(x + -1*y == 0) == (0 == x + -1*y)"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 504.6,
+     "ms": 484.4,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "incorrect mp antecedent or conclusion at node 13",
-      "ms": 3.4
+      "ms": 3.2
      }
     },
     {
      "fixture": "array",
      "kind": "via trans",
      "conclusion": "false",
+     "explanation": {
+      "claim": "False",
+      "why": "Z3 rule mp: from p and p = q (or p => q), q",
+      "given": [
+       "Store(A, x, 3)[x] == 4",
+       "(Store(A, x, 3)[x] == 4) == False"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 535.1,
+     "ms": 539.2,
      "mutant": {
       "outcome": "SKIPPED",
       "detail": "the mutated claim still follows"
@@ -814,6 +1085,14 @@
      "fixture": "destructive-equality",
      "kind": "via trans",
      "conclusion": "(P 3)",
+     "explanation": {
+      "claim": "P(3)",
+      "why": "Z3 rule mp: from p and p = q (or p => q), q",
+      "given": [
+       "ForAll(x, Or(Not(x == 3), P(x)))",
+       "(ForAll(x, Or(Not(x == 3), P(x)))) == P(3)"
+      ]
+     },
      "outcome": "UNSUPPORTED",
      "by": "exporter",
      "detail": "quantified formulas: the Lean checker states quantifier-free formulas only",
@@ -874,51 +1153,61 @@
      "fixture": "clauses",
      "kind": "1 unit, to a clause",
      "conclusion": "q",
+     "explanation": {
+      "claim": "q",
+      "why": "Z3 rule unit-resolution: resolves a clause with unit literals",
+      "given": [
+       "Or(p, q)",
+       "Not(p)"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 520.8,
+     "ms": 523.9,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "incorrect unit-resolution conclusion at node 7",
-      "ms": 2.4
+      "ms": 2.3
      }
     },
     {
      "fixture": "denied-or",
      "kind": "1 unit, to a clause",
      "conclusion": "r",
+     "explanation": {
+      "claim": "r",
+      "why": "Z3 rule unit-resolution: resolves a clause with unit literals",
+      "given": [
+       "Or(p, r)",
+       "Not(p)"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 519.0,
+     "ms": 520.9,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "incorrect unit-resolution conclusion at node 7",
-      "ms": 1.0
+      "ms": 0.8
      }
     },
     {
      "fixture": "congruence",
      "kind": "1 unit, to false",
      "conclusion": "false",
+     "explanation": {
+      "claim": "False",
+      "why": "Z3 rule unit-resolution: resolves a clause with unit literals",
+      "given": [
+       "Not(f(x) == f(y))",
+       "f(x) == f(y)"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 524.4,
-     "mutant": {
-      "outcome": "REJECTED",
-      "by": "reconstructor",
-      "detail": "incorrect unit-resolution conclusion at node 8",
-      "ms": 2.6
-     }
-    },
-    {
-     "fixture": "chain",
-     "kind": "1 unit, to false",
-     "conclusion": "false",
-     "outcome": "ACCEPTED",
-     "by": "lean",
-     "ms": 506.6,
+     "ms": 522.0,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -927,65 +1216,134 @@
      }
     },
     {
+     "fixture": "chain",
+     "kind": "1 unit, to false",
+     "conclusion": "false",
+     "explanation": {
+      "claim": "False",
+      "why": "Z3 rule unit-resolution: resolves a clause with unit literals",
+      "given": [
+       "Not(f(x) == f(z))",
+       "f(x) == f(z)"
+      ]
+     },
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 510.6,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "incorrect unit-resolution conclusion at node 8",
+      "ms": 2.7
+     }
+    },
+    {
      "fixture": "equivalence",
      "kind": "2 units, to a clause",
      "conclusion": "(not (<= x 0))",
+     "explanation": {
+      "claim": "Not(x <= 0)",
+      "why": "Z3 rule unit-resolution: resolves a clause with unit literals",
+      "given": [
+       "Or((x <= 0) == p, Not(x <= 0), Not(p))",
+       "p",
+       "Not((x <= 0) == p)"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 482.1,
+     "ms": 502.7,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "incorrect unit-resolution conclusion at node 13",
-      "ms": 3.1
+      "ms": 3.0
      }
     },
     {
      "fixture": "bounds",
      "kind": "2 units, to false",
      "conclusion": "false",
+     "explanation": {
+      "claim": "False",
+      "why": "Z3 rule unit-resolution: resolves a clause with unit literals",
+      "given": [
+       "Or(Not(x <= 0), Not(x >= 1))",
+       "x >= 1",
+       "x <= 0"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 525.9,
+     "ms": 524.4,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "incorrect unit-resolution conclusion at node 11",
-      "ms": 1.2
+      "ms": 1.4
      }
     },
     {
      "fixture": "denied-or",
      "kind": "2 units, to false",
      "conclusion": "false",
+     "explanation": {
+      "claim": "False",
+      "why": "Z3 rule unit-resolution: resolves a clause with unit literals",
+      "given": [
+       "Or(q, Not(r))",
+       "Not(q)",
+       "r"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 517.2,
+     "ms": 520.3,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "incorrect unit-resolution conclusion at node 8",
-      "ms": 2.4
+      "ms": 1.0
      }
     },
     {
      "fixture": "doubled",
      "kind": "3 units, to false",
      "conclusion": "false",
+     "explanation": {
+      "claim": "False",
+      "why": "Z3 rule unit-resolution: resolves a clause with unit literals",
+      "given": [
+       "Or(x == y, Not(x + -1*y <= 0), Not(x + -1*y >= 0))",
+       "x + -1*y >= 0",
+       "x + -1*y <= 0",
+       "Not(x == y)"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 521.1,
+     "ms": 523.3,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "incorrect unit-resolution conclusion at node 17",
-      "ms": 3.1
+      "ms": 3.0
      }
     },
     {
      "fixture": "two-instances",
      "kind": "3 units, to false",
      "conclusion": "false",
+     "explanation": {
+      "claim": "False",
+      "why": "Z3 rule unit-resolution: resolves a clause with unit literals",
+      "given": [
+       "Or(Not(ForAll([x, y], Or(P(x + y), Not(P(x))))), P(5), Not(P(0)))",
+       "ForAll([x, y], Or(P(x + y), Not(P(x))))",
+       "P(0)",
+       "Not(P(5))"
+      ]
+     },
      "outcome": "UNSUPPORTED",
      "by": "exporter",
      "detail": "quantified formulas: the Lean checker states quantifier-free formulas only",
@@ -1040,34 +1398,55 @@
      "fixture": "existential",
      "kind": "atom over Int",
      "conclusion": "(P x!0)",
+     "explanation": {
+      "claim": "P(x!0)",
+      "why": "Z3 rule and-elim: a conjunct of a proved conjunction",
+      "given": [
+       "And(P(x!0), Not(x!0 <= 2))"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 517.0,
+     "ms": 512.0,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "and-elim conclusion is not a conjunct at node 8",
-      "ms": 2.5
+      "ms": 2.7
      }
     },
     {
      "fixture": "int-distinct",
      "kind": "atom over Int",
      "conclusion": "(>= z 0)",
+     "explanation": {
+      "claim": "z >= 0",
+      "why": "Z3 rule and-elim: a conjunct of a proved conjunction",
+      "given": [
+       "And(z >= 0, z <= 1)"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 505.4,
+     "ms": 503.9,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "and-elim conclusion is not a conjunct at node 8",
-      "ms": 2.3
+      "ms": 2.6
      }
     },
     {
      "fixture": "quantified-and",
      "kind": "forall",
      "conclusion": "(forall ((x Int)) (P x))",
+     "explanation": {
+      "claim": "ForAll(x, P(x))",
+      "why": "Z3 rule and-elim: a conjunct of a proved conjunction",
+      "given": [
+       "And(ForAll(x, P(x)), Not(P(2)))"
+      ]
+     },
      "outcome": "UNSUPPORTED",
      "by": "exporter",
      "detail": "quantified formulas: the Lean checker states quantifier-free formulas only",
@@ -1104,9 +1483,16 @@
      "fixture": "denied-or",
      "kind": "atom over Bool",
      "conclusion": "(not p)",
+     "explanation": {
+      "claim": "Not(p)",
+      "why": "Z3 rule not-or-elim: a negated disjunct of a denied disjunction",
+      "given": [
+       "Not(Or(p, q))"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 500.1,
+     "ms": 500.3,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -1118,14 +1504,21 @@
      "fixture": "denied-or",
      "kind": "atom over Bool",
      "conclusion": "(not q)",
+     "explanation": {
+      "claim": "Not(q)",
+      "why": "Z3 rule not-or-elim: a negated disjunct of a denied disjunction",
+      "given": [
+       "Not(Or(p, q))"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 522.0,
+     "ms": 518.6,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "not-or-elim conclusion does not complement a disjunct at node 7",
-      "ms": 2.5
+      "ms": 0.9
      }
     }
    ],
@@ -1149,9 +1542,14 @@
      "fixture": "distinct",
      "kind": "and gate, negative",
      "conclusion": "(let ((a!1 (not (and (not (= x y)) (not (= x z)) (not (= y z))))))\n  (or a!1 (not (= x y))))",
+     "explanation": {
+      "claim": "Or(Not(And(Not(x == y), Not(x == z), Not(y == z))), Not(x == y))",
+      "why": "Z3 rule def-axiom: a Tseitin clause of a Boolean connective",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 524.8,
+     "ms": 523.0,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -1163,9 +1561,14 @@
      "fixture": "int-distinct",
      "kind": "and gate, negative",
      "conclusion": "(let ((a!1 (not (and (not (= x y)) (not (= x z)) (not (= y z))))))\n  (or a!1 (not (= x z))))",
+     "explanation": {
+      "claim": "Or(Not(And(Not(x == y), Not(x == z), Not(y == z))), Not(x == z))",
+      "why": "Z3 rule def-axiom: a Tseitin clause of a Boolean connective",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 521.5,
+     "ms": 521.3,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -1177,51 +1580,71 @@
      "fixture": "distinct",
      "kind": "distinct gate, negative",
      "conclusion": "(or (not (distinct x y z)) (and (not (= x y)) (not (= x z)) (not (= y z))))",
+     "explanation": {
+      "claim": "Or(Not(Distinct(x, y, z)), And(Not(x == y), Not(x == z), Not(y == z)))",
+      "why": "Z3 rule def-axiom: a Tseitin clause of a Boolean connective",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 517.8,
+     "ms": 516.7,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "unsupported or invalid def-axiom clause at node 14",
-      "ms": 2.9
+      "ms": 3.0
      }
     },
     {
      "fixture": "xor",
      "kind": "iff gate, negative",
      "conclusion": "(or (not p) q (not (= p q)))",
+     "explanation": {
+      "claim": "Or(Not(p), q, Not(p == q))",
+      "why": "Z3 rule def-axiom: a Tseitin clause of a Boolean connective",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 507.4,
+     "ms": 520.9,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "unsupported or invalid def-axiom clause at node 7",
-      "ms": 1.0
+      "ms": 1.1
      }
     },
     {
      "fixture": "iff-chain",
      "kind": "iff gate, negative",
      "conclusion": "(or (not q) r (not (= q r)))",
+     "explanation": {
+      "claim": "Or(Not(q), r, Not(q == r))",
+      "why": "Z3 rule def-axiom: a Tseitin clause of a Boolean connective",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 507.3,
+     "ms": 516.4,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "unsupported or invalid def-axiom clause at node 7",
-      "ms": 2.8
+      "ms": 2.7
      }
     },
     {
      "fixture": "xor",
      "kind": "iff gate, positive",
      "conclusion": "(or (= p q) p q)",
+     "explanation": {
+      "claim": "Or(p == q, p, q)",
+      "why": "Z3 rule def-axiom: a Tseitin clause of a Boolean connective",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 527.2,
+     "ms": 522.1,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -1233,23 +1656,33 @@
      "fixture": "xor-chain",
      "kind": "iff gate, positive",
      "conclusion": "(or (= q r) q r)",
+     "explanation": {
+      "claim": "Or(q == r, q, r)",
+      "why": "Z3 rule def-axiom: a Tseitin clause of a Boolean connective",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 527.8,
+     "ms": 518.7,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "unsupported or invalid def-axiom clause at node 5",
-      "ms": 2.4
+      "ms": 2.5
      }
     },
     {
      "fixture": "boolean-ite",
      "kind": "ite gate, negative",
      "conclusion": "(or p r (not (ite p q r)))",
+     "explanation": {
+      "claim": "Or(p, r, Not(If(p, q, r)))",
+      "why": "Z3 rule def-axiom: a Tseitin clause of a Boolean connective",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 525.3,
+     "ms": 519.3,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -1261,9 +1694,14 @@
      "fixture": "ite-formula",
      "kind": "ite gate, negative",
      "conclusion": "(let ((a!1 (not (ite p (not (<= x 2)) (not (<= x 3))))))\n  (or p (not (<= x 3)) a!1))",
+     "explanation": {
+      "claim": "Or(p, Not(x <= 3), Not(If(p, Not(x <= 2), Not(x <= 3))))",
+      "why": "Z3 rule def-axiom: a Tseitin clause of a Boolean connective",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 525.0,
+     "ms": 519.7,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -1275,51 +1713,71 @@
      "fixture": "distributivity",
      "kind": "or gate, positive",
      "conclusion": "(or (not q) (not r) q)",
+     "explanation": {
+      "claim": "Or(Or(Not(q), Not(r)), q)",
+      "why": "Z3 rule def-axiom: a Tseitin clause of a Boolean connective",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 506.7,
+     "ms": 501.7,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "unsupported or invalid def-axiom clause at node 6",
-      "ms": 0.9
+      "ms": 1.1
      }
     },
     {
      "fixture": "skolem",
      "kind": "or gate, positive",
      "conclusion": "(let ((a!1 (<= (f (+ (- 1) (f x!0))) 2)))\n  (or (not (<= (f x!0) 1)) a!1 (<= (f x!0) 1)))",
+     "explanation": {
+      "claim": "Or(Or(Not(f(x!0) <= 1), f(-1 + f(x!0)) <= 2), f(x!0) <= 1)",
+      "why": "Z3 rule def-axiom: a Tseitin clause of a Boolean connective",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 515.0,
+     "ms": 507.7,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "unsupported or invalid def-axiom clause at node 12",
-      "ms": 2.9
+      "ms": 3.3
      }
     },
     {
      "fixture": "ite-term",
      "kind": "other",
      "conclusion": "(or p (= y (ite p x y)))",
+     "explanation": {
+      "claim": "Or(p, y == If(p, x, y))",
+      "why": "Z3 rule def-axiom: a Tseitin clause of a Boolean connective",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 532.6,
+     "ms": 527.0,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "unsupported or invalid def-axiom clause at node 7",
-      "ms": 2.3
+      "ms": 2.7
      }
     },
     {
      "fixture": "real-ite",
      "kind": "other",
      "conclusion": "(or p (= b (ite p a b)))",
+     "explanation": {
+      "claim": "Or(p, b == If(p, a, b))",
+      "why": "Z3 rule def-axiom: a Tseitin clause of a Boolean connective",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 533.4,
+     "ms": 523.6,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -1402,9 +1860,14 @@
      "fixture": "doubled",
      "kind": "= over Int",
      "conclusion": "(= (= 0 (+ x (* (- 1) y))) (= (+ x (* (- 1) y)) 0))",
+     "explanation": {
+      "claim": "(0 == x + -1*y) == (x + -1*y == 0)",
+      "why": "Z3 rule commutativity: swaps the arguments of a commutative operator",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 531.1,
+     "ms": 521.8,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -1469,6 +1932,11 @@
      "fixture": "quantified-or",
      "kind": "equivalence",
      "conclusion": "(~ p p)",
+     "explanation": {
+      "claim": "~(p, p)",
+      "why": "Z3 rule refl: t = t",
+      "given": []
+     },
      "outcome": "UNSUPPORTED",
      "by": "exporter",
      "detail": "equisatisfiability (~): the Lean checker states equivalences only",
@@ -1499,23 +1967,37 @@
      "fixture": "chain",
      "kind": "equality over Int",
      "conclusion": "(= y x)",
+     "explanation": {
+      "claim": "y == x",
+      "why": "Z3 rule symm: from s = t, t = s",
+      "given": [
+       "x == y"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 524.7,
+     "ms": 518.1,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "symm requires an equivalence or equality at node 5",
-      "ms": 2.1
+      "ms": 2.2
      }
     },
     {
      "fixture": "opposite-bounds",
      "kind": "equality over Int",
      "conclusion": "(= y x)",
+     "explanation": {
+      "claim": "y == x",
+      "why": "Z3 rule symm: from s = t, t = s",
+      "given": [
+       "x == y"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 517.7,
+     "ms": 504.7,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -1527,14 +2009,21 @@
      "fixture": "doubled",
      "kind": "equivalence",
      "conclusion": "(= (= (+ x (* (- 1) y)) 0) (= 0 (+ x (* (- 1) y))))",
+     "explanation": {
+      "claim": "(x + -1*y == 0) == (0 == x + -1*y)",
+      "why": "Z3 rule symm: from s = t, t = s",
+      "given": [
+       "(0 == x + -1*y) == (x + -1*y == 0)"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 509.5,
+     "ms": 500.4,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "symm requires an equivalence or equality at node 12",
-      "ms": 3.0
+      "ms": 3.1
      }
     }
    ],
@@ -1564,9 +2053,39 @@
      "fixture": "difference-cycle",
      "kind": "equality over Int",
      "conclusion": "(= (- z x) (+ (* (- 1) x) z))",
+     "explanation": {
+      "claim": "z - x == -1*x + z",
+      "why": "Z3 rule trans: from s = t and t = u, s = u",
+      "given": [
+       "z - x == z + -1*x",
+       "z + -1*x == -1*x + z"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 569.6,
+     "ms": 533.2,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "trans requires an equivalence or equality at node 13",
+      "ms": 3.1
+     }
+    },
+    {
+     "fixture": "skolem",
+     "kind": "equality over Int",
+     "conclusion": "(= (+ 0 (* (- 1) (- 1) (f x!0))) (f x!0))",
+     "explanation": {
+      "claim": "0 + -1*-1*f(x!0) == f(x!0)",
+      "why": "Z3 rule trans: from s = t and t = u, s = u",
+      "given": [
+       "0 + -1*-1*f(x!0) == 0 + f(x!0)",
+       "0 + f(x!0) == f(x!0)"
+      ]
+     },
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 536.8,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -1575,45 +2094,47 @@
      }
     },
     {
-     "fixture": "skolem",
-     "kind": "equality over Int",
-     "conclusion": "(= (+ 0 (* (- 1) (- 1) (f x!0))) (f x!0))",
-     "outcome": "ACCEPTED",
-     "by": "lean",
-     "ms": 572.6,
-     "mutant": {
-      "outcome": "REJECTED",
-      "by": "reconstructor",
-      "detail": "trans requires an equivalence or equality at node 13",
-      "ms": 3.2
-     }
-    },
-    {
      "fixture": "clauses",
      "kind": "equivalence",
      "conclusion": "(= (< y 0) (not (>= y 0)))",
+     "explanation": {
+      "claim": "(y < 0) == Not(y >= 0)",
+      "why": "Z3 rule trans: from s = t and t = u, s = u",
+      "given": [
+       "(y < 0) == Not(0 <= y)",
+       "Not(0 <= y) == Not(y >= 0)"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 563.4,
+     "ms": 530.1,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "trans requires an equivalence or equality at node 12",
-      "ms": 1.6
+      "ms": 1.5
      }
     },
     {
      "fixture": "ite-term",
      "kind": "equivalence",
      "conclusion": "(= (< x 0) (not (>= x 0)))",
+     "explanation": {
+      "claim": "(x < 0) == Not(x >= 0)",
+      "why": "Z3 rule trans: from s = t and t = u, s = u",
+      "given": [
+       "(x < 0) == Not(0 <= x)",
+       "Not(0 <= x) == Not(x >= 0)"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 559.5,
+     "ms": 526.4,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "trans requires an equivalence or equality at node 12",
-      "ms": 2.9
+      "ms": 2.5
      }
     }
    ],
@@ -1643,28 +2164,44 @@
      "fixture": "chain",
      "kind": "equality over Int",
      "conclusion": "(= z x)",
+     "explanation": {
+      "claim": "z == x",
+      "why": "Z3 rule trans*: transitivity along a chain of equalities",
+      "given": [
+       "z == y",
+       "y == x"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 531.9,
+     "ms": 508.4,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "trans* requires an equivalence or equality at node 8",
-      "ms": 1.1
+      "ms": 2.3
      }
     },
     {
      "fixture": "store-select",
      "kind": "equality over Int",
      "conclusion": "(= y 5)",
+     "explanation": {
+      "claim": "y == 5",
+      "why": "Z3 rule trans*: transitivity along a chain of equalities",
+      "given": [
+       "y == If(x == z, y, A[z])",
+       "If(x == z, y, A[z]) == 5"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 543.9,
+     "ms": 517.7,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "trans* requires an equivalence or equality at node 13",
-      "ms": 3.8
+      "ms": 3.3
      }
     }
    ],
@@ -1688,52 +2225,81 @@
      "fixture": "skolem",
      "kind": "+ over Int",
      "conclusion": "(= (+ 0 (* (- 1) (- 1) (f x!0))) (+ 0 (f x!0)))",
+     "explanation": {
+      "claim": "0 + -1*-1*f(x!0) == 0 + f(x!0)",
+      "why": "Z3 rule monotonicity: congruence: equal arguments give equal applications",
+      "given": [
+       "-1*-1*f(x!0) == f(x!0)"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 581.9,
+     "ms": 539.2,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "monotonicity requires an equivalence or equality at node 11",
-      "ms": 3.5
+      "ms": 3.0
      }
     },
     {
      "fixture": "skolem",
      "kind": "+ over Int",
      "conclusion": "(= (+ 0 (* (- 1) (- 1) (f x!0)) (* (- 1) 1)) (+ (f x!0) (- 1)))",
+     "explanation": {
+      "claim": "0 + -1*-1*f(x!0) + -1*1 == f(x!0) + -1",
+      "why": "Z3 rule monotonicity: congruence: equal arguments give equal applications",
+      "given": [
+       "0 + -1*-1*f(x!0) == f(x!0)",
+       "-1*1 == -1"
+      ]
+     },
      "outcome": "REJECTED",
      "by": "reconstructor",
      "detail": "monotonicity requires matching heads and arities at node 16",
-     "ms": 3.6,
+     "ms": 2.0,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "monotonicity requires an equivalence or equality at node 15",
-      "ms": 2.1
+      "ms": 1.9
      }
     },
     {
      "fixture": "difference-cycle",
      "kind": "<= over Int",
      "conclusion": "(= (<= (- y z) (- 1)) (<= (+ y (* (- 1) z)) (- 1)))",
+     "explanation": {
+      "claim": "(y - z <= -1) == (y + -1*z <= -1)",
+      "why": "Z3 rule monotonicity: congruence: equal arguments give equal applications",
+      "given": [
+       "y - z == y + -1*z"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 571.7,
+     "ms": 530.2,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "monotonicity requires an equivalence or equality at node 12",
-      "ms": 1.6
+      "ms": 1.8
      }
     },
     {
      "fixture": "skolem",
      "kind": "<= over Int",
      "conclusion": "(let ((a!1 (f (+ 0 (* (- 1) (- 1) (f x!0)) (* (- 1) 1))))\n      (a!2 (<= (f (+ (- 1) (f x!0))) 2)))\n  (= (<= a!1 2) a!2))",
+     "explanation": {
+      "claim": "(f(0 + -1*-1*f(x!0) + -1*1) <= 2) == (f(-1 + f(x!0)) <= 2)",
+      "why": "Z3 rule monotonicity: congruence: equal arguments give equal applications",
+      "given": [
+       "f(0 + -1*-1*f(x!0) + -1*1) == f(-1 + f(x!0))"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 583.3,
+     "ms": 542.1,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -1745,23 +2311,37 @@
      "fixture": "array",
      "kind": "= over Int",
      "conclusion": "(= (= (select (store A x 3) x) 4) (= 3 4))",
+     "explanation": {
+      "claim": "(Store(A, x, 3)[x] == 4) == (3 == 4)",
+      "why": "Z3 rule monotonicity: congruence: equal arguments give equal applications",
+      "given": [
+       "Store(A, x, 3)[x] == 3"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 573.7,
+     "ms": 530.2,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "monotonicity requires an equivalence or equality at node 11",
-      "ms": 2.0
+      "ms": 3.0
      }
     },
     {
      "fixture": "doubled",
      "kind": "= over Int",
      "conclusion": "(= (= (* 2 x) (+ y y)) (= (* 2 x) (* 2 y)))",
+     "explanation": {
+      "claim": "(2*x == y + y) == (2*x == 2*y)",
+      "why": "Z3 rule monotonicity: congruence: equal arguments give equal applications",
+      "given": [
+       "y + y == 2*y"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 559.1,
+     "ms": 512.5,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -1773,9 +2353,16 @@
      "fixture": "clauses",
      "kind": "=>",
      "conclusion": "(let ((a!1 (not (<= (+ y (* (- 1) x)) 0))))\n  (= (=> q (> y x)) (=> q a!1)))",
+     "explanation": {
+      "claim": "Implies(q, y > x) == Implies(q, Not(y + -1*x <= 0))",
+      "why": "Z3 rule monotonicity: congruence: equal arguments give equal applications",
+      "given": [
+       "(y > x) == Not(y + -1*x <= 0)"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 555.8,
+     "ms": 500.8,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -1787,37 +2374,58 @@
      "fixture": "skolem",
      "kind": ">= over Int",
      "conclusion": "(let ((a!1 (+ 0 (* (- 1) (* (- 1) (f x!0))) (* (- 1) 1) (* (- 1) (f x!0)))))\n  (= (>= a!1 0) (>= (- 1) 0)))",
+     "explanation": {
+      "claim": "(0 + -1*-1*f(x!0) + -1*1 + -1*f(x!0) >= 0) == (-1 >= 0)",
+      "why": "Z3 rule monotonicity: congruence: equal arguments give equal applications",
+      "given": [
+       "0 + -1*-1*f(x!0) + -1*1 + -1*f(x!0) == -1"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 587.8,
+     "ms": 606.5,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "monotonicity requires an equivalence or equality at node 14",
-      "ms": 2.0
+      "ms": 3.6
      }
     },
     {
      "fixture": "int-distinct",
      "kind": "and",
      "conclusion": "(= (and (<= 0 z) (<= z 1)) (and (>= z 0) (<= z 1)))",
+     "explanation": {
+      "claim": "And(0 <= z, z <= 1) == And(z >= 0, z <= 1)",
+      "why": "Z3 rule monotonicity: congruence: equal arguments give equal applications",
+      "given": [
+       "(0 <= z) == (z >= 0)"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 569.7,
+     "ms": 591.8,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "monotonicity requires an equivalence or equality at node 11",
-      "ms": 1.6
+      "ms": 1.7
      }
     },
     {
      "fixture": "int-distinct",
      "kind": "and",
      "conclusion": "(= (and (<= 0 x) (<= x 1)) (and (>= x 0) (<= x 1)))",
+     "explanation": {
+      "claim": "And(0 <= x, x <= 1) == And(x >= 0, x <= 1)",
+      "why": "Z3 rule monotonicity: congruence: equal arguments give equal applications",
+      "given": [
+       "(0 <= x) == (x >= 0)"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 567.8,
+     "ms": 586.4,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -1829,107 +2437,164 @@
      "fixture": "two-instances",
      "kind": "function over Bool",
      "conclusion": "(= (P (+ 0 5)) (P 5))",
+     "explanation": {
+      "claim": "P(0 + 5) == P(5)",
+      "why": "Z3 rule monotonicity: congruence: equal arguments give equal applications",
+      "given": [
+       "0 + 5 == 5"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 567.9,
+     "ms": 585.8,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "monotonicity requires an equivalence or equality at node 8",
-      "ms": 1.2
+      "ms": 2.7
      }
     },
     {
      "fixture": "congruence",
      "kind": "function over Int",
      "conclusion": "(= (f x) (f y))",
+     "explanation": {
+      "claim": "f(x) == f(y)",
+      "why": "Z3 rule monotonicity: congruence: equal arguments give equal applications",
+      "given": [
+       "x == y"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 563.1,
+     "ms": 576.0,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "monotonicity requires an equivalence or equality at node 7",
-      "ms": 2.4
+      "ms": 1.2
      }
     },
     {
      "fixture": "chain",
      "kind": "function over Int",
      "conclusion": "(= (f z) (f x))",
+     "explanation": {
+      "claim": "f(z) == f(x)",
+      "why": "Z3 rule monotonicity: congruence: equal arguments give equal applications",
+      "given": [
+       "z == x"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 556.3,
+     "ms": 574.0,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "monotonicity requires an equivalence or equality at node 7",
-      "ms": 2.8
+      "ms": 2.9
      }
     },
     {
      "fixture": "uf-reals",
      "kind": "function over Real",
      "conclusion": "(= (h a) (h b))",
+     "explanation": {
+      "claim": "h(a) == h(b)",
+      "why": "Z3 rule monotonicity: congruence: equal arguments give equal applications",
+      "given": [
+       "a == b"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 572.9,
+     "ms": 581.2,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "monotonicity requires an equivalence or equality at node 7",
-      "ms": 2.8
+      "ms": 1.2
      }
     },
     {
      "fixture": "equivalence",
      "kind": "iff",
      "conclusion": "(= (= p (> x 0)) (= p (not (<= x 0))))",
+     "explanation": {
+      "claim": "(p == (x > 0)) == (p == Not(x <= 0))",
+      "why": "Z3 rule monotonicity: congruence: equal arguments give equal applications",
+      "given": [
+       "(x > 0) == Not(x <= 0)"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 566.2,
+     "ms": 571.1,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "monotonicity requires an equivalence or equality at node 11",
-      "ms": 2.9
+      "ms": 3.4
      }
     },
     {
      "fixture": "ite-formula",
      "kind": "ite over Int",
      "conclusion": "(= (ite p (> x 2) (> x 3)) (ite p (not (<= x 2)) (not (<= x 3))))",
+     "explanation": {
+      "claim": "If(p, x > 2, x > 3) == If(p, Not(x <= 2), Not(x <= 3))",
+      "why": "Z3 rule monotonicity: congruence: equal arguments give equal applications",
+      "given": [
+       "(x > 2) == Not(x <= 2)",
+       "(x > 3) == Not(x <= 3)"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 566.9,
+     "ms": 574.0,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "monotonicity requires an equivalence or equality at node 17",
-      "ms": 2.1
+      "ms": 3.5
      }
     },
     {
      "fixture": "clauses",
      "kind": "not",
      "conclusion": "(= (not (<= 0 y)) (not (>= y 0)))",
+     "explanation": {
+      "claim": "Not(0 <= y) == Not(y >= 0)",
+      "why": "Z3 rule monotonicity: congruence: equal arguments give equal applications",
+      "given": [
+       "(0 <= y) == (y >= 0)"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 562.0,
+     "ms": 566.5,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "monotonicity requires an equivalence or equality at node 9",
-      "ms": 1.4
+      "ms": 1.3
      }
     },
     {
      "fixture": "ite-term",
      "kind": "not",
      "conclusion": "(= (not (<= 0 x)) (not (>= x 0)))",
+     "explanation": {
+      "claim": "Not(0 <= x) == Not(x >= 0)",
+      "why": "Z3 rule monotonicity: congruence: equal arguments give equal applications",
+      "given": [
+       "(0 <= x) == (x >= 0)"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 559.7,
+     "ms": 563.6,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -1941,9 +2606,16 @@
      "fixture": "two-instances",
      "kind": "or",
      "conclusion": "(= (or (P (+ 0 5)) (not (P 0))) (or (P 5) (not (P 0))))",
+     "explanation": {
+      "claim": "Or(P(0 + 5), Not(P(0))) == Or(P(5), Not(P(0)))",
+      "why": "Z3 rule monotonicity: congruence: equal arguments give equal applications",
+      "given": [
+       "P(0 + 5) == P(5)"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 561.0,
+     "ms": 563.0,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -1955,6 +2627,14 @@
      "fixture": "quantified-or",
      "kind": "or",
      "conclusion": "(~ (or p (forall ((x Int)) (P x))) (or p (forall ((x Int)) (P x))))",
+     "explanation": {
+      "claim": "~(Or(p, ForAll(x, P(x))), Or(p, ForAll(x, P(x))))",
+      "why": "Z3 rule monotonicity: congruence: equal arguments give equal applications",
+      "given": [
+       "~(p, p)",
+       "~(ForAll(x, P(x)), ForAll(x, P(x)))"
+      ]
+     },
      "outcome": "UNSUPPORTED",
      "by": "exporter",
      "detail": "equisatisfiability (~): the Lean checker states equivalences only",
@@ -1968,15 +2648,22 @@
      "fixture": "array-extensionality",
      "kind": "select",
      "conclusion": "(= (select A x) (select (store A x 1) x))",
+     "explanation": {
+      "claim": "A[x] == Store(A, x, 1)[x]",
+      "why": "Z3 rule monotonicity: congruence: equal arguments give equal applications",
+      "given": [
+       "A == Store(A, x, 1)"
+      ]
+     },
      "outcome": "UNSUPPORTED",
      "by": "reconstructor",
      "detail": "unsupported term congruence at node 10",
-     "ms": 3.5,
+     "ms": 3.2,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "monotonicity requires an equivalence or equality at node 9",
-      "ms": 3.4
+      "ms": 3.2
      }
     }
    ],
@@ -2078,23 +2765,147 @@
      "fixture": "skolem",
      "kind": "* over Int",
      "conclusion": "(= (* (- 1) 1) (- 1))",
+     "explanation": {
+      "claim": "-1*1 == -1",
+      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 571.9,
+     "ms": 585.1,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "rewrite requires an equivalence or equality at node 4",
-      "ms": 1.2
+      "ms": 1.0
      }
     },
     {
      "fixture": "skolem",
      "kind": "* over Int",
      "conclusion": "(= (* (- 1) (- 1) (f x!0)) (f x!0))",
+     "explanation": {
+      "claim": "-1*-1*f(x!0) == f(x!0)",
+      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 580.2,
+     "ms": 594.9,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "rewrite requires an equivalence or equality at node 6",
+      "ms": 2.6
+     }
+    },
+    {
+     "fixture": "two-instances",
+     "kind": "+ over Int",
+     "conclusion": "(= (+ 0 5) 5)",
+     "explanation": {
+      "claim": "0 + 5 == 5",
+      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "given": []
+     },
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 583.9,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "rewrite requires an equivalence or equality at node 4",
+      "ms": 2.5
+     }
+    },
+    {
+     "fixture": "doubled",
+     "kind": "+ over Int",
+     "conclusion": "(= (+ y y) (* 2 y))",
+     "explanation": {
+      "claim": "y + y == 2*y",
+      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "given": []
+     },
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 583.8,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "rewrite requires an equivalence or equality at node 5",
+      "ms": 2.5
+     }
+    },
+    {
+     "fixture": "difference-cycle",
+     "kind": "- over Int",
+     "conclusion": "(= (- y z) (+ y (* (- 1) z)))",
+     "explanation": {
+      "claim": "y - z == y + -1*z",
+      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "given": []
+     },
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 586.4,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "rewrite requires an equivalence or equality at node 8",
+      "ms": 1.2
+     }
+    },
+    {
+     "fixture": "difference-cycle",
+     "kind": "- over Int",
+     "conclusion": "(= (- x y) (+ x (* (- 1) y)))",
+     "explanation": {
+      "claim": "x - y == x + -1*y",
+      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "given": []
+     },
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 583.5,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "rewrite requires an equivalence or equality at node 8",
+      "ms": 3.0
+     }
+    },
+    {
+     "fixture": "clauses",
+     "kind": "< over Int",
+     "conclusion": "(= (< y 0) (not (<= 0 y)))",
+     "explanation": {
+      "claim": "(y < 0) == Not(0 <= y)",
+      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "given": []
+     },
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 585.0,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "rewrite requires an equivalence or equality at node 6",
+      "ms": 2.7
+     }
+    },
+    {
+     "fixture": "ite-term",
+     "kind": "< over Int",
+     "conclusion": "(= (< x 0) (not (<= 0 x)))",
+     "explanation": {
+      "claim": "(x < 0) == Not(0 <= x)",
+      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "given": []
+     },
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 582.1,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -2103,68 +2914,17 @@
      }
     },
     {
-     "fixture": "two-instances",
-     "kind": "+ over Int",
-     "conclusion": "(= (+ 0 5) 5)",
+     "fixture": "real-ite",
+     "kind": "< over Real",
+     "conclusion": "(= (< a 1.0) (not (<= 1.0 a)))",
+     "explanation": {
+      "claim": "(a < 1) == Not(1 <= a)",
+      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 570.6,
-     "mutant": {
-      "outcome": "REJECTED",
-      "by": "reconstructor",
-      "detail": "rewrite requires an equivalence or equality at node 4",
-      "ms": 0.9
-     }
-    },
-    {
-     "fixture": "doubled",
-     "kind": "+ over Int",
-     "conclusion": "(= (+ y y) (* 2 y))",
-     "outcome": "ACCEPTED",
-     "by": "lean",
-     "ms": 571.7,
-     "mutant": {
-      "outcome": "REJECTED",
-      "by": "reconstructor",
-      "detail": "rewrite requires an equivalence or equality at node 5",
-      "ms": 1.0
-     }
-    },
-    {
-     "fixture": "difference-cycle",
-     "kind": "- over Int",
-     "conclusion": "(= (- y z) (+ y (* (- 1) z)))",
-     "outcome": "ACCEPTED",
-     "by": "lean",
-     "ms": 574.1,
-     "mutant": {
-      "outcome": "REJECTED",
-      "by": "reconstructor",
-      "detail": "rewrite requires an equivalence or equality at node 8",
-      "ms": 2.5
-     }
-    },
-    {
-     "fixture": "difference-cycle",
-     "kind": "- over Int",
-     "conclusion": "(= (- x y) (+ x (* (- 1) y)))",
-     "outcome": "ACCEPTED",
-     "by": "lean",
-     "ms": 570.3,
-     "mutant": {
-      "outcome": "REJECTED",
-      "by": "reconstructor",
-      "detail": "rewrite requires an equivalence or equality at node 8",
-      "ms": 2.9
-     }
-    },
-    {
-     "fixture": "clauses",
-     "kind": "< over Int",
-     "conclusion": "(= (< y 0) (not (<= 0 y)))",
-     "outcome": "ACCEPTED",
-     "by": "lean",
-     "ms": 582.1,
+     "ms": 584.1,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -2173,12 +2933,17 @@
      }
     },
     {
-     "fixture": "ite-term",
-     "kind": "< over Int",
-     "conclusion": "(= (< x 0) (not (<= 0 x)))",
+     "fixture": "real-disjunction",
+     "kind": "< over Real",
+     "conclusion": "(= (< a 0.0) (not (<= 0.0 a)))",
+     "explanation": {
+      "claim": "(a < 0) == Not(0 <= a)",
+      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 579.1,
+     "ms": 582.6,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -2187,68 +2952,36 @@
      }
     },
     {
-     "fixture": "real-ite",
-     "kind": "< over Real",
-     "conclusion": "(= (< a 1.0) (not (<= 1.0 a)))",
-     "outcome": "ACCEPTED",
-     "by": "lean",
-     "ms": 583.1,
-     "mutant": {
-      "outcome": "REJECTED",
-      "by": "reconstructor",
-      "detail": "rewrite requires an equivalence or equality at node 6",
-      "ms": 2.5
-     }
-    },
-    {
-     "fixture": "real-disjunction",
-     "kind": "< over Real",
-     "conclusion": "(= (< a 0.0) (not (<= 0.0 a)))",
-     "outcome": "ACCEPTED",
-     "by": "lean",
-     "ms": 580.7,
-     "mutant": {
-      "outcome": "REJECTED",
-      "by": "reconstructor",
-      "detail": "rewrite requires an equivalence or equality at node 6",
-      "ms": 1.1
-     }
-    },
-    {
      "fixture": "clauses",
      "kind": "<= over Int",
      "conclusion": "(= (<= 0 y) (>= y 0))",
+     "explanation": {
+      "claim": "(0 <= y) == (y >= 0)",
+      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 572.8,
+     "ms": 574.9,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "rewrite requires an equivalence or equality at node 5",
-      "ms": 1.0
+      "ms": 2.4
      }
     },
     {
      "fixture": "ite-term",
      "kind": "<= over Int",
      "conclusion": "(= (<= 0 x) (>= x 0))",
+     "explanation": {
+      "claim": "(0 <= x) == (x >= 0)",
+      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 570.7,
-     "mutant": {
-      "outcome": "REJECTED",
-      "by": "reconstructor",
-      "detail": "rewrite requires an equivalence or equality at node 5",
-      "ms": 3.0
-     }
-    },
-    {
-     "fixture": "real-ite",
-     "kind": "<= over Real",
-     "conclusion": "(= (<= 1.0 a) (>= a 1.0))",
-     "outcome": "ACCEPTED",
-     "by": "lean",
-     "ms": 584.7,
+     "ms": 571.8,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -2257,54 +2990,93 @@
      }
     },
     {
-     "fixture": "real-disjunction",
+     "fixture": "real-ite",
      "kind": "<= over Real",
-     "conclusion": "(= (<= 0.0 a) (>= a 0.0))",
+     "conclusion": "(= (<= 1.0 a) (>= a 1.0))",
+     "explanation": {
+      "claim": "(1 <= a) == (a >= 1)",
+      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 584.5,
+     "ms": 572.4,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "rewrite requires an equivalence or equality at node 5",
-      "ms": 1.0
+      "ms": 2.7
+     }
+    },
+    {
+     "fixture": "real-disjunction",
+     "kind": "<= over Real",
+     "conclusion": "(= (<= 0.0 a) (>= a 0.0))",
+     "explanation": {
+      "claim": "(0 <= a) == (a >= 0)",
+      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "given": []
+     },
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 572.4,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "rewrite requires an equivalence or equality at node 5",
+      "ms": 1.2
      }
     },
     {
      "fixture": "array",
      "kind": "= over Int",
      "conclusion": "(= (= 3 4) false)",
+     "explanation": {
+      "claim": "(3 == 4) == False",
+      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 581.6,
+     "ms": 569.7,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "rewrite requires an equivalence or equality at node 5",
-      "ms": 0.9
+      "ms": 1.1
      }
     },
     {
      "fixture": "parity",
      "kind": "= over Int",
      "conclusion": "(= (= (* 2 x) 3) false)",
+     "explanation": {
+      "claim": "(2*x == 3) == False",
+      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 580.6,
+     "ms": 568.4,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "rewrite requires an equivalence or equality at node 7",
-      "ms": 2.6
+      "ms": 1.2
      }
     },
     {
      "fixture": "implications",
      "kind": "=>",
      "conclusion": "(= (=> p q) (or q (not p)))",
+     "explanation": {
+      "claim": "Implies(p, q) == Or(q, Not(p))",
+      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 577.5,
+     "ms": 567.2,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -2316,23 +3088,33 @@
      "fixture": "clauses",
      "kind": "=>",
      "conclusion": "(let ((a!1 (not (<= (+ y (* (- 1) x)) 0))))\n  (= (=> q a!1) (or (not q) a!1)))",
+     "explanation": {
+      "claim": "Implies(q, Not(y + -1*x <= 0)) == Or(Not(q), Not(y + -1*x <= 0))",
+      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 586.1,
+     "ms": 575.9,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "rewrite requires an equivalence or equality at node 14",
-      "ms": 3.3
+      "ms": 3.5
      }
     },
     {
      "fixture": "clauses",
      "kind": "> over Int",
      "conclusion": "(= (> y x) (not (<= y x)))",
+     "explanation": {
+      "claim": "(y > x) == Not(y <= x)",
+      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 590.0,
+     "ms": 572.1,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -2344,65 +3126,90 @@
      "fixture": "ite-formula",
      "kind": "> over Int",
      "conclusion": "(= (> x 3) (not (<= x 3)))",
+     "explanation": {
+      "claim": "(x > 3) == Not(x <= 3)",
+      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 588.8,
+     "ms": 572.1,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "rewrite requires an equivalence or equality at node 6",
-      "ms": 2.8
+      "ms": 2.9
      }
     },
     {
      "fixture": "reals",
      "kind": "> over Real",
      "conclusion": "(= (> b a) (not (<= b a)))",
+     "explanation": {
+      "claim": "(b > a) == Not(b <= a)",
+      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 590.9,
+     "ms": 574.7,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "rewrite requires an equivalence or equality at node 6",
-      "ms": 1.0
+      "ms": 1.2
      }
     },
     {
      "fixture": "real-combination",
      "kind": "> over Real",
      "conclusion": "(= (> a 1.0) (not (<= a 1.0)))",
+     "explanation": {
+      "claim": "(a > 1) == Not(a <= 1)",
+      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 590.5,
+     "ms": 574.3,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "rewrite requires an equivalence or equality at node 6",
-      "ms": 1.0
+      "ms": 1.3
      }
     },
     {
      "fixture": "skolem",
      "kind": ">= over Int",
      "conclusion": "(= (>= (- 1) 0) false)",
+     "explanation": {
+      "claim": "(-1 >= 0) == False",
+      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 581.3,
+     "ms": 565.9,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "rewrite requires an equivalence or equality at node 6",
-      "ms": 2.2
+      "ms": 2.3
      }
     },
     {
      "fixture": "instance",
      "kind": ">= over Int",
      "conclusion": "(let ((a!1 (>= (+ 3 (* (- 1) (f 3))) 0)))\n  (= a!1 (<= (f 3) 3)))",
+     "explanation": {
+      "claim": "(3 + -1*f(3) >= 0) == (f(3) <= 3)",
+      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 588.3,
+     "ms": 571.3,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -2414,23 +3221,33 @@
      "fixture": "real-combination",
      "kind": ">= over Real",
      "conclusion": "(= (>= b (* 3.0 a)) (<= (+ (* 3.0 a) (* (- 1.0) b)) 0.0))",
+     "explanation": {
+      "claim": "(b >= 3*a) == (3*a + -1*b <= 0)",
+      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 584.1,
+     "ms": 590.7,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "rewrite requires an equivalence or equality at node 12",
-      "ms": 3.3
+      "ms": 3.6
      }
     },
     {
      "fixture": "contradiction",
      "kind": "and",
      "conclusion": "(= (and p (not p)) false)",
+     "explanation": {
+      "claim": "And(p, Not(p)) == False",
+      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 569.8,
+     "ms": 573.3,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -2442,23 +3259,33 @@
      "fixture": "distributivity",
      "kind": "and",
      "conclusion": "(= (and q r) (not (or (not q) (not r))))",
+     "explanation": {
+      "claim": "And(q, r) == Not(Or(Not(q), Not(r)))",
+      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 568.9,
+     "ms": 575.3,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "rewrite requires an equivalence or equality at node 8",
-      "ms": 2.5
+      "ms": 2.7
      }
     },
     {
      "fixture": "equivalence",
      "kind": "iff",
      "conclusion": "(= (= p (not (<= x 0))) (not (= (<= x 0) p)))",
+     "explanation": {
+      "claim": "(p == Not(x <= 0)) == Not((x <= 0) == p)",
+      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 575.9,
+     "ms": 581.6,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -2470,23 +3297,33 @@
      "fixture": "tautology",
      "kind": "not",
      "conclusion": "(= (not true) false)",
+     "explanation": {
+      "claim": "Not(True) == False",
+      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 561.9,
+     "ms": 566.5,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "rewrite requires an equivalence or equality at node 4",
-      "ms": 2.1
+      "ms": 2.0
      }
     },
     {
      "fixture": "xor",
      "kind": "not",
      "conclusion": "(= (not (= p q)) (not (= p q)))",
+     "explanation": {
+      "claim": "Not(p == q) == Not(p == q)",
+      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 556.9,
+     "ms": 561.7,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -2498,20 +3335,30 @@
      "fixture": "denied-or",
      "kind": "or",
      "conclusion": "(= (or (not r) q) (or q (not r)))",
+     "explanation": {
+      "claim": "Or(Not(r), q) == Or(q, Not(r))",
+      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 583.6,
+     "ms": 579.6,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "rewrite requires an equivalence or equality at node 6",
-      "ms": 2.7
+      "ms": 2.8
      }
     },
     {
      "fixture": "quantified-or",
      "kind": "or",
      "conclusion": "(= (or p (forall ((x Int)) (P x))) (or p (forall ((x Int)) (P x))))",
+     "explanation": {
+      "claim": "Or(p, ForAll(x, P(x))) == Or(p, ForAll(x, P(x)))",
+      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "given": []
+     },
      "outcome": "UNSUPPORTED",
      "by": "exporter",
      "detail": "quantified formulas: the Lean checker states quantifier-free formulas only",
@@ -2525,56 +3372,76 @@
      "fixture": "array",
      "kind": "select",
      "conclusion": "(= (select (store A x 3) x) 3)",
+     "explanation": {
+      "claim": "Store(A, x, 3)[x] == 3",
+      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 597.7,
+     "ms": 592.1,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "rewrite requires an equivalence or equality at node 6",
-      "ms": 3.2
+      "ms": 1.5
      }
     },
     {
      "fixture": "store-select",
      "kind": "select",
      "conclusion": "(= (select (store A x y) z) (ite (= x z) y (select A z)))",
+     "explanation": {
+      "claim": "Store(A, x, y)[z] == If(x == z, y, A[z])",
+      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 603.4,
+     "ms": 597.0,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "rewrite requires an equivalence or equality at node 10",
-      "ms": 1.7
+      "ms": 1.8
      }
     },
     {
      "fixture": "xor",
      "kind": "xor",
      "conclusion": "(= (xor p q) (not (= p q)))",
+     "explanation": {
+      "claim": "Xor(p, q) == Not(p == q)",
+      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 578.0,
+     "ms": 574.9,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "rewrite requires an equivalence or equality at node 6",
-      "ms": 2.6
+      "ms": 2.3
      }
     },
     {
      "fixture": "xor-chain",
      "kind": "xor",
      "conclusion": "(= (xor q r) (not (= q r)))",
+     "explanation": {
+      "claim": "Xor(q, r) == Not(q == r)",
+      "why": "Z3 rule rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 572.8,
+     "ms": 567.3,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "rewrite requires an equivalence or equality at node 6",
-      "ms": 1.1
+      "ms": 2.4
      }
     }
    ],
@@ -2715,9 +3582,18 @@
      "fixture": "real-ite",
      "kind": "Bool, empty",
      "conclusion": "false",
+     "explanation": {
+      "claim": "False",
+      "why": "Z3 rule th-lemma arith farkas: linear arithmetic conflict with Farkas coefficients",
+      "given": [
+       "Not(If(p, a, b) <= 2)",
+       "Not(b >= 1)",
+       "b + -1*If(p, a, b) >= 0"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 586.3,
+     "ms": 578.0,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -2729,23 +3605,37 @@
      "fixture": "real-ite",
      "kind": "Bool, empty",
      "conclusion": "false",
+     "explanation": {
+      "claim": "False",
+      "why": "Z3 rule th-lemma arith farkas: linear arithmetic conflict with Farkas coefficients",
+      "given": [
+       "Not(If(p, a, b) <= 2)",
+       "Not(a >= 1)",
+       "a + -1*If(p, a, b) >= 0"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 598.4,
+     "ms": 588.7,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "th-lemma farkas has 3 coefficients for 2 premises and 0 clause literals at node 13",
-      "ms": 2.9
+      "ms": 3.0
      }
     },
     {
      "fixture": "ite-formula",
      "kind": "Int, binary",
      "conclusion": "(or (>= x 1) (<= x 2))",
+     "explanation": {
+      "claim": "Or(x >= 1, x <= 2)",
+      "why": "Z3 rule th-lemma arith farkas: linear arithmetic conflict with Farkas coefficients",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 585.3,
+     "ms": 573.8,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -2757,9 +3647,14 @@
      "fixture": "equivalence",
      "kind": "Int, binary",
      "conclusion": "(or (<= x 0) (>= x 0))",
+     "explanation": {
+      "claim": "Or(x <= 0, x >= 0)",
+      "why": "Z3 rule th-lemma arith farkas: linear arithmetic conflict with Farkas coefficients",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 581.6,
+     "ms": 570.7,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -2771,9 +3666,16 @@
      "fixture": "clauses",
      "kind": "Int, unit",
      "conclusion": "(>= (* 1 x) 1)",
+     "explanation": {
+      "claim": "1*x >= 1",
+      "why": "Z3 rule th-lemma arith farkas: linear arithmetic conflict with Farkas coefficients",
+      "given": [
+       "Not(x <= 0)"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 571.6,
+     "ms": 562.5,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -2785,42 +3687,59 @@
      "fixture": "division",
      "kind": "Int, unit",
      "conclusion": "(<= (* 1 x) 4)",
+     "explanation": {
+      "claim": "1*x <= 4",
+      "why": "Z3 rule th-lemma arith farkas: linear arithmetic conflict with Farkas coefficients",
+      "given": [
+       "Not(x >= 5)"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 571.3,
+     "ms": 561.7,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "th-lemma farkas coefficients do not refute its literals at node 10",
-      "ms": 2.7
+      "ms": 2.6
      }
     },
     {
      "fixture": "real-disjunction",
      "kind": "Real, binary",
      "conclusion": "(or (>= a 0.0) (not (>= a 1.0)))",
+     "explanation": {
+      "claim": "Or(a >= 0, Not(a >= 1))",
+      "why": "Z3 rule th-lemma arith farkas: linear arithmetic conflict with Farkas coefficients",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 566.5,
+     "ms": 557.5,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "th-lemma farkas has 2 coefficients for 0 premises and 1 clause literals at node 8",
-      "ms": 3.0
+      "ms": 3.1
      }
     },
     {
      "fixture": "reals",
      "kind": "Real, binary",
      "conclusion": "(or (<= (+ a (* (- 1.0) b)) 0.0) (>= (+ a (* (- 1.0) b)) 0.0))",
+     "explanation": {
+      "claim": "Or(a + -1*b <= 0, a + -1*b >= 0)",
+      "why": "Z3 rule th-lemma arith farkas: linear arithmetic conflict with Farkas coefficients",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 586.8,
+     "ms": 600.1,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "th-lemma farkas has 2 coefficients for 0 premises and 1 clause literals at node 11",
-      "ms": 3.2
+      "ms": 3.3
      }
     }
    ],
@@ -2862,28 +3781,46 @@
      "fixture": "int-distinct",
      "kind": "Int, unit",
      "conclusion": "(<= (+ x (* (- 1) z)) 0)",
+     "explanation": {
+      "claim": "x + -1*z <= 0",
+      "why": "Z3 rule th-lemma arith bound: a bound implied by other bounds",
+      "given": [
+       "y >= 0",
+       "x <= 1",
+       "Not(y + -1*z >= 0)"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 587.5,
+     "ms": 597.7,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "th-lemma bound coefficients do not refute its literals at node 18",
-      "ms": 2.0
+      "ms": 3.7
      }
     },
     {
      "fixture": "int-distinct",
      "kind": "Int, unit",
      "conclusion": "(<= (+ x (* (- 1) y)) 0)",
+     "explanation": {
+      "claim": "x + -1*y <= 0",
+      "why": "Z3 rule th-lemma arith bound: a bound implied by other bounds",
+      "given": [
+       "x <= 1",
+       "z >= 0",
+       "Not(y + -1*z <= 0)"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 588.0,
+     "ms": 599.2,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "th-lemma bound coefficients do not refute its literals at node 19",
-      "ms": 3.5
+      "ms": 3.7
      }
     }
    ],
@@ -2907,9 +3844,14 @@
      "fixture": "division",
      "kind": "Int, binary",
      "conclusion": "(or (not (= (div x 2) 3)) (>= (div x 2) 3))",
+     "explanation": {
+      "claim": "Or(Not(x/2 == 3), x/2 >= 3)",
+      "why": "Z3 rule th-lemma arith triangle-eq: x = y from x <= y and x >= y",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 575.6,
+     "ms": 584.8,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -2921,37 +3863,71 @@
      "fixture": "doubled",
      "kind": "Int, binary",
      "conclusion": "(let ((a!1 (not (= 0 (+ x (* (- 1) y))))))\n  (or a!1 (<= (+ x (* (- 1) y)) 0)))",
+     "explanation": {
+      "claim": "Or(Not(0 == x + -1*y), x + -1*y <= 0)",
+      "why": "Z3 rule th-lemma arith triangle-eq: x = y from x <= y and x >= y",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 577.7,
+     "ms": 586.3,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "triangle-eq th-lemma must be a clause without premises at node 12",
-      "ms": 2.8
+      "ms": 2.7
      }
     },
     {
      "fixture": "doubled",
      "kind": "Int, ternary",
      "conclusion": "(let ((a!1 (not (<= (+ x (* (- 1) y)) 0))) (a!2 (not (>= (+ x (* (- 1) y)) 0))))\n  (or (= x y) a!1 a!2))",
+     "explanation": {
+      "claim": "Or(x == y, Not(x + -1*y <= 0), Not(x + -1*y >= 0))",
+      "why": "Z3 rule th-lemma arith triangle-eq: x = y from x <= y and x >= y",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 572.4,
+     "ms": 584.4,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "triangle-eq th-lemma must be a clause without premises at node 14",
-      "ms": 3.6
+      "ms": 3.2
      }
     },
     {
      "fixture": "int-distinct",
      "kind": "Int, ternary",
      "conclusion": "(let ((a!1 (not (<= (+ x (* (- 1) z)) 0))) (a!2 (not (>= (+ x (* (- 1) z)) 0))))\n  (or (= x z) a!1 a!2))",
+     "explanation": {
+      "claim": "Or(x == z, Not(x + -1*z <= 0), Not(x + -1*z >= 0))",
+      "why": "Z3 rule th-lemma arith triangle-eq: x = y from x <= y and x >= y",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 583.1,
+     "ms": 576.4,
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "reconstructor",
+      "detail": "triangle-eq th-lemma must be a clause without premises at node 14",
+      "ms": 3.2
+     }
+    },
+    {
+     "fixture": "uf-reals",
+     "kind": "Real, binary",
+     "conclusion": "(let ((a!1 (<= (+ (h a) (* (- 1.0) (h b))) 0.0)))\n  (or (not (= (h a) (h b))) a!1))",
+     "explanation": {
+      "claim": "Or(Not(h(a) == h(b)), h(a) + -1*h(b) <= 0)",
+      "why": "Z3 rule th-lemma arith triangle-eq: x = y from x <= y and x >= y",
+      "given": []
+     },
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 581.4,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -2960,26 +3936,17 @@
      }
     },
     {
-     "fixture": "uf-reals",
-     "kind": "Real, binary",
-     "conclusion": "(let ((a!1 (<= (+ (h a) (* (- 1.0) (h b))) 0.0)))\n  (or (not (= (h a) (h b))) a!1))",
-     "outcome": "ACCEPTED",
-     "by": "lean",
-     "ms": 588.2,
-     "mutant": {
-      "outcome": "REJECTED",
-      "by": "reconstructor",
-      "detail": "triangle-eq th-lemma must be a clause without premises at node 14",
-      "ms": 3.0
-     }
-    },
-    {
      "fixture": "real-ite",
      "kind": "Real, binary",
      "conclusion": "(let ((a!1 (>= (+ a (* (- 1.0) (ite p a b))) 0.0)))\n  (or (not (= a (ite p a b))) a!1))",
+     "explanation": {
+      "claim": "Or(Not(a == If(p, a, b)), a + -1*If(p, a, b) >= 0)",
+      "why": "Z3 rule th-lemma arith triangle-eq: x = y from x <= y and x >= y",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 581.4,
+     "ms": 575.9,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -3020,14 +3987,22 @@
      "fixture": "opposite-bounds",
      "kind": "Int, unit",
      "conclusion": "(= x y)",
+     "explanation": {
+      "claim": "x == y",
+      "why": "Z3 rule th-lemma arith implied-eq: an equality implied by arithmetic, for congruence",
+      "given": [
+       "x + -1*y >= 0",
+       "x + -1*y <= 0"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 575.1,
+     "ms": 567.3,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "implied-eq th-lemma must end in an arithmetic equality",
-      "ms": 3.0
+      "ms": 1.7
      }
     }
    ],
@@ -3051,28 +4026,38 @@
      "fixture": "division",
      "kind": "Int, binary",
      "conclusion": "(or false (>= (mod x 2) 0))",
+     "explanation": {
+      "claim": "Or(False, x%2 >= 0)",
+      "why": "Z3 rule th-lemma arith: an arithmetic lemma without a hint",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 566.9,
+     "ms": 562.8,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "th-lemma literal is not a linear arithmetic atom",
-      "ms": 1.1
+      "ms": 1.2
      }
     },
     {
      "fixture": "division",
      "kind": "Int, binary",
      "conclusion": "(let ((a!1 (= x (+ (* 2 (div x 2)) (mod x 2)))))\n  (or false a!1))",
+     "explanation": {
+      "claim": "Or(False, x == 2*(x/2) + x%2)",
+      "why": "Z3 rule th-lemma arith: an arithmetic lemma without a hint",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 569.9,
+     "ms": 564.3,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "th-lemma literal is not a linear arithmetic atom",
-      "ms": 3.2
+      "ms": 3.1
      }
     }
    ],
@@ -3096,56 +4081,84 @@
      "fixture": "clauses",
      "kind": "Int, unit",
      "conclusion": "(>= (* 1 x) 1)",
+     "explanation": {
+      "claim": "1*x >= 1",
+      "why": "Z3 rule th-lemma arith lp-input: an input bound of the LP solver's explanation",
+      "given": [
+       "1*x >= 1"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 575.9,
+     "ms": 573.2,
      "mutant": {
       "outcome": "REJECTED",
       "by": "lean",
       "detail": "unit.lean:21:18: error: `grind` failed",
-      "ms": 573.6
+      "ms": 572.2
      }
     },
     {
      "fixture": "division",
      "kind": "Int, unit",
      "conclusion": "(<= (* 1 x) 4)",
+     "explanation": {
+      "claim": "1*x <= 4",
+      "why": "Z3 rule th-lemma arith lp-input: an input bound of the LP solver's explanation",
+      "given": [
+       "1*x <= 4"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 573.6,
+     "ms": 572.1,
      "mutant": {
       "outcome": "REJECTED",
       "by": "lean",
       "detail": "unit.lean:22:18: error: `grind` failed",
-      "ms": 571.4
+      "ms": 570.7
      }
     },
     {
      "fixture": "real-combination",
      "kind": "Real, unit",
      "conclusion": "(> (* 1.0 a) 1.0)",
+     "explanation": {
+      "claim": "1*a > 1",
+      "why": "Z3 rule th-lemma arith lp-input: an input bound of the LP solver's explanation",
+      "given": [
+       "Not(a <= 1)"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 569.8,
+     "ms": 570.5,
      "mutant": {
       "outcome": "REJECTED",
       "by": "lean",
       "detail": "unit.lean:23:2: error: `grind` failed",
-      "ms": 567.4
+      "ms": 565.0
      }
     },
     {
      "fixture": "real-bounds",
      "kind": "Real, unit",
      "conclusion": "(>= (* 1.0 a) 1.0)",
+     "explanation": {
+      "claim": "1*a >= 1",
+      "why": "Z3 rule th-lemma arith lp-input: an input bound of the LP solver's explanation",
+      "given": [
+       "a >= 1"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 582.5,
+     "ms": 574.2,
      "mutant": {
       "outcome": "REJECTED",
       "by": "lean",
       "detail": "unit.lean:22:2: error: `grind` failed",
-      "ms": 585.5
+      "ms": 575.8
      }
     }
    ],
@@ -3175,9 +4188,18 @@
      "fixture": "clauses",
      "kind": "Bool, empty",
      "conclusion": "false",
+     "explanation": {
+      "claim": "False",
+      "why": "Z3 rule th-lemma arith lp-linear: a linear combination of the LP solver's explanation",
+      "given": [
+       "1*x >= 1",
+       "1*y <= -1",
+       "-1*x + 1*y >= 1"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 586.8,
+     "ms": 578.3,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
@@ -3189,14 +4211,23 @@
      "fixture": "ite-term",
      "kind": "Bool, empty",
      "conclusion": "false",
+     "explanation": {
+      "claim": "False",
+      "why": "Z3 rule th-lemma arith lp-linear: a linear combination of the LP solver's explanation",
+      "given": [
+       "1*If(p, x, y) >= 4",
+       "1*y <= -1",
+       "-1*If(p, x, y) + 1*y >= 0"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 589.4,
+     "ms": 580.2,
      "mutant": {
       "outcome": "REJECTED",
       "by": "reconstructor",
       "detail": "th-lemma farkas has 3 coefficients for 2 premises and 0 clause literals at node 14",
-      "ms": 3.0
+      "ms": 1.7
      }
     }
    ],
@@ -3220,6 +4251,11 @@
      "fixture": "array-extensionality",
      "kind": "Int, unit",
      "conclusion": "(= 1 (select (store A x 1) x))",
+     "explanation": {
+      "claim": "1 == Store(A, x, 1)[x]",
+      "why": "Z3 rule th-lemma array: an array axiom: read over write, extensionality",
+      "given": []
+     },
      "outcome": "UNSUPPORTED",
      "by": "exporter",
      "detail": "th-lemma without a replayable theory hint: array",
@@ -3250,6 +4286,13 @@
      "fixture": "unused-variable",
      "kind": "forall",
      "conclusion": "(let ((a!1 (forall ((x Int)) (P x))))\n  (~ a!1 a!1))",
+     "explanation": {
+      "claim": "~(ForAll(x, P(x)), ForAll(x, P(x)))",
+      "why": "Z3 rule nnf-pos: negation normal form of a formula",
+      "given": [
+       "Lambda(x, refl(~(P(x), P(x))))"
+      ]
+     },
      "outcome": "UNSUPPORTED",
      "by": "exporter",
      "detail": "equisatisfiability (~): the Lean checker states equivalences only",
@@ -3263,6 +4306,13 @@
      "fixture": "skolem",
      "kind": "forall",
      "conclusion": "(let ((a!1 (forall ((x Int)) (not (<= (f x) 5)))))\n  (~ a!1 a!1))",
+     "explanation": {
+      "claim": "~(ForAll(x, Not(f(x) <= 5)), ForAll(x, Not(f(x) <= 5)))",
+      "why": "Z3 rule nnf-pos: negation normal form of a formula",
+      "given": [
+       "Lambda(x, refl(~(Not(f(x) <= 5), Not(f(x) <= 5))))"
+      ]
+     },
      "outcome": "UNSUPPORTED",
      "by": "exporter",
      "detail": "equisatisfiability (~): the Lean checker states equivalences only",
@@ -3293,6 +4343,13 @@
      "fixture": "skolem",
      "kind": "exists",
      "conclusion": "(let ((a!1 (not (exists ((y Int))\n                  (let ((a!1 (>= (+ y (* (- 1) (f x!0))) 0))\n                        (a!2 (or (<= (f y) 2) (not (<= (f x!0) 1)))))\n                    (and (not a!1) a!2)))))\n      (a!2 (forall ((y Int))\n             (let ((a!1 (>= (+ y (* (- 1) (f x!0))) 0))\n                   (a!2 (or (<= (f y) 2) (not (<= (f x!0) 1)))))\n               (not (and (not a!1) a!2)))",
+     "explanation": {
+      "claim": "~(Not(Exists(y, And(Not(y + -1*f(x!0) >= 0), Or(f(y) <= 2, Not(f(x!0) <= 1))))), ForAll(y, Not(And(Not(y + -1*f(x!0) >= 0), Or(f(y) <= 2, Not(f(x!0) <= 1))))))",
+      "why": "Z3 rule nnf-neg: negation normal form of a negated formula",
+      "given": [
+       "Lambda(y, refl(~(Not(And(Not(y + -1*f(x!0) >= 0), Or(f(y) <= 2, Not(f(x!0) <= 1)))), Not(And(Not(y + -1*f(x!0) >= 0), Or(f(y) <= 2, Not(f(x!0) <= 1)))))))"
+      ]
+     },
      "outcome": "UNSUPPORTED",
      "by": "exporter",
      "detail": "equisatisfiability (~): the Lean checker states equivalences only",
@@ -3323,6 +4380,11 @@
      "fixture": "existential",
      "kind": "exists, 1 variable",
      "conclusion": "(let ((a!1 (exists ((x Int)) (and (P x) (not (<= x 2))))))\n  (~ a!1 (and (P x!0) (not (<= x!0 2)))))",
+     "explanation": {
+      "claim": "~(Exists(x, And(P(x), Not(x <= 2))), And(P(x!0), Not(x!0 <= 2)))",
+      "why": "Z3 rule sk: Skolemization: an existential becomes a fresh function",
+      "given": []
+     },
      "outcome": "UNSUPPORTED",
      "by": "exporter",
      "detail": "equisatisfiability (~): the Lean checker states equivalences only",
@@ -3336,6 +4398,11 @@
      "fixture": "skolem",
      "kind": "forall, 1 variable",
      "conclusion": "(let ((a!1 (forall ((x Int))\n             (exists ((y Int))\n               (let ((a!1 (>= (+ y (* (- 1) (f x))) 0))\n                     (a!2 (or (<= (f y) 2) (not (<= (f x) 1)))))\n                 (and (not a!1) a!2)))))\n      (a!2 (not (exists ((y Int))\n                  (let ((a!1 (>= (+ y (* (- 1) (f x!0))) 0))\n                        (a!2 (or (<= (f y) 2) (not (<= (f x!0) 1)))))\n             ",
+     "explanation": {
+      "claim": "~(Not(ForAll(x, Exists(y, And(Not(y + -1*f(x) >= 0), Or(f(y) <= 2, Not(f(x) <= 1)))))), Not(Exists(y, And(Not(y + -1*f(x!0) >= 0), Or(f(y) <= 2, Not(f(x!0) <= 1))))))",
+      "why": "Z3 rule sk: Skolemization: an existential becomes a fresh function",
+      "given": []
+     },
      "outcome": "UNSUPPORTED",
      "by": "exporter",
      "detail": "equisatisfiability (~): the Lean checker states equivalences only",
@@ -3372,6 +4439,14 @@
      "fixture": "quantified-or",
      "kind": "via monotonicity",
      "conclusion": "(or p (forall ((x Int)) (P x)))",
+     "explanation": {
+      "claim": "Or(p, ForAll(x, P(x)))",
+      "why": "Z3 rule mp~: modus ponens over equisatisfiability (~)",
+      "given": [
+       "Or(p, ForAll(x, P(x)))",
+       "~(Or(p, ForAll(x, P(x))), Or(p, ForAll(x, P(x))))"
+      ]
+     },
      "outcome": "UNSUPPORTED",
      "by": "exporter",
      "detail": "quantified formulas: the Lean checker states quantifier-free formulas only",
@@ -3385,6 +4460,14 @@
      "fixture": "unused-variable",
      "kind": "via nnf-pos",
      "conclusion": "(forall ((x Int)) (P x))",
+     "explanation": {
+      "claim": "ForAll(x, P(x))",
+      "why": "Z3 rule mp~: modus ponens over equisatisfiability (~)",
+      "given": [
+       "ForAll(x, P(x))",
+       "~(ForAll(x, P(x)), ForAll(x, P(x)))"
+      ]
+     },
      "outcome": "UNSUPPORTED",
      "by": "exporter",
      "detail": "quantified formulas: the Lean checker states quantifier-free formulas only",
@@ -3398,6 +4481,14 @@
      "fixture": "quantified-and",
      "kind": "via nnf-pos",
      "conclusion": "(forall ((x Int)) (P x))",
+     "explanation": {
+      "claim": "ForAll(x, P(x))",
+      "why": "Z3 rule mp~: modus ponens over equisatisfiability (~)",
+      "given": [
+       "ForAll(x, P(x))",
+       "~(ForAll(x, P(x)), ForAll(x, P(x)))"
+      ]
+     },
      "outcome": "UNSUPPORTED",
      "by": "exporter",
      "detail": "quantified formulas: the Lean checker states quantifier-free formulas only",
@@ -3411,6 +4502,14 @@
      "fixture": "existential",
      "kind": "via sk",
      "conclusion": "(and (P x!0) (not (<= x!0 2)))",
+     "explanation": {
+      "claim": "And(P(x!0), Not(x!0 <= 2))",
+      "why": "Z3 rule mp~: modus ponens over equisatisfiability (~)",
+      "given": [
+       "Exists(x, And(P(x), Not(x <= 2)))",
+       "~(Exists(x, And(P(x), Not(x <= 2))), And(P(x!0), Not(x!0 <= 2)))"
+      ]
+     },
      "outcome": "UNSUPPORTED",
      "by": "exporter",
      "detail": "equisatisfiability (~): the Lean checker states equivalences only",
@@ -3424,6 +4523,14 @@
      "fixture": "skolem",
      "kind": "via trans",
      "conclusion": "(forall ((y Int))\n  (let ((a!1 (>= (+ y (* (- 1) (f x!0))) 0))\n        (a!2 (or (<= (f y) 2) (not (<= (f x!0) 1)))))\n    (not (and (not a!1) a!2))))",
+     "explanation": {
+      "claim": "ForAll(y, Not(And(Not(y + -1*f(x!0) >= 0), Or(f(y) <= 2, Not(f(x!0) <= 1)))))",
+      "why": "Z3 rule mp~: modus ponens over equisatisfiability (~)",
+      "given": [
+       "Not(ForAll(x, Exists(y, And(Not(y + -1*f(x) >= 0), Or(f(y) <= 2, Not(f(x) <= 1))))))",
+       "~(Not(ForAll(x, Exists(y, And(Not(y + -1*f(x) >= 0), Or(f(y) <= 2, Not(f(x) <= 1)))))), ForAll(y, Not(And(Not(y + -1*f(x!0) >= 0), Or(f(y) <= 2, Not(f(x!0) <= 1))))))"
+      ]
+     },
      "outcome": "UNSUPPORTED",
      "by": "exporter",
      "detail": "quantified formulas: the Lean checker states quantifier-free formulas only",
@@ -3481,6 +4588,13 @@
      "fixture": "existential",
      "kind": "exists",
      "conclusion": "(let ((a!1 (exists ((x Int)) (and (P x) (not (<= x 2))))))\n  (= (exists ((x Int)) (and (P x) (> x 2))) a!1))",
+     "explanation": {
+      "claim": "(Exists(x, And(P(x), x > 2))) == (Exists(x, And(P(x), Not(x <= 2))))",
+      "why": "Z3 rule quant-intro: rewrites under a binder",
+      "given": [
+       "Lambda(x, monotonicity(rewrite((x > 2) == Not(x <= 2)), And(P(x), x > 2) == And(P(x), Not(x <= 2))))"
+      ]
+     },
      "outcome": "UNSUPPORTED",
      "by": "exporter",
      "detail": "quantified formulas: the Lean checker states quantifier-free formulas only",
@@ -3494,6 +4608,13 @@
      "fixture": "unused-variable",
      "kind": "forall",
      "conclusion": "(= (forall ((x Int)) (P x)) (forall ((x Int)) (! (P x) :pattern ((P x)))))",
+     "explanation": {
+      "claim": "(ForAll(x, P(x))) == (ForAll(x, P(x)))",
+      "why": "Z3 rule quant-intro: rewrites under a binder",
+      "given": [
+       "Lambda(x, refl(P(x) == P(x)))"
+      ]
+     },
      "outcome": "UNSUPPORTED",
      "by": "exporter",
      "detail": "quantified formulas: the Lean checker states quantifier-free formulas only",
@@ -3507,6 +4628,13 @@
      "fixture": "tautology",
      "kind": "forall",
      "conclusion": "(let ((a!1 (forall ((x Int)) (or (P x) (not (P x))))))\n  (= a!1 (forall ((x Int)) true)))",
+     "explanation": {
+      "claim": "(ForAll(x, Or(P(x), Not(P(x))))) == (ForAll(x, True))",
+      "why": "Z3 rule quant-intro: rewrites under a binder",
+      "given": [
+       "Lambda(x, rewrite(Or(P(x), Not(P(x))) == True))"
+      ]
+     },
      "outcome": "UNSUPPORTED",
      "by": "exporter",
      "detail": "quantified formulas: the Lean checker states quantifier-free formulas only",
@@ -3543,6 +4671,11 @@
      "fixture": "unused-variable",
      "kind": "all",
      "conclusion": "(lambda ((x Int)) (refl (= (P x) (P x))))",
+     "explanation": {
+      "claim": "Lambda(x, refl(P(x) == P(x)))",
+      "why": "Z3 rule proof-bind: a proof abstracted over bound variables",
+      "given": []
+     },
      "outcome": "UNSUPPORTED",
      "by": "exporter",
      "detail": "quantified formulas: the Lean checker states quantifier-free formulas only",
@@ -3556,6 +4689,11 @@
      "fixture": "quantified-and",
      "kind": "all",
      "conclusion": "(lambda ((x Int)) (refl (~ (P x) (P x))))",
+     "explanation": {
+      "claim": "Lambda(x, refl(~(P(x), P(x))))",
+      "why": "Z3 rule proof-bind: a proof abstracted over bound variables",
+      "given": []
+     },
      "outcome": "UNSUPPORTED",
      "by": "exporter",
      "detail": "quantified formulas: the Lean checker states quantifier-free formulas only",
@@ -3586,6 +4724,11 @@
      "fixture": "unused-variable",
      "kind": "forall, 1 variable",
      "conclusion": "(or (not (forall ((x Int)) (! (P x) :pattern ((P x))))) (P 1))",
+     "explanation": {
+      "claim": "Or(Not(ForAll(x, P(x))), P(1))",
+      "why": "Z3 rule quant-inst: instantiates a universal formula",
+      "given": []
+     },
      "outcome": "UNSUPPORTED",
      "by": "exporter",
      "detail": "quantified formulas: the Lean checker states quantifier-free formulas only",
@@ -3599,6 +4742,11 @@
      "fixture": "quantified-and",
      "kind": "forall, 1 variable",
      "conclusion": "(or (not (forall ((x Int)) (! (P x) :pattern ((P x))))) (P 2))",
+     "explanation": {
+      "claim": "Or(Not(ForAll(x, P(x))), P(2))",
+      "why": "Z3 rule quant-inst: instantiates a universal formula",
+      "given": []
+     },
      "outcome": "UNSUPPORTED",
      "by": "exporter",
      "detail": "quantified formulas: the Lean checker states quantifier-free formulas only",
@@ -3612,6 +4760,11 @@
      "fixture": "two-instances",
      "kind": "forall, 2 variables",
      "conclusion": "(let ((a!1 (forall ((x Int) (y Int))\n             (! (or (P (+ x y)) (not (P x))) :pattern ((+ x y)) :weight 5))))\n  (or (not a!1) (P (+ 0 5)) (not (P 0))))",
+     "explanation": {
+      "claim": "Or(Not(ForAll([x, y], Or(P(x + y), Not(P(x))))), Or(P(0 + 5), Not(P(0))))",
+      "why": "Z3 rule quant-inst: instantiates a universal formula",
+      "given": []
+     },
      "outcome": "UNSUPPORTED",
      "by": "exporter",
      "detail": "quantified formulas: the Lean checker states quantifier-free formulas only",
@@ -3666,6 +4819,11 @@
      "fixture": "tautology",
      "kind": "forall, 1 variable",
      "conclusion": "(= (forall ((x Int)) true) true)",
+     "explanation": {
+      "claim": "(ForAll(x, True)) == True",
+      "why": "Z3 rule elim-unused: drops unused bound variables",
+      "given": []
+     },
      "outcome": "UNSUPPORTED",
      "by": "exporter",
      "detail": "quantified formulas: the Lean checker states quantifier-free formulas only",
@@ -3679,6 +4837,11 @@
      "fixture": "destructive-equality",
      "kind": "forall, 1 variable",
      "conclusion": "(= (forall ((x Int)) (P 3)) (P 3))",
+     "explanation": {
+      "claim": "(ForAll(x, P(3))) == P(3)",
+      "why": "Z3 rule elim-unused: drops unused bound variables",
+      "given": []
+     },
      "outcome": "UNSUPPORTED",
      "by": "exporter",
      "detail": "quantified formulas: the Lean checker states quantifier-free formulas only",
@@ -3692,6 +4855,11 @@
      "fixture": "unused-variable",
      "kind": "forall, 2 variables",
      "conclusion": "(= (forall ((x Int) (y Int)) (P x)) (forall ((x Int)) (P x)))",
+     "explanation": {
+      "claim": "(ForAll([x, y], P(x))) == (ForAll(x, P(x)))",
+      "why": "Z3 rule elim-unused: drops unused bound variables",
+      "given": []
+     },
      "outcome": "UNSUPPORTED",
      "by": "exporter",
      "detail": "quantified formulas: the Lean checker states quantifier-free formulas only",
@@ -3728,6 +4896,11 @@
      "fixture": "destructive-equality",
      "kind": "forall, 1 variable",
      "conclusion": "(let ((a!1 (forall ((x Int)) (or (not (= x 3)) (P x)))))\n  (= a!1 (forall ((x Int)) (P 3))))",
+     "explanation": {
+      "claim": "(ForAll(x, Or(Not(x == 3), P(x)))) == (ForAll(x, P(3)))",
+      "why": "Z3 rule der: destructive equality resolution",
+      "given": []
+     },
      "outcome": "UNSUPPORTED",
      "by": "exporter",
      "detail": "quantified formulas: the Lean checker states quantifier-free formulas only",
@@ -3758,9 +4931,16 @@
      "fixture": "clauses",
      "kind": "Bool, binary",
      "conclusion": "(assume p q)",
+     "explanation": {
+      "claim": "Or(p, q)",
+      "why": "an input clause of Z3's CNF; the test derives it from one assertion of the fixture",
+      "given": [
+       "Or(p, q)"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 572.3,
+     "ms": 562.0,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
@@ -3769,32 +4949,39 @@
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "max() iterable argument is empty",
-       "ms": 0.8
+       "ms": 0.9
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "assumed clause does not match any original assertion: Or(Not(p), q)",
-      "ms": 5.9
+      "ms": 6.1
      }
     },
     {
      "fixture": "denied-or",
      "kind": "Bool, binary",
      "conclusion": "(assume p r)",
+     "explanation": {
+      "claim": "Or(p, r)",
+      "why": "an input clause of Z3's CNF; the test derives it from one assertion of the fixture",
+      "given": [
+       "Or(p, r)"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 553.3,
+     "ms": 544.6,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 11.0,
+      "ms": 11.4,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "max() iterable argument is empty",
-       "ms": 0.9
+       "ms": 1.0
       }
      },
      "mutant": {
@@ -3808,25 +4995,32 @@
      "fixture": "equivalence",
      "kind": "Bool, unit",
      "conclusion": "(assume p)",
+     "explanation": {
+      "claim": "p",
+      "why": "an input clause of Z3's CNF; the test derives it from one assertion of the fixture",
+      "given": [
+       "p"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 549.0,
+     "ms": 543.2,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 11.9,
+      "ms": 9.6,
       "mutant": {
        "outcome": "REJECTED",
        "by": "z3check",
        "detail": "empty clause derived; steps checked 3, failed 0, obligations 1",
-       "ms": 10.7
+       "ms": 9.2
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "assumed clause does not match any original assertion: Not(p)",
-      "ms": 4.9
+      "ms": 5.5
      }
     },
     {
@@ -3856,38 +5050,52 @@
      "fixture": "equivalence",
      "kind": "Int, binary",
      "conclusion": "(assume $11 p)",
+     "explanation": {
+      "claim": "Or(x <= 0, p)",
+      "why": "an input clause of Z3's CNF; the test derives it from one assertion of the fixture",
+      "given": [
+       "p == (x > 0)"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 556.8,
+     "ms": 548.6,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 9.1,
+      "ms": 9.4,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "max() iterable argument is empty",
-       "ms": 2.3
+       "ms": 2.4
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "assumed clause does not match any original assertion: Or(Not(0 >= x), p)",
-      "ms": 10.5
+      "ms": 10.7
      }
     },
     {
      "fixture": "ite-formula",
      "kind": "Int, binary",
      "conclusion": "(assume p (not $16))",
+     "explanation": {
+      "claim": "Or(p, Not(x <= 3))",
+      "why": "an input clause of Z3's CNF; the test derives it from one assertion of the fixture",
+      "given": [
+       "If(p, x > 2, x > 3)"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 546.8,
+     "ms": 541.5,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 9.8,
+      "ms": 8.8,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
@@ -3899,45 +5107,59 @@
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "assumed clause does not match any original assertion: Or(Not(p), Not(3 >= x))",
-      "ms": 10.9
+      "ms": 11.0
      }
     },
     {
      "fixture": "bounds",
      "kind": "Int, unit",
      "conclusion": "(assume $7)",
+     "explanation": {
+      "claim": "x >= 1",
+      "why": "an input clause of Z3's CNF; the test derives it from one assertion of the fixture",
+      "given": [
+       "x >= 1"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 536.0,
+     "ms": 527.4,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 8.1,
+      "ms": 8.2,
       "mutant": {
        "outcome": "REJECTED",
        "by": "z3check",
        "detail": "empty clause derived; steps checked 3, failed 0, obligations 1",
-       "ms": 11.4
+       "ms": 10.9
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "assumed clause does not match any original assertion: Not(1 <= x)",
-      "ms": 5.8
+      "ms": 5.4
      }
     },
     {
      "fixture": "congruence",
      "kind": "Int, unit",
      "conclusion": "(assume $7)",
+     "explanation": {
+      "claim": "x == y",
+      "why": "an input clause of Z3's CNF; the test derives it from one assertion of the fixture",
+      "given": [
+       "x == y"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 513.6,
+     "ms": 507.3,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 7.1,
+      "ms": 8.1,
       "mutant": {
        "outcome": "REJECTED",
        "by": "z3check",
@@ -3949,16 +5171,23 @@
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "assumed clause does not match any original assertion: Not(x == y)",
-      "ms": 4.0
+      "ms": 4.1
      }
     },
     {
      "fixture": "congruence",
      "kind": "Int, unit, with applications",
      "conclusion": "(assume (not $10))",
+     "explanation": {
+      "claim": "Not(f(x) == f(y))",
+      "why": "an input clause of Z3's CNF; the test derives it from one assertion of the fixture",
+      "given": [
+       "Not(f(x) == f(y))"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 528.7,
+     "ms": 534.9,
      "verified": {
       "outcome": "UNSUPPORTED",
       "by": "normalizer",
@@ -3975,108 +5204,136 @@
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "assumed clause does not match any original assertion: f(x) == f(y)",
-      "ms": 5.3
+      "ms": 5.4
      }
     },
     {
      "fixture": "chain",
      "kind": "Int, unit, with applications",
      "conclusion": "(assume (not $12))",
+     "explanation": {
+      "claim": "Not(f(x) == f(z))",
+      "why": "an input clause of Z3's CNF; the test derives it from one assertion of the fixture",
+      "given": [
+       "Not(f(x) == f(z))"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 551.5,
+     "ms": 535.5,
      "verified": {
       "outcome": "UNSUPPORTED",
       "by": "normalizer",
       "detail": "unsupported operator: f",
-      "ms": 0.7,
+      "ms": 0.8,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "unsupported operator: f",
-       "ms": 1.7
+       "ms": 1.5
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "assumed clause does not match any original assertion: f(x) == f(z)",
-      "ms": 3.1
+      "ms": 3.3
      }
     },
     {
      "fixture": "real-disjunction",
      "kind": "Real, binary",
      "conclusion": "(assume (not $15) (not $17))",
+     "explanation": {
+      "claim": "Or(Not(0 <= a), Not(a <= 10))",
+      "why": "an input clause of Z3's CNF; the test derives it from one assertion of the fixture",
+      "given": [
+       "Or(a < 0, a > 10)"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 552.2,
+     "ms": 541.6,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 9.1,
+      "ms": 9.6,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "max() iterable argument is empty",
-       "ms": 2.3
+       "ms": 2.1
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "assumed clause does not match any original assertion: Or(0 <= a, Not(10 >= a))",
-      "ms": 7.0
+      "ms": 6.9
      }
     },
     {
      "fixture": "real-bounds",
      "kind": "Real, unit",
      "conclusion": "(assume $9)",
+     "explanation": {
+      "claim": "a + b <= 1",
+      "why": "an input clause of Z3's CNF; the test derives it from one assertion of the fixture",
+      "given": [
+       "a + b <= 1"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 534.6,
+     "ms": 523.6,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 11.3,
+      "ms": 9.5,
       "mutant": {
        "outcome": "REJECTED",
        "by": "z3check",
        "detail": "empty clause derived; steps checked 3, failed 0, obligations 1",
-       "ms": 12.4
+       "ms": 11.5
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "assumed clause does not match any original assertion: Not(1 >= a + b)",
-      "ms": 3.8
+      "ms": 4.8
      }
     },
     {
      "fixture": "uf-reals",
      "kind": "Real, unit",
      "conclusion": "(assume $7)",
+     "explanation": {
+      "claim": "a == b",
+      "why": "an input clause of Z3's CNF; the test derives it from one assertion of the fixture",
+      "given": [
+       "a == b"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 515.4,
+     "ms": 506.5,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 8.2,
+      "ms": 9.3,
       "mutant": {
        "outcome": "REJECTED",
        "by": "z3check",
        "detail": "empty clause derived; steps checked 3, failed 0, obligations 1",
-       "ms": 9.7
+       "ms": 8.4
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "assumed clause does not match any original assertion: Not(a == b)",
-      "ms": 3.8
+      "ms": 4.0
      }
     },
     {
@@ -4165,13 +5422,21 @@
      "fixture": "clauses",
      "kind": "Bool, unit",
      "conclusion": "(infer q rup)",
+     "explanation": {
+      "claim": "q",
+      "why": "rup: the clause follows by unit propagation from earlier clauses of the log",
+      "given": [
+       "Or(p, q)",
+       "Not(p)"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 498.2,
+     "ms": 514.9,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 8.3,
+      "ms": 8.8,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
@@ -4183,100 +5448,134 @@
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Not(q)",
-      "ms": 2.2
+      "ms": 3.8
      }
     },
     {
      "fixture": "denied-or",
      "kind": "Bool, unit",
      "conclusion": "(infer r rup)",
+     "explanation": {
+      "claim": "r",
+      "why": "rup: the clause follows by unit propagation from earlier clauses of the log",
+      "given": [
+       "Or(p, r)",
+       "Not(p)"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 519.5,
+     "ms": 498.7,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 11.9,
+      "ms": 10.4,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 3, 'x': 1, 'r': 1, 'fail_reasons': {'unit propagation found no conflict': 1}})",
-       "ms": 0.7
+       "ms": 1.9
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Not(r)",
-      "ms": 2.3
+      "ms": 2.4
      }
     },
     {
      "fixture": "int-distinct",
      "kind": "Int, binary",
      "conclusion": "(infer $46 $29 rup)",
+     "explanation": {
+      "claim": "Or(y + -1*z >= 0, x + -1*y >= 0)",
+      "why": "rup: the clause follows by unit propagation from earlier clauses of the log",
+      "given": [
+       "0 <= x",
+       "z <= 1",
+       "Or(Not(0 <= x), Not(z <= 1), x + -1*y >= 0, y + -1*z >= 0)"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 589.0,
+     "ms": 596.2,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 12.6,
+      "ms": 9.9,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 5, 'x': 1, 'r': 1, 'fail_reasons': {'unit propagation found no conflict': 1}})",
-       "ms": 4.4
+       "ms": 2.8
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(Not(0 <= y + -1*z), 0 <= x + -1*y)",
-      "ms": 7.3
+      "ms": 7.6
      }
     },
     {
      "fixture": "int-distinct",
      "kind": "Int, binary",
      "conclusion": "(infer $38 $44 rup)",
+     "explanation": {
+      "claim": "Or(x + -1*z >= 0, y + -1*z <= 0)",
+      "why": "rup: the clause follows by unit propagation from earlier clauses of the log",
+      "given": [
+       "0 <= x",
+       "y <= 1",
+       "Or(Not(0 <= x), Not(y <= 1), y + -1*z <= 0, x + -1*z >= 0)"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 576.0,
+     "ms": 583.2,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 8.6,
+      "ms": 8.8,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 5, 'x': 1, 'r': 1, 'fail_reasons': {'unit propagation found no conflict': 1}})",
-       "ms": 1.4
+       "ms": 1.7
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(Not(0 <= x + -1*z), 0 >= y + -1*z)",
-      "ms": 7.3
+      "ms": 7.8
      }
     },
     {
      "fixture": "ite-term",
      "kind": "Int, unit",
      "conclusion": "(infer $24 rup)",
+     "explanation": {
+      "claim": "If(p, x, y) == x",
+      "why": "rup: the clause follows by unit propagation from earlier clauses of the log",
+      "given": [
+       "Or(Not(p), If(p, x, y) == x)",
+       "p"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 547.6,
+     "ms": 546.2,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 9.1,
+      "ms": 8.2,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 3, 'x': 1, 'r': 1, 'fail_reasons': {'unit propagation found no conflict': 1}})",
-       "ms": 1.0
+       "ms": 2.1
       }
      },
      "mutant": {
@@ -4290,90 +5589,123 @@
      "fixture": "opposite-bounds",
      "kind": "Int, unit",
      "conclusion": "(infer $35 rup)",
+     "explanation": {
+      "claim": "x + -1*y >= 0",
+      "why": "rup: the clause follows by unit propagation from earlier clauses of the log",
+      "given": [
+       "y <= x",
+       "Or(Not(y <= x), x + -1*y >= 0)"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 549.6,
+     "ms": 546.9,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 9.3,
+      "ms": 8.0,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 3, 'x': 1, 'r': 1, 'fail_reasons': {'unit propagation found no conflict': 1}})",
-       "ms": 2.2
+       "ms": 1.3
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Not(0 <= x + -1*y)",
-      "ms": 4.4
+      "ms": 3.3
      }
     },
     {
      "fixture": "congruence",
      "kind": "Int, unit, with applications",
      "conclusion": "(infer $10 rup)",
+     "explanation": {
+      "claim": "f(x) == f(y)",
+      "why": "rup: the clause follows by unit propagation from earlier clauses of the log",
+      "given": [
+       "x == y",
+       "Or(Not(x == y), f(x) == f(y))"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 524.6,
+     "ms": 532.7,
      "verified": {
       "outcome": "UNSUPPORTED",
       "by": "normalizer",
       "detail": "unsupported operator: f",
-      "ms": 0.6,
+      "ms": 2.0,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "unsupported operator: f",
-       "ms": 0.7
+       "ms": 0.6
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Not(f(x) == f(y))",
-      "ms": 2.0
+      "ms": 2.1
      }
     },
     {
      "fixture": "chain",
      "kind": "Int, unit, with applications",
      "conclusion": "(infer $12 rup)",
+     "explanation": {
+      "claim": "f(x) == f(z)",
+      "why": "rup: the clause follows by unit propagation from earlier clauses of the log",
+      "given": [
+       "x == y",
+       "y == z",
+       "Or(Not(x == y), Not(y == z), f(x) == f(z))"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 522.2,
+     "ms": 526.3,
      "verified": {
       "outcome": "UNSUPPORTED",
       "by": "normalizer",
       "detail": "unsupported operator: f",
-      "ms": 1.9,
+      "ms": 1.8,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "unsupported operator: f",
-       "ms": 1.8
+       "ms": 1.9
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Not(f(x) == f(z))",
-      "ms": 2.5
+      "ms": 2.4
      }
     },
     {
      "fixture": "real-ite",
      "kind": "Real, unit",
      "conclusion": "(infer $24 rup)",
+     "explanation": {
+      "claim": "If(p, a, b) == a",
+      "why": "rup: the clause follows by unit propagation from earlier clauses of the log",
+      "given": [
+       "Or(Not(p), If(p, a, b) == a)",
+       "p"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 566.2,
+     "ms": 563.4,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 8.8,
+      "ms": 9.0,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
@@ -4385,32 +5717,42 @@
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Not(If(p, a, b) == a)",
-      "ms": 2.9
+      "ms": 2.1
      }
     },
     {
      "fixture": "real-ite",
      "kind": "Real, unit",
      "conclusion": "(infer (not $25) rup)",
+     "explanation": {
+      "claim": "Not(If(p, a, b) == b)",
+      "why": "rup: the clause follows by unit propagation from earlier clauses of the log",
+      "given": [
+       "Not(If(p, a, b) <= 2)",
+       "Not(1 <= b)",
+       "Or(1 <= b, If(p, a, b) <= 2, Not(b == If(p, a, b)))",
+       "Or(Not(If(p, a, b) == b), b == If(p, a, b))"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 570.9,
+     "ms": 562.8,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 11.3,
+      "ms": 9.9,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 5, 'x': 1, 'r': 1, 'fail_reasons': {'unit propagation found no conflict': 1}})",
-       "ms": 1.4
+       "ms": 2.8
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: If(p, a, b) == b",
-      "ms": 6.0
+      "ms": 7.9
      }
     }
    ],
@@ -4458,59 +5800,74 @@
      "fixture": "opposite-bounds",
      "kind": "Int, binary",
      "conclusion": "(infer $34 $35 $40)",
+     "explanation": {
+      "claim": "Or(x + -1*y <= 0, x + -1*y >= 0)",
+      "why": "theory lemma, hint farkas: a Farkas combination of the clause's negated literals is a contradiction; the hint term is (farkas 1 (not (>= (+ x (* (- 1) y)) 0)) 1 (not (<= (+ x (* (- 1) y)) 0)))",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 574.0,
+     "ms": 563.8,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 13.8,
+      "ms": 10.8,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 2, 'f': 1, 'x': 1, 'r': 1, 'fail_reasons': {'clause does not follow from its farkas lemma': 1}})",
-       "ms": 5.6
+       "ms": 5.5
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(Not(0 >= x + -1*y), 0 <= x + -1*y)",
-      "ms": 5.6
+      "ms": 5.7
      }
     },
     {
      "fixture": "doubled",
      "kind": "Int, binary",
      "conclusion": "(infer $19 $23 $27)",
+     "explanation": {
+      "claim": "Or(x + -1*y <= 0, x + -1*y >= 0)",
+      "why": "theory lemma, hint farkas: a Farkas combination of the clause's negated literals is a contradiction; the hint term is (farkas 1 (not (>= (+ x (* (- 1) y)) 0)) 1 (not (<= (+ x (* (- 1) y)) 0)))",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 564.5,
+     "ms": 553.5,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 8.8,
+      "ms": 9.1,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 2, 'f': 1, 'x': 1, 'r': 1, 'fail_reasons': {'clause does not follow from its farkas lemma': 1}})",
-       "ms": 4.2
+       "ms": 3.0
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(Not(0 >= x + -1*y), 0 <= x + -1*y)",
-      "ms": 5.6
+      "ms": 5.7
      }
     },
     {
      "fixture": "opposite-bounds",
      "kind": "Int, binary, with applications",
      "conclusion": "(infer $19 $23 $27)",
+     "explanation": {
+      "claim": "Or(f(x) + -1*f(y) <= 0, f(x) + -1*f(y) >= 0)",
+      "why": "theory lemma, hint farkas: a Farkas combination of the clause's negated literals is a contradiction; the hint term is (farkas 1 (not (>= (+ (f x) (* (- 1) (f y))) 0)) 1 (not (<= (+ (f x) (* (- 1) (f y))) 0)))",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 562.1,
+     "ms": 552.0,
      "verified": {
       "outcome": "UNSUPPORTED",
       "by": "normalizer",
@@ -4520,58 +5877,68 @@
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "unsupported operator: f",
-       "ms": 0.7
+       "ms": 0.6
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(Not(0 >= f(x) + -1*f(y)), 0 <= f(x) + -1*f(y))",
-      "ms": 6.2
+      "ms": 4.6
      }
     },
     {
      "fixture": "opposite-bounds",
      "kind": "Int, binary, with applications",
      "conclusion": "(infer $19 $23 $27)",
+     "explanation": {
+      "claim": "Or(f(x) + -1*f(y) <= 0, f(x) + -1*f(y) >= 0)",
+      "why": "theory lemma, hint farkas: a Farkas combination of the clause's negated literals is a contradiction; the hint term is (farkas 1 (not (>= (+ (f x) (* (- 1) (f y))) 0)) 1 (not (<= (+ (f x) (* (- 1) (f y))) 0)))",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 550.8,
+     "ms": 544.5,
      "verified": {
       "outcome": "UNSUPPORTED",
       "by": "normalizer",
       "detail": "unsupported operator: f",
-      "ms": 1.7,
+      "ms": 1.6,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "unsupported operator: f",
-       "ms": 0.7
+       "ms": 1.7
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(Not(0 >= f(x) + -1*f(y)), 0 <= f(x) + -1*f(y))",
-      "ms": 6.4
+      "ms": 4.9
      }
     },
     {
      "fixture": "clauses",
      "kind": "Int, ternary",
      "conclusion": "(infer $20 $22 $16 $29)",
+     "explanation": {
+      "claim": "Or(0 <= y, x <= 0, y <= x)",
+      "why": "theory lemma, hint farkas: a Farkas combination of the clause's negated literals is a contradiction; the hint term is (farkas 1 (not (<= 0 y)) 1 (not (<= x 0)) 1 (not (<= y x)))",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 592.4,
+     "ms": 565.8,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 10.4,
+      "ms": 10.8,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 3, 'f': 1, 'x': 1, 'r': 1, 'fail_reasons': {'clause does not follow from its farkas lemma': 1}})",
-       "ms": 3.5
+       "ms": 6.3
       }
      },
      "mutant": {
@@ -4585,43 +5952,55 @@
      "fixture": "ite-term",
      "kind": "Int, ternary",
      "conclusion": "(infer $18 $14 (not $28) $29)",
+     "explanation": {
+      "claim": "Or(0 <= y, If(p, x, y) <= 3, Not(y == If(p, x, y)))",
+      "why": "theory lemma, hint farkas: a Farkas combination of the clause's negated literals is a contradiction; the hint term is (farkas 1 (= y (ite p x y)) 1 (not (<= 0 y)) 1 (not (<= (ite p x y) 3)))",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 581.8,
+     "ms": 557.2,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 13.3,
+      "ms": 11.0,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 3, 'f': 1, 'x': 1, 'r': 1, 'fail_reasons': {'clause does not follow from its farkas lemma': 1}})",
-       "ms": 2.9
+       "ms": 4.1
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(Not(0 <= y), 3 >= If(p, x, y), Not(y == If(p, x, y)))",
-      "ms": 3.7
+      "ms": 3.8
      }
     },
     {
      "fixture": "ite-formula",
      "kind": "Int, unit",
      "conclusion": "(infer $14 $26)",
+     "explanation": {
+      "claim": "x <= 2",
+      "why": "theory lemma, hint farkas: a Farkas combination of the clause's negated literals is a contradiction; the hint term is (farkas 1 (not (<= 1 x)) 1 (not (<= x 2)))",
+      "given": [
+       "Not(1 <= x)"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 566.9,
+     "ms": 543.1,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 11.5,
+      "ms": 11.2,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 2, 'f': 1, 'x': 1, 'r': 1, 'fail_reasons': {'clause does not follow from its farkas lemma': 1}})",
-       "ms": 2.3
+       "ms": 1.9
       }
      },
      "mutant": {
@@ -4635,38 +6014,50 @@
      "fixture": "equivalence",
      "kind": "Int, unit",
      "conclusion": "(infer $11 $20)",
+     "explanation": {
+      "claim": "x <= 0",
+      "why": "theory lemma, hint farkas: a Farkas combination of the clause's negated literals is a contradiction; the hint term is (farkas 1 (not (<= 0 x)) 1 (not (<= x 0)))",
+      "given": [
+       "Not(0 <= x)"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 561.8,
+     "ms": 537.2,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 8.2,
+      "ms": 9.1,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 2, 'f': 1, 'x': 1, 'r': 1, 'fail_reasons': {'clause does not follow from its farkas lemma': 1}})",
-       "ms": 3.4
+       "ms": 2.4
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Not(0 >= x)",
-      "ms": 3.4
+      "ms": 3.5
      }
     },
     {
      "fixture": "int-distinct",
      "kind": "Int, wide",
      "conclusion": "(infer (not $11) (not $18) $29 $46 $52)",
+     "explanation": {
+      "claim": "Or(Not(0 <= x), Not(z <= 1), x + -1*y >= 0, y + -1*z >= 0)",
+      "why": "theory lemma, hint farkas: a Farkas combination of the clause's negated literals is a contradiction; the hint term is (farkas 1 (<= 0 x) 1 (<= z 1) 1 (not (>= (+ x (* (- 1) y)) 0)) 1 (not (>= (+ y (* (- 1) z)) 0)))",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 569.1,
+     "ms": 544.4,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 9.4,
+      "ms": 8.8,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
@@ -4685,60 +6076,75 @@
      "fixture": "division",
      "kind": "Int, wide",
      "conclusion": "(infer $12 (not $21) (not $30) (not $9) $31)",
+     "explanation": {
+      "claim": "Or(5 <= x, Not(x%2 >= 0), Not(x == 2*(x/2) + x%2), Not(x/2 == 3))",
+      "why": "theory lemma, hint farkas: a Farkas combination of the clause's negated literals is a contradiction; the hint term is (farkas 1 (= x (+ (* 2 (div x 2)) (mod x 2))) 1 (= (div x 2) 3) 1 (not (<= 5 x)) 1 (>= (mod x 2) 0))",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 543.7,
+     "ms": 549.5,
      "verified": {
       "outcome": "UNSUPPORTED",
       "by": "normalizer",
       "detail": "unsupported operator: %",
-      "ms": 2.2,
+      "ms": 2.0,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "unsupported operator: %",
-       "ms": 2.0
+       "ms": 1.9
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(Not(5 <= x),\n   Not(0 <= x%2),\n   Not(x == 2*(x/2) + x%2),\n   Not(3 == x/2))",
-      "ms": 6.6
+      "ms": 6.4
      }
     },
     {
      "fixture": "reals",
      "kind": "Real, binary",
      "conclusion": "(infer $11 $9 $19)",
+     "explanation": {
+      "claim": "Or(b <= a, a <= b)",
+      "why": "theory lemma, hint farkas: a Farkas combination of the clause's negated literals is a contradiction; the hint term is (farkas 1 (not (<= b a)) 1 (not (<= a b)))",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 579.7,
+     "ms": 531.6,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 14.4,
+      "ms": 11.5,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 2, 'f': 1, 'x': 1, 'r': 1, 'fail_reasons': {'clause does not follow from its farkas lemma': 1}})",
-       "ms": 4.0
+       "ms": 3.8
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(Not(b <= a), a <= b)",
-      "ms": 3.4
+      "ms": 3.2
      }
     },
     {
      "fixture": "uf-reals",
      "kind": "Real, binary, with applications",
      "conclusion": "(infer $11 (not $18) $19)",
+     "explanation": {
+      "claim": "Or(h(a) <= h(b), Not(h(a) == h(b)))",
+      "why": "theory lemma, hint farkas: a Farkas combination of the clause's negated literals is a contradiction; the hint term is (farkas 1 (= (h a) (h b)) 1 (not (<= (h a) (h b))))",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 582.2,
+     "ms": 532.6,
      "verified": {
       "outcome": "UNSUPPORTED",
       "by": "normalizer",
@@ -4748,7 +6154,7 @@
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "unsupported operator: h",
-       "ms": 0.5
+       "ms": 0.7
       }
      },
      "mutant": {
@@ -4762,100 +6168,124 @@
      "fixture": "real-ite",
      "kind": "Real, ternary",
      "conclusion": "(infer $18 $14 (not $28) $29)",
+     "explanation": {
+      "claim": "Or(1 <= b, If(p, a, b) <= 2, Not(b == If(p, a, b)))",
+      "why": "theory lemma, hint farkas: a Farkas combination of the clause's negated literals is a contradiction; the hint term is (farkas 1 (= b (ite p a b)) 1 (not (<= 1.0 b)) 1 (not (<= (ite p a b) 2.0)))",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 583.0,
+     "ms": 530.9,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 10.8,
+      "ms": 9.2,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 3, 'f': 1, 'x': 1, 'r': 1, 'fail_reasons': {'clause does not follow from its farkas lemma': 1}})",
-       "ms": 5.2
+       "ms": 3.9
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(Not(1 <= b), 2 >= If(p, a, b), Not(b == If(p, a, b)))",
-      "ms": 5.2
+      "ms": 4.9
      }
     },
     {
      "fixture": "real-bounds",
      "kind": "Real, ternary",
      "conclusion": "(infer $13 (not $10) (not $9) $18)",
+     "explanation": {
+      "claim": "Or(b <= 1/2, Not(a >= 1), Not(a + b <= 1))",
+      "why": "theory lemma, hint farkas: a Farkas combination of the clause's negated literals is a contradiction; the hint term is (farkas 1 (not (<= b (/ 1.0 2.0))) 1 (>= a 1.0) 1 (<= (+ a b) 1.0))",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 581.8,
+     "ms": 531.0,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 14.8,
+      "ms": 10.1,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 3, 'f': 1, 'x': 1, 'r': 1, 'fail_reasons': {'clause does not follow from its farkas lemma': 1}})",
-       "ms": 3.1
+       "ms": 3.3
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(Not(b <= 1/2), Not(1 <= a), Not(1 >= a + b))",
-      "ms": 5.5
+      "ms": 5.4
      }
     },
     {
      "fixture": "real-disjunction",
      "kind": "Real, unit",
      "conclusion": "(infer $15 $22)",
+     "explanation": {
+      "claim": "0 <= a",
+      "why": "theory lemma, hint farkas: a Farkas combination of the clause's negated literals is a contradiction; the hint term is (farkas 1 (not (<= 0.0 a)) 1 (>= a 1.0))",
+      "given": [
+       "a >= 1"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 551.0,
+     "ms": 520.6,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 12.0,
+      "ms": 9.1,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 2, 'f': 1, 'x': 1, 'r': 1, 'fail_reasons': {'clause does not follow from its farkas lemma': 1}})",
-       "ms": 2.3
+       "ms": 2.2
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Not(0 <= a)",
-      "ms": 3.4
+      "ms": 3.2
      }
     },
     {
      "fixture": "real-disjunction",
      "kind": "Real, unit",
      "conclusion": "(infer $17 $23)",
+     "explanation": {
+      "claim": "a <= 10",
+      "why": "theory lemma, hint farkas: a Farkas combination of the clause's negated literals is a contradiction; the hint term is (farkas 1 (<= a 2.0) 1 (not (<= a 10.0)))",
+      "given": [
+       "a <= 2"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 532.5,
+     "ms": 506.3,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 15.0,
+      "ms": 13.6,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 2, 'f': 1, 'x': 1, 'r': 1, 'fail_reasons': {'clause does not follow from its farkas lemma': 1}})",
-       "ms": 3.8
+       "ms": 4.1
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Not(10 >= a)",
-      "ms": 3.9
+      "ms": 3.6
      }
     }
    ],
@@ -4927,38 +6357,52 @@
      "fixture": "doubled",
      "kind": "Int, binary",
      "conclusion": "(infer $19 (not $14) $32)",
+     "explanation": {
+      "claim": "Or(x + -1*y <= 0, Not(2*x == 2*y))",
+      "why": "theory lemma, hint bound: a bound implied by other bounds; the hint term is (bound 1 (= (* 2 x) (* 2 y)) 1 (not (<= (+ x (* (- 1) y)) 0)))",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 587.4,
+     "ms": 568.4,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 15.0,
+      "ms": 12.7,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 2, 'f': 1, 'x': 1, 'r': 1, 'fail_reasons': {'clause does not follow from its bound lemma': 1}})",
-       "ms": 4.3
+       "ms": 2.5
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(Not(0 >= x + -1*y), Not(2*x == 2*y))",
-      "ms": 4.3
+      "ms": 4.2
      }
     },
     {
      "fixture": "int-distinct",
      "kind": "Int, unit",
      "conclusion": "(infer $38 $56)",
+     "explanation": {
+      "claim": "x + -1*z >= 0",
+      "why": "theory lemma, hint bound: a bound implied by other bounds; the hint term is (bound 1 (<= z 1) 1 (<= 0 y) 1 (not (<= (+ x (* (- 1) y)) 0)) 1 (not (>= (+ x (* (- 1) z)) 0)))",
+      "given": [
+       "z <= 1",
+       "0 <= y",
+       "Not(x + -1*y <= 0)"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 592.2,
+     "ms": 567.1,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 11.4,
+      "ms": 11.2,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
@@ -4970,7 +6414,7 @@
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Not(0 <= x + -1*z)",
-      "ms": 5.4
+      "ms": 6.9
      }
     }
    ],
@@ -5000,18 +6444,57 @@
      "fixture": "opposite-bounds",
      "kind": "Int, binary",
      "conclusion": "(infer (not $34) (not $35) $37)",
+     "explanation": {
+      "claim": "Or(Not(x + -1*y <= 0), Not(x + -1*y >= 0))",
+      "why": "theory lemma, hint implied-eq: an equality implied by arithmetic; the hint term is (implied-eq 1 (<= (+ x (* (- 1) y)) 0) 1 (>= (+ x (* (- 1) y)) 0) 1 (not (= y x)))",
+      "given": [
+       "Not(y == x)"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 575.4,
+     "ms": 547.2,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 11.6,
+      "ms": 12.4,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "the normalizer could not justify every step ({'a': 3, 's': 1, 'x': 1, 'r': 1, 'fail_reasons': {'clause does not follow from its implied-eq lemma': 1}})",
-       "ms": 3.6
+       "ms": 3.4
+      }
+     },
+     "mutant": {
+      "outcome": "REJECTED",
+      "by": "exporter",
+      "detail": "inferred clause is not derivable by unit propagation: Or(0 >= x + -1*y, Not(0 <= x + -1*y))",
+      "ms": 5.0
+     }
+    },
+    {
+     "fixture": "doubled",
+     "kind": "Int, binary",
+     "conclusion": "(infer (not $19) (not $23) $24)",
+     "explanation": {
+      "claim": "Or(Not(x + -1*y <= 0), Not(x + -1*y >= 0))",
+      "why": "theory lemma, hint implied-eq: an equality implied by arithmetic; the hint term is (implied-eq 1 (<= (+ x (* (- 1) y)) 0) 1 (>= (+ x (* (- 1) y)) 0) 1 (not (= x y)))",
+      "given": [
+       "Not(x == y)"
+      ]
+     },
+     "outcome": "ACCEPTED",
+     "by": "lean",
+     "ms": 541.5,
+     "verified": {
+      "outcome": "ACCEPTED",
+      "by": "z3check",
+      "ms": 9.9,
+      "mutant": {
+       "outcome": "REJECTED",
+       "by": "normalizer",
+       "detail": "the normalizer could not justify every step ({'a': 3, 's': 1, 'x': 1, 'r': 1, 'fail_reasons': {'clause does not follow from its implied-eq lemma': 1}})",
+       "ms": 5.2
       }
      },
      "mutant": {
@@ -5022,37 +6505,19 @@
      }
     },
     {
-     "fixture": "doubled",
-     "kind": "Int, binary",
-     "conclusion": "(infer (not $19) (not $23) $24)",
-     "outcome": "ACCEPTED",
-     "by": "lean",
-     "ms": 569.5,
-     "verified": {
-      "outcome": "ACCEPTED",
-      "by": "z3check",
-      "ms": 10.8,
-      "mutant": {
-       "outcome": "REJECTED",
-       "by": "normalizer",
-       "detail": "the normalizer could not justify every step ({'a': 3, 's': 1, 'x': 1, 'r': 1, 'fail_reasons': {'clause does not follow from its implied-eq lemma': 1}})",
-       "ms": 4.4
-      }
-     },
-     "mutant": {
-      "outcome": "REJECTED",
-      "by": "exporter",
-      "detail": "inferred clause is not derivable by unit propagation: Or(0 >= x + -1*y, Not(0 <= x + -1*y))",
-      "ms": 6.2
-     }
-    },
-    {
      "fixture": "opposite-bounds",
      "kind": "Int, binary, with applications",
      "conclusion": "(infer (not $19) (not $23) $24)",
+     "explanation": {
+      "claim": "Or(Not(f(x) + -1*f(y) <= 0), Not(f(x) + -1*f(y) >= 0))",
+      "why": "theory lemma, hint implied-eq: an equality implied by arithmetic; the hint term is (implied-eq 1 (<= (+ (f x) (* (- 1) (f y))) 0) 1 (>= (+ (f x) (* (- 1) (f y))) 0) 1 (not (= (f x) (f y))))",
+      "given": [
+       "Not(f(x) == f(y))"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 565.2,
+     "ms": 536.1,
      "verified": {
       "outcome": "UNSUPPORTED",
       "by": "normalizer",
@@ -5076,26 +6541,33 @@
      "fixture": "opposite-bounds",
      "kind": "Int, binary, with applications",
      "conclusion": "(infer (not $19) (not $23) $24)",
+     "explanation": {
+      "claim": "Or(Not(f(x) + -1*f(y) <= 0), Not(f(x) + -1*f(y) >= 0))",
+      "why": "theory lemma, hint implied-eq: an equality implied by arithmetic; the hint term is (implied-eq 1 (<= (+ (f x) (* (- 1) (f y))) 0) 1 (>= (+ (f x) (* (- 1) (f y))) 0) 1 (not (= (f x) (f y))))",
+      "given": [
+       "Not(f(x) == f(y))"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 553.6,
+     "ms": 550.7,
      "verified": {
       "outcome": "UNSUPPORTED",
       "by": "normalizer",
       "detail": "unsupported operator: f",
-      "ms": 1.7,
+      "ms": 1.9,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "unsupported operator: f",
-       "ms": 1.8
+       "ms": 1.9
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(0 >= f(x) + -1*f(y), Not(0 <= f(x) + -1*f(y)))",
-      "ms": 5.3
+      "ms": 6.6
      }
     }
    ],
@@ -5134,14 +6606,19 @@
      "fixture": "division",
      "kind": "Int, unit",
      "conclusion": "(infer $22 $24)",
+     "explanation": {
+      "claim": "2*(x/2) + x%2 == x",
+      "why": "theory lemma, hint arith: an arithmetic lemma; the hint term is (arith (not (= (+ (* 2 (div x 2)) (mod x 2)) x)))",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 581.5,
+     "ms": 572.2,
      "verified": {
       "outcome": "UNSUPPORTED",
       "by": "normalizer",
       "detail": "unsupported operator: %",
-      "ms": 0.6,
+      "ms": 0.7,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
@@ -5160,9 +6637,14 @@
      "fixture": "division",
      "kind": "Int, unit",
      "conclusion": "(infer $21 $26)",
+     "explanation": {
+      "claim": "x%2 >= 0",
+      "why": "theory lemma, hint arith: an arithmetic lemma; the hint term is (arith (not (>= (mod x 2) 0)))",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 581.0,
+     "ms": 569.4,
      "verified": {
       "outcome": "UNSUPPORTED",
       "by": "normalizer",
@@ -5172,14 +6654,14 @@
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "unsupported operator: %",
-       "ms": 1.9
+       "ms": 1.8
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Not(0 <= x%2)",
-      "ms": 1.9
+      "ms": 1.7
      }
     }
    ],
@@ -5203,19 +6685,24 @@
      "fixture": "division",
      "kind": "equalities",
      "conclusion": "(infer (not $9) $9 $35)",
+     "explanation": {
+      "claim": "Or(Not(x/2 == 3), x/2 == 3)",
+      "why": "theory lemma, hint euf: congruence closure; the hint term is (euf (not (= (div x 2) 3)) (= (div x 2) 3))",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 577.9,
+     "ms": 565.8,
      "verified": {
       "outcome": "UNSUPPORTED",
       "by": "normalizer",
       "detail": "unsupported operator: /",
-      "ms": 2.0,
+      "ms": 0.6,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "unsupported operator: /",
-       "ms": 1.7
+       "ms": 0.5
       }
      },
      "mutant": {
@@ -5229,13 +6716,18 @@
      "fixture": "ite-term",
      "kind": "equalities",
      "conclusion": "(infer (not $25) $28 $31)",
+     "explanation": {
+      "claim": "Or(Not(If(p, x, y) == y), y == If(p, x, y))",
+      "why": "theory lemma, hint euf: congruence closure; the hint term is (euf (not (= y (ite p x y))) (= (ite p x y) y))",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 570.9,
+     "ms": 560.4,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 9.5,
+      "ms": 9.3,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
@@ -5247,59 +6739,69 @@
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(If(p, x, y) == y, y == If(p, x, y))",
-      "ms": 2.3
+      "ms": 4.0
      }
     },
     {
      "fixture": "congruence",
      "kind": "with applications",
      "conclusion": "(infer (not $7) $10 $14)",
+     "explanation": {
+      "claim": "Or(Not(x == y), f(x) == f(y))",
+      "why": "theory lemma, hint euf: congruence closure; the hint term is (euf (not (= (f x) (f y))) (= x y) (cc (= (f y) (f x))))",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 566.8,
+     "ms": 546.6,
      "verified": {
       "outcome": "UNSUPPORTED",
       "by": "normalizer",
       "detail": "unsupported operator: f",
-      "ms": 2.0,
+      "ms": 1.8,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "unsupported operator: f",
-       "ms": 0.7
+       "ms": 0.6
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(x == y, f(x) == f(y))",
-      "ms": 2.3
+      "ms": 2.2
      }
     },
     {
      "fixture": "binary-congruence",
      "kind": "with applications",
      "conclusion": "(infer (not $7) $11 $15)",
+     "explanation": {
+      "claim": "Or(Not(x == y), g(x, z) == g(y, z))",
+      "why": "theory lemma, hint euf: congruence closure; the hint term is (euf (not (= (g x z) (g y z))) (= x y) (cc (= (g y z) (g x z))))",
+      "given": []
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 556.3,
+     "ms": 536.4,
      "verified": {
       "outcome": "UNSUPPORTED",
       "by": "normalizer",
       "detail": "unsupported operator: g",
-      "ms": 1.9,
+      "ms": 1.7,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "unsupported operator: g",
-       "ms": 2.1
+       "ms": 2.0
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Or(x == y, g(x, z) == g(y, z))",
-      "ms": 3.6
+      "ms": 2.3
      }
     }
    ],
@@ -5329,13 +6831,21 @@
      "fixture": "ite-term",
      "kind": "= gate",
      "conclusion": "(infer p $25 $27)",
+     "explanation": {
+      "claim": "Or(p, If(p, x, y) == y)",
+      "why": "theory lemma, hint tseitin: a Tseitin clause of a connective; the hint term is (tseitin p (= (ite p x y) y))",
+      "given": [
+       "p",
+       "If(p, x, y) == y"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 520.7,
+     "ms": 505.1,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 10.3,
+      "ms": 11.8,
       "mutant": {
        "outcome": "SKIPPED",
        "detail": "the mutated claim still follows"
@@ -5350,13 +6860,21 @@
      "fixture": "real-ite",
      "kind": "= gate",
      "conclusion": "(infer p $25 $27)",
+     "explanation": {
+      "claim": "Or(p, If(p, a, b) == b)",
+      "why": "theory lemma, hint tseitin: a Tseitin clause of a connective; the hint term is (tseitin p (= (ite p a b) b))",
+      "given": [
+       "p",
+       "If(p, a, b) == b"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 518.9,
+     "ms": 504.9,
      "verified": {
       "outcome": "ACCEPTED",
       "by": "z3check",
-      "ms": 9.2,
+      "ms": 9.6,
       "mutant": {
        "outcome": "SKIPPED",
        "detail": "the mutated claim still follows"
@@ -5397,35 +6915,49 @@
      "fixture": "store-select",
      "kind": "Int, unit",
      "conclusion": "(infer $22 $24)",
+     "explanation": {
+      "claim": "y == Store(A, x, y)[x]",
+      "why": "theory lemma, hint array; the hint term is (array (= (select (store A x y) x) y))",
+      "given": [
+       "Store(A, x, y)[x] == y"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 528.4,
+     "ms": 514.8,
      "verified": {
       "outcome": "UNSUPPORTED",
       "by": "normalizer",
       "detail": "unsupported sort: Array(Int, Int)",
-      "ms": 1.8,
+      "ms": 0.7,
       "mutant": {
        "outcome": "REJECTED",
        "by": "normalizer",
        "detail": "unsupported sort: Array(Int, Int)",
-       "ms": 0.6
+       "ms": 0.7
       }
      },
      "mutant": {
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Not(y == Store(A, x, y)[x])",
-      "ms": 2.5
+      "ms": 2.4
      }
     },
     {
      "fixture": "array-extensionality",
      "kind": "Int, unit",
      "conclusion": "(infer $17 $19)",
+     "explanation": {
+      "claim": "1 == Store(A, x, 1)[x]",
+      "why": "theory lemma, hint array; the hint term is (array (= (select (store A x 1) x) 1))",
+      "given": [
+       "Store(A, x, 1)[x] == 1"
+      ]
+     },
      "outcome": "ACCEPTED",
      "by": "lean",
-     "ms": 524.4,
+     "ms": 511.4,
      "verified": {
       "outcome": "UNSUPPORTED",
       "by": "normalizer",
@@ -5442,7 +6974,7 @@
       "outcome": "REJECTED",
       "by": "exporter",
       "detail": "inferred clause is not derivable by unit propagation: Not(1 == Store(A, x, 1)[x])",
-      "ms": 3.7
+      "ms": 3.8
      }
     }
    ],

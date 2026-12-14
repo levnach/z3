@@ -84,7 +84,7 @@ is accepted.
 
 <!-- lean-rules:start -->
 
-Measured 2026-12-14 22:04 UTC on revision `5654d12e0` with Z3 5.5.0 and Lean 4.34.0.
+Measured 2026-12-14 22:32 UTC on revision `8cef24df6` with Z3 5.5.0 and Lean 4.34.0.
 
 [![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](doc/lean-arena/progress.html)
 

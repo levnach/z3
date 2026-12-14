@@ -332,6 +332,40 @@ def _parameters(step, integer):
     return parameters
 
 
+def _readable(formula, limit=240):
+    """A formula in Z3's infix notation, on one line: Or(Not(x <= 3), y >= 2)."""
+    text = " ".join(str(formula).split())
+    return text if len(text) <= limit else text[:limit - 3] + "..."
+
+
+def _readable_smt(texts, declarations):
+    """SMT-LIB formulas (strings) in Z3's infix notation; the SMT-LIB text if they do not parse."""
+    context = z3.Context()
+    readable = []
+    for text in texts:
+        try:
+            readable.append(_readable(z3.parse_smt2_string(declarations + "(assert %s)" % text, ctx=context)[0]))
+        except z3.Z3Exception:
+            readable.append(text if len(text) <= 240 else text[:237] + "...")
+    return readable
+
+
+def _explain_step(step, keep):
+    """What the unit test of a legacy proof step claims, why, and what it is given."""
+    decl = step.decl()
+    name = str(decl.name())
+    hint = " ".join(str(value) for value in decl.params()[:2]) if decl.kind() == z3.Z3_OP_PR_TH_LEMMA else ""
+    why = "Z3 rule %s%s" % (name, " " + hint if hint else "")
+    key = row_of(step)
+    described = [row["description"] for row in ROWS if row["key"] == key]
+    if described:
+        why += ": " + described[0]
+    given = [_readable(_conclusion(node)) for node in _premises(step)]
+    if keep:
+        given = ["its subproof, whose hypotheses the lemma discharges"]
+    return dict(claim=_readable(_conclusion(step)), why=why, given=given)
+
+
 def _flat(formula):
     """The literals of a disjunction as Z3 prints it: nested disjunctions are flattened."""
     if not z3.is_or(formula):
@@ -811,7 +845,29 @@ def isolate_log(source, entries, definitions, index, mutant=False):
         log += ["(assume %s)" % _sexpr_text(claim) for claim in claims]
         log.append(_sexpr_text(step))
     log.append("(infer rup)")
-    return "\n".join(stated + ["(check-sat)"]) + "\n", "\n".join(log) + "\n"
+    declarations = "".join(_sexpr_text(entry) for entry in header if entry[0] in ("declare-sort", "define-sort")
+                           or (entry[0] in ("declare-fun", "declare-const") and entry[-1] != "Proof"))
+    clause = [_sexpr_text(expand(literal)) for literal in original]
+    claim = _readable_smt([clause[0] if len(clause) == 1 else "(or %s)" % " ".join(clause)], declarations)[0] \
+        if clause else "false"
+    if kind == "assume":
+        why = "an input clause of Z3's CNF; the test derives it from one assertion of the fixture"
+        given = [_readable(justifying)]
+    elif step[-1] == "rup":
+        why = "rup: the clause follows by unit propagation from earlier clauses of the log"
+        given = _readable_smt([_sexpr_text(formula(clause)) for clause in premises], declarations)
+    else:
+        hint = expand(definitions.get(step[-1], step[-1]))
+        words = {"farkas": "a Farkas combination of the clause's negated literals is a contradiction",
+                 "bound": "a bound implied by other bounds", "implied-eq": "an equality implied by arithmetic",
+                 "euf": "congruence closure", "tseitin": "a Tseitin clause of a connective",
+                 "cut": "an integer cut", "arith": "an arithmetic lemma"}
+        head = hint[0] if isinstance(hint, list) and hint else str(hint)
+        why = "theory lemma, hint %s%s; the hint term is %s" % (
+            head, ": " + words[head] if head in words else "", _sexpr_text(hint)[:200])
+        given = _readable_smt([_sexpr_text(formula(clause)) for clause in premises], declarations)
+    explanation = dict(claim=claim, why=why, given=given)
+    return "\n".join(stated + ["(check-sat)"]) + "\n", "\n".join(log) + "\n", explanation
 
 
 def collect_logs():
@@ -855,16 +911,19 @@ def plan_logs(logs, rows):
         chosen = _choose(candidates)
         for number, (kind, fixture, index) in enumerate(chosen):
             source, entries, definitions, _ = logs[fixture]
+            explained = None
             for mutant in (False, True):
                 try:
-                    unit_source, unit_log = isolate_log(source, entries, definitions, index, mutant)
+                    unit_source, unit_log, explanation = isolate_log(source, entries, definitions, index, mutant)
+                    if not mutant:
+                        explained = explanation
                     skip = "the mutated claim still follows" if mutant and _follows(unit_source) else None
                     failure = None
                 except (Unsupported, z3.Z3Exception, KeyError) as error:
                     skip, failure = None, dict(outcome="UNSUPPORTED", by="exporter", detail=str(error)[:300])
                 for route in ROUTES:
                     entry = dict(row=row["key"], index=number, fixture=fixture, route=route, mutant=mutant,
-                                 conclusion=_sexpr_text(entries[index])[:400], kind=kind)
+                                 conclusion=_sexpr_text(entries[index])[:400], kind=kind, explanation=explained)
                     if failure:
                         entry["result"] = failure
                     elif skip:
@@ -934,7 +993,8 @@ def plan(steps_by_fixture, rows):
         for index, (kind, fixture, step, keep) in enumerate(_instances(steps_by_fixture, row)):
             for mutant in (False, True):
                 entry = dict(row=row["key"], index=index, fixture=fixture, route="scripts",
-                             conclusion=_conclusion(step).sexpr()[:400], mutant=mutant, kind=kind)
+                             conclusion=_conclusion(step).sexpr()[:400], mutant=mutant, kind=kind,
+                             explanation=_explain_step(step, keep))
                 try:
                     source, certificate = isolate(step, keep, mutant)
                     if mutant and _follows(source):
@@ -1021,6 +1081,8 @@ def campaign(jobs=4, keys=None):
                 continue
             item = instances.setdefault(entry["index"], dict(fixture=entry["fixture"], kind=entry["kind"],
                                                              conclusion=entry["conclusion"]))
+            if entry.get("explanation") and "explanation" not in item:
+                item["explanation"] = entry["explanation"]
             if entry["route"] == "verified":
                 item = item.setdefault("verified", {})
             result = entry.get("result") or dict(outcome="SKIPPED", detail=entry.get("skip"))
@@ -1079,7 +1141,8 @@ def _tooltip(row, kind=None):
     lines = ["%s%s: %s" % (row["key"], " / " + kind if kind else "", row["description"]),
              "Scripts: %s; verified checker: %s" % (statuses["scripts"], statuses["verified"])]
     for item in items:
-        lines.append("- %s: %s" % (item["fixture"], item["conclusion"][:110]))
+        claim = (item.get("explanation") or {}).get("claim") or item["conclusion"]
+        lines.append("- %s: %s" % (item["fixture"], claim[:140]))
         for route in ROUTES:
             result = _route(item, route)
             if not result:
@@ -1107,16 +1170,36 @@ def _half(x, y, radius, side, fill):
             % (x, y - radius, radius, radius, 0 if side < 0 else 1, 2 * radius, fill))
 
 
+def _explanation_lines(item, route):
+    """What a unit test claims, why, from what, and how the route checks it."""
+    explanation = item.get("explanation")
+    if not explanation:
+        return ["Step: %s" % item["conclusion"][:300]]
+    given = explanation["given"]
+    lines = ["Claim: %s" % explanation["claim"], "Why: %s" % explanation["why"],
+             "Given: %s" % ("; ".join(given) if given else "no premises (the claim is valid by itself)")]
+    how = ("proof_to_lean.py writes the step as a Lean proof and Lean's kernel checks it"
+           if route == "scripts" else "z3check, proved sound in Lean, checks the step")
+    lines.append("Test: assert %sthe negation of the claim; %s, then derives false by unit propagation."
+                 % ("the given facts and " if given else "", how))
+    return lines
+
+
 def _satellite(x, y, core, side, k, name, row, item, route, result):
     """A unit test beside its class's core, on the side of its route, with its own hover text."""
     theta = (math.pi if side < 0 else 0) + (k - 0.5) * 0.75 * (-side)
     sx, sy = x + (core + 3.5) * math.cos(theta), y + (core + 3.5) * math.sin(theta)
     outcome = result.get("outcome", "-")
-    lines = ["Unit test %d of %s" % (k + 1, name), "Route: %s" % _ROUTE_NAMES[route],
-             "Fixture: %s" % item["fixture"], "Step: %s" % item["conclusion"][:300],
-             "Outcome: %s%s" % (outcome.lower(), " in %.0f ms" % result["ms"]
-                                if outcome == "ACCEPTED" and "ms" in result else ""),
-             "Mutant: %s" % ((result.get("mutant") or {}).get("outcome") or "none").lower()]
+    lines = ["Unit test %d of %s" % (k + 1, name), "Route: %s" % _ROUTE_NAMES[route], "Fixture: %s" % item["fixture"]]
+    lines += _explanation_lines(item, route)
+    lines.append("Outcome: %s%s" % (outcome.lower(), " in %.0f ms" % result["ms"]
+                                    if outcome == "ACCEPTED" and "ms" in result else ""))
+    mutant = result.get("mutant") or {}
+    verdict = {"REJECTED": "rejected, as it must be", "ACCEPTED": "ACCEPTED: the route is unsound here",
+               "SKIPPED": "not run: %s" % mutant.get("detail")}.get(mutant.get("outcome"), "none")
+    lines.append("Mutant, %s: %s" % (
+        "the claim with its first literal negated" if item.get("conclusion", "").startswith(("(infer", "(assume"))
+        else "the step claims the negated conclusion (or, for a refutation, loses a premise)", verdict))
     if outcome != "ACCEPTED" and result.get("detail"):
         lines.append("Reason: " + result["detail"][:300])
     return ('<g data-rule="%s"><title>%s</title><circle cx="%.1f" cy="%.1f" r="4" fill="%s" fill-opacity="0"/>'
