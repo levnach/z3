@@ -32,6 +32,7 @@ from datetime import datetime, timezone
 from fractions import Fraction
 import html
 import json
+import math
 import os
 from pathlib import Path
 import subprocess
@@ -527,10 +528,11 @@ def summarize(rows):
 
 # ---------------------------------------------------------------- report
 
-_FILL = {"ACCEPT": "#0aac23", "PARTIAL": "#fbb315", "FAIL": "#dc3c3d", "UNSOUND": "#dc3c3d",
-         "UNSUPPORTED": "#e7e7e7", "NO FIXTURE": "#ffffff"}
-_INK = {"ACCEPT": "#ffffff", "PARTIAL": "#0b0b0b", "FAIL": "#ffffff", "UNSOUND": "#ffffff",
-        "UNSUPPORTED": "#0b0b0b", "NO FIXTURE": "#6b6b6b"}
+# The colors of ArenaCertified.md's figure, so that the two reports read alike.
+_BACKGROUND, _TEXT, _MUTED, _RING = "#111827", "#e5e7eb", "#94a3b8", "#64748b"
+_CORE = {"ACCEPT": "#34d399", "PARTIAL": "#fb923c", "FAIL": "#f87171", "UNSOUND": "#f87171",
+         "UNSUPPORTED": "#c084fc", "NO FIXTURE": None}
+_SATELLITE = {"ACCEPTED": "#34d399", "REJECTED": "#f87171", "UNSUPPORTED": "#c084fc"}
 
 
 def _label(key):
@@ -540,7 +542,7 @@ def _label(key):
 
 
 def _tooltip(row):
-    """The hover text of a rule's cell: what it proves, its unit tests and mutants, and why
+    """The hover text of a rule: what it proves, its unit tests and mutants, and why
     a unit test does not check."""
     lines = ["%s: %s" % (row["key"], row["description"]), "Status: %s" % row["status"]]
     for item in row["instances"]:
@@ -555,45 +557,71 @@ def _tooltip(row):
     return "\n".join(lines)
 
 
+def _sunflower(count, spacing):
+    """Points of a sunflower (phyllotaxis) spiral, stretched into an ellipse: (dx, dy) per point."""
+    angle = math.pi * (3 - math.sqrt(5))
+    return [(1.6 * spacing * math.sqrt(k + 0.5) * math.cos(k * angle),
+             spacing * math.sqrt(k + 0.5) * math.sin(k * angle)) for k in range(count)]
+
+
 def picture(data):
-    """A static SVG (GitHub shows it inline): one cell per rule, grouped, labeled with its status."""
+    """A static SVG in the style of ArenaCertified.md's figure: one core per rule, clustered by
+    group in a sunflower ellipse, colored by status; small satellites around a core are its unit
+    tests. Opened on its own, every rule shows its details on hover."""
     rows = data["rows"]
-    columns, width, height, gap, left, top = 6, 168, 40, 2, 16, 64
     groups = OrderedDict()
     for row in rows:
         groups.setdefault(row["group"], []).append(row)
-    parts, y = [], top
-    for group, members in groups.items():
-        title = group + (" (th-lemma arith, by hint)" if group == "Theory lemmas" else "")
-        parts.append('<text x="%d" y="%d" class="g">%s</text>' % (left, y + 13, html.escape(title)))
-        y += 20
-        for index, row in enumerate(members):
-            x = left + (index % columns) * (width + gap)
-            cy = y + (index // columns) * (height + gap)
-            status = row["status"]
-            dash = ' stroke="#c2c2c2" stroke-dasharray="4 3"' if status == "NO FIXTURE" else ""
-            ink = _INK[status]
+    columns, panel_width, panel_height, top = 3, 400, 250, 150
+    spacing, core = 21, 8
+    parts = []
+    for index, (group, members) in enumerate(groups.items()):
+        x0 = 24 + (index % columns) * panel_width
+        y0 = top + (index // columns) * panel_height
+        accepted = sum(row["status"] == "ACCEPT" for row in members)
+        title = group + (" (th-lemma arith)" if group == "Theory lemmas" else "")
+        parts.append('<text x="%d" y="%d" font-size="17" fill="%s">%s</text>' % (x0, y0, _TEXT, html.escape(title)))
+        parts.append('<text x="%d" y="%d" font-size="13" fill="%s">Lean: %d/%d rules accepted</text>'
+                     % (x0, y0 + 22, _MUTED, accepted, len(members)))
+        cx, cy = x0 + panel_width / 2 - 24, y0 + 40 + (panel_height - 60) / 2
+        for row, (dx, dy) in zip(members, _sunflower(len(members), spacing)):
+            x, y = cx + dx, cy + dy
             parts.append('<g data-rule="%s"><title>%s</title>' % (html.escape(row["key"]), html.escape(_tooltip(row))))
-            parts.append('<rect x="%d" y="%d" width="%d" height="%d" rx="4" fill="%s"%s/>'
-                         % (x, cy, width, height, _FILL[status], dash))
-            parts.append('<text x="%d" y="%d" class="k" fill="%s">%s</text>'
-                         % (x + 8, cy + 16, ink, html.escape(_label(row["key"]))))
-            parts.append('<text x="%d" y="%d" class="s" fill="%s">%s</text></g>'
-                         % (x + 8, cy + 32, ink, status.lower()))
-        y += ((len(members) + columns - 1) // columns) * (height + gap) + 12
-    total = left * 2 + columns * (width + gap)
+            fill = _CORE[row["status"]]
+            if fill is None:
+                parts.append('<circle cx="%.1f" cy="%.1f" r="%d" fill="none" stroke="%s" stroke-width="1.2" '
+                             'stroke-dasharray="2 2"/>' % (x, y, core, _RING))
+            else:
+                ring = "#ffffff" if row["status"] == "UNSOUND" else _MUTED
+                parts.append('<circle cx="%.1f" cy="%.1f" r="%d" fill="%s" stroke="%s" stroke-width="0.6"/>'
+                             % (x, y, core, fill, ring))
+            for k, item in enumerate(row["instances"]):
+                theta = -math.pi / 2 + k * 2 * math.pi / 3
+                color = _SATELLITE.get(item.get("outcome"), _RING)
+                parts.append('<circle cx="%.1f" cy="%.1f" r="2.4" fill="%s"/>'
+                             % (x + (core + 4) * math.cos(theta), y + (core + 4) * math.sin(theta), color))
+            parts.append("</g>")
+    height = top + ((len(groups) + columns - 1) // columns) * panel_height + 40
+    width = 24 * 2 + columns * panel_width
     counts = summarize(rows)
     summary = ", ".join("%d %s" % (counts[status], status.lower()) for status in STATUS_ORDER if counts[status])
-    head = ('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" '
-            'font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif">' % (total, y, total, y))
-    style = ('<style>.t{font-size:16px;font-weight:600;fill:#0b0b0b}.u{font-size:12px;fill:#474747}'
-             '.g{font-size:13px;font-weight:600;fill:#0b0b0b}.k{font-size:12px;font-weight:600}'
-             '.s{font-size:11px}</style>')
-    title = ('<rect width="100%%" height="100%%" fill="#ffffff"/>'
-             '<text x="%d" y="26" class="t">Z3 proof rules checked in Lean, one step at a time</text>'
-             '<text x="%d" y="46" class="u">%s rules: %s (round %s).</text>'
-             % (left, left, len(rows), summary, html.escape(data["round"])))
-    return "\n".join([head, style, title] + parts + ["</svg>"]) + "\n"
+    head = [
+        '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" role="img" '
+        'aria-labelledby="title description">' % (width, height, width, height),
+        '<title id="title">Lean Arena: Z3 proof rules checked in Lean</title>',
+        '<desc id="description">One core per proof rule, clustered by group. Green: ACCEPT; orange: PARTIAL; '
+        'purple: UNSUPPORTED; red: FAIL; dashed: no fixture. Satellites: the rule\'s unit tests.</desc>',
+        '<rect width="100%%" height="100%%" fill="%s"/>' % _BACKGROUND,
+        '<g font-family="sans-serif">',
+        '<text x="24" y="34" font-size="24" fill="%s">Lean Arena: Z3 proof rules checked in Lean</text>' % _TEXT,
+        '<text x="24" y="62" font-size="16" fill="%s">Round %s: %d rules; %s</text>'
+        % (_TEXT, html.escape(data["round"]), len(rows), summary),
+        '<text x="24" y="86" font-size="14" fill="%s">Core: green ACCEPT | orange PARTIAL | purple UNSUPPORTED | '
+        'red FAIL | dashed: no fixture yet</text>' % _TEXT,
+        '<text x="24" y="108" font-size="14" fill="%s">Satellites: the unit tests of a rule (green checked, red '
+        'rejected, purple unsupported). Hover a rule for details.</text>' % _TEXT,
+    ]
+    return "\n".join(head + parts + ["</g>", "</svg>"]) + "\n"
 
 
 def _cell(text):
@@ -610,8 +638,9 @@ def section(data, rounds):
              "",
              "[![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](doc/lean-arena/progress.svg)",
              "",
-             "Open the picture on its own (click it) to see, when hovering over a rule, its unit tests, "
-             "their fixtures and outcomes, and the reason a step does not check.",
+             "One core per proof rule, clustered by group and colored by status; the small satellites "
+             "around a core are its unit tests. Click the picture to open it on its own: hovering a "
+             "rule then shows its unit tests, their fixtures and outcomes, and the reason a step does not check.",
              "",
              "| Status | Rules |", "|---|---:|"]
     lines += ["| %s | %d |" % (status, counts[status]) for status in STATUS_ORDER]

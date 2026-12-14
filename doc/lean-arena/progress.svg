@@ -1,7 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1052" height="634" viewBox="0 0 1052 634" font-family="-apple-system, Segoe UI, Helvetica, Arial, sans-serif">
-<style>.t{font-size:16px;font-weight:600;fill:#0b0b0b}.u{font-size:12px;fill:#474747}.g{font-size:13px;font-weight:600;fill:#0b0b0b}.k{font-size:12px;font-weight:600}.s{font-size:11px}</style>
-<rect width="100%" height="100%" fill="#ffffff"/><text x="16" y="26" class="t">Z3 proof rules checked in Lean, one step at a time</text><text x="16" y="46" class="u">43 rules: 20 accept, 1 partial, 10 unsupported, 12 no fixture (round 1).</text>
-<text x="16" y="77" class="g">Assertions and lemmas</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1248" height="690" viewBox="0 0 1248 690" role="img" aria-labelledby="title description">
+<title id="title">Lean Arena: Z3 proof rules checked in Lean</title>
+<desc id="description">One core per proof rule, clustered by group. Green: ACCEPT; orange: PARTIAL; purple: UNSUPPORTED; red: FAIL; dashed: no fixture. Satellites: the rule's unit tests.</desc>
+<rect width="100%" height="100%" fill="#111827"/>
+<g font-family="sans-serif">
+<text x="24" y="34" font-size="24" fill="#e5e7eb">Lean Arena: Z3 proof rules checked in Lean</text>
+<text x="24" y="62" font-size="16" fill="#e5e7eb">Round 1: 43 rules; 20 accept, 1 partial, 10 unsupported, 12 no fixture</text>
+<text x="24" y="86" font-size="14" fill="#e5e7eb">Core: green ACCEPT | orange PARTIAL | purple UNSUPPORTED | red FAIL | dashed: no fixture yet</text>
+<text x="24" y="108" font-size="14" fill="#e5e7eb">Satellites: the unit tests of a rule (green checked, red rejected, purple unsupported). Hover a rule for details.</text>
+<text x="24" y="150" font-size="17" fill="#e5e7eb">Assertions and lemmas</text>
+<text x="24" y="172" font-size="13" fill="#94a3b8">Lean: 4/5 rules accepted</text>
 <g data-rule="asserted"><title>asserted: an assertion of the input
 Status: ACCEPT
 - bounds: accepted in 578 ms; mutant rejected
@@ -10,9 +17,11 @@ Status: ACCEPT
   step: (not p)
 - contradiction: accepted in 580 ms; mutant skipped
   step: (and p (not p))</title>
-<rect x="16" y="84" width="168" height="40" rx="4" fill="#0aac23"/>
-<text x="24" y="100" class="k" fill="#ffffff">asserted</text>
-<text x="24" y="116" class="s" fill="#ffffff">accept</text></g>
+<circle cx="223.8" cy="285.0" r="8" fill="#34d399" stroke="#94a3b8" stroke-width="0.6"/>
+<circle cx="223.8" cy="273.0" r="2.4" fill="#34d399"/>
+<circle cx="234.2" cy="291.0" r="2.4" fill="#34d399"/>
+<circle cx="213.4" cy="291.0" r="2.4" fill="#34d399"/>
+</g>
 <g data-rule="hypothesis"><title>hypothesis: a local hypothesis; checked inside the subproofs of the lemma row
 Status: ACCEPT
 - ite-term: accepted in 633 ms; mutant rejected
@@ -22,9 +31,11 @@ Status: ACCEPT
 - ite-term: accepted in 625 ms; mutant rejected
   step: (let ((a!1 (&gt;= (+ x (* (- 1) (ite p x y))) 0)))
   (not a!1))</title>
-<rect x="186" y="84" width="168" height="40" rx="4" fill="#0aac23"/>
-<text x="194" y="100" class="k" fill="#ffffff">hypothesis</text>
-<text x="194" y="116" class="s" fill="#ffffff">accept</text></g>
+<circle cx="169.7" cy="302.4" r="8" fill="#34d399" stroke="#94a3b8" stroke-width="0.6"/>
+<circle cx="169.7" cy="290.4" r="2.4" fill="#34d399"/>
+<circle cx="180.0" cy="308.4" r="2.4" fill="#34d399"/>
+<circle cx="159.3" cy="308.4" r="2.4" fill="#34d399"/>
+</g>
 <g data-rule="lemma"><title>lemma: discharges the hypotheses of a refutation; the unit test keeps its subproof
 Status: ACCEPT
 - ite-term: accepted in 625 ms; mutant rejected
@@ -34,23 +45,25 @@ Status: ACCEPT
 - ite-term: accepted in 606 ms; mutant rejected
   step: (let ((a!1 (&gt;= (+ x (* (- 1) (ite p x y))) 0)))
   (not a!1))</title>
-<rect x="356" y="84" width="168" height="40" rx="4" fill="#0aac23"/>
-<text x="364" y="100" class="k" fill="#ffffff">lemma</text>
-<text x="364" y="116" class="s" fill="#ffffff">accept</text></g>
+<circle cx="204.6" cy="251.9" r="8" fill="#34d399" stroke="#94a3b8" stroke-width="0.6"/>
+<circle cx="204.6" cy="239.9" r="2.4" fill="#34d399"/>
+<circle cx="215.0" cy="257.9" r="2.4" fill="#34d399"/>
+<circle cx="194.3" cy="257.9" r="2.4" fill="#34d399"/>
+</g>
 <g data-rule="true-axiom"><title>true-axiom: proves true
 Status: ACCEPT
 - division: accepted in 553 ms; mutant rejected
   step: true</title>
-<rect x="526" y="84" width="168" height="40" rx="4" fill="#0aac23"/>
-<text x="534" y="100" class="k" fill="#ffffff">true-axiom</text>
-<text x="534" y="116" class="s" fill="#ffffff">accept</text></g>
+<circle cx="238.2" cy="316.2" r="8" fill="#34d399" stroke="#94a3b8" stroke-width="0.6"/>
+<circle cx="238.2" cy="304.2" r="2.4" fill="#34d399"/>
+</g>
 <g data-rule="goal"><title>goal: a goal of a tactic
 Status: NO FIXTURE
 No fixture makes Z3 use this rule yet.</title>
-<rect x="696" y="84" width="168" height="40" rx="4" fill="#ffffff" stroke="#c2c2c2" stroke-dasharray="4 3"/>
-<text x="704" y="100" class="k" fill="#6b6b6b">goal</text>
-<text x="704" y="116" class="s" fill="#6b6b6b">no fixture</text></g>
-<text x="16" y="151" class="g">Propositional reasoning</text>
+<circle cx="129.8" cy="277.2" r="8" fill="none" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2 2"/>
+</g>
+<text x="424" y="150" font-size="17" fill="#e5e7eb">Propositional reasoning</text>
+<text x="424" y="172" font-size="13" fill="#94a3b8">Lean: 5/12 rules accepted</text>
 <g data-rule="mp"><title>mp: from p and p = q (or p =&gt; q), q
 Status: ACCEPT
 - clauses: accepted in 522 ms; mutant rejected
@@ -59,9 +72,11 @@ Status: ACCEPT
   step: false
 - denied-or: accepted in 520 ms; mutant rejected
   step: (or q (not r))</title>
-<rect x="16" y="158" width="168" height="40" rx="4" fill="#0aac23"/>
-<text x="24" y="174" class="k" fill="#ffffff">mp</text>
-<text x="24" y="190" class="s" fill="#ffffff">accept</text></g>
+<circle cx="623.8" cy="285.0" r="8" fill="#34d399" stroke="#94a3b8" stroke-width="0.6"/>
+<circle cx="623.8" cy="273.0" r="2.4" fill="#34d399"/>
+<circle cx="634.2" cy="291.0" r="2.4" fill="#34d399"/>
+<circle cx="613.4" cy="291.0" r="2.4" fill="#34d399"/>
+</g>
 <g data-rule="unit-resolution"><title>unit-resolution: resolves a clause with unit literals
 Status: ACCEPT
 - bounds: accepted in 569 ms; mutant rejected
@@ -70,9 +85,11 @@ Status: ACCEPT
   step: q
 - denied-or: accepted in 564 ms; mutant rejected
   step: r</title>
-<rect x="186" y="158" width="168" height="40" rx="4" fill="#0aac23"/>
-<text x="194" y="174" class="k" fill="#ffffff">unit-resolution</text>
-<text x="194" y="190" class="s" fill="#ffffff">accept</text></g>
+<circle cx="569.7" cy="302.4" r="8" fill="#34d399" stroke="#94a3b8" stroke-width="0.6"/>
+<circle cx="569.7" cy="290.4" r="2.4" fill="#34d399"/>
+<circle cx="580.0" cy="308.4" r="2.4" fill="#34d399"/>
+<circle cx="559.3" cy="308.4" r="2.4" fill="#34d399"/>
+</g>
 <g data-rule="and-elim"><title>and-elim: a conjunct of a proved conjunction
 Status: PARTIAL
 - quantified-and: unsupported; mutant unsupported
@@ -82,18 +99,21 @@ Status: PARTIAL
   step: (P x!0)
 - existential: accepted in 559 ms; mutant rejected
   step: (not (&lt;= x!0 2))</title>
-<rect x="356" y="158" width="168" height="40" rx="4" fill="#fbb315"/>
-<text x="364" y="174" class="k" fill="#0b0b0b">and-elim</text>
-<text x="364" y="190" class="s" fill="#0b0b0b">partial</text></g>
+<circle cx="604.6" cy="251.9" r="8" fill="#fb923c" stroke="#94a3b8" stroke-width="0.6"/>
+<circle cx="604.6" cy="239.9" r="2.4" fill="#c084fc"/>
+<circle cx="615.0" cy="257.9" r="2.4" fill="#34d399"/>
+<circle cx="594.3" cy="257.9" r="2.4" fill="#34d399"/>
+</g>
 <g data-rule="not-or-elim"><title>not-or-elim: a negated disjunct of a denied disjunction
 Status: ACCEPT
 - denied-or: accepted in 526 ms; mutant rejected
   step: (not p)
 - denied-or: accepted in 568 ms; mutant rejected
   step: (not q)</title>
-<rect x="526" y="158" width="168" height="40" rx="4" fill="#0aac23"/>
-<text x="534" y="174" class="k" fill="#ffffff">not-or-elim</text>
-<text x="534" y="190" class="s" fill="#ffffff">accept</text></g>
+<circle cx="638.2" cy="316.2" r="8" fill="#34d399" stroke="#94a3b8" stroke-width="0.6"/>
+<circle cx="638.2" cy="304.2" r="2.4" fill="#34d399"/>
+<circle cx="648.6" cy="322.2" r="2.4" fill="#34d399"/>
+</g>
 <g data-rule="def-axiom"><title>def-axiom: a Tseitin clause of a Boolean connective
 Status: ACCEPT
 - ite-term: accepted in 567 ms; mutant rejected
@@ -103,61 +123,58 @@ Status: ACCEPT
   (or p (not (&lt;= x 3)) a!1))
 - equivalence: accepted in 568 ms; mutant rejected
   step: (or (= (&lt;= x 0) p) (not (&lt;= x 0)) (not p))</title>
-<rect x="696" y="158" width="168" height="40" rx="4" fill="#0aac23"/>
-<text x="704" y="174" class="k" fill="#ffffff">def-axiom</text>
-<text x="704" y="190" class="s" fill="#ffffff">accept</text></g>
+<circle cx="529.8" cy="277.2" r="8" fill="#34d399" stroke="#94a3b8" stroke-width="0.6"/>
+<circle cx="529.8" cy="265.2" r="2.4" fill="#34d399"/>
+<circle cx="540.2" cy="283.2" r="2.4" fill="#34d399"/>
+<circle cx="519.4" cy="283.2" r="2.4" fill="#34d399"/>
+</g>
 <g data-rule="iff-true"><title>iff-true: from p, p = true
 Status: NO FIXTURE
 No fixture makes Z3 use this rule yet.</title>
-<rect x="866" y="158" width="168" height="40" rx="4" fill="#ffffff" stroke="#c2c2c2" stroke-dasharray="4 3"/>
-<text x="874" y="174" class="k" fill="#6b6b6b">iff-true</text>
-<text x="874" y="190" class="s" fill="#6b6b6b">no fixture</text></g>
+<circle cx="666.5" cy="258.6" r="8" fill="none" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2 2"/>
+</g>
 <g data-rule="iff-false"><title>iff-false: from not p, p = false
 Status: NO FIXTURE
 No fixture makes Z3 use this rule yet.</title>
-<rect x="16" y="200" width="168" height="40" rx="4" fill="#ffffff" stroke="#c2c2c2" stroke-dasharray="4 3"/>
-<text x="24" y="216" class="k" fill="#6b6b6b">iff-false</text>
-<text x="24" y="232" class="s" fill="#6b6b6b">no fixture</text></g>
+<circle cx="577.8" cy="336.7" r="8" fill="none" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2 2"/>
+</g>
 <g data-rule="commutativity"><title>commutativity: swaps the arguments of a commutative operator
 Status: ACCEPT
 - doubled: accepted in 563 ms; mutant rejected
   step: (= (= 0 (+ x (* (- 1) y))) (= (+ x (* (- 1) y)) 0))</title>
-<rect x="186" y="200" width="168" height="40" rx="4" fill="#0aac23"/>
-<text x="194" y="216" class="k" fill="#ffffff">commutativity</text>
-<text x="194" y="232" class="s" fill="#ffffff">accept</text></g>
+<circle cx="557.6" cy="234.0" r="8" fill="#34d399" stroke="#94a3b8" stroke-width="0.6"/>
+<circle cx="557.6" cy="222.0" r="2.4" fill="#34d399"/>
+</g>
 <g data-rule="distributivity"><title>distributivity: distributes one operator over another
 Status: NO FIXTURE
 No fixture makes Z3 use this rule yet.</title>
-<rect x="356" y="200" width="168" height="40" rx="4" fill="#ffffff" stroke="#c2c2c2" stroke-dasharray="4 3"/>
-<text x="364" y="216" class="k" fill="#6b6b6b">distributivity</text>
-<text x="364" y="232" class="s" fill="#6b6b6b">no fixture</text></g>
+<circle cx="692.0" cy="306.0" r="8" fill="none" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2 2"/>
+</g>
 <g data-rule="intro-def"><title>intro-def: introduces a name for a term
 Status: NO FIXTURE
 No fixture makes Z3 use this rule yet.</title>
-<rect x="526" y="200" width="168" height="40" rx="4" fill="#ffffff" stroke="#c2c2c2" stroke-dasharray="4 3"/>
-<text x="534" y="216" class="k" fill="#6b6b6b">intro-def</text>
-<text x="534" y="232" class="s" fill="#6b6b6b">no fixture</text></g>
+<circle cx="504.3" cy="309.7" r="8" fill="none" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2 2"/>
+</g>
 <g data-rule="apply-def"><title>apply-def: replaces a term by its introduced name
 Status: NO FIXTURE
 No fixture makes Z3 use this rule yet.</title>
-<rect x="696" y="200" width="168" height="40" rx="4" fill="#ffffff" stroke="#c2c2c2" stroke-dasharray="4 3"/>
-<text x="704" y="216" class="k" fill="#6b6b6b">apply-def</text>
-<text x="704" y="232" class="s" fill="#6b6b6b">no fixture</text></g>
+<circle cx="646.1" cy="223.4" r="8" fill="none" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2 2"/>
+</g>
 <g data-rule="hyper-res"><title>hyper-res: hyper-resolution (Horn clause solving)
 Status: NO FIXTURE
 No fixture makes Z3 use this rule yet.</title>
-<rect x="866" y="200" width="168" height="40" rx="4" fill="#ffffff" stroke="#c2c2c2" stroke-dasharray="4 3"/>
-<text x="874" y="216" class="k" fill="#6b6b6b">hyper-res</text>
-<text x="874" y="232" class="s" fill="#6b6b6b">no fixture</text></g>
-<text x="16" y="267" class="g">Equality</text>
+<circle cx="634.1" cy="353.0" r="8" fill="none" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2 2"/>
+</g>
+<text x="824" y="150" font-size="17" fill="#e5e7eb">Equality</text>
+<text x="824" y="172" font-size="13" fill="#94a3b8">Lean: 4/5 rules accepted</text>
 <g data-rule="refl"><title>refl: t = t
 Status: UNSUPPORTED
 - quantified-or: unsupported; mutant unsupported
   equisatisfiability (~): the Lean checker states equivalences only
   step: (~ p p)</title>
-<rect x="16" y="274" width="168" height="40" rx="4" fill="#e7e7e7"/>
-<text x="24" y="290" class="k" fill="#0b0b0b">refl</text>
-<text x="24" y="306" class="s" fill="#0b0b0b">unsupported</text></g>
+<circle cx="1023.8" cy="285.0" r="8" fill="#c084fc" stroke="#94a3b8" stroke-width="0.6"/>
+<circle cx="1023.8" cy="273.0" r="2.4" fill="#c084fc"/>
+</g>
 <g data-rule="symm"><title>symm: from s = t, t = s
 Status: ACCEPT
 - chain: accepted in 558 ms; mutant rejected
@@ -166,9 +183,11 @@ Status: ACCEPT
   step: (= y x)
 - doubled: accepted in 573 ms; mutant rejected
   step: (= (= (+ x (* (- 1) y)) 0) (= 0 (+ x (* (- 1) y))))</title>
-<rect x="186" y="274" width="168" height="40" rx="4" fill="#0aac23"/>
-<text x="194" y="290" class="k" fill="#ffffff">symm</text>
-<text x="194" y="306" class="s" fill="#ffffff">accept</text></g>
+<circle cx="969.7" cy="302.4" r="8" fill="#34d399" stroke="#94a3b8" stroke-width="0.6"/>
+<circle cx="969.7" cy="290.4" r="2.4" fill="#34d399"/>
+<circle cx="980.0" cy="308.4" r="2.4" fill="#34d399"/>
+<circle cx="959.3" cy="308.4" r="2.4" fill="#34d399"/>
+</g>
 <g data-rule="trans"><title>trans: from s = t and t = u, s = u
 Status: ACCEPT
 - clauses: accepted in 578 ms; mutant rejected
@@ -177,16 +196,18 @@ Status: ACCEPT
   step: (= (&lt; x 0) (not (&gt;= x 0)))
 - ite-formula: accepted in 572 ms; mutant rejected
   step: (= (&lt; x 1) (not (&gt;= x 1)))</title>
-<rect x="356" y="274" width="168" height="40" rx="4" fill="#0aac23"/>
-<text x="364" y="290" class="k" fill="#ffffff">trans</text>
-<text x="364" y="306" class="s" fill="#ffffff">accept</text></g>
+<circle cx="1004.6" cy="251.9" r="8" fill="#34d399" stroke="#94a3b8" stroke-width="0.6"/>
+<circle cx="1004.6" cy="239.9" r="2.4" fill="#34d399"/>
+<circle cx="1015.0" cy="257.9" r="2.4" fill="#34d399"/>
+<circle cx="994.3" cy="257.9" r="2.4" fill="#34d399"/>
+</g>
 <g data-rule="trans*"><title>trans*: transitivity along a chain of equalities
 Status: ACCEPT
 - chain: accepted in 566 ms; mutant rejected
   step: (= z x)</title>
-<rect x="526" y="274" width="168" height="40" rx="4" fill="#0aac23"/>
-<text x="534" y="290" class="k" fill="#ffffff">trans*</text>
-<text x="534" y="306" class="s" fill="#ffffff">accept</text></g>
+<circle cx="1038.2" cy="316.2" r="8" fill="#34d399" stroke="#94a3b8" stroke-width="0.6"/>
+<circle cx="1038.2" cy="304.2" r="2.4" fill="#34d399"/>
+</g>
 <g data-rule="monotonicity"><title>monotonicity: congruence: equal arguments give equal applications
 Status: ACCEPT
 - clauses: accepted in 563 ms; mutant rejected
@@ -195,10 +216,13 @@ Status: ACCEPT
   step: (= (f x) (f y))
 - chain: accepted in 567 ms; mutant rejected
   step: (= (f z) (f x))</title>
-<rect x="696" y="274" width="168" height="40" rx="4" fill="#0aac23"/>
-<text x="704" y="290" class="k" fill="#ffffff">monotonicity</text>
-<text x="704" y="306" class="s" fill="#ffffff">accept</text></g>
-<text x="16" y="341" class="g">Rewriting</text>
+<circle cx="929.8" cy="277.2" r="8" fill="#34d399" stroke="#94a3b8" stroke-width="0.6"/>
+<circle cx="929.8" cy="265.2" r="2.4" fill="#34d399"/>
+<circle cx="940.2" cy="283.2" r="2.4" fill="#34d399"/>
+<circle cx="919.4" cy="283.2" r="2.4" fill="#34d399"/>
+</g>
+<text x="24" y="400" font-size="17" fill="#e5e7eb">Rewriting</text>
+<text x="24" y="422" font-size="13" fill="#94a3b8">Lean: 1/2 rules accepted</text>
 <g data-rule="rewrite"><title>rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)
 Status: ACCEPT
 - clauses: accepted in 562 ms; mutant rejected
@@ -207,16 +231,18 @@ Status: ACCEPT
   step: (= (and p (not p)) false)
 - denied-or: accepted in 554 ms; mutant rejected
   step: (= (or (not r) q) (or q (not r)))</title>
-<rect x="16" y="348" width="168" height="40" rx="4" fill="#0aac23"/>
-<text x="24" y="364" class="k" fill="#ffffff">rewrite</text>
-<text x="24" y="380" class="s" fill="#ffffff">accept</text></g>
+<circle cx="223.8" cy="535.0" r="8" fill="#34d399" stroke="#94a3b8" stroke-width="0.6"/>
+<circle cx="223.8" cy="523.0" r="2.4" fill="#34d399"/>
+<circle cx="234.2" cy="541.0" r="2.4" fill="#34d399"/>
+<circle cx="213.4" cy="541.0" r="2.4" fill="#34d399"/>
+</g>
 <g data-rule="rewrite*"><title>rewrite*: several rewriter steps at once
 Status: NO FIXTURE
 No fixture makes Z3 use this rule yet.</title>
-<rect x="186" y="348" width="168" height="40" rx="4" fill="#ffffff" stroke="#c2c2c2" stroke-dasharray="4 3"/>
-<text x="194" y="364" class="k" fill="#6b6b6b">rewrite*</text>
-<text x="194" y="380" class="s" fill="#6b6b6b">no fixture</text></g>
-<text x="16" y="415" class="g">Theory lemmas (th-lemma arith, by hint)</text>
+<circle cx="169.7" cy="552.4" r="8" fill="none" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2 2"/>
+</g>
+<text x="424" y="400" font-size="17" fill="#e5e7eb">Theory lemmas (th-lemma arith)</text>
+<text x="424" y="422" font-size="13" fill="#94a3b8">Lean: 6/7 rules accepted</text>
 <g data-rule="th-lemma arith farkas"><title>th-lemma arith farkas: linear arithmetic conflict with Farkas coefficients
 Status: ACCEPT
 - bounds: accepted in 574 ms; mutant rejected
@@ -225,15 +251,16 @@ Status: ACCEPT
   step: (&gt;= (* 1 x) 1)
 - ite-term: accepted in 573 ms; mutant rejected
   step: (&lt;= (* 1 x) (- 1))</title>
-<rect x="16" y="422" width="168" height="40" rx="4" fill="#0aac23"/>
-<text x="24" y="438" class="k" fill="#ffffff">farkas</text>
-<text x="24" y="454" class="s" fill="#ffffff">accept</text></g>
+<circle cx="623.8" cy="535.0" r="8" fill="#34d399" stroke="#94a3b8" stroke-width="0.6"/>
+<circle cx="623.8" cy="523.0" r="2.4" fill="#34d399"/>
+<circle cx="634.2" cy="541.0" r="2.4" fill="#34d399"/>
+<circle cx="613.4" cy="541.0" r="2.4" fill="#34d399"/>
+</g>
 <g data-rule="th-lemma arith bound"><title>th-lemma arith bound: a bound implied by other bounds
 Status: NO FIXTURE
 No fixture makes Z3 use this rule yet.</title>
-<rect x="186" y="422" width="168" height="40" rx="4" fill="#ffffff" stroke="#c2c2c2" stroke-dasharray="4 3"/>
-<text x="194" y="438" class="k" fill="#6b6b6b">bound</text>
-<text x="194" y="454" class="s" fill="#6b6b6b">no fixture</text></g>
+<circle cx="569.7" cy="552.4" r="8" fill="none" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2 2"/>
+</g>
 <g data-rule="th-lemma arith triangle-eq"><title>th-lemma arith triangle-eq: x = y from x &lt;= y and x &gt;= y
 Status: ACCEPT
 - ite-term: accepted in 576 ms; mutant rejected
@@ -244,16 +271,18 @@ Status: ACCEPT
 - doubled: accepted in 565 ms; mutant rejected
   step: (let ((a!1 (not (= 0 (+ x (* (- 1) y))))))
   (or a!1 (&lt;= (+ x (* (- 1) y)) 0)))</title>
-<rect x="356" y="422" width="168" height="40" rx="4" fill="#0aac23"/>
-<text x="364" y="438" class="k" fill="#ffffff">triangle-eq</text>
-<text x="364" y="454" class="s" fill="#ffffff">accept</text></g>
+<circle cx="604.6" cy="501.9" r="8" fill="#34d399" stroke="#94a3b8" stroke-width="0.6"/>
+<circle cx="604.6" cy="489.9" r="2.4" fill="#34d399"/>
+<circle cx="615.0" cy="507.9" r="2.4" fill="#34d399"/>
+<circle cx="594.3" cy="507.9" r="2.4" fill="#34d399"/>
+</g>
 <g data-rule="th-lemma arith implied-eq"><title>th-lemma arith implied-eq: an equality implied by arithmetic, for congruence
 Status: ACCEPT
 - opposite-bounds: accepted in 576 ms; mutant rejected
   step: (= x y)</title>
-<rect x="526" y="422" width="168" height="40" rx="4" fill="#0aac23"/>
-<text x="534" y="438" class="k" fill="#ffffff">implied-eq</text>
-<text x="534" y="454" class="s" fill="#ffffff">accept</text></g>
+<circle cx="638.2" cy="566.2" r="8" fill="#34d399" stroke="#94a3b8" stroke-width="0.6"/>
+<circle cx="638.2" cy="554.2" r="2.4" fill="#34d399"/>
+</g>
 <g data-rule="th-lemma arith"><title>th-lemma arith: an arithmetic lemma without a hint
 Status: ACCEPT
 - division: accepted in 567 ms; mutant rejected
@@ -261,9 +290,10 @@ Status: ACCEPT
 - division: accepted in 571 ms; mutant rejected
   step: (let ((a!1 (= x (+ (* 2 (div x 2)) (mod x 2)))))
   (or false a!1))</title>
-<rect x="696" y="422" width="168" height="40" rx="4" fill="#0aac23"/>
-<text x="704" y="438" class="k" fill="#ffffff">no hint</text>
-<text x="704" y="454" class="s" fill="#ffffff">accept</text></g>
+<circle cx="529.8" cy="527.2" r="8" fill="#34d399" stroke="#94a3b8" stroke-width="0.6"/>
+<circle cx="529.8" cy="515.2" r="2.4" fill="#34d399"/>
+<circle cx="540.2" cy="533.2" r="2.4" fill="#34d399"/>
+</g>
 <g data-rule="th-lemma arith lp-input"><title>th-lemma arith lp-input: an input bound of the LP solver&#x27;s explanation
 Status: ACCEPT
 - clauses: accepted in 564 ms; mutant rejected
@@ -272,9 +302,11 @@ Status: ACCEPT
   step: (&lt;= (* 1 x) (- 1))
 - division: accepted in 573 ms; mutant rejected
   step: (&lt;= (* 1 x) 4)</title>
-<rect x="866" y="422" width="168" height="40" rx="4" fill="#0aac23"/>
-<text x="874" y="438" class="k" fill="#ffffff">lp-input</text>
-<text x="874" y="454" class="s" fill="#ffffff">accept</text></g>
+<circle cx="666.5" cy="508.6" r="8" fill="#34d399" stroke="#94a3b8" stroke-width="0.6"/>
+<circle cx="666.5" cy="496.6" r="2.4" fill="#34d399"/>
+<circle cx="676.9" cy="514.6" r="2.4" fill="#34d399"/>
+<circle cx="656.1" cy="514.6" r="2.4" fill="#34d399"/>
+</g>
 <g data-rule="th-lemma arith lp-linear"><title>th-lemma arith lp-linear: a linear combination of the LP solver&#x27;s explanation
 Status: ACCEPT
 - clauses: accepted in 579 ms; mutant rejected
@@ -283,10 +315,13 @@ Status: ACCEPT
   step: false
 - division: accepted in 576 ms; mutant skipped
   step: false</title>
-<rect x="16" y="464" width="168" height="40" rx="4" fill="#0aac23"/>
-<text x="24" y="480" class="k" fill="#ffffff">lp-linear</text>
-<text x="24" y="496" class="s" fill="#ffffff">accept</text></g>
-<text x="16" y="531" class="g">Quantifiers</text>
+<circle cx="577.8" cy="586.7" r="8" fill="#34d399" stroke="#94a3b8" stroke-width="0.6"/>
+<circle cx="577.8" cy="574.7" r="2.4" fill="#34d399"/>
+<circle cx="588.2" cy="592.7" r="2.4" fill="#34d399"/>
+<circle cx="567.4" cy="592.7" r="2.4" fill="#34d399"/>
+</g>
+<text x="824" y="400" font-size="17" fill="#e5e7eb">Quantifiers</text>
+<text x="824" y="422" font-size="13" fill="#94a3b8">Lean: 0/12 rules accepted</text>
 <g data-rule="nnf-pos"><title>nnf-pos: negation normal form of a formula
 Status: UNSUPPORTED
 - skolem: unsupported; mutant unsupported
@@ -303,9 +338,11 @@ Status: UNSUPPORTED
   equisatisfiability (~): the Lean checker states equivalences only
   step: (let ((a!1 (forall ((x Int) (y Int)) (or (P (+ x y)) (not (P x))))))
   (~ a!1 a!1))</title>
-<rect x="16" y="538" width="168" height="40" rx="4" fill="#e7e7e7"/>
-<text x="24" y="554" class="k" fill="#0b0b0b">nnf-pos</text>
-<text x="24" y="570" class="s" fill="#0b0b0b">unsupported</text></g>
+<circle cx="1023.8" cy="535.0" r="8" fill="#c084fc" stroke="#94a3b8" stroke-width="0.6"/>
+<circle cx="1023.8" cy="523.0" r="2.4" fill="#c084fc"/>
+<circle cx="1034.2" cy="541.0" r="2.4" fill="#c084fc"/>
+<circle cx="1013.4" cy="541.0" r="2.4" fill="#c084fc"/>
+</g>
 <g data-rule="nnf-neg"><title>nnf-neg: negation normal form of a negated formula
 Status: UNSUPPORTED
 - skolem: unsupported; mutant unsupported
@@ -313,9 +350,9 @@ Status: UNSUPPORTED
   step: (let ((a!1 (not (exists ((y Int))
                   (let ((a!1 (&gt;= (+ y (* (- 1) (f x!0))) 0))
                         (</title>
-<rect x="186" y="538" width="168" height="40" rx="4" fill="#e7e7e7"/>
-<text x="194" y="554" class="k" fill="#0b0b0b">nnf-neg</text>
-<text x="194" y="570" class="s" fill="#0b0b0b">unsupported</text></g>
+<circle cx="969.7" cy="552.4" r="8" fill="#c084fc" stroke="#94a3b8" stroke-width="0.6"/>
+<circle cx="969.7" cy="540.4" r="2.4" fill="#c084fc"/>
+</g>
 <g data-rule="sk"><title>sk: Skolemization: an existential becomes a fresh function
 Status: UNSUPPORTED
 - skolem: unsupported; mutant unsupported
@@ -328,9 +365,10 @@ Status: UNSUPPORTED
   equisatisfiability (~): the Lean checker states equivalences only
   step: (let ((a!1 (exists ((x Int)) (and (P x) (not (&lt;= x 2))))))
   (~ a!1 (and (P x!0) (not (&lt;= x!0 2)))))</title>
-<rect x="356" y="538" width="168" height="40" rx="4" fill="#e7e7e7"/>
-<text x="364" y="554" class="k" fill="#0b0b0b">sk</text>
-<text x="364" y="570" class="s" fill="#0b0b0b">unsupported</text></g>
+<circle cx="1004.6" cy="501.9" r="8" fill="#c084fc" stroke="#94a3b8" stroke-width="0.6"/>
+<circle cx="1004.6" cy="489.9" r="2.4" fill="#c084fc"/>
+<circle cx="1015.0" cy="507.9" r="2.4" fill="#c084fc"/>
+</g>
 <g data-rule="mp~"><title>mp~: modus ponens over equisatisfiability (~)
 Status: UNSUPPORTED
 - skolem: unsupported; mutant unsupported
@@ -342,15 +380,16 @@ Status: UNSUPPORTED
 - two-instances: unsupported; mutant unsupported
   quantified formulas: the Lean checker states quantifier-free formulas only
   step: (forall ((x Int) (y Int)) (or (P (+ x y)) (not (P x))))</title>
-<rect x="526" y="538" width="168" height="40" rx="4" fill="#e7e7e7"/>
-<text x="534" y="554" class="k" fill="#0b0b0b">mp~</text>
-<text x="534" y="570" class="s" fill="#0b0b0b">unsupported</text></g>
+<circle cx="1038.2" cy="566.2" r="8" fill="#c084fc" stroke="#94a3b8" stroke-width="0.6"/>
+<circle cx="1038.2" cy="554.2" r="2.4" fill="#c084fc"/>
+<circle cx="1048.6" cy="572.2" r="2.4" fill="#c084fc"/>
+<circle cx="1027.9" cy="572.2" r="2.4" fill="#c084fc"/>
+</g>
 <g data-rule="iff~"><title>iff~: an equivalence is an equisatisfiability
 Status: NO FIXTURE
 No fixture makes Z3 use this rule yet.</title>
-<rect x="696" y="538" width="168" height="40" rx="4" fill="#ffffff" stroke="#c2c2c2" stroke-dasharray="4 3"/>
-<text x="704" y="554" class="k" fill="#6b6b6b">iff~</text>
-<text x="704" y="570" class="s" fill="#6b6b6b">no fixture</text></g>
+<circle cx="929.8" cy="527.2" r="8" fill="none" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2 2"/>
+</g>
 <g data-rule="quant-intro"><title>quant-intro: rewrites under a binder
 Status: UNSUPPORTED
 - skolem: unsupported; mutant unsupported
@@ -365,9 +404,11 @@ Status: UNSUPPORTED
   quantified formulas: the Lean checker states quantifier-free formulas only
   step: (let ((a!1 (forall ((x Int) (y Int)) (=&gt; (P x) (P (+ x y)))))
       (a!2 (forall ((x Int) (y Int)) (or (P (+ x y)) (not </title>
-<rect x="866" y="538" width="168" height="40" rx="4" fill="#e7e7e7"/>
-<text x="874" y="554" class="k" fill="#0b0b0b">quant-intro</text>
-<text x="874" y="570" class="s" fill="#0b0b0b">unsupported</text></g>
+<circle cx="1066.5" cy="508.6" r="8" fill="#c084fc" stroke="#94a3b8" stroke-width="0.6"/>
+<circle cx="1066.5" cy="496.6" r="2.4" fill="#c084fc"/>
+<circle cx="1076.9" cy="514.6" r="2.4" fill="#c084fc"/>
+<circle cx="1056.1" cy="514.6" r="2.4" fill="#c084fc"/>
+</g>
 <g data-rule="proof-bind"><title>proof-bind: a proof abstracted over bound variables
 Status: UNSUPPORTED
 - skolem: unsupported; mutant unsupported
@@ -385,9 +426,11 @@ Status: UNSUPPORTED
   step: (lambda ((x Int) (y Int))
   (let ((a!1 (= (=&gt; (P x) (P (+ x y))) (or (P (+ x y)) (not (P x))))))
     (rewrite a!1)))</title>
-<rect x="16" y="580" width="168" height="40" rx="4" fill="#e7e7e7"/>
-<text x="24" y="596" class="k" fill="#0b0b0b">proof-bind</text>
-<text x="24" y="612" class="s" fill="#0b0b0b">unsupported</text></g>
+<circle cx="977.8" cy="586.7" r="8" fill="#c084fc" stroke="#94a3b8" stroke-width="0.6"/>
+<circle cx="977.8" cy="574.7" r="2.4" fill="#c084fc"/>
+<circle cx="988.2" cy="592.7" r="2.4" fill="#c084fc"/>
+<circle cx="967.4" cy="592.7" r="2.4" fill="#c084fc"/>
+</g>
 <g data-rule="quant-inst"><title>quant-inst: instantiates a universal formula
 Status: UNSUPPORTED
 - skolem: unsupported; mutant unsupported
@@ -404,21 +447,21 @@ Status: UNSUPPORTED
   step: (let ((a!1 (forall ((x Int) (y Int))
              (! (or (P (+ x y)) (not (P x))) :pattern ((+ x y)) :weight 5))))
   (or</title>
-<rect x="186" y="580" width="168" height="40" rx="4" fill="#e7e7e7"/>
-<text x="194" y="596" class="k" fill="#0b0b0b">quant-inst</text>
-<text x="194" y="612" class="s" fill="#0b0b0b">unsupported</text></g>
+<circle cx="957.6" cy="484.0" r="8" fill="#c084fc" stroke="#94a3b8" stroke-width="0.6"/>
+<circle cx="957.6" cy="472.0" r="2.4" fill="#c084fc"/>
+<circle cx="968.0" cy="490.0" r="2.4" fill="#c084fc"/>
+<circle cx="947.2" cy="490.0" r="2.4" fill="#c084fc"/>
+</g>
 <g data-rule="pull-quant"><title>pull-quant: pulls a quantifier out of a connective
 Status: NO FIXTURE
 No fixture makes Z3 use this rule yet.</title>
-<rect x="356" y="580" width="168" height="40" rx="4" fill="#ffffff" stroke="#c2c2c2" stroke-dasharray="4 3"/>
-<text x="364" y="596" class="k" fill="#6b6b6b">pull-quant</text>
-<text x="364" y="612" class="s" fill="#6b6b6b">no fixture</text></g>
+<circle cx="1092.0" cy="556.0" r="8" fill="none" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2 2"/>
+</g>
 <g data-rule="push-quant"><title>push-quant: pushes a quantifier into a conjunction
 Status: NO FIXTURE
 No fixture makes Z3 use this rule yet.</title>
-<rect x="526" y="580" width="168" height="40" rx="4" fill="#ffffff" stroke="#c2c2c2" stroke-dasharray="4 3"/>
-<text x="534" y="596" class="k" fill="#6b6b6b">push-quant</text>
-<text x="534" y="612" class="s" fill="#6b6b6b">no fixture</text></g>
+<circle cx="904.3" cy="559.7" r="8" fill="none" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2 2"/>
+</g>
 <g data-rule="elim-unused"><title>elim-unused: drops unused bound variables
 Status: UNSUPPORTED
 - destructive-equality: unsupported; mutant unsupported
@@ -430,16 +473,19 @@ Status: UNSUPPORTED
 - tautology: unsupported; mutant unsupported
   quantified formulas: the Lean checker states quantifier-free formulas only
   step: (= (forall ((x Int)) true) true)</title>
-<rect x="696" y="580" width="168" height="40" rx="4" fill="#e7e7e7"/>
-<text x="704" y="596" class="k" fill="#0b0b0b">elim-unused</text>
-<text x="704" y="612" class="s" fill="#0b0b0b">unsupported</text></g>
+<circle cx="1046.1" cy="473.4" r="8" fill="#c084fc" stroke="#94a3b8" stroke-width="0.6"/>
+<circle cx="1046.1" cy="461.4" r="2.4" fill="#c084fc"/>
+<circle cx="1056.5" cy="479.4" r="2.4" fill="#c084fc"/>
+<circle cx="1035.8" cy="479.4" r="2.4" fill="#c084fc"/>
+</g>
 <g data-rule="der"><title>der: destructive equality resolution
 Status: UNSUPPORTED
 - destructive-equality: unsupported; mutant unsupported
   quantified formulas: the Lean checker states quantifier-free formulas only
   step: (let ((a!1 (forall ((x Int)) (or (not (= x 3)) (P x)))))
   (= a!1 (forall ((x Int)) (P 3))))</title>
-<rect x="866" y="580" width="168" height="40" rx="4" fill="#e7e7e7"/>
-<text x="874" y="596" class="k" fill="#0b0b0b">der</text>
-<text x="874" y="612" class="s" fill="#0b0b0b">unsupported</text></g>
+<circle cx="1034.1" cy="603.0" r="8" fill="#c084fc" stroke="#94a3b8" stroke-width="0.6"/>
+<circle cx="1034.1" cy="591.0" r="2.4" fill="#c084fc"/>
+</g>
+</g>
 </svg>
