@@ -1,16 +1,24 @@
 [
  {
   "round": "1",
-  "timestamp": "2026-12-14T20:09:28.334807+00:00",
-  "revision": "5571becea659f2ac6d84387590d24e72084af808",
+  "timestamp": "2026-12-14T21:28:46.424089+00:00",
+  "revision": "7d78063608293da95e9229be5f32539a3016e192",
   "counts": {
-   "ACCEPT": 20,
+   "ACCEPT": 28,
    "PARTIAL": 1,
    "FAIL": 0,
    "UNSUPPORTED": 10,
-   "NO FIXTURE": 12,
+   "NO FIXTURE": 14,
    "UNSOUND": 0
   },
-  "note": "first measurement: 43 rules, 29 fixtures"
+  "verified_counts": {
+   "ACCEPT": 4,
+   "PARTIAL": 2,
+   "FAIL": 0,
+   "UNSUPPORTED": 2,
+   "NO FIXTURE": 2,
+   "UNSOUND": 0
+  },
+  "note": "first measurement: 53 rules on two routes, 29 fixtures"
  }
 ]

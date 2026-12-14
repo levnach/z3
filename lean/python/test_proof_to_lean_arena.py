@@ -1,9 +1,10 @@
 """Lean Arena regression: every Z3 proof rule checks at least as well as in lean/arena/results.json.
 
-One test per row of lean_arena.ROWS. Each run cuts the steps out of the fixtures' proofs
-again and checks them in Lean (about half a second each, in parallel). A rule that checks
-fewer unit tests than the checked-in results fails its test; an accepted mutant fails
-test_no_mutant_is_accepted. After an intended change, record it with
+One test per row of lean_arena.ROWS. Each run cuts the steps out of the fixtures' proofs and
+clause logs again and checks them on both routes: the scripts (proof_to_lean.py and Lean's
+kernel, about half a second a step) and, for clause-log steps, the verified checker z3check
+(built by `lake build z3check`). A rule that checks fewer unit tests on a route than the
+checked-in results fails its test; an accepted mutant fails test_no_mutant_is_accepted. After an intended change, record it with
 `python3 lean_arena.py run --round <name> --note <what changed>`.
 """
 
@@ -15,8 +16,8 @@ import unittest
 import lean_arena
 
 
-def _accepted(row):
-    return sum(item.get("outcome") == "ACCEPTED" for item in row["instances"])
+def _accepted(row, route):
+    return sum((lean_arena._route(item, route) or {}).get("outcome") == "ACCEPTED" for item in row["instances"])
 
 
 class TestLeanArena(unittest.TestCase):
@@ -24,6 +25,8 @@ class TestLeanArena(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
+        if not lean_arena.Z3CHECK.exists():
+            raise unittest.SkipTest("z3check is not built: run `lake build z3check` in lean/")
         cls.baseline = {row["key"]: row for row in
                         json.loads(lean_arena.RESULTS.read_text(encoding="utf-8"))["rows"]}
         jobs = max(1, (os.cpu_count() or 2) // 2)
@@ -34,19 +37,22 @@ class TestLeanArena(unittest.TestCase):
         self.assertEqual(list(self.rows), list(self.baseline))
 
     def test_no_mutant_is_accepted(self):
-        accepted = ["%s (%s)" % (key, item["fixture"]) for key, row in self.rows.items()
-                    for item in row["instances"] if item.get("mutant", {}).get("outcome") == "ACCEPTED"]
+        accepted = ["%s (%s, %s)" % (key, item["fixture"], route) for key, row in self.rows.items()
+                    for item in row["instances"] for route in lean_arena.ROUTES
+                    if ((lean_arena._route(item, route) or {}).get("mutant") or {}).get("outcome") == "ACCEPTED"]
         self.assertEqual(accepted, [], "the checker accepted wrong steps")
 
     def check_row(self, key):
         row, baseline = self.rows[key], self.baseline.get(key)
         self.assertIsNotNone(baseline, "%s is not in lean/arena/results.json" % key)
-        self.assertNotEqual(row["status"], "UNSOUND")
-        failed = [(item["fixture"], item.get("outcome"), item.get("detail", "")[:300])
-                  for item in row["instances"] if item.get("outcome") != "ACCEPTED"]
-        self.assertGreaterEqual(_accepted(row), _accepted(baseline),
-                                "%s: %d unit tests check, %d did in results.json; failing: %s"
-                                % (key, _accepted(row), _accepted(baseline), failed))
+        for route in lean_arena.ROUTES:
+            self.assertNotEqual(lean_arena.route_status(row, route), "UNSOUND", route)
+            failed = [(item["fixture"], result.get("outcome"), result.get("detail", "")[:300])
+                      for item in row["instances"] for result in [lean_arena._route(item, route) or {}]
+                      if result and result.get("outcome") != "ACCEPTED"]
+            self.assertGreaterEqual(_accepted(row, route), _accepted(baseline, route),
+                                    "%s, %s: %d unit tests check, %d did in results.json; failing: %s"
+                                    % (key, route, _accepted(row, route), _accepted(baseline, route), failed))
 
 
 def _add_row_tests():
