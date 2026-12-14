@@ -873,7 +873,7 @@ def _label(key):
 def _tooltip(row):
     """The hover text of a rule: what it proves and, per route, its unit tests and mutants."""
     lines = ["%s: %s" % (row["key"], row["description"]),
-             "Scripts: %s | Verified checker: %s" % (row["status"], row.get("verified", "N/A"))]
+             "Scripts: %s; verified checker: %s" % (row["status"], row.get("verified", "N/A"))]
     for item in row["instances"]:
         lines.append("- %s: %s" % (item["fixture"], item["conclusion"][:110]))
         for route in ROUTES:
@@ -929,6 +929,7 @@ def picture(data):
         for row, (dx, dy) in zip(members, _sunflower(len(members), spacing)):
             x, y = cx + dx, cy + dy
             parts.append('<g data-rule="%s"><title>%s</title>' % (html.escape(row["key"]), html.escape(_tooltip(row))))
+            parts.append('<circle cx="%.1f" cy="%.1f" r="%d" fill="%s" fill-opacity="0"/>' % (x, y, core + 8, _BACKGROUND))
             if not row["instances"]:
                 parts.append('<circle cx="%.1f" cy="%.1f" r="%d" fill="none" stroke="%s" stroke-width="1.2" '
                              'stroke-dasharray="2 2"/>' % (x, y, core, _RING))
@@ -972,9 +973,9 @@ def picture(data):
         '<text x="24" y="84" font-size="15" fill="%s">Verified checker (clause-log rules only): %s.</text>'
         % (_TEXT, tally("verified")),
         '<text x="24" y="110" font-size="14" fill="%s">Left half: scripts (proof_to_lean.py writes a Lean proof, '
-        'Lean\'s kernel checks it) | right half: verified checker (z3check, proved sound in Lean)</text>' % _TEXT,
-        '<text x="24" y="132" font-size="14" fill="%s">Green ACCEPT | orange PARTIAL | purple UNSUPPORTED | red FAIL | '
-        'dark gray: not applicable | dashed: no fixture yet | satellites: unit tests | hover: details</text>' % _TEXT,
+        'Lean\'s kernel checks it); right half: verified checker (z3check, proved sound in Lean)</text>' % _TEXT,
+        '<text x="24" y="132" font-size="14" fill="%s">Colors: green ACCEPT; orange PARTIAL; purple UNSUPPORTED; red FAIL; '
+        'dark gray: not applicable; dashed: no fixture yet. Small dots: the unit tests.</text>' % _TEXT,
     ]
     return "\n".join(head + parts + ["</g>", "</svg>"]) + "\n"
 
@@ -984,21 +985,26 @@ def _cell(text):
 
 
 _PAGE_SCRIPT = """
+// One listener for the whole figure: the rule under the pointer, if any, shows its text.
 const tip = document.getElementById("tip");
 for (const group of document.querySelectorAll("g[data-rule]")) {
   const title = group.querySelector("title");
-  const text = title ? title.textContent : "";
-  if (title) title.remove();  // the page shows its own tooltip at once, not the browser's late one
+  group.dataset.tip = title ? title.textContent : group.dataset.rule;
+  if (title) title.remove();  // no late browser tooltip on top of this one
   group.style.cursor = "pointer";
-  group.addEventListener("mousemove", event => {
-    tip.textContent = text;
-    tip.style.display = "block";
-    const right = event.clientX + 16 + tip.offsetWidth > window.innerWidth;
-    tip.style.left = Math.max(8, right ? event.clientX - 16 - tip.offsetWidth : event.clientX + 16) + "px";
-    tip.style.top = Math.max(8, Math.min(event.clientY + 16, window.innerHeight - tip.offsetHeight - 8)) + "px";
-  });
-  group.addEventListener("mouseleave", () => { tip.style.display = "none"; });
 }
+function place(event) {
+  const group = event.target.closest ? event.target.closest("g[data-rule]") : null;
+  if (!group) { tip.style.display = "none"; return; }
+  tip.textContent = group.dataset.tip;
+  tip.style.display = "block";
+  const right = event.clientX + 16 + tip.offsetWidth > window.innerWidth;
+  tip.style.left = Math.max(8, right ? event.clientX - 16 - tip.offsetWidth : event.clientX + 16) + "px";
+  tip.style.top = Math.max(8, Math.min(event.clientY + 16, window.innerHeight - tip.offsetHeight - 8)) + "px";
+}
+document.addEventListener("mousemove", place);
+document.addEventListener("mouseover", place);
+document.addEventListener("mouseleave", () => { tip.style.display = "none"; });
 """
 
 

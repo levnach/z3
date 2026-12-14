@@ -6,18 +6,19 @@
 <text x="24" y="34" font-size="24" fill="#e5e7eb">Lean Arena: Z3 proof rules checked in Lean</text>
 <text x="24" y="62" font-size="15" fill="#e5e7eb">Round 1, 53 rules. Scripts: 28 accept, 1 partial, 10 unsupported, 14 no fixture.</text>
 <text x="24" y="84" font-size="15" fill="#e5e7eb">Verified checker (clause-log rules only): 4 accept, 2 partial, 2 unsupported, 2 no fixture.</text>
-<text x="24" y="110" font-size="14" fill="#e5e7eb">Left half: scripts (proof_to_lean.py writes a Lean proof, Lean's kernel checks it) | right half: verified checker (z3check, proved sound in Lean)</text>
-<text x="24" y="132" font-size="14" fill="#e5e7eb">Green ACCEPT | orange PARTIAL | purple UNSUPPORTED | red FAIL | dark gray: not applicable | dashed: no fixture yet | satellites: unit tests | hover: details</text>
+<text x="24" y="110" font-size="14" fill="#e5e7eb">Left half: scripts (proof_to_lean.py writes a Lean proof, Lean's kernel checks it); right half: verified checker (z3check, proved sound in Lean)</text>
+<text x="24" y="132" font-size="14" fill="#e5e7eb">Colors: green ACCEPT; orange PARTIAL; purple UNSUPPORTED; red FAIL; dark gray: not applicable; dashed: no fixture yet. Small dots: the unit tests.</text>
 <text x="24" y="170" font-size="17" fill="#e5e7eb">Assertions and lemmas</text>
 <text x="24" y="192" font-size="13" fill="#94a3b8">scripts: 4/5 accepted; verified: n/a (reads clause logs)</text>
 <g data-rule="asserted"><title>asserted: an assertion of the input
-Scripts: ACCEPT | Verified checker: N/A
+Scripts: ACCEPT; verified checker: N/A
 - bounds: (&lt;= x 0)
   scripts: accepted in 593 ms; mutant rejected
 - clauses: (not p)
   scripts: accepted in 598 ms; mutant rejected
 - contradiction: (and p (not p))
   scripts: accepted in 595 ms; mutant skipped</title>
+<circle cx="223.8" cy="305.0" r="16" fill="#111827" fill-opacity="0"/>
 <path d="M223.8 297.0a8 8 0 0 0 0 16 Z" fill="#34d399"/>
 <circle cx="213.5" cy="311.3" r="2.2" fill="#34d399"/>
 <circle cx="211.8" cy="305.0" r="2.2" fill="#34d399"/>
@@ -27,7 +28,7 @@ Scripts: ACCEPT | Verified checker: N/A
 <line x1="223.8" y1="297.0" x2="223.8" y2="313.0" stroke="#111827" stroke-width="0.8"/>
 </g>
 <g data-rule="hypothesis"><title>hypothesis: a local hypothesis; checked inside the subproofs of the lemma row
-Scripts: ACCEPT | Verified checker: N/A
+Scripts: ACCEPT; verified checker: N/A
 - ite-term: (not (= x (ite p x y)))
   scripts: accepted in 652 ms; mutant rejected
 - xor: q
@@ -35,6 +36,7 @@ Scripts: ACCEPT | Verified checker: N/A
 - ite-term: (let ((a!1 (&gt;= (+ x (* (- 1) (ite p x y))) 0)))
   (not a!1))
   scripts: accepted in 642 ms; mutant rejected</title>
+<circle cx="169.7" cy="322.4" r="16" fill="#111827" fill-opacity="0"/>
 <path d="M169.7 314.4a8 8 0 0 0 0 16 Z" fill="#34d399"/>
 <circle cx="159.4" cy="328.6" r="2.2" fill="#34d399"/>
 <circle cx="157.7" cy="322.4" r="2.2" fill="#34d399"/>
@@ -44,7 +46,7 @@ Scripts: ACCEPT | Verified checker: N/A
 <line x1="169.7" y1="314.4" x2="169.7" y2="330.4" stroke="#111827" stroke-width="0.8"/>
 </g>
 <g data-rule="lemma"><title>lemma: discharges the hypotheses of a refutation; the unit test keeps its subproof
-Scripts: ACCEPT | Verified checker: N/A
+Scripts: ACCEPT; verified checker: N/A
 - ite-term: (not (= x (ite p x y)))
   scripts: accepted in 642 ms; mutant rejected
 - xor: q
@@ -52,6 +54,7 @@ Scripts: ACCEPT | Verified checker: N/A
 - ite-term: (let ((a!1 (&gt;= (+ x (* (- 1) (ite p x y))) 0)))
   (not a!1))
   scripts: accepted in 648 ms; mutant rejected</title>
+<circle cx="204.6" cy="271.9" r="16" fill="#111827" fill-opacity="0"/>
 <path d="M204.6 263.9a8 8 0 0 0 0 16 Z" fill="#34d399"/>
 <circle cx="194.4" cy="278.2" r="2.2" fill="#34d399"/>
 <circle cx="192.6" cy="271.9" r="2.2" fill="#34d399"/>
@@ -61,9 +64,10 @@ Scripts: ACCEPT | Verified checker: N/A
 <line x1="204.6" y1="263.9" x2="204.6" y2="279.9" stroke="#111827" stroke-width="0.8"/>
 </g>
 <g data-rule="true-axiom"><title>true-axiom: proves true
-Scripts: ACCEPT | Verified checker: N/A
+Scripts: ACCEPT; verified checker: N/A
 - division: true
   scripts: accepted in 595 ms; mutant rejected</title>
+<circle cx="238.2" cy="336.2" r="16" fill="#111827" fill-opacity="0"/>
 <path d="M238.2 328.2a8 8 0 0 0 0 16 Z" fill="#34d399"/>
 <circle cx="228.0" cy="342.5" r="2.2" fill="#34d399"/>
 <path d="M238.2 328.2a8 8 0 0 1 0 16 Z" fill="#374151"/>
@@ -71,20 +75,22 @@ Scripts: ACCEPT | Verified checker: N/A
 <line x1="238.2" y1="328.2" x2="238.2" y2="344.2" stroke="#111827" stroke-width="0.8"/>
 </g>
 <g data-rule="goal"><title>goal: a goal of a tactic
-Scripts: NO FIXTURE | Verified checker: N/A
+Scripts: NO FIXTURE; verified checker: N/A
 No fixture makes Z3 use this rule yet.</title>
+<circle cx="129.8" cy="297.2" r="16" fill="#111827" fill-opacity="0"/>
 <circle cx="129.8" cy="297.2" r="8" fill="none" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2 2"/>
 </g>
 <text x="424" y="170" font-size="17" fill="#e5e7eb">Propositional reasoning</text>
 <text x="424" y="192" font-size="13" fill="#94a3b8">scripts: 5/12 accepted; verified: n/a (reads clause logs)</text>
 <g data-rule="mp"><title>mp: from p and p = q (or p =&gt; q), q
-Scripts: ACCEPT | Verified checker: N/A
+Scripts: ACCEPT; verified checker: N/A
 - clauses: (not (&gt;= y 0))
   scripts: accepted in 564 ms; mutant rejected
 - contradiction: false
   scripts: accepted in 557 ms; mutant skipped
 - denied-or: (or q (not r))
   scripts: accepted in 556 ms; mutant rejected</title>
+<circle cx="623.8" cy="305.0" r="16" fill="#111827" fill-opacity="0"/>
 <path d="M623.8 297.0a8 8 0 0 0 0 16 Z" fill="#34d399"/>
 <circle cx="613.5" cy="311.3" r="2.2" fill="#34d399"/>
 <circle cx="611.8" cy="305.0" r="2.2" fill="#34d399"/>
@@ -94,13 +100,14 @@ Scripts: ACCEPT | Verified checker: N/A
 <line x1="623.8" y1="297.0" x2="623.8" y2="313.0" stroke="#111827" stroke-width="0.8"/>
 </g>
 <g data-rule="unit-resolution"><title>unit-resolution: resolves a clause with unit literals
-Scripts: ACCEPT | Verified checker: N/A
+Scripts: ACCEPT; verified checker: N/A
 - bounds: false
   scripts: accepted in 604 ms; mutant rejected
 - clauses: q
   scripts: accepted in 602 ms; mutant rejected
 - denied-or: r
   scripts: accepted in 600 ms; mutant rejected</title>
+<circle cx="569.7" cy="322.4" r="16" fill="#111827" fill-opacity="0"/>
 <path d="M569.7 314.4a8 8 0 0 0 0 16 Z" fill="#34d399"/>
 <circle cx="559.4" cy="328.6" r="2.2" fill="#34d399"/>
 <circle cx="557.7" cy="322.4" r="2.2" fill="#34d399"/>
@@ -110,7 +117,7 @@ Scripts: ACCEPT | Verified checker: N/A
 <line x1="569.7" y1="314.4" x2="569.7" y2="330.4" stroke="#111827" stroke-width="0.8"/>
 </g>
 <g data-rule="and-elim"><title>and-elim: a conjunct of a proved conjunction
-Scripts: PARTIAL | Verified checker: N/A
+Scripts: PARTIAL; verified checker: N/A
 - quantified-and: (not (P 2))
   scripts: unsupported; mutant unsupported
     quantified formulas: the Lean checker states quantifier-free formulas only
@@ -118,6 +125,7 @@ Scripts: PARTIAL | Verified checker: N/A
   scripts: accepted in 606 ms; mutant rejected
 - existential: (not (&lt;= x!0 2))
   scripts: accepted in 595 ms; mutant rejected</title>
+<circle cx="604.6" cy="271.9" r="16" fill="#111827" fill-opacity="0"/>
 <path d="M604.6 263.9a8 8 0 0 0 0 16 Z" fill="#fb923c"/>
 <circle cx="594.4" cy="278.2" r="2.2" fill="#c084fc"/>
 <circle cx="592.6" cy="271.9" r="2.2" fill="#34d399"/>
@@ -127,11 +135,12 @@ Scripts: PARTIAL | Verified checker: N/A
 <line x1="604.6" y1="263.9" x2="604.6" y2="279.9" stroke="#111827" stroke-width="0.8"/>
 </g>
 <g data-rule="not-or-elim"><title>not-or-elim: a negated disjunct of a denied disjunction
-Scripts: ACCEPT | Verified checker: N/A
+Scripts: ACCEPT; verified checker: N/A
 - denied-or: (not p)
   scripts: accepted in 562 ms; mutant rejected
 - denied-or: (not q)
   scripts: accepted in 567 ms; mutant rejected</title>
+<circle cx="638.2" cy="336.2" r="16" fill="#111827" fill-opacity="0"/>
 <path d="M638.2 328.2a8 8 0 0 0 0 16 Z" fill="#34d399"/>
 <circle cx="628.0" cy="342.5" r="2.2" fill="#34d399"/>
 <circle cx="626.2" cy="336.2" r="2.2" fill="#34d399"/>
@@ -140,7 +149,7 @@ Scripts: ACCEPT | Verified checker: N/A
 <line x1="638.2" y1="328.2" x2="638.2" y2="344.2" stroke="#111827" stroke-width="0.8"/>
 </g>
 <g data-rule="def-axiom"><title>def-axiom: a Tseitin clause of a Boolean connective
-Scripts: ACCEPT | Verified checker: N/A
+Scripts: ACCEPT; verified checker: N/A
 - ite-term: (or p (= y (ite p x y)))
   scripts: accepted in 569 ms; mutant rejected
 - ite-formula: (let ((a!1 (not (ite p (not (&lt;= x 2)) (not (&lt;= x 3))))))
@@ -148,6 +157,7 @@ Scripts: ACCEPT | Verified checker: N/A
   scripts: accepted in 572 ms; mutant rejected
 - equivalence: (or (= (&lt;= x 0) p) (not (&lt;= x 0)) (not p))
   scripts: accepted in 566 ms; mutant rejected</title>
+<circle cx="529.8" cy="297.2" r="16" fill="#111827" fill-opacity="0"/>
 <path d="M529.8 289.2a8 8 0 0 0 0 16 Z" fill="#34d399"/>
 <circle cx="519.6" cy="303.5" r="2.2" fill="#34d399"/>
 <circle cx="517.8" cy="297.2" r="2.2" fill="#34d399"/>
@@ -157,19 +167,22 @@ Scripts: ACCEPT | Verified checker: N/A
 <line x1="529.8" y1="289.2" x2="529.8" y2="305.2" stroke="#111827" stroke-width="0.8"/>
 </g>
 <g data-rule="iff-true"><title>iff-true: from p, p = true
-Scripts: NO FIXTURE | Verified checker: N/A
+Scripts: NO FIXTURE; verified checker: N/A
 No fixture makes Z3 use this rule yet.</title>
+<circle cx="666.5" cy="278.6" r="16" fill="#111827" fill-opacity="0"/>
 <circle cx="666.5" cy="278.6" r="8" fill="none" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2 2"/>
 </g>
 <g data-rule="iff-false"><title>iff-false: from not p, p = false
-Scripts: NO FIXTURE | Verified checker: N/A
+Scripts: NO FIXTURE; verified checker: N/A
 No fixture makes Z3 use this rule yet.</title>
+<circle cx="577.8" cy="356.7" r="16" fill="#111827" fill-opacity="0"/>
 <circle cx="577.8" cy="356.7" r="8" fill="none" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2 2"/>
 </g>
 <g data-rule="commutativity"><title>commutativity: swaps the arguments of a commutative operator
-Scripts: ACCEPT | Verified checker: N/A
+Scripts: ACCEPT; verified checker: N/A
 - doubled: (= (= 0 (+ x (* (- 1) y))) (= (+ x (* (- 1) y)) 0))
   scripts: accepted in 564 ms; mutant rejected</title>
+<circle cx="557.6" cy="254.0" r="16" fill="#111827" fill-opacity="0"/>
 <path d="M557.6 246.0a8 8 0 0 0 0 16 Z" fill="#34d399"/>
 <circle cx="547.4" cy="260.2" r="2.2" fill="#34d399"/>
 <path d="M557.6 246.0a8 8 0 0 1 0 16 Z" fill="#374151"/>
@@ -177,32 +190,37 @@ Scripts: ACCEPT | Verified checker: N/A
 <line x1="557.6" y1="246.0" x2="557.6" y2="262.0" stroke="#111827" stroke-width="0.8"/>
 </g>
 <g data-rule="distributivity"><title>distributivity: distributes one operator over another
-Scripts: NO FIXTURE | Verified checker: N/A
+Scripts: NO FIXTURE; verified checker: N/A
 No fixture makes Z3 use this rule yet.</title>
+<circle cx="692.0" cy="326.0" r="16" fill="#111827" fill-opacity="0"/>
 <circle cx="692.0" cy="326.0" r="8" fill="none" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2 2"/>
 </g>
 <g data-rule="intro-def"><title>intro-def: introduces a name for a term
-Scripts: NO FIXTURE | Verified checker: N/A
+Scripts: NO FIXTURE; verified checker: N/A
 No fixture makes Z3 use this rule yet.</title>
+<circle cx="504.3" cy="329.7" r="16" fill="#111827" fill-opacity="0"/>
 <circle cx="504.3" cy="329.7" r="8" fill="none" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2 2"/>
 </g>
 <g data-rule="apply-def"><title>apply-def: replaces a term by its introduced name
-Scripts: NO FIXTURE | Verified checker: N/A
+Scripts: NO FIXTURE; verified checker: N/A
 No fixture makes Z3 use this rule yet.</title>
+<circle cx="646.1" cy="243.4" r="16" fill="#111827" fill-opacity="0"/>
 <circle cx="646.1" cy="243.4" r="8" fill="none" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2 2"/>
 </g>
 <g data-rule="hyper-res"><title>hyper-res: hyper-resolution (Horn clause solving)
-Scripts: NO FIXTURE | Verified checker: N/A
+Scripts: NO FIXTURE; verified checker: N/A
 No fixture makes Z3 use this rule yet.</title>
+<circle cx="634.1" cy="373.0" r="16" fill="#111827" fill-opacity="0"/>
 <circle cx="634.1" cy="373.0" r="8" fill="none" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2 2"/>
 </g>
 <text x="824" y="170" font-size="17" fill="#e5e7eb">Equality</text>
 <text x="824" y="192" font-size="13" fill="#94a3b8">scripts: 4/5 accepted; verified: n/a (reads clause logs)</text>
 <g data-rule="refl"><title>refl: t = t
-Scripts: UNSUPPORTED | Verified checker: N/A
+Scripts: UNSUPPORTED; verified checker: N/A
 - quantified-or: (~ p p)
   scripts: unsupported; mutant unsupported
     equisatisfiability (~): the Lean checker states equivalences only</title>
+<circle cx="1023.8" cy="305.0" r="16" fill="#111827" fill-opacity="0"/>
 <path d="M1023.8 297.0a8 8 0 0 0 0 16 Z" fill="#c084fc"/>
 <circle cx="1013.5" cy="311.3" r="2.2" fill="#c084fc"/>
 <path d="M1023.8 297.0a8 8 0 0 1 0 16 Z" fill="#374151"/>
@@ -210,13 +228,14 @@ Scripts: UNSUPPORTED | Verified checker: N/A
 <line x1="1023.8" y1="297.0" x2="1023.8" y2="313.0" stroke="#111827" stroke-width="0.8"/>
 </g>
 <g data-rule="symm"><title>symm: from s = t, t = s
-Scripts: ACCEPT | Verified checker: N/A
+Scripts: ACCEPT; verified checker: N/A
 - chain: (= y x)
   scripts: accepted in 556 ms; mutant rejected
 - opposite-bounds: (= y x)
   scripts: accepted in 575 ms; mutant rejected
 - doubled: (= (= (+ x (* (- 1) y)) 0) (= 0 (+ x (* (- 1) y))))
   scripts: accepted in 577 ms; mutant rejected</title>
+<circle cx="969.7" cy="322.4" r="16" fill="#111827" fill-opacity="0"/>
 <path d="M969.7 314.4a8 8 0 0 0 0 16 Z" fill="#34d399"/>
 <circle cx="959.4" cy="328.6" r="2.2" fill="#34d399"/>
 <circle cx="957.7" cy="322.4" r="2.2" fill="#34d399"/>
@@ -226,13 +245,14 @@ Scripts: ACCEPT | Verified checker: N/A
 <line x1="969.7" y1="314.4" x2="969.7" y2="330.4" stroke="#111827" stroke-width="0.8"/>
 </g>
 <g data-rule="trans"><title>trans: from s = t and t = u, s = u
-Scripts: ACCEPT | Verified checker: N/A
+Scripts: ACCEPT; verified checker: N/A
 - clauses: (= (&lt; y 0) (not (&gt;= y 0)))
   scripts: accepted in 573 ms; mutant rejected
 - ite-term: (= (&lt; x 0) (not (&gt;= x 0)))
   scripts: accepted in 572 ms; mutant rejected
 - ite-formula: (= (&lt; x 1) (not (&gt;= x 1)))
   scripts: accepted in 571 ms; mutant rejected</title>
+<circle cx="1004.6" cy="271.9" r="16" fill="#111827" fill-opacity="0"/>
 <path d="M1004.6 263.9a8 8 0 0 0 0 16 Z" fill="#34d399"/>
 <circle cx="994.4" cy="278.2" r="2.2" fill="#34d399"/>
 <circle cx="992.6" cy="271.9" r="2.2" fill="#34d399"/>
@@ -242,9 +262,10 @@ Scripts: ACCEPT | Verified checker: N/A
 <line x1="1004.6" y1="263.9" x2="1004.6" y2="279.9" stroke="#111827" stroke-width="0.8"/>
 </g>
 <g data-rule="trans*"><title>trans*: transitivity along a chain of equalities
-Scripts: ACCEPT | Verified checker: N/A
+Scripts: ACCEPT; verified checker: N/A
 - chain: (= z x)
   scripts: accepted in 566 ms; mutant rejected</title>
+<circle cx="1038.2" cy="336.2" r="16" fill="#111827" fill-opacity="0"/>
 <path d="M1038.2 328.2a8 8 0 0 0 0 16 Z" fill="#34d399"/>
 <circle cx="1028.0" cy="342.5" r="2.2" fill="#34d399"/>
 <path d="M1038.2 328.2a8 8 0 0 1 0 16 Z" fill="#374151"/>
@@ -252,13 +273,14 @@ Scripts: ACCEPT | Verified checker: N/A
 <line x1="1038.2" y1="328.2" x2="1038.2" y2="344.2" stroke="#111827" stroke-width="0.8"/>
 </g>
 <g data-rule="monotonicity"><title>monotonicity: congruence: equal arguments give equal applications
-Scripts: ACCEPT | Verified checker: N/A
+Scripts: ACCEPT; verified checker: N/A
 - clauses: (= (not (&lt;= 0 y)) (not (&gt;= y 0)))
   scripts: accepted in 574 ms; mutant rejected
 - congruence: (= (f x) (f y))
   scripts: accepted in 577 ms; mutant rejected
 - chain: (= (f z) (f x))
   scripts: accepted in 578 ms; mutant rejected</title>
+<circle cx="929.8" cy="297.2" r="16" fill="#111827" fill-opacity="0"/>
 <path d="M929.8 289.2a8 8 0 0 0 0 16 Z" fill="#34d399"/>
 <circle cx="919.6" cy="303.5" r="2.2" fill="#34d399"/>
 <circle cx="917.8" cy="297.2" r="2.2" fill="#34d399"/>
@@ -270,13 +292,14 @@ Scripts: ACCEPT | Verified checker: N/A
 <text x="24" y="420" font-size="17" fill="#e5e7eb">Rewriting</text>
 <text x="24" y="442" font-size="13" fill="#94a3b8">scripts: 1/2 accepted; verified: n/a (reads clause logs)</text>
 <g data-rule="rewrite"><title>rewrite: one rewriter step; ArenaCertified.md breaks it down by rewrite (1,145 rows)
-Scripts: ACCEPT | Verified checker: N/A
+Scripts: ACCEPT; verified checker: N/A
 - clauses: (= (&lt;= 0 y) (&gt;= y 0))
   scripts: accepted in 569 ms; mutant rejected
 - contradiction: (= (and p (not p)) false)
   scripts: accepted in 566 ms; mutant rejected
 - denied-or: (= (or (not r) q) (or q (not r)))
   scripts: accepted in 565 ms; mutant rejected</title>
+<circle cx="223.8" cy="555.0" r="16" fill="#111827" fill-opacity="0"/>
 <path d="M223.8 547.0a8 8 0 0 0 0 16 Z" fill="#34d399"/>
 <circle cx="213.5" cy="561.3" r="2.2" fill="#34d399"/>
 <circle cx="211.8" cy="555.0" r="2.2" fill="#34d399"/>
@@ -286,20 +309,22 @@ Scripts: ACCEPT | Verified checker: N/A
 <line x1="223.8" y1="547.0" x2="223.8" y2="563.0" stroke="#111827" stroke-width="0.8"/>
 </g>
 <g data-rule="rewrite*"><title>rewrite*: several rewriter steps at once
-Scripts: NO FIXTURE | Verified checker: N/A
+Scripts: NO FIXTURE; verified checker: N/A
 No fixture makes Z3 use this rule yet.</title>
+<circle cx="169.7" cy="572.4" r="16" fill="#111827" fill-opacity="0"/>
 <circle cx="169.7" cy="572.4" r="8" fill="none" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2 2"/>
 </g>
 <text x="424" y="420" font-size="17" fill="#e5e7eb">Theory lemmas (th-lemma arith)</text>
 <text x="424" y="442" font-size="13" fill="#94a3b8">scripts: 6/7 accepted; verified: n/a (reads clause logs)</text>
 <g data-rule="th-lemma arith farkas"><title>th-lemma arith farkas: linear arithmetic conflict with Farkas coefficients
-Scripts: ACCEPT | Verified checker: N/A
+Scripts: ACCEPT; verified checker: N/A
 - bounds: (or (not (&lt;= x 0)) (not (&gt;= x 1)))
   scripts: accepted in 580 ms; mutant rejected
 - clauses: (&gt;= (* 1 x) 1)
   scripts: accepted in 582 ms; mutant rejected
 - ite-term: (&lt;= (* 1 x) (- 1))
   scripts: accepted in 578 ms; mutant rejected</title>
+<circle cx="623.8" cy="555.0" r="16" fill="#111827" fill-opacity="0"/>
 <path d="M623.8 547.0a8 8 0 0 0 0 16 Z" fill="#34d399"/>
 <circle cx="613.5" cy="561.3" r="2.2" fill="#34d399"/>
 <circle cx="611.8" cy="555.0" r="2.2" fill="#34d399"/>
@@ -309,12 +334,13 @@ Scripts: ACCEPT | Verified checker: N/A
 <line x1="623.8" y1="547.0" x2="623.8" y2="563.0" stroke="#111827" stroke-width="0.8"/>
 </g>
 <g data-rule="th-lemma arith bound"><title>th-lemma arith bound: a bound implied by other bounds
-Scripts: NO FIXTURE | Verified checker: N/A
+Scripts: NO FIXTURE; verified checker: N/A
 No fixture makes Z3 use this rule yet.</title>
+<circle cx="569.7" cy="572.4" r="16" fill="#111827" fill-opacity="0"/>
 <circle cx="569.7" cy="572.4" r="8" fill="none" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2 2"/>
 </g>
 <g data-rule="th-lemma arith triangle-eq"><title>th-lemma arith triangle-eq: x = y from x &lt;= y and x &gt;= y
-Scripts: ACCEPT | Verified checker: N/A
+Scripts: ACCEPT; verified checker: N/A
 - ite-term: (let ((a!1 (&gt;= (+ x (* (- 1) (ite p x y))) 0)))
   (or (not (= x (ite p x y))) a!1))
   scripts: accepted in 581 ms; mutant rejected
@@ -323,6 +349,7 @@ Scripts: ACCEPT | Verified checker: N/A
 - doubled: (let ((a!1 (not (= 0 (+ x (* (- 1) y))))))
   (or a!1 (&lt;= (+ x (* (- 1) y)) 0)))
   scripts: accepted in 573 ms; mutant rejected</title>
+<circle cx="604.6" cy="521.9" r="16" fill="#111827" fill-opacity="0"/>
 <path d="M604.6 513.9a8 8 0 0 0 0 16 Z" fill="#34d399"/>
 <circle cx="594.4" cy="528.2" r="2.2" fill="#34d399"/>
 <circle cx="592.6" cy="521.9" r="2.2" fill="#34d399"/>
@@ -332,9 +359,10 @@ Scripts: ACCEPT | Verified checker: N/A
 <line x1="604.6" y1="513.9" x2="604.6" y2="529.9" stroke="#111827" stroke-width="0.8"/>
 </g>
 <g data-rule="th-lemma arith implied-eq"><title>th-lemma arith implied-eq: an equality implied by arithmetic, for congruence
-Scripts: ACCEPT | Verified checker: N/A
+Scripts: ACCEPT; verified checker: N/A
 - opposite-bounds: (= x y)
   scripts: accepted in 588 ms; mutant rejected</title>
+<circle cx="638.2" cy="586.2" r="16" fill="#111827" fill-opacity="0"/>
 <path d="M638.2 578.2a8 8 0 0 0 0 16 Z" fill="#34d399"/>
 <circle cx="628.0" cy="592.5" r="2.2" fill="#34d399"/>
 <path d="M638.2 578.2a8 8 0 0 1 0 16 Z" fill="#374151"/>
@@ -342,12 +370,13 @@ Scripts: ACCEPT | Verified checker: N/A
 <line x1="638.2" y1="578.2" x2="638.2" y2="594.2" stroke="#111827" stroke-width="0.8"/>
 </g>
 <g data-rule="th-lemma arith"><title>th-lemma arith: an arithmetic lemma without a hint
-Scripts: ACCEPT | Verified checker: N/A
+Scripts: ACCEPT; verified checker: N/A
 - division: (or false (&gt;= (mod x 2) 0))
   scripts: accepted in 580 ms; mutant rejected
 - division: (let ((a!1 (= x (+ (* 2 (div x 2)) (mod x 2)))))
   (or false a!1))
   scripts: accepted in 583 ms; mutant rejected</title>
+<circle cx="529.8" cy="547.2" r="16" fill="#111827" fill-opacity="0"/>
 <path d="M529.8 539.2a8 8 0 0 0 0 16 Z" fill="#34d399"/>
 <circle cx="519.6" cy="553.5" r="2.2" fill="#34d399"/>
 <circle cx="517.8" cy="547.2" r="2.2" fill="#34d399"/>
@@ -356,13 +385,14 @@ Scripts: ACCEPT | Verified checker: N/A
 <line x1="529.8" y1="539.2" x2="529.8" y2="555.2" stroke="#111827" stroke-width="0.8"/>
 </g>
 <g data-rule="th-lemma arith lp-input"><title>th-lemma arith lp-input: an input bound of the LP solver&#x27;s explanation
-Scripts: ACCEPT | Verified checker: N/A
+Scripts: ACCEPT; verified checker: N/A
 - clauses: (&gt;= (* 1 x) 1)
   scripts: accepted in 576 ms; mutant rejected
 - ite-term: (&lt;= (* 1 x) (- 1))
   scripts: accepted in 576 ms; mutant rejected
 - division: (&lt;= (* 1 x) 4)
   scripts: accepted in 584 ms; mutant rejected</title>
+<circle cx="666.5" cy="528.6" r="16" fill="#111827" fill-opacity="0"/>
 <path d="M666.5 520.6a8 8 0 0 0 0 16 Z" fill="#34d399"/>
 <circle cx="656.3" cy="534.8" r="2.2" fill="#34d399"/>
 <circle cx="654.5" cy="528.6" r="2.2" fill="#34d399"/>
@@ -372,13 +402,14 @@ Scripts: ACCEPT | Verified checker: N/A
 <line x1="666.5" y1="520.6" x2="666.5" y2="536.6" stroke="#111827" stroke-width="0.8"/>
 </g>
 <g data-rule="th-lemma arith lp-linear"><title>th-lemma arith lp-linear: a linear combination of the LP solver&#x27;s explanation
-Scripts: ACCEPT | Verified checker: N/A
+Scripts: ACCEPT; verified checker: N/A
 - clauses: false
   scripts: accepted in 588 ms; mutant rejected
 - ite-term: false
   scripts: accepted in 585 ms; mutant rejected
 - division: false
   scripts: accepted in 590 ms; mutant skipped</title>
+<circle cx="577.8" cy="606.7" r="16" fill="#111827" fill-opacity="0"/>
 <path d="M577.8 598.7a8 8 0 0 0 0 16 Z" fill="#34d399"/>
 <circle cx="567.5" cy="613.0" r="2.2" fill="#34d399"/>
 <circle cx="565.8" cy="606.7" r="2.2" fill="#34d399"/>
@@ -390,7 +421,7 @@ Scripts: ACCEPT | Verified checker: N/A
 <text x="824" y="420" font-size="17" fill="#e5e7eb">Quantifiers</text>
 <text x="824" y="442" font-size="13" fill="#94a3b8">scripts: 0/12 accepted; verified: n/a (reads clause logs)</text>
 <g data-rule="nnf-pos"><title>nnf-pos: negation normal form of a formula
-Scripts: UNSUPPORTED | Verified checker: N/A
+Scripts: UNSUPPORTED; verified checker: N/A
 - skolem: (let ((a!1 (forall ((x Int)) (not (&lt;= (f x) 5)))))
   (~ a!1 a!1))
   scripts: unsupported; mutant unsupported
@@ -404,6 +435,7 @@ Scripts: UNSUPPORTED | Verified checker: N/A
   (~ a!1 a!1))
   scripts: unsupported; mutant unsupported
     equisatisfiability (~): the Lean checker states equivalences only</title>
+<circle cx="1023.8" cy="555.0" r="16" fill="#111827" fill-opacity="0"/>
 <path d="M1023.8 547.0a8 8 0 0 0 0 16 Z" fill="#c084fc"/>
 <circle cx="1013.5" cy="561.3" r="2.2" fill="#c084fc"/>
 <circle cx="1011.8" cy="555.0" r="2.2" fill="#c084fc"/>
@@ -413,12 +445,13 @@ Scripts: UNSUPPORTED | Verified checker: N/A
 <line x1="1023.8" y1="547.0" x2="1023.8" y2="563.0" stroke="#111827" stroke-width="0.8"/>
 </g>
 <g data-rule="nnf-neg"><title>nnf-neg: negation normal form of a negated formula
-Scripts: UNSUPPORTED | Verified checker: N/A
+Scripts: UNSUPPORTED; verified checker: N/A
 - skolem: (let ((a!1 (not (exists ((y Int))
                   (let ((a!1 (&gt;= (+ y (* (- 1) (f x!0))) 0))
                
   scripts: unsupported; mutant unsupported
     equisatisfiability (~): the Lean checker states equivalences only</title>
+<circle cx="969.7" cy="572.4" r="16" fill="#111827" fill-opacity="0"/>
 <path d="M969.7 564.4a8 8 0 0 0 0 16 Z" fill="#c084fc"/>
 <circle cx="959.4" cy="578.6" r="2.2" fill="#c084fc"/>
 <path d="M969.7 564.4a8 8 0 0 1 0 16 Z" fill="#374151"/>
@@ -426,7 +459,7 @@ Scripts: UNSUPPORTED | Verified checker: N/A
 <line x1="969.7" y1="564.4" x2="969.7" y2="580.4" stroke="#111827" stroke-width="0.8"/>
 </g>
 <g data-rule="sk"><title>sk: Skolemization: an existential becomes a fresh function
-Scripts: UNSUPPORTED | Verified checker: N/A
+Scripts: UNSUPPORTED; verified checker: N/A
 - skolem: (let ((a!1 (forall ((x Int))
              (exists ((y Int))
                (let ((a!1 (&gt;= (+ y (* (- 1) (f x))
@@ -436,6 +469,7 @@ Scripts: UNSUPPORTED | Verified checker: N/A
   (~ a!1 (and (P x!0) (not (&lt;= x!0 2)))))
   scripts: unsupported; mutant unsupported
     equisatisfiability (~): the Lean checker states equivalences only</title>
+<circle cx="1004.6" cy="521.9" r="16" fill="#111827" fill-opacity="0"/>
 <path d="M1004.6 513.9a8 8 0 0 0 0 16 Z" fill="#c084fc"/>
 <circle cx="994.4" cy="528.2" r="2.2" fill="#c084fc"/>
 <circle cx="992.6" cy="521.9" r="2.2" fill="#c084fc"/>
@@ -444,7 +478,7 @@ Scripts: UNSUPPORTED | Verified checker: N/A
 <line x1="1004.6" y1="513.9" x2="1004.6" y2="529.9" stroke="#111827" stroke-width="0.8"/>
 </g>
 <g data-rule="mp~"><title>mp~: modus ponens over equisatisfiability (~)
-Scripts: UNSUPPORTED | Verified checker: N/A
+Scripts: UNSUPPORTED; verified checker: N/A
 - skolem: (forall ((x Int)) (not (&lt;= (f x) 5)))
   scripts: unsupported; mutant unsupported
     quantified formulas: the Lean checker states quantifier-free formulas only
@@ -454,6 +488,7 @@ Scripts: UNSUPPORTED | Verified checker: N/A
 - two-instances: (forall ((x Int) (y Int)) (or (P (+ x y)) (not (P x))))
   scripts: unsupported; mutant unsupported
     quantified formulas: the Lean checker states quantifier-free formulas only</title>
+<circle cx="1038.2" cy="586.2" r="16" fill="#111827" fill-opacity="0"/>
 <path d="M1038.2 578.2a8 8 0 0 0 0 16 Z" fill="#c084fc"/>
 <circle cx="1028.0" cy="592.5" r="2.2" fill="#c084fc"/>
 <circle cx="1026.2" cy="586.2" r="2.2" fill="#c084fc"/>
@@ -463,12 +498,13 @@ Scripts: UNSUPPORTED | Verified checker: N/A
 <line x1="1038.2" y1="578.2" x2="1038.2" y2="594.2" stroke="#111827" stroke-width="0.8"/>
 </g>
 <g data-rule="iff~"><title>iff~: an equivalence is an equisatisfiability
-Scripts: NO FIXTURE | Verified checker: N/A
+Scripts: NO FIXTURE; verified checker: N/A
 No fixture makes Z3 use this rule yet.</title>
+<circle cx="929.8" cy="547.2" r="16" fill="#111827" fill-opacity="0"/>
 <circle cx="929.8" cy="547.2" r="8" fill="none" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2 2"/>
 </g>
 <g data-rule="quant-intro"><title>quant-intro: rewrites under a binder
-Scripts: UNSUPPORTED | Verified checker: N/A
+Scripts: UNSUPPORTED; verified checker: N/A
 - skolem: (let ((a!1 (forall ((x Int)) (not (&lt;= (f x) 5)))))
   (= (forall ((x Int)) (&gt; (f x) 5)) a!1))
   scripts: unsupported; mutant unsupported
@@ -481,6 +517,7 @@ Scripts: UNSUPPORTED | Verified checker: N/A
       (a!2 (forall ((x Int) (y Int)) (or (P (+ x
   scripts: unsupported; mutant unsupported
     quantified formulas: the Lean checker states quantifier-free formulas only</title>
+<circle cx="1066.5" cy="528.6" r="16" fill="#111827" fill-opacity="0"/>
 <path d="M1066.5 520.6a8 8 0 0 0 0 16 Z" fill="#c084fc"/>
 <circle cx="1056.3" cy="534.8" r="2.2" fill="#c084fc"/>
 <circle cx="1054.5" cy="528.6" r="2.2" fill="#c084fc"/>
@@ -490,7 +527,7 @@ Scripts: UNSUPPORTED | Verified checker: N/A
 <line x1="1066.5" y1="520.6" x2="1066.5" y2="536.6" stroke="#111827" stroke-width="0.8"/>
 </g>
 <g data-rule="proof-bind"><title>proof-bind: a proof abstracted over bound variables
-Scripts: UNSUPPORTED | Verified checker: N/A
+Scripts: UNSUPPORTED; verified checker: N/A
 - skolem: (lambda ((x Int))
   (let ((a!1 (= (&gt; (f x) 5) (not (&lt;= (f x) 5)))))
     (rewrite a!1)))
@@ -506,6 +543,7 @@ Scripts: UNSUPPORTED | Verified checker: N/A
     (rewrite 
   scripts: unsupported; mutant unsupported
     quantified formulas: the Lean checker states quantifier-free formulas only</title>
+<circle cx="977.8" cy="606.7" r="16" fill="#111827" fill-opacity="0"/>
 <path d="M977.8 598.7a8 8 0 0 0 0 16 Z" fill="#c084fc"/>
 <circle cx="967.5" cy="613.0" r="2.2" fill="#c084fc"/>
 <circle cx="965.8" cy="606.7" r="2.2" fill="#c084fc"/>
@@ -515,7 +553,7 @@ Scripts: UNSUPPORTED | Verified checker: N/A
 <line x1="977.8" y1="598.7" x2="977.8" y2="614.7" stroke="#111827" stroke-width="0.8"/>
 </g>
 <g data-rule="quant-inst"><title>quant-inst: instantiates a universal formula
-Scripts: UNSUPPORTED | Verified checker: N/A
+Scripts: UNSUPPORTED; verified checker: N/A
 - skolem: (let ((a!1 (forall ((x Int)) (! (not (&lt;= (f x) 5)) :pattern ((f x))))))
   (or (not a!1) (not (&lt;= (f x!0) 5))))
   scripts: unsupported; mutant unsupported
@@ -529,6 +567,7 @@ Scripts: UNSUPPORTED | Verified checker: N/A
              (! (or (P (+ x y)) (not (P x))) :pattern ((+ x y)) :weight 5
   scripts: unsupported; mutant unsupported
     quantified formulas: the Lean checker states quantifier-free formulas only</title>
+<circle cx="957.6" cy="504.0" r="16" fill="#111827" fill-opacity="0"/>
 <path d="M957.6 496.0a8 8 0 0 0 0 16 Z" fill="#c084fc"/>
 <circle cx="947.4" cy="510.2" r="2.2" fill="#c084fc"/>
 <circle cx="945.6" cy="504.0" r="2.2" fill="#c084fc"/>
@@ -538,17 +577,19 @@ Scripts: UNSUPPORTED | Verified checker: N/A
 <line x1="957.6" y1="496.0" x2="957.6" y2="512.0" stroke="#111827" stroke-width="0.8"/>
 </g>
 <g data-rule="pull-quant"><title>pull-quant: pulls a quantifier out of a connective
-Scripts: NO FIXTURE | Verified checker: N/A
+Scripts: NO FIXTURE; verified checker: N/A
 No fixture makes Z3 use this rule yet.</title>
+<circle cx="1092.0" cy="576.0" r="16" fill="#111827" fill-opacity="0"/>
 <circle cx="1092.0" cy="576.0" r="8" fill="none" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2 2"/>
 </g>
 <g data-rule="push-quant"><title>push-quant: pushes a quantifier into a conjunction
-Scripts: NO FIXTURE | Verified checker: N/A
+Scripts: NO FIXTURE; verified checker: N/A
 No fixture makes Z3 use this rule yet.</title>
+<circle cx="904.3" cy="579.7" r="16" fill="#111827" fill-opacity="0"/>
 <circle cx="904.3" cy="579.7" r="8" fill="none" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2 2"/>
 </g>
 <g data-rule="elim-unused"><title>elim-unused: drops unused bound variables
-Scripts: UNSUPPORTED | Verified checker: N/A
+Scripts: UNSUPPORTED; verified checker: N/A
 - destructive-equality: (= (forall ((x Int)) (P 3)) (P 3))
   scripts: unsupported; mutant unsupported
     quantified formulas: the Lean checker states quantifier-free formulas only
@@ -558,6 +599,7 @@ Scripts: UNSUPPORTED | Verified checker: N/A
 - tautology: (= (forall ((x Int)) true) true)
   scripts: unsupported; mutant unsupported
     quantified formulas: the Lean checker states quantifier-free formulas only</title>
+<circle cx="1046.1" cy="493.4" r="16" fill="#111827" fill-opacity="0"/>
 <path d="M1046.1 485.4a8 8 0 0 0 0 16 Z" fill="#c084fc"/>
 <circle cx="1035.9" cy="499.6" r="2.2" fill="#c084fc"/>
 <circle cx="1034.1" cy="493.4" r="2.2" fill="#c084fc"/>
@@ -567,11 +609,12 @@ Scripts: UNSUPPORTED | Verified checker: N/A
 <line x1="1046.1" y1="485.4" x2="1046.1" y2="501.4" stroke="#111827" stroke-width="0.8"/>
 </g>
 <g data-rule="der"><title>der: destructive equality resolution
-Scripts: UNSUPPORTED | Verified checker: N/A
+Scripts: UNSUPPORTED; verified checker: N/A
 - destructive-equality: (let ((a!1 (forall ((x Int)) (or (not (= x 3)) (P x)))))
   (= a!1 (forall ((x Int)) (P 3))))
   scripts: unsupported; mutant unsupported
     quantified formulas: the Lean checker states quantifier-free formulas only</title>
+<circle cx="1034.1" cy="623.0" r="16" fill="#111827" fill-opacity="0"/>
 <path d="M1034.1 615.0a8 8 0 0 0 0 16 Z" fill="#c084fc"/>
 <circle cx="1023.9" cy="629.2" r="2.2" fill="#c084fc"/>
 <path d="M1034.1 615.0a8 8 0 0 1 0 16 Z" fill="#374151"/>
@@ -581,7 +624,7 @@ Scripts: UNSUPPORTED | Verified checker: N/A
 <text x="24" y="670" font-size="17" fill="#e5e7eb">Clause log (sat.smt)</text>
 <text x="24" y="692" font-size="13" fill="#94a3b8">scripts: 8/10 accepted; verified: 4/10 accepted</text>
 <g data-rule="log assume"><title>log assume: an input clause, implied by an assertion
-Scripts: ACCEPT | Verified checker: ACCEPT
+Scripts: ACCEPT; verified checker: ACCEPT
 - bounds: (assume $7)
   scripts: accepted in 582 ms; mutant rejected
   verified: accepted in 17 ms; mutant rejected
@@ -591,6 +634,7 @@ Scripts: ACCEPT | Verified checker: ACCEPT
 - denied-or: (assume p r)
   scripts: accepted in 558 ms; mutant rejected
   verified: accepted in 14 ms; mutant rejected</title>
+<circle cx="223.8" cy="805.0" r="16" fill="#111827" fill-opacity="0"/>
 <path d="M223.8 797.0a8 8 0 0 0 0 16 Z" fill="#34d399"/>
 <circle cx="213.5" cy="811.3" r="2.2" fill="#34d399"/>
 <circle cx="211.8" cy="805.0" r="2.2" fill="#34d399"/>
@@ -603,7 +647,7 @@ Scripts: ACCEPT | Verified checker: ACCEPT
 <line x1="223.8" y1="797.0" x2="223.8" y2="813.0" stroke="#111827" stroke-width="0.8"/>
 </g>
 <g data-rule="log rup"><title>log rup: a clause that follows by unit propagation from earlier clauses
-Scripts: ACCEPT | Verified checker: PARTIAL
+Scripts: ACCEPT; verified checker: PARTIAL
 - clauses: (infer q rup)
   scripts: accepted in 552 ms; mutant rejected
   verified: accepted in 10 ms; mutant rejected
@@ -614,6 +658,7 @@ Scripts: ACCEPT | Verified checker: PARTIAL
   scripts: accepted in 535 ms; mutant rejected
   verified: unsupported; mutant rejected
     unsupported operator: f</title>
+<circle cx="169.7" cy="822.4" r="16" fill="#111827" fill-opacity="0"/>
 <path d="M169.7 814.4a8 8 0 0 0 0 16 Z" fill="#34d399"/>
 <circle cx="159.4" cy="828.6" r="2.2" fill="#34d399"/>
 <circle cx="157.7" cy="822.4" r="2.2" fill="#34d399"/>
@@ -626,7 +671,7 @@ Scripts: ACCEPT | Verified checker: PARTIAL
 <line x1="169.7" y1="814.4" x2="169.7" y2="830.4" stroke="#111827" stroke-width="0.8"/>
 </g>
 <g data-rule="log farkas"><title>log farkas: a linear arithmetic lemma with Farkas coefficients
-Scripts: ACCEPT | Verified checker: ACCEPT
+Scripts: ACCEPT; verified checker: ACCEPT
 - clauses: (infer $20 $22 $16 $29)
   scripts: accepted in 576 ms; mutant rejected
   verified: accepted in 13 ms; mutant rejected
@@ -636,6 +681,7 @@ Scripts: ACCEPT | Verified checker: ACCEPT
 - ite-formula: (infer $14 $26)
   scripts: accepted in 565 ms; mutant rejected
   verified: accepted in 12 ms; mutant rejected</title>
+<circle cx="204.6" cy="771.9" r="16" fill="#111827" fill-opacity="0"/>
 <path d="M204.6 763.9a8 8 0 0 0 0 16 Z" fill="#34d399"/>
 <circle cx="194.4" cy="778.2" r="2.2" fill="#34d399"/>
 <circle cx="192.6" cy="771.9" r="2.2" fill="#34d399"/>
@@ -648,10 +694,11 @@ Scripts: ACCEPT | Verified checker: ACCEPT
 <line x1="204.6" y1="763.9" x2="204.6" y2="779.9" stroke="#111827" stroke-width="0.8"/>
 </g>
 <g data-rule="log bound"><title>log bound: a bound implied by other bounds
-Scripts: ACCEPT | Verified checker: ACCEPT
+Scripts: ACCEPT; verified checker: ACCEPT
 - doubled: (infer $19 (not $14) $32)
   scripts: accepted in 564 ms; mutant rejected
   verified: accepted in 16 ms; mutant rejected</title>
+<circle cx="238.2" cy="836.2" r="16" fill="#111827" fill-opacity="0"/>
 <path d="M238.2 828.2a8 8 0 0 0 0 16 Z" fill="#34d399"/>
 <circle cx="228.0" cy="842.5" r="2.2" fill="#34d399"/>
 <path d="M238.2 828.2a8 8 0 0 1 0 16 Z" fill="#34d399"/>
@@ -660,7 +707,7 @@ Scripts: ACCEPT | Verified checker: ACCEPT
 <line x1="238.2" y1="828.2" x2="238.2" y2="844.2" stroke="#111827" stroke-width="0.8"/>
 </g>
 <g data-rule="log implied-eq"><title>log implied-eq: an equality implied by arithmetic
-Scripts: ACCEPT | Verified checker: PARTIAL
+Scripts: ACCEPT; verified checker: PARTIAL
 - opposite-bounds: (infer (not $19) (not $23) $24)
   scripts: accepted in 561 ms; mutant rejected
   verified: unsupported; mutant rejected
@@ -671,6 +718,7 @@ Scripts: ACCEPT | Verified checker: PARTIAL
 - doubled: (infer (not $19) (not $23) $24)
   scripts: accepted in 593 ms; mutant rejected
   verified: accepted in 15 ms; mutant rejected</title>
+<circle cx="129.8" cy="797.2" r="16" fill="#111827" fill-opacity="0"/>
 <path d="M129.8 789.2a8 8 0 0 0 0 16 Z" fill="#34d399"/>
 <circle cx="119.6" cy="803.5" r="2.2" fill="#34d399"/>
 <circle cx="117.8" cy="797.2" r="2.2" fill="#34d399"/>
@@ -683,12 +731,13 @@ Scripts: ACCEPT | Verified checker: PARTIAL
 <line x1="129.8" y1="789.2" x2="129.8" y2="805.2" stroke="#111827" stroke-width="0.8"/>
 </g>
 <g data-rule="log cut"><title>log cut: an integer cut
-Scripts: NO FIXTURE | Verified checker: NO FIXTURE
+Scripts: NO FIXTURE; verified checker: NO FIXTURE
 No fixture makes Z3 use this rule yet.</title>
+<circle cx="266.5" cy="778.6" r="16" fill="#111827" fill-opacity="0"/>
 <circle cx="266.5" cy="778.6" r="8" fill="none" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2 2"/>
 </g>
 <g data-rule="log arith"><title>log arith: an arithmetic lemma without a named hint
-Scripts: ACCEPT | Verified checker: UNSUPPORTED
+Scripts: ACCEPT; verified checker: UNSUPPORTED
 - division: (infer $22 $24)
   scripts: accepted in 573 ms; mutant rejected
   verified: unsupported; mutant rejected
@@ -701,6 +750,7 @@ Scripts: ACCEPT | Verified checker: UNSUPPORTED
   scripts: accepted in 568 ms; mutant rejected
   verified: unsupported; mutant rejected
     unsupported operator: %</title>
+<circle cx="177.8" cy="856.7" r="16" fill="#111827" fill-opacity="0"/>
 <path d="M177.8 848.7a8 8 0 0 0 0 16 Z" fill="#34d399"/>
 <circle cx="167.5" cy="863.0" r="2.2" fill="#34d399"/>
 <circle cx="165.8" cy="856.7" r="2.2" fill="#34d399"/>
@@ -713,7 +763,7 @@ Scripts: ACCEPT | Verified checker: UNSUPPORTED
 <line x1="177.8" y1="848.7" x2="177.8" y2="864.7" stroke="#111827" stroke-width="0.8"/>
 </g>
 <g data-rule="log euf"><title>log euf: an equality (congruence) lemma
-Scripts: ACCEPT | Verified checker: UNSUPPORTED
+Scripts: ACCEPT; verified checker: UNSUPPORTED
 - congruence: (infer (not $7) $10 $14)
   scripts: accepted in 564 ms; mutant rejected
   verified: unsupported; mutant rejected
@@ -726,6 +776,7 @@ Scripts: ACCEPT | Verified checker: UNSUPPORTED
   scripts: accepted in 511 ms; mutant rejected
   verified: unsupported; mutant rejected
     unsupported operator: g</title>
+<circle cx="157.6" cy="754.0" r="16" fill="#111827" fill-opacity="0"/>
 <path d="M157.6 746.0a8 8 0 0 0 0 16 Z" fill="#34d399"/>
 <circle cx="147.4" cy="760.2" r="2.2" fill="#34d399"/>
 <circle cx="145.6" cy="754.0" r="2.2" fill="#34d399"/>
@@ -738,13 +789,14 @@ Scripts: ACCEPT | Verified checker: UNSUPPORTED
 <line x1="157.6" y1="746.0" x2="157.6" y2="762.0" stroke="#111827" stroke-width="0.8"/>
 </g>
 <g data-rule="log tseitin"><title>log tseitin: a Tseitin clause of a Boolean connective or ite
-Scripts: ACCEPT | Verified checker: ACCEPT
+Scripts: ACCEPT; verified checker: ACCEPT
 - ite-term: (infer p $25 $27)
   scripts: accepted in 504 ms; mutant skipped
   verified: accepted in 10 ms; mutant skipped
 - ite-term: (infer (not p) $24 $26)
   scripts: accepted in 503 ms; mutant skipped
   verified: accepted in 12 ms; mutant skipped</title>
+<circle cx="292.0" cy="826.0" r="16" fill="#111827" fill-opacity="0"/>
 <path d="M292.0 818.0a8 8 0 0 0 0 16 Z" fill="#34d399"/>
 <circle cx="281.8" cy="832.3" r="2.2" fill="#34d399"/>
 <circle cx="280.0" cy="826.0" r="2.2" fill="#34d399"/>
@@ -755,8 +807,9 @@ Scripts: ACCEPT | Verified checker: ACCEPT
 <line x1="292.0" y1="818.0" x2="292.0" y2="834.0" stroke="#111827" stroke-width="0.8"/>
 </g>
 <g data-rule="log cnf"><title>log cnf: a clause of the input&#x27;s CNF conversion
-Scripts: NO FIXTURE | Verified checker: NO FIXTURE
+Scripts: NO FIXTURE; verified checker: NO FIXTURE
 No fixture makes Z3 use this rule yet.</title>
+<circle cx="104.3" cy="829.7" r="16" fill="#111827" fill-opacity="0"/>
 <circle cx="104.3" cy="829.7" r="8" fill="none" stroke="#64748b" stroke-width="1.2" stroke-dasharray="2 2"/>
 </g>
 </g>
