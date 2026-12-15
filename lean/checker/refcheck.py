@@ -394,8 +394,10 @@ def check(text):
             continue
         head, rest = line.split(" ", 1) if " " in line else (line, "")
         if head == "n":
-            parts = rest.split(" ; ")[0].split()
+            parts = rest.split()
             i, kind = int(parts[0]), parts[1]
+            if kind in APPLICATIONS:  # the function's name follows ` ; `; a variable's name is free text
+                parts = rest.split(" ; ")[0].split()
             if i != len(nodes):
                 raise ValueError("nodes out of order")
             if kind in ("iv", "rv", "bv"):

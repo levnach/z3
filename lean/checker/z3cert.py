@@ -71,7 +71,7 @@ class Graph:
         if sort not in ("Int", "Real"):
             raise ValueError("unsupported sort of the function %s: %s" % (name, sort))
         for param in params:
-            if param not in VAR_KIND:
+            if not isinstance(param, str) or param not in VAR_KIND:
                 raise ValueError("unsupported sort of an argument of %s: %s" % (name, param))
         if len(args) != len(params):
             raise ValueError("%s takes %d arguments, not %d" % (name, len(params), len(args)))
@@ -210,7 +210,9 @@ class Log:
         self.graph, self.names, self.sorts, self.proofs, self.functions = graph, {}, {}, {}, {}
         self.commands = sexpressions(text)
 
-    def term(self, s):
+    def term(self, s, declared=None):
+        """Node of the log term s; declared is the sort the log gives it, when it is the body of a
+        define-const."""
         g = self.graph
         if isinstance(s, str):
             if s in self.names:
@@ -223,8 +225,9 @@ class Log:
                 return g.node("T" if s == "true" else "F", [], "Bool")
             raise ValueError("unknown symbol in the log: %s" % s)
         head, args = s[0], [self.term(a) for a in s[1:]]
-        if (head, len(args)) in self.functions:
-            return g.application(head, *self.functions[head, len(args)], args)
+        signature = self.signature(head, s[1:], args, declared)
+        if signature is not None:
+            return g.application(head, *signature, args)
         sort = "Real" if any(g.sorts[a] == "Real" for a in args) else "Int"
         if head == "-" and len(args) == 1:
             value = numeral_of(g, args[0])
@@ -244,6 +247,36 @@ class Log:
             return g.node(kind, args, sort if kind == "+" else ("Bool" if kind != "ite" else g.sorts[args[1]]))
         raise ValueError("unsupported log operator: %s" % head)
 
+    def signature(self, name, terms, args, sort):
+        """The declared (parameter sorts, sort) of the function `name` applied to the log terms
+        `terms` (nodes args), or None when no function of that name takes that many arguments.
+        Overloads of one name with one arity are told apart by the sorts of the arguments, then
+        by the sort the log declares for the application (None: not known)."""
+        found = [f for f in self.functions.get(name, ()) if len(f[0]) == len(args)]
+        if len(found) > 1:
+            sorts = tuple(self.sort(t, a) for t, a in zip(terms, args))
+            found = [f for f in found if f[0] == sorts and sort in (None, f[1])]
+            if len(found) != 1:
+                raise ValueError("ambiguous application of the overloaded function %s in the log" % name)
+        return found[0] if found else None
+
+    def sort(self, s, node):
+        """The sort of the log term s, whose node is `node`. A name has the sort the log declared
+        it with and a numeral the sort of its spelling: the graph has one node for 1 and 1.0, with
+        the sort of whichever came first."""
+        if isinstance(s, str):
+            if s in self.sorts:
+                return self.sorts[s]
+            if s.lstrip("-").isdigit():
+                return "Int"
+            if s.lstrip("-").replace(".", "", 1).isdigit():
+                return "Real"
+        elif s[0] == "/":
+            return "Real"
+        elif s[0] in ("-", "+", "*"):
+            return "Real" if any(self.sort(a, self.term(a)) == "Real" for a in s[1:]) else "Int"
+        return self.graph.sorts[node]
+
     def literal(self, s):
         if isinstance(s, list) and s[0] == "not":
             return -self.literal(s[1])
@@ -258,17 +291,19 @@ class Log:
                 if sort == "Proof":
                     continue
                 if params:
-                    self.functions[name, len(params)] = (params, sort)
+                    overloads = self.functions.setdefault(name, [])
+                    if (tuple(params), sort) not in overloads:
+                        overloads.append((tuple(params), sort))
                     continue
                 if sort not in VAR_KIND:
                     raise ValueError("unsupported sort in the log: %s" % sort)
-                self.names[name] = self.graph.node(VAR_KIND[sort], [name], sort)
+                self.names[name], self.sorts[name] = self.graph.node(VAR_KIND[sort], [name], sort), sort
             elif head == "define-const":
                 name, sort, body = c[1], c[2], c[3]
                 if sort == "Proof":
                     self.proofs[name] = body
                 else:
-                    self.names[name] = self.term(body)
+                    self.names[name], self.sorts[name] = self.term(body, sort), sort
             elif head in ("assume", "infer", "del"):
                 parts, hint, deps = list(c[1:]), None, None
                 while parts and isinstance(parts[-1], str) and (parts[-1] in self.proofs or parts[-1] == "rup"):

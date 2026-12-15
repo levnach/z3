@@ -174,6 +174,24 @@ BETWEEN_FORGED_LOG = """
 (infer rup)
 """
 
+# Two functions of one name and one arity. The clause log declares each before its first use and
+# writes an application by the name alone, so the normalizer tells them apart by the sort of the
+# argument or, for equal parameters, by the sort the log gives the application.
+OVERLOADS = {
+    # the log uses the Int one again, in (f y), after it declared the Real one
+    "argument sort": "(declare-const x Int) (declare-const y Int) (declare-const a Real)"
+                     "(declare-fun f (Int) Int) (declare-fun f (Real) Int)"
+                     "(assert (> (f x) 7)) (assert (> (f a) 5)) (assert (> (f y) 0)) (assert (< (f y) 1))",
+    # 1 and 1.0 are one node of the graph (a rational): the sort is in the log's spelling only
+    "numeral argument": "(declare-fun f (Int) Int) (declare-fun f (Real) Int)"
+                        "(assert (> (f 1) 7)) (assert (> (f 1.0) 0)) (assert (< (f 1.0) 1))",
+    "value sort": "(declare-const x Int) (declare-fun f (Int) Int) (declare-fun f (Int) Real)"
+                  "(assert (> ((as f Int) x) 0)) (assert (< ((as f Int) x) 1)) (assert (> ((as f Real) x) 0.5))",
+}
+
+# A variable whose name holds the ` ; ` that separates an application from its function's name.
+SEPARATOR_NAMES = ["; x", "a ; b"]
+
 # Refused, not checked: a Bool-valued function, an argument of an uninterpreted sort, and a
 # refutation that needs congruence (the checker has no rule for it yet).
 REFUSED = {
@@ -246,6 +264,38 @@ class CheckerApplicationSemanticsTests(unittest.TestCase):
         forged = self.run_verified(BETWEEN, BETWEEN_FORGED_LOG)
         self.assertFalse(forged["accepted"], "a Real-valued application was taken for an integer: %s"
                          % forged["detail"])
+
+    def test_overloads_of_one_name_are_two_functions(self):
+        import refcheck
+        certificates = {}
+        for name, body in OVERLOADS.items():
+            with self.subTest(name):
+                result = self.run_verified(body)
+                self.assertTrue(result["accepted"], result["detail"])
+                certificate = certificates[name] = result["certificate"]
+                self.assertEqual(set(re.findall(r"(?m)^n \d+ f[ir] (\d+) \d+ ; f$", certificate)), {"0", "1"},
+                                 "two function numbers for the two functions named f:\n" + certificate)
+                self.assertTrue(refcheck.check(certificate)[0])
+        certificate = certificates["argument sort"]
+        variable = {name: node for node, name in re.findall(r"(?m)^n (\d+) [ir]v (\w)$", certificate)}
+        # the function number of the application of f to each argument node
+        function = {argument: number for number, argument in
+                    re.findall(r"(?m)^n \d+ fi (\d+) (\d+) ; f$", certificate)}
+        self.assertEqual(function[variable["x"]], function[variable["y"]],
+                         "(f x) and (f y) are applications of one function:\n" + certificate)
+        self.assertNotEqual(function[variable["x"]], function[variable["a"]],
+                            "f (Int) Int and f (Real) Int are two functions:\n" + certificate)
+        self.assertTrue(refcheck.check(certificate)[0])
+
+    def test_reference_checker_reads_variable_names_with_the_separator(self):
+        import refcheck
+        for name in SEPARATOR_NAMES:
+            with self.subTest(name):
+                result = self.run_verified("(declare-const |%s| Int) (assert (> |%s| 0)) (assert (< |%s| 1))"
+                                           % (name, name, name))
+                self.assertTrue(result["accepted"], result["detail"])
+                self.assertIn("\nn 1 iv %s\n" % name, result["certificate"])
+                self.assertTrue(refcheck.check(result["certificate"])[0])
 
     def test_checker_rejects_forged_certificates(self):
         """z3check itself, on certificates no normalizer wrote."""

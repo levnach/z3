@@ -93,9 +93,12 @@ proved: the normalizer builds it from Z3's parse of the input.
 Real variables and Real-valued functions range over the rationals. For linear arithmetic
 this loses nothing: a set of linear constraints with rational coefficients that has a real
 solution has a rational one, so the assertions are unsatisfiable over the reals as well. With
-functions the same holds: a real model fixes which arguments of each function are equal, these
-equalities and disequalities are linear constraints too, and a rational solution of all of them
-gives the functions consistent rational values on the finitely many arguments that occur.
+functions the same holds: keep from a real model the truth values of the Boolean terms and the
+values of the Int-sorted terms (applications included), and which Real-sorted terms are equal.
+What remains are linear constraints with rational coefficients on the Real-sorted variables and
+applications, the equalities and disequalities between arguments among them, and a rational
+solution of all of them gives the functions consistent rational values on the finitely many
+arguments that occur. (This argument is not formalized.)
 
 An application's function is a number in the certificate; the name after ` ; ` on its node line
 is for the reader and is not parsed. That one number stands for one function of the input is,
