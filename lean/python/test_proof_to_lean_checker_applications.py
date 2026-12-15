@@ -144,5 +144,156 @@ class CheckerApplicationTests(unittest.TestCase):
                          % forged["detail"])
 
 
+# Other signatures: Real-valued and Real arguments, a Bool argument, mixed sorts; each refuted
+# by linear arithmetic over its applications alone.
+SIGNATURES = {
+    "real": "(declare-fun h (Real) Real) (declare-const a Real)"
+            "(assert (> (h a) 1.0)) (assert (< (* 2.0 (h a)) 1.0))",
+    "Bool argument": "(declare-fun k (Bool Int) Int) (declare-const p Bool) (declare-const x Int)"
+                     "(assert (< (k (not p) x) (k p x))) (assert (< (k p x) (k (not p) x)))",
+    "mixed": "(declare-fun h (Int) Real) (declare-const a Real) (declare-const x Int)"
+             "(assert (> (h x) (+ a 0.5))) (assert (< (h x) a))",
+    # only over the integers: nothing lies strictly between 0 and 1
+    "integer-valued": "(declare-fun f (Int) Int) (declare-const x Int) (assert (> (f x) 0)) (assert (< (f x) 1))",
+}
+
+# Satisfiable: a Real-valued function may take the value 1/2. The log refutes it as it would
+# an Int-valued one, where 0 < (h x) < 1 is impossible.
+BETWEEN = "(declare-fun h (Int) Real) (declare-const x Int) (assert (> (h x) 0.0)) (assert (< (h x) 1.0))"
+BETWEEN_FORGED_LOG = """
+(declare-fun x () Int)
+(declare-fun h (Int) Real)
+(define-const $1 Real (h x))
+(define-const $2 Bool (> $1 0.0))
+(define-const $3 Bool (< $1 1.0))
+(assume $2)
+(assume $3)
+(declare-fun farkas (Int Bool Int Bool) Proof)
+(define-const $4 Proof (farkas 1 $2 1 $3))
+(infer (not $2) (not $3) $4)
+(infer rup)
+"""
+
+# Refused, not checked: a Bool-valued function, an argument of an uninterpreted sort, and a
+# refutation that needs congruence (the checker has no rule for it yet).
+REFUSED = {
+    "(declare-fun P (Int) Bool) (declare-const x Int) (assert (P x)) (assert (not (P x)))": "unsupported sort",
+    "(declare-sort U 0) (declare-fun f (U) Int) (declare-const u U)"
+    "(assert (> (f u) 0)) (assert (< (f u) 0))": "unsupported sort",
+    "(declare-fun f (Int) Int) (declare-const x Int) (declare-const y Int)"
+    "(assert (= x y)) (assert (not (= (f x) (f y))))": "euf lemma not justified",
+}
+
+# What the soundness theorem says about applications, checked by Lean against Z3Checker.Proof:
+# it quantifies over every interpretation of the function symbols; an application's value is a
+# function of its symbol and of its arguments' values (so congruence holds in the semantics);
+# an integer-valued application is an integer; every function is the value of some
+# interpretation. The proof uses no axiom beyond Lean's three.
+SEMANTICS = """import Z3Checker.Proof
+open Z3Checker
+
+example (c : Cert) (h : (check c).empty = true) (hO : (check c).obligations = #[]) :
+    ¬ ∃ (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Nat → List (Rat × Bool) → Rat),
+      ∀ a ∈ c.assertions.toList, holds c.nodes ρ σ β φ a = true :=
+  check_unsat c h hO
+
+example (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool)
+    (φ : Nat → List (Rat × Bool) → Rat) (m n f : Nat) (i : Bool) (xs ys : Array Nat)
+    (hm : g[m]? = some (.app f i xs)) (hn : g[n]? = some (.app f i ys))
+    (h : xs.toList.map (fun a => if a < m then value g ρ σ β φ a else (0, false)) =
+      ys.toList.map (fun a => if a < n then value g ρ σ β φ a else (0, false))) :
+    value g ρ σ β φ m = value g ρ σ β φ n := by
+  rw [value_app hm, value_app hn, h]
+
+example (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool)
+    (φ : Nat → List (Rat × Bool) → Rat) (n f : Nat) (xs : Array Nat)
+    (h : g[n]? = some (.app f true xs)) : ∃ z : Int, (value g ρ σ β φ n).1 = z := by
+  rw [value_app h]; exact ⟨_, rfl⟩
+
+example (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (F : List (Rat × Bool) → Rat)
+    (n f : Nat) (xs : Array Nat) (h : g[n]? = some (.app f false xs)) :
+    (value g ρ σ β (fun _ => F) n).1 =
+      F (xs.toList.map fun a => if a < n then value g ρ σ β (fun _ => F) a else (0, false)) := by
+  rw [value_app h]; rfl
+
+#print axioms check_sound
+#print axioms check_unsat
+"""
+
+
+class CheckerApplicationSemanticsTests(unittest.TestCase):
+    """Beyond the pinned inputs: other signatures, refused inputs, and the theorem's statement."""
+
+    @classmethod
+    def setUpClass(cls):
+        lean_arena.build_z3check()
+        if str(lean_arena.CHECKER_DIR) not in sys.path:
+            sys.path.insert(0, str(lean_arena.CHECKER_DIR))
+
+    def run_verified(self, declarations_and_assertions, log=None):
+        source = declarations_and_assertions + "\n(check-sat)\n"
+        return verified(source, clause_log(source) if log is None else log)
+
+    def test_signatures_and_integer_values(self):
+        import refcheck
+        for name, body in SIGNATURES.items():
+            with self.subTest(name):
+                result = self.run_verified(body)
+                self.assertTrue(result["accepted"], result["detail"])
+                self.assertRegex(result["certificate"], r"(?m)^n \d+ f[ir] \d+ [\d ]*; [fhk]$")
+                # the reference checker reads the same certificate the same way
+                self.assertTrue(refcheck.check(result["certificate"])[0])
+        forged = self.run_verified(BETWEEN, BETWEEN_FORGED_LOG)
+        self.assertFalse(forged["accepted"], "a Real-valued application was taken for an integer: %s"
+                         % forged["detail"])
+
+    def test_checker_rejects_forged_certificates(self):
+        """z3check itself, on certificates no normalizer wrote."""
+        import refcheck
+
+        def checks(certificate):
+            with tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / "forged.cert"
+                path.write_text(certificate, encoding="utf-8")
+                result = subprocess.run([str(lean_arena.Z3CHECK), str(path)], capture_output=True, text=True,
+                                        timeout=120)
+            accepted = result.returncode == 0 and result.stdout.startswith("empty clause derived")
+            self.assertEqual(accepted, refcheck.check(certificate)[0], result.stdout + result.stderr)
+            return accepted
+
+        # (f x) < (f TERM), refuted by itself with coefficient 1: right for TERM x, wrong for y
+        apart = "z3cert 1\nn 0 iv x\nn 1 iv y\nn 2 fi 0 0 ; f\nn 3 fi 0 %d ; f\nn 4 < 2 %d\nA 4\n" \
+                "a 0 0 5\nf 1 -5 ; 1\nr 2 ; 0 1\n"
+        self.assertTrue(checks(apart % (0, 2)))
+        self.assertFalse(checks(apart % (1, 3)), "(f x) and (f y) were taken for one term")
+        self.assertFalse(checks((apart % (0, 2)).replace("n 4 < 2 2", "n 4 < 2 3")),
+                         "two nodes for (f x) were identified without a congruence step")
+        # 0 < (f x) < 1 is a contradiction for an Int-valued f only
+        between = self.run_verified(SIGNATURES["integer-valued"])["certificate"]
+        self.assertTrue(checks(between))
+        self.assertFalse(checks(re.sub(r"(?m)^(n \d+) fi ", r"\1 fr ", between)),
+                         "a Real-valued application was taken for an integer")
+
+    def test_refused_inputs(self):
+        for body, reason in REFUSED.items():
+            with self.subTest(body):
+                result = self.run_verified(body)
+                self.assertFalse(result["accepted"], result["detail"])
+                self.assertIn(reason, result["detail"])
+
+    def test_soundness_theorem_covers_function_interpretations(self):
+        import lean_test_support
+        lean_arena.build_z3check("Z3Checker.Proof")
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "Semantics.lean"
+            path.write_text(SEMANTICS, encoding="utf-8")
+            result = lean_test_support.run_check_lean(path, timeout=300)
+        output = result.stdout + result.stderr
+        self.assertEqual(result.returncode, 0, output[-3000:])
+        for theorem in ("check_sound", "check_unsat"):
+            self.assertIn("'Z3Checker.%s' depends on axioms: [propext, Classical.choice, Quot.sound]" % theorem,
+                          " ".join(output.split()))
+
+
 if __name__ == "__main__":
     unittest.main()
