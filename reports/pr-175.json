@@ -3,12 +3,12 @@
   "title": "Read uninterpreted function applications in the verified Lean checker",
   "pr_url": "https://github.com/levnach/z3/pull/175",
   "page": "https://levnach.github.io/z3/reports/pr-175.html",
-  "merge_sha": "",
-  "date": "2026-12-15T03:08:12Z",
+  "merge_sha": "350639f4982cdd031cf31f368de48bcc0844df63",
+  "date": "2026-12-15T04:03:57Z",
   "iteration": 168,
   "summary": "HTML description of the pull request.",
-  "state": "OPEN",
-  "head_sha": "5543980e16e8e1b5685fb46c52c602ede0cc8f7e",
+  "state": "MERGED",
+  "head_sha": "350639f4982cdd031cf31f368de48bcc0844df63",
   "base_sha": "1ce013998fdd83c5ffbdca8a77c3df53c634d926",
   "repository": "levnach/z3"
 }

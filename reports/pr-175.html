@@ -2,9 +2,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
 </head><body><h1>Read uninterpreted function applications in the verified Lean checker</h1>
-<p>Pull request <a href="https://github.com/levnach/z3/pull/175">#175</a>. Not merged. CI results are not inferred from local verification.</p>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/175">#175</a>, merged as <a href="https://github.com/levnach/z3/commit/350639f4982cdd031cf31f368de48bcc0844df63"><code>350639f4982c</code></a> on 2026-12-15T04:03:57Z.</p>
 <p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
-<pre>## Summary
+<pre>&lt;!-- loop-html-report --&gt;
+## HTML description
+
+[Read the HTML report](https://levnach.github.io/z3/reports/pr-175.html) | [View the HTML file](https://github.com/levnach/z3/blob/gh-pages/reports/pr-175.html)
+&lt;!-- /loop-html-report --&gt;
+
+## Summary
 The verified checker `z3check` (`lean/Z3Checker`, proved sound in Lean) now reads clause-log steps that mention applications of uninterpreted functions such as `(f x)` or `(g x (f y))`.
 An application is a node of the certificate&#x27;s graph, `Node.app f isInt xs`. Its value comes from an interpretation `φ : Funs` of the function symbols, and `check_sound` / `check_unsat` now quantify over `φ` next to the variable assignments.
 In the checker&#x27;s forward pass an application is an opaque term of the linear forms, so the existing step kinds cover input clauses, unit propagation and linear-arithmetic lemmas over applications. No step kind, axiom, `sorry` or `native_decide` was added.
