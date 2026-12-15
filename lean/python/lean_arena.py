@@ -35,6 +35,7 @@ import json
 import math
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -114,10 +115,30 @@ FIXTURES = OrderedDict([
     ("uf-reals", "(declare-fun h (Real) Real) (assert (= a b)) (assert (> (h a) (h b)))"),
     ("difference-cycle", "(assert (<= (- x y) -1)) (assert (<= (- y z) -1)) (assert (<= (- z x) -1))"),
 ])
+# More fixtures, one per file: data/arena/NAME.smt2 holds the body of fixture NAME, assertions over
+# PRELUDE's symbols and declarations of new ones (no check-sat). Tests that pin an arena gap add
+# their fixture here, since they may not change this module.
+FIXTURE_DIR = Path(__file__).resolve().parent / "data" / "arena"
+for _path in sorted(FIXTURE_DIR.glob("*.smt2")):
+    if _path.stem in FIXTURES:
+        raise ValueError("fixture %s is defined twice" % _path.stem)
+    FIXTURES[_path.stem] = " ".join(_path.read_text(encoding="utf-8").split())
 
 CLAUSE_GROUP = "Clause log (sat.smt)"
 CHECKER_DIR = ROOT / "lean" / "checker"
 Z3CHECK = ROOT / "lean" / ".lake" / "build" / "bin" / "z3check"
+
+
+def build_z3check():
+    """Build the verified checker from the checkout's Lean sources (incremental: under a second
+    when it is up to date), so that no stale or missing binary is ever measured."""
+    lean_dir = ROOT / "lean"
+    toolchain = (lean_dir / "lean-toolchain").read_text(encoding="utf-8").strip()
+    elan = shutil.which("elan") or str(Path.home() / ".elan" / "bin" / "elan")
+    result = subprocess.run([elan, "run", toolchain, "lake", "build", "z3check"], cwd=lean_dir,
+                            capture_output=True, text=True, start_new_session=True)
+    if result.returncode != 0 or not Z3CHECK.exists():
+        raise RuntimeError("lake build z3check failed:\n" + (result.stdout + result.stderr)[-3000:])
 
 # (group, [(row key, Z3 proof rule kind, th-lemma hint or None, description)]); the rows of the
 # clause-log group are kinds of entries of the sat.smt clause log, which both routes read.

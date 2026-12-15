@@ -3,9 +3,13 @@
 One test per row of lean_arena.ROWS. Each run cuts the steps out of the fixtures' proofs and
 clause logs again and checks them on both routes: the scripts (proof_to_lean.py and Lean's
 kernel, about half a second a step) and, for clause-log steps, the verified checker z3check
-(built by `lake build z3check`). A rule that checks fewer unit tests on a route than the
+(built here by `lake build z3check`). A rule that checks fewer unit tests on a route than the
 checked-in results fails its test; an accepted mutant fails test_no_mutant_is_accepted. After an intended change, record it with
 `python3 lean_arena.py run --round <name> --note <what changed>`.
+
+check_class pins one class of one rule on one route, for a test that a fix must make pass, for
+example `self.check_class("monotonicity", "+ over Int", "scripts")`; a fixture that a gap needs
+goes in data/arena/NAME.smt2 (see lean_arena.FIXTURE_DIR).
 """
 
 import json
@@ -25,8 +29,7 @@ class TestLeanArena(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        if not lean_arena.Z3CHECK.exists():
-            raise unittest.SkipTest("z3check is not built: run `lake build z3check` in lean/")
+        lean_arena.build_z3check()
         cls.baseline = {row["key"]: row for row in
                         json.loads(lean_arena.RESULTS.read_text(encoding="utf-8"))["rows"]}
         jobs = max(1, (os.cpu_count() or 2) // 2)
@@ -53,6 +56,19 @@ class TestLeanArena(unittest.TestCase):
             self.assertGreaterEqual(_accepted(row, route), _accepted(baseline, route),
                                     "%s, %s: %d unit tests check, %d did in results.json; failing: %s"
                                     % (key, route, _accepted(row, route), _accepted(baseline, route), failed))
+
+    def check_class(self, key, kind, route):
+        """Every unit test of class kind of rule key checks on route, and its mutants are rejected."""
+        row = self.rows[key]
+        known = sorted({item["kind"] for item in row["instances"]})
+        self.assertIn(kind, known, "%s has no class %r in the fixtures' proofs; its classes: %s" % (key, kind, known))
+        items = [item for item in row["instances"] if item["kind"] == kind]
+        status = lean_arena.route_status(dict(row, instances=items), route)
+        failed = [(item["fixture"], result.get("outcome"), (result.get("detail") or "")[:300],
+                   (result.get("mutant") or {}).get("outcome"))
+                  for item in items for result in [lean_arena._route(item, route) or {}]]
+        self.assertEqual(status, "ACCEPT", "%s / %s on %s: %s; unit tests (fixture, outcome, detail, mutant): %s"
+                         % (key, kind, route, status, failed))
 
 
 def _add_row_tests():
