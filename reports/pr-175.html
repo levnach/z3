@@ -1,0 +1,92 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Read uninterpreted function applications in the verified Lean checker</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Read uninterpreted function applications in the verified Lean checker</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/175">#175</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+The verified checker `z3check` (`lean/Z3Checker`, proved sound in Lean) now reads clause-log steps that mention applications of uninterpreted functions such as `(f x)` or `(g x (f y))`.
+An application is a node of the certificate&#x27;s graph, `Node.app f isInt xs`. Its value comes from an interpretation `φ : Funs` of the function symbols, and `check_sound` / `check_unsat` now quantify over `φ` next to the variable assignments.
+In the checker&#x27;s forward pass an application is an opaque term of the linear forms, so the existing step kinds cover input clauses, unit propagation and linear-arithmetic lemmas over applications. No step kind, axiom, `sorry` or `native_decide` was added.
+There is no congruence rule yet: a refutation that needs `x = y → f x = f y` is rejected, never accepted.
+On the Lean Arena&#x27;s verified route, five more clause-log classes reach ACCEPT (rules at ACCEPT 2 -&gt; 4), and no mutant is accepted on either route.
+
+## Motivation
+On the verified route (`lean/checker/z3cert.py`, then `z3check`), 12 of the Lean Arena&#x27;s 31 clause-log classes did not reach ACCEPT, and 7 of those 12 were the classes &quot;with applications&quot;. Each one stopped in the untrusted normalizer before the checker ran (`unsupported operator: f`, `uninterpreted function in the log: f`), and `Z3Checker.Node` had no node for an application.
+
+Five of the seven need nothing about the function: their steps are an input clause, unit propagation, or a Farkas / implied-equality lemma over the terms `(f x)` and `(f y)`. Those five are what this change makes check. The other two are follow-ups (congruence lemmas, and a class the arena&#x27;s own step cutting fails on for both routes).
+
+## Changes
+- **Checker, proved sound (`lean/Z3Checker`)**
+  - `Basic.lean`: `Node.app (f : Nat) (isInt : Bool) (xs : Array Nat)` and `Funs := Nat → List (Rat × Bool) → Rat`. `value` gives an application `φ f` at the values of its arguments, rounded down when it is Int-valued, so every `φ` gives an integer and every integer function is some `φ`. `value`, `holds`, `arith`, `litHolds`, `clauseHolds` take `φ`.
+  - `Keys.lean`, `nodeInfo`: an application is a term variable of its own (`termVar n isInt`), as `iv` / `rv` and the arithmetic `ite` are. Nothing relates it to its arguments.
+  - `Parse.lean`: node kinds `fi F A..` / `fr F A..` (Int- / Real-valued, function number, argument nodes).
+  - `Proof/Node.lean`: `value_app` (the value is a function of the symbol and the argument values) and the `app` case of `nodeInfo_spec`. `Proof/Node.lean`, `Proof/Sound.lean`: `φ` threaded through every statement over `ρ σ β` (about 180 mechanical lines). `check_sound` and `check_unsat` quantify over `φ`. `Check.lean` is untouched.
+- **Normalizer and reference checker, untrusted (`lean/checker`)**
+  - `z3cert.py`: `Graph.application` gives one function number per name and signature and refuses a Bool-valued function, an argument sort other than Int / Real / Bool, and a wrong arity. Applications are read in `from_z3` and `Log.term`, and `declare-fun` with parameters in `Log.steps`. Node lines are `n ID fi F A.. ; NAME`; the name is for the reader and is not parsed by the checker.
+  - `z3cert.py`, after review: overloads of one name are resolved in the log by the number of arguments, then by their sorts as the log spells them, then by the sort of the `define-const` (`Log.signature`, `Log.sort`).
+  - `refcheck.py`: the mirror in `Keys.extend`; `children` shared with `z3cert.py`; `leaves` counts applications. After review: a node line is cut at ` ; ` only for `fi` / `fr`.
+  - `checker/demo/RouteB.lean` states its theorem with `φ`.
+- **Tests (`lean/python`)**
+  - Pinned tests, commit 517cd965c. All six failed before the change (`UNSUPPORTED` != `ACCEPT`, `unsupported operator: f` / `g`), and none was edited afterwards:
+    - `test_proof_to_lean_arena.TestLeanArena.test_verified_checker_takes_input_clauses_with_applications`
+    - `test_proof_to_lean_arena.TestLeanArena.test_verified_checker_takes_unit_propagation_with_applications`
+    - `test_proof_to_lean_arena.TestLeanArena.test_verified_checker_takes_farkas_lemmas_with_applications`
+    - `test_proof_to_lean_arena.TestLeanArena.test_verified_checker_takes_implied_equalities_with_applications`
+    - `test_proof_to_lean_checker_applications.CheckerApplicationTests.test_nested_applications_in_clauses_and_a_farkas_lemma`
+    - `test_proof_to_lean_checker_applications.CheckerApplicationTests.test_applications_squeezed_to_an_equality`
+  - Added, not pinned, in `test_proof_to_lean_checker_applications.CheckerApplicationSemanticsTests`:
+    - `test_signatures_and_integer_values`: Real-valued, Bool-argument and mixed signatures are accepted; a forged log that treats a Real-valued application as an integer is not.
+    - `test_checker_rejects_forged_certificates`: hand-written certificates against `z3check` and `refcheck.py`. `(f x) &lt; (f y)` refuted by itself is rejected, two nodes for `(f x)` are not identified, and an accepted integer certificate is rejected once `fi` is `fr`.
+    - `test_refused_inputs`: a Bool-valued function, an uninterpreted sort, and a refutation that needs congruence.
+    - `test_soundness_theorem_covers_function_interpretations`: builds `Z3Checker.Proof` and has Lean check the statement of `check_unsat` over `ρ σ β φ`, congruence in the semantics, integrality, and the axioms of `check_sound` / `check_unsat`. No test built the soundness proof before.
+    - `test_overloads_of_one_name_are_two_functions` and `test_reference_checker_reads_variable_names_with_the_separator`: the two review findings.
+- **Other**
+  - `lean_arena.build_z3check(target)` can build `Z3Checker.Proof`.
+  - Arena round 168 (`LeanArena.md`, `lean/arena/results.json`, `rounds.json`, `doc/lean-arena/`), verified route: `log rup` and `log implied-eq` PARTIAL -&gt; ACCEPT; nine unit tests UNSUPPORTED -&gt; ACCEPTED with their mutants still rejected; `log euf / with applications` UNSUPPORTED -&gt; FAIL (&quot;euf lemma not justified&quot;). The scripts route is unchanged.
+  - Docs: `lean/Z3Checker/README.md` (fragment, why rationals still suffice with functions, what the function number means), a dated section in `doc/lean-proof-plan.md`.
+
+## Verification
+All on this machine at the final commit 5543980e1, one Lean user at a time.
+- Pinned tests, each alone as `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v &lt;id&gt;` in `lean/python`: all six OK (20.0, 20.3, 20.5, 20.4, 0.4, 0.3 s).
+- `python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean*.py&#x27;`: Ran 883 tests in 1,290.8 s, OK (skipped=55).
+- `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest test_proof_to_lean_checker_applications test_proof_to_lean_arena` in `lean/python`: Ran 69 tests in 21.7 s, OK. The applications module alone: 8 tests in 1.9 s.
+- `python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;`: Ran 130 tests in 29.8 s, OK.
+- `./scripts/check_lean.sh`: `Build completed successfully (102 jobs).` `Lean checks passed.`
+- `python3 -m unittest discover -s z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;`: Ran 50 tests in 19.6 s, OK.
+- `lake build z3check Z3Checker Z3Checker.Proof` in `lean/`: `Build completed successfully (42 jobs).`
+- `lake env lean --memory=8192` on `Z3Checker/Basic.lean`, `Keys.lean`, `Parse.lean`, `Proof/Node.lean`, `Proof/Sound.lean` from source: exit 0, no output. `#print axioms` of `check_sound`, `check_unsat`, `value_app`: `[propext, Classical.choice, Quot.sound]`.
+- No `sorry`, `axiom`, `native_decide`, `unsafe` or `opaque` in `lean/Z3Checker/*.lean` (grep).
+- The review fixes:
+  - The two new tests fail without the fixes (at 038917570: `max() iterable argument is empty` and `IndexError`) and pass with them.
+  - The 43 arena fixtures give the same certificate or the same refusal with the reviewed `z3cert.py` / `refcheck.py` and with the fixed ones (30 certificates, 13 refusals, 0 different), so the recorded arena round stands and was not re-measured.
+  - The reviewer&#x27;s forged certificates and whole inputs, rerun (19 hand-written certificates and 9 from the normalizer): `z3check` and `refcheck.py` agree on every one, and none of the 8 satisfiable ones is accepted.
+  - Certificates of the base `z3cert.py` against the final one on the arena fixtures: 25 byte-identical, 0 different, 18 refused by the base, of which 5 are written now.
+- From the implementer&#x27;s run at 038917570, not repeated: `python3 lean_arena.py run --jobs 4 --round 168` (exit 0; verified route ACCEPT 4, PARTIAL 3, FAIL 0, UNSUPPORTED 2, UNSOUND 0).
+- Not run: `proof_matrix.py --lean` (the exporter, the replay and `proof_to_lean.py` are unchanged), `scripts/tests`, `test-z3`. There is no C++ change.
+- CI: both test modules match `test_proof_to_lean*.py`, so they run in the on-demand workflow `lean-proofs.yml`, job &quot;Lean proof checks (shard N)&quot;, step &quot;Check native proofs in Lean&quot;. That step runs `scripts/ci_lean_proofs.sh`, whose &quot;Lean reconstruction tests&quot; check is `unittest_shard.py -s lean/python -p &#x27;test_proof_to_lean*.py&#x27;`. `ci.yml` runs only `test_proof_certificate.py` and `test_proof_to_lean.py` from `lean/python`, so the new tests do not run there. None of these tests is in the slow tier.
+
+## Review
+Verdict: APPROVE, with no blockers and no majors. I agree with the verdict: the theorems are machine-checked with unchanged axioms, and assertions are built from Z3&#x27;s parse of the input only, so a log can at most fail to match.
+1. **Minor**, `z3cert.py`: the log&#x27;s function table was keyed by name and arity, so a second overload of one name with the same arity replaced the first, and a valid refutation was rejected. **Fixed** in 5543980e1. The reviewer suggested resolving by the argument nodes&#x27; sorts. That alone turned out worse than the reviewed code for `(f 1)` against `(f 1.0)`, because the graph has one node for both numerals, and for overloads that differ only in the value sort. The fix therefore takes the sorts from the log&#x27;s spelling and from the `define-const`. Three overload shapes are tested.
+2. **Minor**, `refcheck.py`: every node line was cut at ` ; `, so a variable named `; x` gave a certificate that `z3check` accepts and the reference checker could not read (`IndexError`). **Fixed** in 5543980e1: only `fi` / `fr` lines are cut. Tested with `; x` and `a ; b`.
+3. **Suggestion**: the function name on an `fi` / `fr` line is not parsed, so one number could carry two names in a tampered certificate. **Not changed here.** It is harmless while nothing identifies two application nodes, and the parser check belongs with the congruence rule. Recorded in the backlog under that rule.
+4. **Suggestion**: the README&#x27;s argument that rationals suffice with functions should keep the Int-sorted terms&#x27; values from the real model. **Fixed**; the paragraph also says that the argument is not formalized.
+5. **Suggestion**: `Graph.application` raised `TypeError` for a parametric sort written as a list in the log. **Fixed** (a `ValueError` now); unreachable today.
+
+## Risks and follow-ups
+- The theorem is about the certificate&#x27;s graph. That the graph is the input, and that one function number is one function of the input, remain the normalizer&#x27;s work, as for variables.
+- Real-valued functions range over the rationals, like Real variables. The README argues that this loses nothing for linear arithmetic with functions; that argument is not formalized.
+- A `z3check` built before this change rejects certificates with `fi` / `fr` nodes (&quot;unknown node kind&quot;); the header is still `z3cert 1`. Certificates without applications are byte-identical.
+- Applications are opaque terms, so these valid refutations are rejected (never wrongly accepted):
+  - one that needs congruence (`log euf / with applications` is FAIL on the verified route since round 168);
+  - one where the input and the log write an argument in two forms: `(f (+ x 1))` against `(f (+ 1 x))`, `(f (&gt; x y))` against `(f (not (&lt;= x y)))`, and, found during integration, `(f (- 1))`, which Z3&#x27;s parse keeps as a unary minus and the log folds into a numeral. For some of these the normalizer ends in its known `max() iterable argument is empty`.
+- Follow-ups, all in the backlog:
+  - The congruence rule, with the per-number name check in `Parse.lean`.
+  - Applications whose arguments differ only in form, starting with negative numerals.
+  - Bool-valued functions and uninterpreted sorts (refused today).
+  - `log assume / Real, unit, with applications`: the arena&#x27;s own cutting fails on both routes.
+  - Variable names are written into certificate lines unescaped.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+</pre></body></html>
