@@ -1,0 +1,14 @@
+{
+  "number": 176,
+  "title": "Find z3check input-clause conjuncts in a checked, bounded index",
+  "pr_url": "https://github.com/levnach/z3/pull/176",
+  "page": "https://levnach.github.io/z3/reports/pr-176.html",
+  "merge_sha": "",
+  "date": "2026-12-17T19:09:17Z",
+  "iteration": 169,
+  "summary": "HTML description of the pull request.",
+  "state": "OPEN",
+  "head_sha": "3429d772ba5057914a4e3c1f533c31ef911274fa",
+  "base_sha": "99ee1a33a5b2f92ecd2daa1bdb6aada5667d7c34",
+  "repository": "levnach/z3"
+}

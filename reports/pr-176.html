@@ -1,0 +1,132 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Find z3check input-clause conjuncts in a checked, bounded index</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Find z3check input-clause conjuncts in a checked, bounded index</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/176">#176</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+- The verified checker `z3check` justified every input-clause step `a ID ASSERTION LIT...` by walking the asserted conjunction up to the conjunct that implies the clause, so the steps of one wide assertion cost their number times its width. It now looks the conjunct up in an index built once, and checks every answer.
+- QF_IDL parity `10.700.graph`: `z3check` 31.6 s -&gt; 0.59 s on the same 8.6 MB certificate (peak 181 -&gt; 223 MB); `13.400.graph` 6.8 -&gt; 0.18 s; `PO4-10-PO4` 3.9 -&gt; 1.29 s. Certificates are byte-identical and accepted with the same step counts.
+- Nothing is trusted on the index&#x27;s word: `check_sound` and `check_unsat` keep their statements and axioms; the step&#x27;s soundness lemma is proved for an arbitrary index.
+- After review the index is bounded: a key is entered once per assertion and the whole index is at most a constant times the key table (the reviewed version took 4.1 GB on a 93 kB certificate).
+
+## Motivation
+
+Scale of the verified route (Z3 clause log -&gt; `lean/checker/z3cert.py` -&gt; compiled `z3check`). `stepOk` in `lean/Z3Checker/Check.lean` checked an input clause with `implies tab target assertionKey`: `impliesList` tries the members of the conjunction in order, nested ones included, with a hash table made new for the step. Three sample files assert one wide conjunction, and that walk was where the checker spent its time on them: 29.2 of 29.5 s on parity `10.700.graph` (6,175 such steps over one `and` of 115,040 operands), 6.5 of 6.6 s on `13.400.graph`, 2.6 of 3.4 s on `PO4-10-PO4` (a chain of 41,822 binary conjunctions). `Keys.implies` in `lean/checker/refcheck.py`, the reference the Lean code mirrors and the normalizer&#x27;s `find_assertion` calls, made the same walk.
+
+## Changes
+
+**Verified checker (`lean/Z3Checker`)**
+
+- `Check.lean`: `check` builds once an index of the conjuncts of the asserted conjunctions, through nested conjunctions (`conjunctIndex`, `indexConjuncts`; total, by fuel). A conjunct is entered under (assertion key, its own key) and, when it is a disjunction, under each of its members, with the way that leads from it up to the assertion (`Way`: the conjunctions passed and the position in each).
+- `stepOk` takes the index and, for an input clause, tries `viaConjunct` before `implies`: the entries of the clause&#x27;s keys, the key with the fewest conjuncts first (a guard literal shared by every conjunct is tried last). A conjunct justifies the step only if it is one of the clause&#x27;s keys or `implies` holds for it, and `conjunctOf` confirms the way against the key table. `implies` on the whole assertion stays as the fallback, so every step accepted before is accepted now.
+- Bounds (review fix): `indexConjuncts` threads the set of keys already entered for the assertion and skips them, so an assertion&#x27;s entries are at most `Tab.size` (keys plus members) however many ways lead to a shared conjunction; `conjunctIndex` enters assertions, in order, while the index holds at most `indexFactor` (4) times `Tab.size` entries. Assertions that share no conjunct never reach the bound; an assertion past it is walked as before.
+- `Proof/Sound.lean`: `conjunctOf_sound` (induction on the way), `viaConjunct_sound` (for any index), and `stepOk_sound`, `checkGo_obligations`, `checkGo_sound` quantify over the index. `check_sound` and `check_unsat` are unchanged in statement and axioms (`propext`, `Classical.choice`, `Quot.sound`). No `sorry`, no new axiom, no `native_decide`.
+
+**Reference checker (`lean/checker/refcheck.py`)**
+
+- `Keys.implies` looks a conjunction&#x27;s target keys up in `Keys.conjuncts(k)` (the same index per conjunction key, built on first use), fewest first, then walks. Same bounds: a seen set, and no new index once the indexes hold more than `INDEX_FACTOR` times `Keys.size` entries. `z3cert.find_assertion` gets the lookup through `Keys.implies`.
+
+**Tests (`lean/python/test_proof_to_lean_checker_wide_conjunction.py`, fast tier, 15 tests, 9 s)**
+
+- Pinned, all four failed before the change (in 10.7, 11.2, 11.2 and 7.0 s) and pass now:
+  - `test_checker_time_grows_with_the_input_clauses_not_their_square`
+  - `test_checker_time_grows_with_the_conjunct_units_not_their_square`
+  - `test_checker_time_grows_with_the_clauses_of_nested_conjunctions_not_their_square`
+  - `test_reference_checker_calls_grow_with_the_input_clauses_not_their_square`
+- Added with the change: the same growth bounds on a chain whose clauses all share a guard literal (`z3check` and `refcheck`), and `test_a_conjunct_found_by_one_literal_must_imply_the_clause` (a clause that lacks a literal of its conjunct is rejected although the lookup finds the conjunct).
+- Added after review (the four memory tests fail on the reviewed commit 183f19103, pass now):
+  - `test_checker_memory_grows_with_the_shared_conjunctions_not_the_ways_to_them`
+  - `test_checker_memory_grows_with_the_assertions_over_one_conjunction_not_their_product`
+  - `test_reference_checker_memory_grows_with_the_shared_conjunctions_not_the_ways_to_them`
+  - `test_reference_checker_memory_grows_with_the_assertions_over_one_conjunction_not_their_product`
+  - `test_checker_time_grows_with_the_clauses_reached_by_two_ways_not_their_square` (a conjunct entered once is still looked up; fails on the base)
+  - `test_a_shared_conjunct_belongs_to_the_assertions_that_hold_it` (accepted from every assertion that holds it, indexed or not; rejected from any other)
+
+**Docs and Arena**
+
+- `lean/Z3Checker/README.md` (one row), `doc/lean-proof-plan.md` (dated note).
+- Lean Arena round 169 re-run on the final checker: `LeanArena.md`, `lean/arena/results.json`, `lean/arena/rounds.json`; no outcome changed, no `test.json` changed.
+
+## Verification
+
+All on 2026-12-17, Apple M-series, tree of 3429d772b (clean). Logs: `state/iter-169/scratch/integrate/`.
+
+### Before / after
+
+Route: verified. Commands per input, unchanged limits (z3 with the exporter&#x27;s `-T:600 -memory:8192`):
+
+    python3 lean/checker/z3log.py build/z3 FILE.smt2 OUT        # solve and trim
+    python3 lean/checker/z3cert.py FILE.smt2 OUT.trim.log OUT.cert
+    lean/.lake/build/bin/z3check OUT.cert
+
+&quot;Before&quot; is `z3check` built from 99ee1a33a, &quot;after&quot; the committed one, run back to back on the same certificate file on a quiet machine (`scratch/integrate/cmp.py`, each run in its own process group, 300 s limit; wall, processor seconds and peak resident memory from `os.wait4`). Inputs are from `z3test/regressions/smtlib-sample/QF_IDL/non-incremental/QF_IDL/`.
+
+| input | assertion | certificate (before = after) | z3check wall before -&gt; after | CPU before -&gt; after | of it check, parse apart | peak before -&gt; after |
+| --- | --- | --- | --- | --- | --- | --- |
+| parity/10.700.graph (6.5 MB) | one `and` of 115,040 | 8,603,693 B, 24,628 steps | 31.63 -&gt; 0.60 s | 31.63 -&gt; 0.59 s | 31,359 -&gt; 301 ms | 180.9 -&gt; 223.0 MB |
+| parity/13.400.graph (2.0 MB) | one `and` of 36,440 | 2,737,354 B, 19,002 steps | 6.84 -&gt; 0.19 s | 6.84 -&gt; 0.18 s | 6,740 -&gt; 85 ms | 66.0 -&gt; 78.8 MB |
+| mathsat/post_office/PO4-10-PO4 (1.3 MB) | 41,822 binary `and`s | 11,747,121 B, 258,594 steps | 3.87 -&gt; 1.30 s | 3.86 -&gt; 1.29 s | 3,498 -&gt; 924 ms | 230.1 -&gt; 242.5 MB |
+| parity/24.100.graph (0.15 MB) | one `and` of 2,942 | 210,962 B, 2,886 steps | 0.11 -&gt; 0.02 s | 0.11 -&gt; 0.02 s | 98 -&gt; 6 ms | 10.4 -&gt; 11.2 MB |
+
+- Verification unchanged: on every row both binaries print `empty clause derived; steps checked N, failed 0, obligations 0` with the same N, and the normalizer with the base `refcheck.py` and with this one writes the same certificate bytes (`scratch/review/samecert.py`, all four files).
+- Normalizer (`z3cert.py`&#x27;s own &quot;normalized in&quot;, base `refcheck.py` -&gt; this one, one run each): 15.4 -&gt; 15.5 s, 5.4 -&gt; 5.0 s, 22.3 -&gt; 14.0 s, 0.4 -&gt; 0.4 s. Solve and trim are untouched (6.6 / 0.8 s, 1.6 / 0.2 s, 0.4 / 0.4 s, 0.1 / 0.0 s when the gap was measured).
+- Five sample certificates without a wide conjunction (vlsat3_c27, FISCHER6-4-ninc, plan-21, BubbleSort_safe_bgmc007, qlock-4-10-9), same pair: CPU within 0.03 s and peak within 0.7 MB of the base, same step counts.
+- The cost is memory: about 360 bytes per conjunct of the indexed assertion (+23% on 10.700.graph).
+
+Generated family of the tests (`chain_certificate`, processor seconds of `z3check`, implementer&#x27;s measurement on 183f19103; the pinned tests re-ran on the final tree):
+
+| form | 2,000 clauses | 16,000 | 128,000 |
+| --- | --- | --- | --- |
+| own literals, before | 0.20 s | 12.0 s | not run (quadratic) |
+| own literals, after | 0.011 s | 0.077 s | 0.72 s |
+| nested conjunctions, before | 0.21 s | 12.4 s | not run |
+| nested conjunctions, after | 0.016 s | 0.13 s | 1.62 s (688 MB) |
+
+Shared conjunctions, the review&#x27;s finding (base 99ee1a33a / reviewed 183f19103 / final; CPU, peak of `z3check`):
+
+| certificate | base | reviewed | final |
+| --- | --- | --- | --- |
+| conjunction twice in its parent, 14 levels (81,674 B) | 0.007 s, 6.5 MB | 2.21 s, 1,087.1 MB | 0.008 s, 7.3 MB |
+| the same, 16 levels (93,222 B) | 0.007 s, 7.0 MB | 8.98 s, 4,128.6 MB (reviewer&#x27;s run) | 0.008 s, 8.2 MB |
+| under two conjunctions, 12 levels (204,528 B) | 0.013 s, 9.7 MB | 0.97 s, 549.7 MB | 0.014 s, 11.9 MB |
+| through the route, `let`-shared, 14 levels (453,218 B) | 0.32 s, 12.5 MB | 4.33 s, 2,072.5 MB (reviewer&#x27;s run) | 0.36 s, 13.9 MB |
+| 2,000 assertions over one conjunction of 2,000 (125,627 B) | 0.010 s, 7.4 MB | 1.82 s, 973.5 MB | 0.028 s, 29.9 MB |
+| chain of 128,000 clauses reached by two ways (12.5 MB) | not run (quadratic) | 0.81 s, 226.7 MB | 0.79 s, 202.5 MB |
+
+### Commands and results
+
+- `lake build z3check Z3Checker.Proof` in `lean/`: Build completed successfully (41 jobs).
+- Each pinned test, `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v &lt;id&gt;` in `lean/python`: OK in 1.4, 1.6, 2.3 and 0.5 s.
+- `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_checker_wide_conjunction test_proof_to_lean_checker_applications test_proof_to_lean_arena` in `lean/python`: Ran 179 tests in 35.3 s, OK. This includes `test_soundness_theorem_covers_function_interpretations` (builds `Z3Checker.Proof`, checks the statements and axioms of `check_sound` / `check_unsat`) and every Arena unit test against its `test.json`.
+- The new tests against scratch copies of the reviewed commit&#x27;s checker and `refcheck.py`: the four memory tests fail (6 subtests), the other 11 of the module pass; against the base binary `test_checker_time_grows_with_the_clauses_reached_by_two_ways_not_their_square` fails (11.9 s against 0.21 s).
+- `git diff 47d8d68b0 HEAD -- lean/python/test_proof_to_lean_checker_wide_conjunction.py` has no removed or changed line: the pinned tests and their helpers are as committed.
+- `python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean*.py&#x27;`: Ran 993 tests in 1441.0 s, OK (skipped=55; the slow tier is skipped without `Z3_LEAN_SLOW_TESTS`).
+- `python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;`: Ran 130 tests in 29.4 s, OK.
+- `./scripts/check_lean.sh`: Build completed successfully (102 jobs), &quot;Lean checks passed.&quot;, exit 0.
+- `python3 -m unittest discover -s /Users/levnach/dev/lean-loop/z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;`: Ran 50 tests in 20.6 s, OK.
+- `python3 lean_arena.py run --jobs 4 --round 169` in `lean/python` on 259f4460b: scripts 31 ACCEPT / 8 PARTIAL / 1 FAIL / 17 UNSUPPORTED / 21 NO CASE / 0 UNSOUND, verified 9 / 3 / 4 / 8 / 10 / 0, the counts of the round before; no &quot;does not meet test.json&quot; line; `compare_rounds.py HEAD`: &quot;worse: 0&quot;.
+- Not run: the two `proof_matrix.py --lean` cells of the releaseClang job and `scripts/tests` (their route is `proof_to_lean.py`, which imports neither `refcheck.py` nor the checker; nothing under `scripts/` changed), and the z3 rebuild, `test-z3`, `test_benchmarks.py` (no C++ change).
+- CI: the module is collected by the &quot;Lean reconstruction tests&quot; check of `scripts/ci_lean_proofs.sh` (`scripts/unittest_shard.py -s lean/python -p &#x27;test_proof_to_lean*.py&#x27;`), run by the job &quot;Lean proof checks (shard N)&quot; of the workflow &quot;Lean proofs&quot; (`.github/workflows/lean-proofs.yml`, nightly and on demand). `ci.yml` does not collect it.
+
+## Review
+
+Verdict was REQUEST_CHANGES: no blocker, one major, one minor, one nit.
+
+1. **Major, fixed.** The index was built by unfolding the hash-consed key graph as a tree: an entry per way down to a conjunct and per assertion that holds it, where `implies` is memoized per key. Reproduced here (table above: 1,087 MB at 14 levels, 974 MB for 2,000 assertions over one conjunction). Fixed as the review suggested, in `Check.lean` and `refcheck.py`: a set of the keys entered for the assertion, and a bound of `indexFactor` (4) times the key table&#x27;s size on all entries, past which an assertion is left to the walk. No proof changed (the lemmas hold for any index). Pinned by the four memory tests; the lookup&#x27;s speed under sharing by the two-ways test. The &quot;per conjunct&quot; wording in the plan note is corrected.
+2. **Minor, documented, not fixed.** A disjunction is entered under its direct members only, so a clause its conjunct implies through a nested member (`(or g (and a_i b_i))` for the clause `g a_i`) is found only under the shared `g`, and such steps still cost the width (20.3 s at 16,000 steps, base 22.2 s). Not a regression and no sample has the shape; the plan note now says so, and it is in the loop&#x27;s backlog with the reviewer&#x27;s reproducer.
+3. **Nit, fixed.** The plan note quoted a base time measured while other work ran (34.5 s) beside the test module&#x27;s 29.5 s for the same certificate. It now quotes the gap&#x27;s 29.2 of 29.5 s and one quiet back-to-back pair (31.6 -&gt; 0.59 s). The commit message of 183f19103 keeps its numbers; this description supersedes them.
+
+The review&#x27;s remark that `Main.lean:4` points at a missing `doc/certified-checker-plan.md` predates this change and is left alone.
+
+## Risks and follow-ups
+
+- Memory: the index is built for every asserted conjunction within the bound, whether or not a step uses it: about 360 bytes per conjunct, at most 5 times the key table&#x27;s size in entries. Largest sample: 223 MB (base 181 MB).
+- Many assertions over one shared wide conjunction: only the first few are indexed (the bound), the steps of the others cost the width as before the change. Building an assertion&#x27;s index at its first step, or sharing entries between assertions, would cover it (backlog).
+- A step whose clause no single conjunct implies pays the lookup and then the walk. None of the nine sample certificates is slower.
+- The timing and memory tests bound ratios with floors (0.05 s, 64 MB); the largest ratio measured is 12.6 against a bound of 32 for time, and 30 MB against a 256 MB allowance for memory.
+- Not addressed: the normalizer&#x27;s own cost on this family (`propagate` over its pool, `from_z3`), the 254,326 tautology steps of PO4-10-PO4, one position checked per nesting level on nested conjunctions (1.09 s of check at 128,000 nested clauses against 0.28 s flat).
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+</pre></body></html>
