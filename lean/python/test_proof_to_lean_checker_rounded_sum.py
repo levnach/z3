@@ -37,11 +37,15 @@ sum-of-strict-bounds, even-term-equals-odd-application and
 data/arena/rules/log-euf/equality-without-integer-root (test_proof_to_lean_arena).
 """
 
+import math
 import re
 import sys
 import unittest
+from pathlib import Path
 
 import lean_arena
+import proof_certificate
+import proof_clause_log
 from test_proof_to_lean_checker_applications import clause_log, verified
 from test_proof_to_lean_checker_cut import REALS, asserted_nodes, changed, reference, z3check
 
@@ -180,6 +184,248 @@ class CheckerRoundedSumTests(unittest.TestCase):
                                  % (model, summary, forged))
                 self.assertFalse(reference(forged), "refcheck.py refuted a satisfiable problem (%s):\n%s"
                                  % (model, forged))
+
+
+# More whole inputs for the normalizer's search (Normalizer.rounded, rounded_sum and
+# implicit_equalities in lean/checker/z3cert.py), each rejected before it.
+MORE_DECLARATIONS = DECLARATIONS + "(declare-const q Bool) (declare-const u Int)\n"
+MORE_ROUNDED_SUMS = {
+    # every row has coefficients with gcd 1, and so has every row of the echelon form in the
+    # order x, y, z: the sum shows only once y is eliminated (2x - 2z = 1)
+    "an elimination order that hides the sum: 2x + y = 1, y + 2z = 0":
+        "(assert (= (+ (* 2 x) y) 1)) (assert (= (+ y (* 2 z)) 0))",
+    "no coefficient 1: 3x + 2y = 1, 3x - 2y + 4z = 2":
+        "(assert (= (+ (* 3 x) (* 2 y)) 1)) (assert (= (+ (* 3 x) (* (- 2) y) (* 4 z)) 2))",
+    "coprime coefficients: 6x + 10y + 15z = 1, 6x + 10y - 15z = 2":
+        "(assert (= (+ (* 6 x) (* 10 y) (* 15 z)) 1)) (assert (= (+ (* 6 x) (* 10 y) (* (- 15) z)) 2))",
+    "12x + 18y + 5z = 1, 12x + 18y + 11z = 4":
+        "(assert (= (+ (* 12 x) (* 18 y) (* 5 z)) 1)) (assert (= (+ (* 12 x) (* 18 y) (* 11 z)) 4))",
+    "large coefficients: 1000001x + 999999y = 7, 1000001x - 999999y = 4":
+        "(assert (= (+ (* 1000001 x) (* 999999 y)) 7)) (assert (= (- (* 1000001 x) (* 999999 y)) 4))",
+    "four equalities over four variables":
+        "(assert (= (+ x y z w) 10)) (assert (= (- x y) 1)) (assert (= (- z w) 1)) (assert (= (- x z) 1))",
+    "a sum that is 1 modulo 3: x + y = 3z + 1, x - y = 3w, 2x = 3u + 2":
+        "(assert (= (+ x y) (+ 1 (* 3 z)))) (assert (= (- x y) (* 3 w))) (assert (= (+ x x) (+ 2 (* 3 u))))",
+    "pairs of bounds over three variables":
+        "(assert (<= 5 (+ x y z))) (assert (<= (+ x y z) 5)) (assert (<= 2 (- x y))) (assert (<= (- x y) 2))"
+        " (assert (<= 0 (- x z))) (assert (<= (- x z) 0))",
+    "an equality and two strict bounds: x + y = 3, 1 < x - y < 3":
+        "(assert (= (+ x y) 3)) (assert (< 1 (- x y))) (assert (< (- x y) 3))",
+    "a bound left after a disequality: x + y = 3, 2 <= x - y <= 3, x - y != 3":
+        "(assert (= (+ x y) 3)) (assert (>= (- x y) 2)) (assert (<= (- x y) 3)) (assert (distinct (- x y) 3))",
+    "a rounded sum in each of three cases":
+        "(assert (or p q (= (+ x y) 3))) (assert (or p q (= (- x y) 2))) (assert (or (not p) (= (+ x z) 5)))"
+        " (assert (or (not p) (= (- x z) 2))) (assert (or (not q) p (= (+ y z) 1)))"
+        " (assert (or (not q) p (= (- y z) 4)))",
+    "an integer ite in the sum: (ite p x y) + z = 3, (ite p x y) - z = 2":
+        "(assert (= (+ (ite p x y) z) 3)) (assert (= (- (ite p x y) z) 2))",
+}
+
+
+# QF_LIA cut_lemmas/20-vars/cut_lemma_03_012 (2,801 bytes, 20 Int variables), as
+# lean/checker/z3log.py prepares it, on the trimmed clause log (273 kB, 21 cut lemmas). Two of the
+# cuts, of 26 bounds over 15 variables each, are Gomory cuts with no sum of equalities to round.
+GOMORY_BENCHMARK = Path(__file__).resolve().parent / "data" / "QF_LIA_cut_lemma_03_012.smt2"
+
+
+def gcd_of(numbers):
+    result = 0
+    for number in numbers:
+        result = math.gcd(result, number)
+    return result
+
+
+class RoundedSumSearchTests(unittest.TestCase):
+    """The normalizer's search for a sum to round. The search is not trusted (z3check checks the
+    steps it writes), so these tests are about what it finds, and that it stops."""
+
+    @classmethod
+    def setUpClass(cls):
+        lean_arena.build_z3check()
+        if str(lean_arena.CHECKER_DIR) not in sys.path:
+            sys.path.insert(0, str(lean_arena.CHECKER_DIR))
+
+    def test_more_inputs_that_round_a_sum_certify(self):
+        for name, assertions in MORE_ROUNDED_SUMS.items():
+            with self.subTest(name):
+                source = source_of(assertions, MORE_DECLARATIONS)
+                log = clause_log(source)
+                result = verified(source, log)
+                self.assertTrue(result["accepted"], "the verified route does not check the input: %s\nclause log:\n%s"
+                                % (result["detail"], log))
+                self.assertTrue(reference(result["certificate"]), "refcheck.py refuses:\n" + result["certificate"])
+
+    def test_a_benchmark_with_gomory_cuts_certifies(self):
+        """The two Gomory cuts of the file are refuted by trees of atoms x <= k (measured on
+        2026-12-17: 44 atoms and 46 Farkas leaves together, 14 atoms deep; the certificate has
+        423 `f` and 257 `r` steps where it had 377 and 213, and two `x` steps)."""
+        import z3cert
+        source = GOMORY_BENCHMARK.read_text(encoding="utf-8")
+        log = str(proof_clause_log.trim_clause_log(proof_certificate.default_z3_executable(),
+                                                   clause_log(source), 60, 4096))
+        self.assertIn("(declare-fun cut ", log)
+        result = verified(source, log)
+        self.assertTrue(result["accepted"], "the verified route does not check the file: " + result["detail"])
+        self.assertTrue(reference(result["certificate"]), "refcheck.py refuses the certificate z3check accepts")
+        saved = z3cert.ROUNDED_SPLITS
+        z3cert.ROUNDED_SPLITS = 0
+        try:
+            without = verified(source, log)
+        finally:
+            z3cert.ROUNDED_SPLITS = saved
+        self.assertFalse(without["accepted"], "the file no longer needs the search: pin another")
+        self.assertIn("cut lemma not justified", without["detail"])
+
+    def test_the_sum_is_rounded_in_an_atom_the_input_does_not_have(self):
+        """x + y = 3, x - y = 2: the lemma is a unit propagation from two Farkas steps over one
+        more atom, x <= 2, and nothing is left as an obligation."""
+        source = source_of(ROUNDED_SUMS["two equalities: x + y = 3, x - y = 2 (2x = 5)"])
+        result = verified(source, clause_log(source))
+        self.assertTrue(result["accepted"], result["detail"])
+        certificate = result["certificate"]
+        nodes = dict(re.findall(r"(?m)^n (\d+) (.*)$", certificate))
+        farkas = re.findall(r"(?m)^f \d+ (.*) ;", certificate)
+        self.assertEqual(len(farkas), 2, certificate)
+        atoms = [set(abs(int(literal)) - 1 for literal in step.split()) for step in farkas]
+        self.assertEqual(atoms[0], atoms[1], "the two Farkas steps are not over the same atoms:\n" + certificate)
+        bounds = [node for node in atoms[0] if nodes[str(node)].startswith("<= ")]
+        self.assertEqual(len(bounds), 1, certificate)
+        self.assertNotIn(bounds[0], asserted_nodes(certificate), certificate)
+        kind, left, right = nodes[str(bounds[0])].split()
+        self.assertEqual((kind, nodes[left], nodes[right]), ("<=", "iv x", "k 2"), certificate)
+        self.assertNotRegex(certificate, r"(?m)^[ox] ")
+
+    def test_rounded_sum_finds_a_sum_exactly_when_the_equalities_have_no_integer_root(self):
+        """Seeded random systems of one to three equalities over two to four variables, against
+        Z3: `rounded_sum` answers None exactly when the system has an integer solution (or no
+        rational one), and its answer (d, k) is a direction with gcd 1 that the equalities put
+        strictly between k and k + 1."""
+        import random
+        import z3
+        import z3cert
+        rng = random.Random(171)
+        found = solvable = 0
+        for _ in range(300):
+            variables = [2 * i for i in range(rng.randint(2, 4))]
+            system = []
+            for _ in range(rng.randint(1, 3)):
+                coefs = tuple((v, c) for v, c in ((v, rng.randint(-4, 4)) for v in variables) if c)
+                if coefs:
+                    system.append((coefs, rng.randint(-6, 6)))
+            answer = z3cert.rounded_sum(system)
+
+            def holds(sort, extra=None):
+                names = {v: sort("v%d" % v) for v in variables}
+                solver = z3.Solver()
+                for coefs, const in system:
+                    solver.add(z3.Sum([c * names[v] for v, c in coefs]) + const == 0)
+                if extra is not None:
+                    solver.add(extra(names))
+                return solver.check() == z3.sat
+
+            with self.subTest(system=system, answer=answer):
+                if answer is None:
+                    solvable += 1
+                    self.assertTrue(holds(z3.Int) or not holds(z3.Real),
+                                    "no sum found, and the equalities have rational roots and no integer one")
+                else:
+                    found += 1
+                    direction, bound = answer
+                    self.assertTrue(all(isinstance(c, int) for _, c in direction) and isinstance(bound, int))
+                    self.assertEqual(gcd_of(c for _, c in direction), 1)
+                    value = lambda names: z3.Sum([c * names[v] for v, c in direction])
+                    self.assertFalse(holds(z3.Real, lambda names: z3.Or(value(names) <= bound,
+                                                                        value(names) >= bound + 1)),
+                                     "the equalities do not put the direction strictly between the bounds")
+                    self.assertFalse(holds(z3.Int))
+        self.assertGreater(found, 30, "the sample has too few systems without an integer root")
+        self.assertGreater(solvable, 30, "the sample has too few systems with an integer root")
+
+    def test_implicit_equalities_are_the_bounds_every_rational_solution_meets(self):
+        import z3cert
+        x, y, z = 0, 2, 4
+        le = lambda coefs, const: ("le", (tuple(sorted(coefs.items())), const))
+        eq = lambda coefs, const: ("eq", (tuple(sorted(coefs.items())), const), True)
+        upper, lower = le({x: 1, y: 1}, -3), le({x: -1, y: -1}, 3)  # x + y <= 3, x + y >= 3
+        self.assertEqual(z3cert.implicit_equalities([upper, lower, le({x: 1}, -10)]), {0, 1})
+        self.assertEqual(z3cert.implicit_equalities([upper, le({x: -1, y: -1}, 2), le({x: 1}, -10)]), set())
+        # x - y = 2 with x <= 3 and y >= 1: both bounds are met, through the equality
+        self.assertEqual(z3cert.implicit_equalities([eq({x: 1, y: -1}, -2), le({x: 1}, -3), le({y: -1}, 1)]), {1, 2})
+        # x <= y, y <= z, z <= x hold with equality only together; z <= 7 does not
+        cycle = [le({x: 1, y: -1}, 0), le({y: 1, z: -1}, 0), le({z: 1, x: -1}, 0), le({z: 1}, -7)]
+        self.assertEqual(z3cert.implicit_equalities(cycle), {0, 1, 2})
+
+    def test_a_search_over_its_limit_leaves_the_lemma_unjustified(self):
+        """The search counts its atoms and the elimination its operations, and both give up at a
+        limit; the lemma is then an `x` step, which the route rejects (it is not an obligation,
+        and not accepted). 2x + y = 1, y + 2z = 0 has rational solutions without end, so without
+        the elimination the atoms x <= k go down one branch until ROUNDED_DEPTH."""
+        import z3cert
+        source = source_of(MORE_ROUNDED_SUMS["an elimination order that hides the sum: 2x + y = 1, y + 2z = 0"],
+                           MORE_DECLARATIONS)
+        log = clause_log(source)
+        self.assertTrue(verified(source, log)["accepted"])
+        x, y, z = 0, 2, 4
+        premises = [("eq", (((x, 2), (y, 1)), -1), True), ("eq", (((y, 1), (z, 2)), 0), True)]
+        self.assertEqual(z3cert.rounded_sum([p[1] for p in premises]), (((x, -1), (z, 1)), -1))  # -1 < z - x < 0
+        for limits in ({"ROUNDED_SPLITS": 0}, {"ROUNDED_DEPTH": 0}, {"ROUNDED_SUM_OPERATIONS": 1},
+                       {"ROUNDED_SUM_BITS": 0}, {"ROUNDED_SUM_OPERATIONS": 1, "ROUNDED_SPLITS": 8}):
+            with self.subTest(limits=limits):
+                saved = {name: getattr(z3cert, name) for name in limits}
+                for name, value in limits.items():
+                    setattr(z3cert, name, value)
+                try:
+                    if any(name.startswith("ROUNDED_SUM") for name in limits):
+                        self.assertIsNone(z3cert.rounded_sum([p[1] for p in premises]))
+                    budget = [z3cert.ROUNDED_SPLITS]
+                    self.assertIsNone(z3cert.split_tree(premises, budget))
+                    self.assertGreaterEqual(budget[0], 0)
+                    self.assertGreaterEqual(budget[0], z3cert.ROUNDED_SPLITS - z3cert.ROUNDED_DEPTH)
+                    result = verified(source, log)
+                finally:
+                    for name, value in saved.items():
+                        setattr(z3cert, name, value)
+                self.assertFalse(result["accepted"])
+                self.assertRegex(result["detail"], r"normalizer: .*'x': 1, .*'cut lemma not justified': 1")
+                self.assertRegex(result["certificate"], r"(?m)^x \d+ .*; cut lemma not justified$")
+
+    def test_bounds_without_an_integer_point_are_refuted_by_a_tree_of_atoms(self):
+        """Branch and bound where no sum of equalities is rounded: the triangle x + 2y <= 0,
+        3x - y >= 1, x - 3y <= 1 has rational points (x = 2/5, y = -1/5) and no integer one, every
+        bound has coefficients with gcd 1, and none holds with equality throughout. As the
+        premises of a hand-written `cut` lemma, the tree's steps are checked by z3check and
+        refcheck.py; with one bound moved (x + 2y <= 1 has the point x = 1, y = 0) there is no
+        tree and the lemma stays unjustified."""
+        import z3cert
+        x, y = 0, 2
+        le = lambda coefs, const: ("le", (tuple(sorted(coefs.items())), const))
+        triangle = [le({x: 1, y: 2}, 0), le({x: -3, y: 1}, 1), le({x: 1, y: -3}, -1)]
+        self.assertIsNone(z3cert.farkas(triangle))
+        self.assertEqual(z3cert.implicit_equalities(triangle), set())
+        tree = z3cert.split_tree(triangle, [z3cert.ROUNDED_SPLITS])
+        self.assertIsNotNone(tree)
+        self.assertEqual(tree[0], "split")
+        self.assertEqual(len(tree[1]), 1, "the atom is a bound of one variable: %r" % (tree,))
+        self.assertIsNone(z3cert.split_tree([le({x: 1, y: 2}, -1)] + triangle[1:], [z3cert.ROUNDED_SPLITS]))
+        bounds = ["(<= (+ x (* 2 y)) %d)", "(>= (- (* 3 x) y) 1)", "(<= (- x (* 3 y)) 1)"]
+        source = "(declare-const x Int) (declare-const y Int)\n%s\n(check-sat)\n" \
+                 % " ".join("(assert %s)" % bound for bound in bounds)
+        log = "(declare-fun x () Int) (declare-fun y () Int)\n%s\n" \
+              "(declare-fun cut (Int Bool Int Bool Int Bool) Proof)\n" \
+              "(define-const $1 Proof (cut %s))\n(infer %s $1)\n(infer rup)\n" \
+              % (" ".join("(assume %s)" % bound for bound in bounds), " ".join("1 " + bound for bound in bounds),
+                 " ".join("(not %s)" % bound for bound in bounds))
+        result = verified(source % 0, log % (0, 0, 0))
+        self.assertTrue(result["accepted"], "%s\n%s" % (result["detail"], result["certificate"]))
+        self.assertTrue(reference(result["certificate"]), result["certificate"])
+        self.assertGreaterEqual(len(re.findall(r"(?m)^f ", result["certificate"])), 2, result["certificate"])
+        self.assertNotRegex(result["certificate"], r"(?m)^[ox] ")
+        forged = changed(result["certificate"], REALS)  # the same steps for Real x, y: x = 2/5, y = -1/5
+        self.assertFalse(z3check(forged)[0], forged)
+        self.assertFalse(reference(forged), forged)
+        moved = verified(source % 1, log % (1, 1, 1))
+        self.assertFalse(moved["accepted"])
+        self.assertIn("cut lemma not justified", moved["detail"])
 
 
 if __name__ == "__main__":
