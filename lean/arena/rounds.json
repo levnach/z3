@@ -155,8 +155,8 @@
  },
  {
   "round": "170",
-  "timestamp": "2026-12-17T20:43:55.470006+00:00",
-  "revision": "6039395d8330e254bec76cac346b8a961d006c64",
+  "timestamp": "2026-12-17T21:52:17.193981+00:00",
+  "revision": "d3931a009664f27fec12f3de2fbef1a46425dfec",
   "counts": {
    "ACCEPT": 31,
    "PARTIAL": 8,
@@ -173,6 +173,6 @@
    "NO CASE": 10,
    "UNSOUND": 0
   },
-  "note": "z3check divides an integer atom by the gcd of its coefficients: log cut lemmas that round each premise, and the atoms Z3 divides"
+  "note": "z3check divides an integer atom by the gcd of its coefficients: log cut lemmas that round each premise, and the atoms Z3 divides; a new log euf test shows what the keys lose, a lemma that concludes an equality without an integer root"
  }
 ]

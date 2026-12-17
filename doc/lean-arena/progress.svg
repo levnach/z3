@@ -4,7 +4,7 @@
 <rect width="100%" height="100%" fill="#111827"/>
 <g font-family="sans-serif">
 <text x="24" y="34" font-size="24" fill="#e5e7eb">Lean Arena: Z3 inference rules checked in Lean</text>
-<text x="24" y="62" font-size="15" fill="#e5e7eb">Round 170: 78 inference rules, 57 with a unit test; 157 unit tests, 121 aimed at their rule, 36 with an input shared by several rules.</text>
+<text x="24" y="62" font-size="15" fill="#e5e7eb">Round 170: 78 inference rules, 57 with a unit test; 158 unit tests, 122 aimed at their rule, 36 with an input shared by several rules.</text>
 <text x="24" y="84" font-size="15" fill="#e5e7eb">Rules on the scripts route: 31 accept, 8 partial, 1 fail, 17 unsupported, 21 no case.</text>
 <text x="24" y="106" font-size="15" fill="#e5e7eb">Rules on the verified checker (clause-log rules only): 9 accept, 4 partial, 3 fail, 8 unsupported, 10 no case.</text>
 <g data-rule="rule"><title>rule: 
@@ -1570,7 +1570,7 @@ Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
     step (ForAll(x, Or(Not(x == a), P(x)))) == (ForAll(x, P(a))): unsupported, mutant unsupported
       quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="974.5" cy="726.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="974.5" cy="726.0" r="1.9" fill="#c084fc"/></g>
 <text x="24" y="806" font-size="17" fill="#e5e7eb">Clause log (sat.smt)</text>
-<text x="24" y="826" font-size="12" fill="#94a3b8">34 rules (24 tested), 51 tests (50 aimed); accept: scripts 16, verified 9/34</text>
+<text x="24" y="826" font-size="12" fill="#94a3b8">34 rules (24 tested), 52 tests (51 aimed); accept: scripts 16, verified 9/34</text>
 <g data-rule="log assume"><title>log assume: an input clause, implied by an assertion
 Group: Clause log (sat.smt)
 Scripts: PARTIAL; verified checker: PARTIAL
@@ -2404,9 +2404,10 @@ Route: verified checker (z3check): UNSUPPORTED
 Group: Clause log (sat.smt)
 Scripts: ACCEPT; verified checker: PARTIAL
 Classes of its steps (scripts / verified, steps):
-  equalities: ACCEPT / PARTIAL, 3
+  equalities: ACCEPT / PARTIAL, 5
 Unit tests (scripts / verified):
   log-euf/division-equality: ACCEPT / UNSUPPORTED
+  log-euf/equality-without-integer-root: ACCEPT / PARTIAL
   log-euf/int-transitive-chain: ACCEPT / ACCEPT</title>
 <rect x="1368.0" y="839.0" width="84" height="62" fill="#111827" fill-opacity="0"/>
 <path d="M1410.0 847.0a11 11 0 0 0 0 22 Z" fill="#34d399"/>
@@ -2421,13 +2422,20 @@ Exercises: an equality lemma by transitivity through an integer division term
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   equalities: ACCEPT (expects ACCEPT)
     step Or(Not(2*(x/2) + x%2 == x), x == 2*(x/2) + x%2): accepted, mutant skipped
-    step Or(Not(y == x/2), Not(y == 3), x/2 == 3): accepted, mutant rejected</title><circle cx="1399.0" cy="847.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1399.0" cy="847.0" r="1.9" fill="#34d399"/></g>
+    step Or(Not(y == x/2), Not(y == 3), x/2 == 3): accepted, mutant rejected</title><circle cx="1402.2" cy="844.6" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1402.2" cy="844.6" r="1.9" fill="#34d399"/></g>
+<g data-rule="log-euf/equality-without-integer-root scripts"><title>Unit test log-euf/equality-without-integer-root (rule log euf)
+Input: lean/python/data/arena/rules/log-euf/equality-without-integer-root/input.smt2
+Exercises: 3y = 12x and 3 = 3y give 3 = 12x, an equality no integer satisfies: the lemma concludes an atom the verified checker reads as false
+Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
+  equalities: ACCEPT (expects ACCEPT)
+    step Or(Not(If(p, x, y) == x), x == If(p, x, y)): accepted, mutant rejected
+    step Or(Not(3*y == 12*x), Not(3 == 3*y), 3 == 12*x): accepted, mutant rejected</title><circle cx="1394.5" cy="858.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1394.5" cy="858.0" r="1.9" fill="#34d399"/></g>
 <g data-rule="log-euf/int-transitive-chain scripts"><title>Unit test log-euf/int-transitive-chain (rule log euf)
 Input: lean/python/data/arena/rules/log-euf/int-transitive-chain/input.smt2
 Exercises: x = y and y = z contradict x != z over Int
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   equalities: ACCEPT (expects ACCEPT)
-    step Or(Not(x == y), Not(y == z), x == z): accepted, mutant rejected</title><circle cx="1399.0" cy="869.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1399.0" cy="869.0" r="1.9" fill="#34d399"/></g>
+    step Or(Not(x == y), Not(y == z), x == z): accepted, mutant rejected</title><circle cx="1402.2" cy="871.4" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1402.2" cy="871.4" r="1.9" fill="#34d399"/></g>
 <g data-rule="log-euf/division-equality verified"><title>Unit test log-euf/division-equality (rule log euf)
 Input: lean/python/data/arena/rules/log-euf/division-equality/input.smt2
 Exercises: an equality lemma by transitivity through an integer division term
@@ -2436,13 +2444,21 @@ Route: verified checker (z3check): UNSUPPORTED
     step Or(Not(2*(x/2) + x%2 == x), x == 2*(x/2) + x%2): unsupported, mutant skipped
       unsupported operator: %
     step Or(Not(y == x/2), Not(y == 3), x/2 == 3): unsupported, mutant rejected
-      unsupported operator: /</title><circle cx="1421.0" cy="847.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1421.0" cy="847.0" r="1.9" fill="#c084fc"/></g>
+      unsupported operator: /</title><circle cx="1417.8" cy="844.6" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1417.8" cy="844.6" r="1.9" fill="#c084fc"/></g>
+<g data-rule="log-euf/equality-without-integer-root verified"><title>Unit test log-euf/equality-without-integer-root (rule log euf)
+Input: lean/python/data/arena/rules/log-euf/equality-without-integer-root/input.smt2
+Exercises: 3y = 12x and 3 = 3y give 3 = 12x, an equality no integer satisfies: the lemma concludes an atom the verified checker reads as false
+Route: verified checker (z3check): PARTIAL
+  equalities: PARTIAL (expects PARTIAL)
+    step Or(Not(If(p, x, y) == x), x == If(p, x, y)): accepted, mutant rejected
+    step Or(Not(3*y == 12*x), Not(3 == 3*y), 3 == 12*x): rejected, mutant rejected
+      the normalizer could not justify every step ({&#x27;a&#x27;: 3, &#x27;x&#x27;: 1, &#x27;r&#x27;: 1, &#x27;fail_reasons&#x27;: {&#x27;euf lemma not justified&#x27;: 1}})</title><circle cx="1425.5" cy="858.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1425.5" cy="858.0" r="1.9" fill="#fb923c"/></g>
 <g data-rule="log-euf/int-transitive-chain verified"><title>Unit test log-euf/int-transitive-chain (rule log euf)
 Input: lean/python/data/arena/rules/log-euf/int-transitive-chain/input.smt2
 Exercises: x = y and y = z contradict x != z over Int
 Route: verified checker (z3check): ACCEPT
   equalities: ACCEPT (expects ACCEPT)
-    step Or(Not(x == y), Not(y == z), x == z): accepted, mutant rejected</title><circle cx="1421.0" cy="869.0" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1421.0" cy="869.0" r="1.9" fill="#34d399"/></g>
+    step Or(Not(x == y), Not(y == z), x == z): accepted, mutant rejected</title><circle cx="1417.8" cy="871.4" r="3.5" fill="#111827" fill-opacity="0"/><circle cx="1417.8" cy="871.4" r="1.9" fill="#34d399"/></g>
 <g data-rule="log euf cc"><title>log euf cc: an equality lemma that uses congruence (cc)
 Group: Clause log (sat.smt)
 Scripts: ACCEPT; verified checker: FAIL
