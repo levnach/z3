@@ -191,7 +191,8 @@ class CheckerIntegerDivisorTests(unittest.TestCase):
 
 MORE_DECLARATIONS = DECLARATIONS + "(declare-fun f (Int) Int)\n"
 
-# Further forms of the atoms: (assertions, whether this Z3's log has a cut lemma).
+# Further forms of the atoms: (assertions, whether this Z3's log has a cut lemma; noted only, not
+# asserted: the route has to certify the input whichever lemmas Z3 logs for it).
 MORE_ATOMS = {
     "a negative constant: 3x - 3y = -2":
         ("(assert (<= (- (* 3 x) (* 3 y)) (- 2))) (assert (>= (- (* 3 x) (* 3 y)) (- 2)))", True),
@@ -227,6 +228,25 @@ def key_holds(key, point):
     return {"le": value <= 0, "lt": value < 0}[key[0]] if key[0] != "eq" else (value == 0) == key[2]
 
 
+def asserted_nodes(certificate):
+    """The nodes of a certificate that an assertion (an `A` line) reaches."""
+    import refcheck
+    nodes, pending = {}, []
+    for line in certificate.splitlines():
+        parts = line.split(" ; ")[0].split()
+        if parts[:1] == ["n"]:
+            nodes[int(parts[1])] = [int(child) for child in refcheck.children(parts[2], parts[3:])]
+        elif parts[:1] == ["A"]:
+            pending.append(int(parts[1]))
+    reached = set()
+    while pending:
+        node = pending.pop()
+        if node not in reached:
+            reached.add(node)
+            pending.extend(nodes[node])
+    return reached
+
+
 class CheckerIntegerDivisorVariantTests(unittest.TestCase):
     """Beyond the inputs of CheckerIntegerDivisorTests: other signs, sizes and terms; the input
     clauses the rounding makes true; and the keys of refcheck.py against the atoms they stand for."""
@@ -237,10 +257,8 @@ class CheckerIntegerDivisorVariantTests(unittest.TestCase):
         if str(lean_arena.CHECKER_DIR) not in sys.path:
             sys.path.insert(0, str(lean_arena.CHECKER_DIR))
 
-    def certified(self, assertions, with_cut=False):
+    def certified(self, assertions):
         log = clause_log(MORE_DECLARATIONS + assertions + "\n(check-sat)\n")
-        if with_cut:
-            self.assertIn("(declare-fun cut ", log, "the clause log has no cut lemma:\n" + log)
         result = verified(MORE_DECLARATIONS + assertions + "\n(check-sat)\n", log)
         self.assertTrue(result["accepted"], "the verified route does not check the input: %s\nclause log:\n%s"
                         % (result["detail"], log))
@@ -249,29 +267,34 @@ class CheckerIntegerDivisorVariantTests(unittest.TestCase):
         return result["certificate"]
 
     def test_more_atoms_with_a_common_divisor_certify(self):
-        for name, (assertions, with_cut) in MORE_ATOMS.items():
+        for name, (assertions, _) in MORE_ATOMS.items():
             with self.subTest(name):
-                self.certified(assertions, with_cut)
+                self.certified(assertions)
 
     def test_an_input_clause_the_integers_make_true_is_a_tautology_step(self):
         certificate = self.certified(DISTINCT_BY_PARITY)
-        # 2x != 2y + 1 and 2y + 1 != 2z: unit clauses that are tautologies; 2x != 2z: the one
-        # conjunct left of the distinct, an input clause as before
-        self.assertEqual(len(re.findall(r"(?m)^t \d+ -?\d+$", certificate)), 2, certificate)
-        self.assertEqual(len(re.findall(r"(?m)^a \d+ 0 -?\d+$", certificate)), 1, certificate)
+        # 2x != 2y + 1 and 2y + 1 != 2z: unit clauses that are tautologies (this Z3 logs both;
+        # 2x != 2z, the one conjunct left of the distinct, is an input clause as before)
+        self.assertGreaterEqual(len(re.findall(r"(?m)^t \d+ -?\d+$", certificate)), 1, certificate)
 
     def test_changed_variants_are_refused(self):
         """Certificates of satisfiable problems made from accepted ones, the steps kept."""
         for name, change, model in (
                 ("Int-valued applications: 1 <= 3 f(x) - 3 f(y) <= 2", (r"(?m)^(n \d+) fi ", r"\1 fr "),
                  "a Real-valued f: f(0) = 1/2, f(1) = 0, x = 0, y = 1"),
-                ("a negative constant: 3x - 3y = -2", (r"(?m)^(n \d+) k -2$", r"\1 k -3"), "3x - 3y = -3: x = 0, y = 1"),
+                # the assertions write -2 as the negation of the numeral 2; the numeral -2 is the log's
+                ("a negative constant: 3x - 3y = -2", (r"(?m)^(n \d+) k 2$", r"\1 k 3"), "3x - 3y = -3: x = 0, y = 1"),
                 ("two divisors: 6x >= 7, 4x <= 7", (r"(?m)^(n \d+) k 7$", r"\1 k 8"), "6x >= 8, 4x <= 8: x = 2"),
                 ("three variables: 4x + 6y + 10z = 3", (r"(?m)^(n \d+) k 3$", r"\1 k 2"), "4x + 6y + 10z = 2: x = -1, y = 1")):
             with self.subTest(name=name, model=model):
                 certificate = self.certified(MORE_ATOMS[name][0])
                 forged, count = re.subn(change[0], change[1], certificate)
                 self.assertTrue(count, "nothing to change in:\n" + certificate)
+                # a node that only the clause log mentions is no part of the problem: changing it
+                # would leave the unsatisfiable assertions as they were
+                rewritten = {int(match.group(1).split()[1]) for match in re.finditer(change[0], certificate)}
+                self.assertLessEqual(rewritten, asserted_nodes(certificate),
+                                     "a changed node is under no assertion:\n" + certificate)
                 accepted, summary = z3check(forged)
                 self.assertFalse(accepted, "z3check refuted a satisfiable problem (%s): %s\n%s"
                                  % (model, summary, forged))

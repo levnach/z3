@@ -46,7 +46,12 @@ sums of integer atoms go: the key of an integer atom is divided by the gcd of it
 its constant rounded (`Lin.tighten`: `3x - 3y <= 2` and `x - y <= 0` are one key, `2x + 6y = 5`
 is false), which covers the atoms Z3 divides before it logs them and the `cut` lemmas that
 round each premise by itself. A cut that rounds a sum of several premises (`x + y = 3`,
-`x - y = 2`) is not justified. Other theories are not supported yet: `z3cert.py` stops with
+`x - y = 2`) is not justified. Neither is a lemma that concludes an equality without an integer
+root (an `euf` or `implied-eq` lemma: `3y = 12x` and `3 = 3y` give `3 = 12x`): its conclusion is
+the constant false, so what is left to justify is that the premises have no integer solution,
+again a rounded sum. Before the keys were divided such a conclusion was an ordinary atom and the
+lemma a split step, so the few inputs with one certified then and are rejected now (arena test
+`log-euf/equality-without-integer-root`). Other theories are not supported yet: `z3cert.py` stops with
 `unsupported operator` or `unsupported sort`.
 Each run writes `ex.*` into `D`, overwriting the
 previous one.

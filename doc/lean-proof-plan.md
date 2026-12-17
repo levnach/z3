@@ -6844,7 +6844,19 @@ the same keys; `z3cert.py` now writes an input clause that is true by its
 keys alone (`2x != 2y + 1`, a pair of a `distinct`) as a tautology step,
 since no assertion implies the constant true. Not reached: a cut that
 rounds a sum of several premises (`x + y = 3`, `x - y = 2` give `2x = 5`),
-which no key of the clause carries; it needs a step of its own. Arena round
+which no key of the clause carries; it needs a step of its own. The same
+rounding of a sum is behind the one class of inputs the change loses: a
+lemma that concludes an equality without an integer root (`euf`,
+`implied-eq`: `3y = 12x` and `3 = 3y` give `3 = 12x`, refuted later against
+`x = 2`). Its conclusion was an ordinary atom and the lemma a split step;
+now the conclusion is the constant false and what is left, that `y = 4x`
+and `y = 1` have no integer solution, has only a rational refutation of the
+kind the checker has no step for. The route rejects such an input (it does
+not accept anything wrongly). Measured by the review on 5,800 random
+unsatisfiable inputs over these atoms: 530 certified before, 5,010 now, 3
+of the 530 lost this way; none of 30 sample files that certified before is
+lost. The arena test `log-euf/equality-without-integer-root` shows the
+class in each round (verified route: one of its two `euf` steps). Arena round
 170: `log cut` on the verified route goes from FAIL to PARTIAL (classes
 `Int, binary` and `Int, ternary` ACCEPT, 4 of 5 unit tests; `Int, wide`,
 the sum, FAIL); nothing else changes, no mutant is accepted. Of seven small
