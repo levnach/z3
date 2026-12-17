@@ -11,8 +11,8 @@ obligations. Both depend only on `propext`, `Classical.choice` and `Quot.sound`.
 
 | File | What it holds |
 |---|---|
-| `Basic.lean` | linear forms, key nodes, the graph and its semantics (`value`, `holds`) |
-| `Keys.lean` | the hash-consed key table, the forward pass over the graph, `implies`, `valid` |
+| `Basic.lean` | linear forms (`Lin.tighten`, `Lin.noIntRoot`: an integer-valued form divided by the gcd of its coefficients), key nodes, the graph and its semantics (`value`, `holds`) |
+| `Keys.lean` | the normal forms of comparisons (`normLe`, `normLt`, `normEq`), the hash-consed key table, the forward pass over the graph, `implies`, `valid` |
 | `Check.lean` | steps, Farkas and split lemmas, reverse unit propagation, the index of the assertions' conjuncts (a cache: `conjunctOf` checks every answer; a key once per assertion, at most `indexFactor` times the key table in all), `check` |
 | `Parse.lean` | the `z3cert 1` text format |
 | `Main.lean` | the `z3check` executable |
@@ -41,7 +41,12 @@ Bool arguments and an Int or Real value may occur in the terms: an application i
 graph, valued by an interpretation of its function symbol at the values of its arguments
 (`Funs` in `Basic.lean`), and a term of its own in the linear forms. There is no congruence rule
 yet, so a refutation that needs `x = y → f x = f y` (a `euf` lemma in the log) is not justified
-and the certificate is rejected. Other theories are not supported yet: `z3cert.py` stops with
+and the certificate is rejected. Linear integer arithmetic (QF_LIA) is checked as far as Farkas
+sums of integer atoms go: the key of an integer atom is divided by the gcd of its coefficients,
+its constant rounded (`Lin.tighten`: `3x - 3y <= 2` and `x - y <= 0` are one key, `2x + 6y = 5`
+is false), which covers the atoms Z3 divides before it logs them and the `cut` lemmas that
+round each premise by itself. A cut that rounds a sum of several premises (`x + y = 3`,
+`x - y = 2`) is not justified. Other theories are not supported yet: `z3cert.py` stops with
 `unsupported operator` or `unsupported sort`.
 Each run writes `ex.*` into `D`, overwriting the
 previous one.

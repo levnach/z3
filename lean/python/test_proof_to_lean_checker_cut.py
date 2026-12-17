@@ -189,5 +189,126 @@ class CheckerIntegerDivisorTests(unittest.TestCase):
                                  % (model, forged))
 
 
+MORE_DECLARATIONS = DECLARATIONS + "(declare-fun f (Int) Int)\n"
+
+# Further forms of the atoms: (assertions, whether this Z3's log has a cut lemma).
+MORE_ATOMS = {
+    "a negative constant: 3x - 3y = -2":
+        ("(assert (<= (- (* 3 x) (* 3 y)) (- 2))) (assert (>= (- (* 3 x) (* 3 y)) (- 2)))", True),
+    "negative coefficients: -5 <= -6x - 9y <= -4":
+        ("(assert (<= (+ (* (- 6) x) (* (- 9) y)) (- 4))) (assert (>= (+ (* (- 6) x) (* (- 9) y)) (- 5)))", True),
+    "a divisor above 2^31":
+        ("(assert (< (* 1000000007 x) (* 1000000007 y)))"
+         " (assert (> (+ (* 1000000007 x) 1000000006) (* 1000000007 y)))", True),
+    "three variables: 4x + 6y + 10z = 3":
+        ("(assert (>= (+ (* 4 x) (* 6 y) (* 10 z)) 3)) (assert (<= (+ (* 4 x) (* 6 y) (* 10 z)) 3))", True),
+    "Int-valued applications: 1 <= 3 f(x) - 3 f(y) <= 2":
+        ("(assert (<= 1 (- (* 3 (f x)) (* 3 (f y))))) (assert (<= (- (* 3 (f x)) (* 3 (f y))) 2))", True),
+    "an integer ite: 1 <= 2 (ite p x y) <= 1":
+        ("(assert (<= 1 (* 2 (ite p x y)))) (assert (<= (* 2 (ite p x y)) 1))", False),
+    "two divisors: 6x >= 7, 4x <= 7":
+        ("(assert (>= (* 6 x) 7)) (assert (<= (* 4 x) 7))", False),
+    "negative strict bounds: -8 < 4x < -5":
+        ("(assert (< (* 4 x) (- 5))) (assert (> (* 4 x) (- 8)))", False),
+    "an equality the divisor divides: 2x + 6y = 4, x + 3y != 2":
+        ("(assert (= (+ (* 2 x) (* 6 y)) 4)) (assert (not (= (+ x (* 3 y)) 2)))", False),
+}
+
+# Z3 logs the three disequalities of the `distinct` as input clauses; two of them hold at every
+# integer point, so their keys are the constant true and no assertion implies them.
+DISTINCT_BY_PARITY = "(assert (distinct (* 2 x) (+ (* 2 y) 1) (* 2 z))) (assert (= x z))"
+
+
+def key_holds(key, point):
+    """The value of a linear key tuple of refcheck.py at a point (variable -> number)."""
+    if key[0] == "const":
+        return key[1]
+    value = sum(c * point[v] for v, c in key[1][0]) + key[1][1]
+    return {"le": value <= 0, "lt": value < 0}[key[0]] if key[0] != "eq" else (value == 0) == key[2]
+
+
+class CheckerIntegerDivisorVariantTests(unittest.TestCase):
+    """Beyond the inputs of CheckerIntegerDivisorTests: other signs, sizes and terms; the input
+    clauses the rounding makes true; and the keys of refcheck.py against the atoms they stand for."""
+
+    @classmethod
+    def setUpClass(cls):
+        lean_arena.build_z3check()
+        if str(lean_arena.CHECKER_DIR) not in sys.path:
+            sys.path.insert(0, str(lean_arena.CHECKER_DIR))
+
+    def certified(self, assertions, with_cut=False):
+        log = clause_log(MORE_DECLARATIONS + assertions + "\n(check-sat)\n")
+        if with_cut:
+            self.assertIn("(declare-fun cut ", log, "the clause log has no cut lemma:\n" + log)
+        result = verified(MORE_DECLARATIONS + assertions + "\n(check-sat)\n", log)
+        self.assertTrue(result["accepted"], "the verified route does not check the input: %s\nclause log:\n%s"
+                        % (result["detail"], log))
+        self.assertTrue(reference(result["certificate"]),
+                        "refcheck.py does not accept the certificate z3check accepts:\n" + result["certificate"])
+        return result["certificate"]
+
+    def test_more_atoms_with_a_common_divisor_certify(self):
+        for name, (assertions, with_cut) in MORE_ATOMS.items():
+            with self.subTest(name):
+                self.certified(assertions, with_cut)
+
+    def test_an_input_clause_the_integers_make_true_is_a_tautology_step(self):
+        certificate = self.certified(DISTINCT_BY_PARITY)
+        # 2x != 2y + 1 and 2y + 1 != 2z: unit clauses that are tautologies; 2x != 2z: the one
+        # conjunct left of the distinct, an input clause as before
+        self.assertEqual(len(re.findall(r"(?m)^t \d+ -?\d+$", certificate)), 2, certificate)
+        self.assertEqual(len(re.findall(r"(?m)^a \d+ 0 -?\d+$", certificate)), 1, certificate)
+
+    def test_changed_variants_are_refused(self):
+        """Certificates of satisfiable problems made from accepted ones, the steps kept."""
+        for name, change, model in (
+                ("Int-valued applications: 1 <= 3 f(x) - 3 f(y) <= 2", (r"(?m)^(n \d+) fi ", r"\1 fr "),
+                 "a Real-valued f: f(0) = 1/2, f(1) = 0, x = 0, y = 1"),
+                ("a negative constant: 3x - 3y = -2", (r"(?m)^(n \d+) k -2$", r"\1 k -3"), "3x - 3y = -3: x = 0, y = 1"),
+                ("two divisors: 6x >= 7, 4x <= 7", (r"(?m)^(n \d+) k 7$", r"\1 k 8"), "6x >= 8, 4x <= 8: x = 2"),
+                ("three variables: 4x + 6y + 10z = 3", (r"(?m)^(n \d+) k 3$", r"\1 k 2"), "4x + 6y + 10z = 2: x = -1, y = 1")):
+            with self.subTest(name=name, model=model):
+                certificate = self.certified(MORE_ATOMS[name][0])
+                forged, count = re.subn(change[0], change[1], certificate)
+                self.assertTrue(count, "nothing to change in:\n" + certificate)
+                accepted, summary = z3check(forged)
+                self.assertFalse(accepted, "z3check refuted a satisfiable problem (%s): %s\n%s"
+                                 % (model, summary, forged))
+                self.assertFalse(reference(forged), "refcheck.py refuted a satisfiable problem (%s):\n%s"
+                                 % (model, forged))
+
+    def test_reference_keys_have_the_value_of_their_atoms(self):
+        """norm_le, norm_lt and norm_eq of refcheck.py (the Lean checker's normLe, normLt, normEq
+        are proved: normLe_eval, normLt_eval, normEq_eval) on every form a*u + b*v + c with small
+        coefficients: over two integer variables the key has the atom's value at every integer
+        point of a box, and the key of g*(u - v) + c <= 0 is the one of u - v + ceil(c / g) <= 0;
+        with v real the key has the atom's value at quarter points too (it is not rounded)."""
+        import refcheck
+        from fractions import Fraction
+        span = range(-4, 5)
+        quarters = [Fraction(n, 4) for n in range(-8, 9)]
+        for v, v_values in ((2, span), (3, quarters)):  # variable 0 is an integer one; 2 is, 3 is not
+            for a in span:
+                for b in span:
+                    for c in range(-7, 8):
+                        form = (tuple((x, k) for x, k in ((0, a), (v, b)) if k), c)
+                        for u_value in span:
+                            for v_value in v_values:
+                                point = {0: u_value, v: v_value}
+                                value = a * u_value + b * v_value + c
+                                context = (form, point)
+                                self.assertEqual(key_holds(refcheck.norm_le(form), point), value <= 0, context)
+                                self.assertEqual(key_holds(refcheck.norm_lt(form), point), value < 0, context)
+                                self.assertEqual(key_holds(refcheck.norm_eq(form, True), point), value == 0, context)
+                                self.assertEqual(key_holds(refcheck.norm_eq(form, False), point), value != 0, context)
+        for g in range(1, 7):
+            for c in range(-13, 14):
+                self.assertEqual(refcheck.norm_le((((0, g), (2, -g)), c)),
+                                 ("le", (((0, 1), (2, -1)), -((-c) // g))), (g, c))
+                self.assertEqual(refcheck.norm_eq((((0, g), (2, -g)), c), True),
+                                 ("eq", (((0, 1), (2, -1)), c // g), True) if c % g == 0 else ("const", False), (g, c))
+
+
 if __name__ == "__main__":
     unittest.main()
