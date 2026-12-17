@@ -2,9 +2,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
 </head><body><h1>Divide integer atoms by their coefficient gcd in the verified checker</h1>
-<p>Pull request <a href="https://github.com/levnach/z3/pull/177">#177</a>. Not merged. CI results are not inferred from local verification.</p>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/177">#177</a>, merged as <a href="https://github.com/levnach/z3/commit/3987eb0c126570768a5679cbf7072f1de3292448"><code>3987eb0c1265</code></a> on 2026-12-17T23:22:24Z.</p>
 <p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
-<pre>## Summary
+<pre>&lt;!-- loop-html-report --&gt;
+## HTML description
+
+[Read the HTML report](https://levnach.github.io/z3/reports/pr-177.html) | [View the HTML file](https://github.com/levnach/z3/blob/gh-pages/reports/pr-177.html)
+&lt;!-- /loop-html-report --&gt;
+
+## Summary
 
 - The verified checker `z3check` (`lean/Z3Checker`) now divides an integer-valued linear atom by the gcd of its coefficients and rounds its constant: `3x - 3y &lt;= 2` and `x - y &lt;= 0` are one literal key, `2x + 6y = 5` is false.
 - That is what Z3&#x27;s `cut` lemmas and its divided input clauses rely on. On the verified route the Lean Arena&#x27;s `log cut` goes from FAIL to PARTIAL (4 of 5 unit tests accepted, 0 of 2 before) and the QF_LIA sample file tightrhombus-283-245-1 certifies.
