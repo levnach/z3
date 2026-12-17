@@ -1,0 +1,101 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Divide integer atoms by their coefficient gcd in the verified checker</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Divide integer atoms by their coefficient gcd in the verified checker</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/177">#177</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+- The verified checker `z3check` (`lean/Z3Checker`) now divides an integer-valued linear atom by the gcd of its coefficients and rounds its constant: `3x - 3y &lt;= 2` and `x - y &lt;= 0` are one literal key, `2x + 6y = 5` is false.
+- That is what Z3&#x27;s `cut` lemmas and its divided input clauses rely on. On the verified route the Lean Arena&#x27;s `log cut` goes from FAIL to PARTIAL (4 of 5 unit tests accepted, 0 of 2 before) and the QF_LIA sample file tightrhombus-283-245-1 certifies.
+- The soundness proof covers the new keys; `check_sound` and `check_unsat` keep their statements and their three axioms. No step kind, no certificate format change.
+- Focus: coverage. The gain is not monotone: a lemma that concludes an equality without an integer root is no longer justified (3 of 530 previously certified random inputs in the review). The route rejects such an input; it is documented and shown by a new arena test.
+
+## Motivation
+
+Over the integers `3x - 3y &lt;= 2` is `x - y &lt;= 0`, `4x &gt; 5` is `x &gt;= 2`, and `2x + 6y = 5` has no solution. Z3&#x27;s sat.smt clause log uses this in two places:
+
+1. `cut` lemmas, e.g. `(cut 1 (&lt;= 1 (+ (* 3 x) (* (- 3) y))) 1 (&lt;= (+ (* 3 x) (* (- 3) y)) 2))`: the premises contradict each other only after the rounding.
+2. The atoms themselves: Z3 divides them before it logs an input clause (`(&gt; (* 4 x) 5)` is logged as `(not (&lt;= x 1))`, `(= (* 2 x) 3)` as false).
+
+The checker&#x27;s keys (`normLe`, `normLt`, `normEq`; mirrored by `refcheck.py`) divided a form by the gcd of its coefficients *and its constant* only, so the two atoms of each pair were unrelated. Every `log cut` unit test of the Lean Arena was rejected on the verified route (&quot;cut lemma not justified&quot;), divided input clauses were not implied by their assertions, and tightrhombus-283-245-1 stopped at three lemmas.
+
+Before and after, same machine, same limits (the base is f0d3293d0, the commit of the pinned tests):
+
+| input, verified route (z3cert.py, then z3check) | before | after |
+| --- | --- | --- |
+| arena `log cut` unit tests | 0 of 2 accepted | 4 of 5 accepted (the fifth rounds a sum of premises) |
+| `1 &lt;= 3x - 3y &lt;= 2`; `5 &lt; 4x &lt; 8`; `2x + 6y = 5` | cut / farkas lemma not justified | accepted (re-run here against the base checker) |
+| QF_LIA tightrhombus-283-245-1 (906 B, log 31,710 B, trimmed 8,063 B, 8 cut hints) | steps f 24, a 4, r 10, x 3 (2 cut, 1 bound lemma not justified); certificate 2,612 B; z3check: not derived, 12 steps failed | f 27, a 4, r 10; certificate 2,582 B; z3check: derived, 41 steps checked, 0 failed; solve and trim, normalizer, z3check each under 0.25 s, before and after |
+| five other small QF_LIA sample files, four QF_IDL files | certified | certified, certificates byte-identical |
+| 5,800 random unsatisfiable inputs (review) | 530 certified | 5,010 certified; 3 of the 530 lost (see Review, finding 1) |
+| 66 sample files up to 60 kB, QF_LIA / QF_UFLIA / QF_AUFLIA (review) | 30 certified | 32 certified, none lost |
+| z3check on the 8.6 MB certificate of QF_IDL parity 10.700.graph, 5 runs | check 326-341 ms | 362-368 ms (one more pass over each atom&#x27;s coefficients) |
+
+The first three rows were re-run in the integration session (the &quot;before&quot; side with the base checker&#x27;s sources built in a scratch lake project, `state/iter-170/scratch/integrate/tight.py base|new` and `review/tryin.py base|new`); the fourth and the last row are the implementer&#x27;s measurements, the fifth and sixth the reviewer&#x27;s, all on this machine on 2026-12-17.
+
+## Changes
+
+**Checker (`lean/Z3Checker`)**
+- `Basic.lean`: `Lin.intContent` (the gcd `g &gt;= 2` of the coefficients of an integer-valued form and the divided coefficients, the quotient checked by multiplying back), `Lin.tighten` (`g * s + c` becomes `s + ceil(c / g)`, the rounded constant `q` checked against `g * (q - 1) &lt; c &lt;= g * q`), `Lin.noIntRoot` (`g` does not divide `c`). A form with a Real variable or a Real-valued application is kept as it is.
+- `Keys.lean`: `normLe` and the integer branch of `normLt` tighten the form; `normEq` of a form without an integer root is the constant `!pos`.
+- `Proof/Lin.lean`: `intContent_spec`, `int_ceil_le`, `tighten_le`, `noIntRoot_ne`. Both run-time checks are in the definitions, so the proof uses nothing about gcd or division. `normLe_eval` and `normEq_eval` are now stated for a valuation whose even variables are integers (`IVal`), as `normLt_eval` was; `Proof/Node.lean`: `distinct_pairs` takes an `IVal` (one line). No `sorry`, axiom, `partial` or `native_decide`.
+- `README.md`: what of QF_LIA is checked, and what is not (a cut over a sum of premises; a lemma that concludes an equality without an integer root).
+
+**Normalizer and reference checker (`lean/checker`, not trusted)**
+- `refcheck.py`: the same keys (`lin_int_content`, `lin_tighten`, `norm_le`, `norm_lt`, `norm_eq`).
+- `z3cert.py` (3 lines): an input clause that is true by its keys alone (`2x != 2y + 1`, a pair of a `distinct`) is a tautology step, since no assertion implies the constant true. Without it `(distinct (* 2 x) (+ (* 2 y) 1) (* 2 z))`, which certified before, would have been lost.
+
+**Tests (`lean/python`)**
+- Pinned, all six failed before the change (on f0d3293d0: failures 1, 1, 1, 1, 10 subtests, 13 subtests) and pass now, unedited:
+  - `test_proof_to_lean_arena.TestLeanArena.test_log_cut__multiple_of_three`
+  - `test_proof_to_lean_arena.TestLeanArena.test_log_cut__odd_even_sum`
+  - `test_proof_to_lean_arena.TestLeanArena.test_log_cut__doubled_difference_cycle`
+  - `test_proof_to_lean_arena.TestLeanArena.test_log_cut__odd_equals_even`
+  - `test_proof_to_lean_checker_cut.CheckerIntegerDivisorTests.test_inputs_over_atoms_with_a_common_divisor_certify` (nine whole inputs and `data/QF_LIA_tightrhombus-283-245-1.smt2` on its trimmed log)
+  - `test_proof_to_lean_checker_cut.CheckerIntegerDivisorTests.test_only_integer_atoms_are_rounded_and_no_further_than_the_integers_allow` (thirteen accepted certificates changed into certificates of satisfiable problems must be refused by z3check and by refcheck.py)
+- Added, `CheckerIntegerDivisorVariantTests` (4 tests, about 4 s): nine more inputs (negative constants and coefficients, a divisor above 2^31, three variables, Int-valued applications, an integer `ite`, two divisors, an equality the divisor divides); the `distinct` input above; four more changed certificates; `refcheck.py`&#x27;s keys against the value of their atoms on a box of integer and quarter points.
+- Arena data: `log-cut/doubled-difference-cycle`, `odd-equals-even`, `sum-of-equalities` (new), raised expectations of `multiple-of-three` and `odd-even-sum`, and `log-euf/equality-without-integer-root` (new, added in review: the class the change loses).
+
+**Arena round 170 and docs**
+- `lean/arena/results.json`, `rounds.json`, `LeanArena.md`, `doc/lean-arena/progress.*`: verified route `log cut` FAIL -&gt; PARTIAL (classes `Int, binary` and `Int, ternary` ACCEPT, `Int, wide` FAIL). Counts: scripts 31 ACCEPT / 8 PARTIAL / 1 FAIL / 17 UNSUPPORTED (unchanged), verified 9 / 4 / 3 / 8 (was 9 / 3 / 4 / 8), 0 UNSOUND.
+- `doc/lean-proof-plan.md`: a dated note.
+
+## Verification
+
+All on 2026-12-17 on the final tree 813580456 (clean), one step after the other (`state/iter-170/scratch/integrate/verify_all.py`, logs beside it).
+
+- `lake build z3check Z3Checker.Proof` in `lean/`: Build completed successfully (41 jobs).
+- Each pinned test, `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v &lt;id&gt;` in `lean/python`: all six OK (1.0, 1.0, 1.3, 1.1, 0.8, 0.5 s).
+- `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_checker_cut test_proof_to_lean_checker_applications test_proof_to_lean_checker_wide_conjunction test_proof_to_lean_arena` in `lean/python`: Ran 189 tests in 43.2 s, OK. It includes `test_soundness_theorem_covers_function_interpretations`, which builds `Z3Checker.Proof` and checks the statements and the axioms (`propext`, `Classical.choice`, `Quot.sound`) of `check_sound` and `check_unsat`.
+- `python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean*.py&#x27;`: Ran 1003 tests in 1631.7 s, OK (skipped=55: the slow tier, which is skipped without `Z3_LEAN_SLOW_TESTS`), exit 0.
+- `python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;`: Ran 130 tests in 29.5 s, OK.
+- `./scripts/check_lean.sh`: Build completed successfully (102 jobs), &quot;Lean checks passed.&quot;, exit 0.
+- `python3 -m unittest discover -s ../z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;`: Ran 50 tests in 20.5 s, OK.
+- `state/watchdog.log` has no entry from this session (its last is from 2026-12-09); no process was left running.
+- `python3 lean_arena.py run --jobs 4 --round 170` and `record` in `lean/python` on d3931a009: scripts 31 / 8 / 1 / 17 / 21 NO CASE / 0 UNSOUND, verified 9 / 4 / 3 / 8 / 10 / 0. Against the earlier measurement of the round only the instances of the new `log euf` test differ (&quot;worse: 0&quot;).
+- Before the change (re-run here with the base checker sources of f0d3293d0 built in a scratch project): `1 &lt;= 3x - 3y &lt;= 2`, `5 &lt; 4x &lt; 8` and `2x + 6y = 5` are not derived (&quot;cut lemma not justified&quot;, &quot;farkas lemma not justified&quot;); with the change all three are accepted. The pinned tests&#x27; failures on the base are in `state/iter-170/PINNED_base.md`.
+- Grep of `lean/Z3Checker/*.lean` for `sorry`, `native_decide`, `axiom`, `partial def`, `unsafe`, `implemented_by`, `extern`: nothing.
+- Not run: the two `proof_matrix.py --lean` cells (no file of the scripts route changed), `scripts/tests`, the z3 build and `test-z3` (no C++ change).
+- CI: `test_proof_to_lean_checker_cut.py` is collected by the &quot;Lean reconstruction tests&quot; check of `scripts/ci_lean_proofs.sh`, run by the step &quot;Check native proofs in Lean&quot; of the job &quot;Lean proof checks (shard N)&quot; in the workflow &quot;Lean proofs&quot; (`.github/workflows/lean-proofs.yml`). The arena unit tests run in the same step&#x27;s &quot;Lean Arena inference rule tests&quot; check (shard 1), which reads its test directories from `Z3_LEAN_ARENA_DIR` (a Z3Prover/bench checkout): the directories under `lean/python/data/arena/rules/` reach that check once they are in the bench repository; from this repository they are run by `test_proof_to_lean_arena.py` wherever `Z3_LEAN_ARENA_DIR` is not set. `ci.yml` collects neither.
+
+## Review
+
+Verdict: APPROVE, no blocker, no major.
+
+1. **minor** (`Keys.lean` `normEq`, `refcheck.py`, `z3cert.py` `theory`): an integer equality without an integer root is now the constant false, so an `euf` or `implied-eq` lemma that concludes one lost its justification, and inputs that certified before are rejected (3 of 530 previously certified random inputs; none of 30 sample files; none in the arena). **Valid; recorded, not fixed.** Confirmed here: `(ite p (= (* 3 y) (* 12 x)) (&gt; x z))` with `y = 1`, `ite p x y = 2`, `x &gt;= z` certifies with the base checker and is rejected now (&quot;euf lemma not justified&quot;). What is left of the lemma is that `y = 4x` and `y = 1` have no integer solution, a rounded sum of premises, the same missing step as the cut over a sum; closing it needs an auxiliary atom in the normalizer or a new checker rule, which is a feature of its own. The route rejects, it accepts nothing wrongly. Now stated in `lean/Z3Checker/README.md` and the plan note, and shown in each arena round by the new test `log-euf/equality-without-integer-root` (scripts ACCEPT; verified: one of its two `euf` steps rejected, class `equalities` was PARTIAL already). The implementer&#x27;s summary said no certified input is lost; that was measured on 46 probe inputs only.
+2. **minor** (`test_changed_variants_are_refused`, row &quot;a negative constant&quot;): the row rewrote the numeral `-2`, a node only the clause log mentions, so the changed certificate still asserted the unsatisfiable problem. **Fixed**: it rewrites the numeral `2` under the assertions&#x27; negation (`3x - 3y = -3`, satisfiable), and every row now asserts that the nodes it changes are reachable from an assertion (`asserted_nodes`); the old row fails that assertion.
+3. **nit** (the variant tests pin this Z3&#x27;s log: exactly two `t` and one `a` unit steps, a `cut` hint in five inputs): **Fixed**: at least one unit `t` step is required, and no `cut` hint is required of the further inputs. The pinned tests keep their own requirements.
+
+Reviewer&#x27;s note outside this change (`Normalizer.refute` hands a disequality to `farkas` as an equality; seen on the base too, fail-closed): not touched, listed below.
+
+## Risks and follow-ups
+
+- Soundness rests on the Lean proof, which covers the new keys; the Python mirror is not trusted. In the review, 8,820 one-line changes of accepted certificates gave no accepted certificate of a satisfiable problem.
+- Certificates of inputs whose integer atoms share a divisor differ from the base normalizer&#x27;s; more atoms are constants now. Known loss: the lemma class of finding 1.
+- z3check does about 9% more work in its check phase on atom-heavy certificates (parity 10.700.graph: 335 -&gt; 365 ms); `Lin.intContent` could stop its gcd pass at 1.
+- Follow-ups: cuts that round a sum of several premises (`log cut / Int, wide`, two lemmas of cut_lemma_03_012) and the lemmas of finding 1, both through an auxiliary atom for the rounded sum; the `Normalizer.refute` disequality premise; the `cdcl` crash in `z3cert.py` (untouched); `to_real` on the verified route (a mixed Int / Real form is reached by changed certificates only).
+- The arena directories added here are not in Z3Prover/bench yet, so CI&#x27;s Arena check does not see them until they are mirrored.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+</pre></body></html>

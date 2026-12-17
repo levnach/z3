@@ -1,0 +1,14 @@
+{
+  "number": 177,
+  "title": "Divide integer atoms by their coefficient gcd in the verified checker",
+  "pr_url": "https://github.com/levnach/z3/pull/177",
+  "page": "https://levnach.github.io/z3/reports/pr-177.html",
+  "merge_sha": "",
+  "date": "2026-12-17T22:22:49Z",
+  "iteration": 170,
+  "summary": "HTML description of the pull request.",
+  "state": "OPEN",
+  "head_sha": "813580456a8d2d8daedd0c986863187718b27ab2",
+  "base_sha": "6e24b81470b72ec7ce47edfacebc0f3f7e0f70a3",
+  "repository": "levnach/z3"
+}
