@@ -133,8 +133,8 @@
  },
  {
   "round": "169",
-  "timestamp": "2026-12-17T18:07:38.461845+00:00",
-  "revision": "183f1910389ad6fa1d5d6ad4ac9c24f2567230ff",
+  "timestamp": "2026-12-17T18:41:48.016104+00:00",
+  "revision": "259f4460b7e7a105ab18a114b807110c2c6285c5",
   "counts": {
    "ACCEPT": 31,
    "PARTIAL": 8,
@@ -151,6 +151,6 @@
    "NO CASE": 10,
    "UNSOUND": 0
   },
-  "note": "z3check finds the conjunct of an input clause in an index of the conjuncts of its assertion, each answer checked; no certificate and no outcome changed"
+  "note": "z3check finds the conjunct of an input clause in an index of the conjuncts of its assertion, each answer checked, a key entered once per assertion and the index bounded by the key table; no certificate and no outcome changed"
  }
 ]
