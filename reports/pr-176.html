@@ -2,9 +2,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
 </head><body><h1>Find z3check input-clause conjuncts in a checked, bounded index</h1>
-<p>Pull request <a href="https://github.com/levnach/z3/pull/176">#176</a>. Not merged. CI results are not inferred from local verification.</p>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/176">#176</a>, merged as <a href="https://github.com/levnach/z3/commit/7c340555a68b8afea63e120835a425afc8a425b6"><code>7c340555a68b</code></a> on 2026-12-17T20:08:40Z.</p>
 <p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
-<pre>## Summary
+<pre>&lt;!-- loop-html-report --&gt;
+## HTML description
+
+[Read the HTML report](https://levnach.github.io/z3/reports/pr-176.html) | [View the HTML file](https://github.com/levnach/z3/blob/gh-pages/reports/pr-176.html)
+&lt;!-- /loop-html-report --&gt;
+
+## Summary
 
 - The verified checker `z3check` justified every input-clause step `a ID ASSERTION LIT...` by walking the asserted conjunction up to the conjunct that implies the clause, so the steps of one wide assertion cost their number times its width. It now looks the conjunct up in an index built once, and checks every answer.
 - QF_IDL parity `10.700.graph`: `z3check` 31.6 s -&gt; 0.59 s on the same 8.6 MB certificate (peak 181 -&gt; 223 MB); `13.400.graph` 6.8 -&gt; 0.18 s; `PO4-10-PO4` 3.9 -&gt; 1.29 s. Certificates are byte-identical and accepted with the same step counts.
