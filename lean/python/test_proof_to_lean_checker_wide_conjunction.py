@@ -32,6 +32,12 @@ z3check at most 32 times the processor time (quadratic: 64 times), and the refer
 at most 8 times the Python calls for 4 times the steps (quadratic: 16 times). A conjunct must
 still be found in the assertion the step names: a clause that is no conjunct, or a conjunct of
 another assertion, is rejected (`test_clauses_outside_the_conjunction_are_rejected`).
+
+Keys are shared, and what finds a conjunct must not unfold them: `shared_certificate` (a
+conjunction that holds the one below twice, level upon level) and `rooted_certificate` (many
+assertions over one conjunction) are small certificates on which an index of the conjuncts
+with an entry per way to a conjunct, or per assertion that holds it, takes gigabytes. There
+the tests bound z3check's peak memory and the reference checker's allocations.
 """
 
 import os
@@ -39,6 +45,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 
@@ -183,6 +190,110 @@ def guarded_certificate(n, in_conjunction=True, in_steps=True):
     return "\n".join(lines) + "\n"
 
 
+def shared_certificate(levels, twice=True):
+    """Conjunctions that share a conjunction: C_0 is the conjunction of 257 variables, and C_i
+    holds C_(i-1) twice, directly (twice: `and C C w...`) or under two conjunctions
+    (`and (and C p...) (and C q...) r...`, what an SMT-LIB input with a `let` gives through the
+    route), each of 257 members, so that none is spliced into its parent. C_levels is asserted,
+    and (not v0). The keys are a graph of `levels` + 1 (or 3 * `levels` + 1) conjunctions; the
+    ways from the assertion down to C_0 are 2 ^ levels."""
+    width = SHARED_WIDTH
+    lines, count = ["z3cert 1"], [0]
+
+    def node(body):
+        lines.append("n %d %s" % (count[0], body))
+        count[0] += 1
+        return count[0] - 1
+
+    def variables(prefix, number):
+        return " ".join(str(node("bv %s_%d" % (prefix, i))) for i in range(number))
+
+    first = node("bv v_0")
+    not_first = node("! %d" % first)
+    conjunction = node("& %d %s" % (first, variables("u", width - 1)))
+    for level in range(1, levels + 1):
+        if twice:
+            conjunction = node("& %d %d %s" % (conjunction, conjunction, variables("w%d" % level, width - 2)))
+        else:
+            left = node("& %d %s" % (conjunction, variables("p%d" % level, width - 1)))
+            right = node("& %d %s" % (conjunction, variables("q%d" % level, width - 1)))
+            conjunction = node("& %d %d %s" % (left, right, variables("r%d" % level, width - 2)))
+    lines += ["A %d" % conjunction, "A %d" % not_first]
+    lines += ["a 0 0 %d" % (first + 1), "a 1 1 %d" % -(first + 1), "r 2  ; 0 1"]
+    return "\n".join(lines) + "\n"
+
+
+def rooted_certificate(n, every=False):
+    """n assertions (and C a_i) over one conjunction C of n variables, and (not v0): the
+    asserted conjunctions are n, and each holds all of C (n above 256: a smaller C is spliced
+    into each assertion). One input clause, v0 from the first assertion; every: v0 from each
+    assertion in turn."""
+    lines, count = ["z3cert 1"], [0]
+
+    def node(body):
+        lines.append("n %d %s" % (count[0], body))
+        count[0] += 1
+        return count[0] - 1
+
+    first = node("bv v_0")
+    not_first = node("! %d" % first)
+    shared = node("& %d %s" % (first, " ".join(str(node("bv v_%d" % i)) for i in range(1, n))))
+    roots = [node("& %d %d" % (shared, node("bv a_%d" % i))) for i in range(n)]
+    lines += ["A %d" % root for root in roots] + ["A %d" % not_first]
+    steps = n if every else 1
+    lines += ["a %d %d %d" % (i, i, first + 1) for i in range(steps)]
+    lines += ["a %d %d %d" % (steps, n, -(first + 1)), "r %d  ; 0 %d" % (steps + 1, steps)]
+    return "\n".join(lines) + "\n"
+
+
+def under_a_shared_parent(certificate):
+    """The certificate with its one asserted conjunction C replaced by `and C C w...` (257
+    members, so C stays a key of its own): every conjunct is reached by two ways."""
+    lines = certificate.splitlines()
+    position = [i for i, line in enumerate(lines) if line.startswith("A ")]
+    assert len(position) == 1, position
+    position = position[0]
+    root = int(lines[position].split()[1])
+    count = sum(line.startswith("n ") for line in lines)
+    added = ["n %d bv w_%d" % (count + i, i) for i in range(SHARED_WIDTH - 2)]
+    parent = count + SHARED_WIDTH - 2
+    added.append("n %d & %d %d %s" % (parent, root, root, " ".join(str(count + i) for i in range(SHARED_WIDTH - 2))))
+    return "\n".join(lines[:position] + added + ["A %d" % parent] + lines[position + 1:]) + "\n"
+
+
+def z3check_usage(test, certificate, limit=120):
+    """Run z3check on a certificate: (accepted, summary line, processor seconds, peak resident
+    bytes), the last two from the resource usage of that one process."""
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory) / "input.cert"
+        path.write_text(certificate, encoding="utf-8")
+        process = subprocess.Popen([str(lean_arena.Z3CHECK), str(path)], stdout=subprocess.PIPE,
+                                   stderr=subprocess.STDOUT, text=True, start_new_session=True)
+
+        def kill():
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        timer = threading.Timer(limit, kill)
+        timer.start()
+        try:
+            output = process.stdout.read()
+            _, status, usage = os.wait4(process.pid, 0)
+        finally:
+            timer.cancel()
+        process.stdout.close()
+        process.returncode = os.waitstatus_to_exitcode(status)
+    if process.returncode == -signal.SIGKILL:
+        test.fail("z3check did not finish within %d s on a certificate of %d lines" % (limit, certificate.count("\n")))
+    lines = output.strip().splitlines()
+    summary = lines[0] if lines else ""
+    accepted = process.returncode == 0 and summary.startswith("empty clause derived") \
+        and " failed 0," in summary and summary.endswith("obligations 0")
+    peak = usage.ru_maxrss * (1 if sys.platform == "darwin" else 1024)  # bytes on macOS, kilobytes on Linux
+    return accepted, summary, usage.ru_utime + usage.ru_stime, peak
+
+
 def z3check(test, certificate, limit=300):
     """Run z3check on a certificate: (accepted, summary line, processor seconds). Accepted
     means that it derived the empty clause with no failed step and no obligation."""
@@ -206,6 +317,22 @@ def z3check(test, certificate, limit=300):
     accepted = process.returncode == 0 and summary.startswith("empty clause derived") \
         and " failed 0," in summary and summary.endswith("obligations 0")
     return accepted, summary, (after.ru_utime + after.ru_stime) - (before.ru_utime + before.ru_stime)
+
+
+def reference_memory(certificate):
+    """Run the reference checker on a certificate: (accepted, the peak of the memory Python
+    allocated for it in bytes, by tracemalloc)."""
+    import tracemalloc
+    if str(lean_arena.CHECKER_DIR) not in sys.path:
+        sys.path.insert(0, str(lean_arena.CHECKER_DIR))
+    import refcheck
+    tracemalloc.start()
+    try:
+        empty, stats = refcheck.check(certificate)
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    return empty and all(ok for _, ok in stats), peak
 
 
 def reference(certificate):
@@ -260,6 +387,26 @@ CHECKER_FLOOR = 0.05
 # 10,437,954 (14.4 times); linear is 4 (a scratch index: 22,187 -> 88,187 calls).
 REFERENCE_SIZES = (500, 2000)
 REFERENCE_GROWTH = 8
+
+# Shared conjunctions (`shared_certificate`, `rooted_certificate`). The members of each: above
+# the 256 up to which the keys splice a nested conjunction into its parent.
+SHARED_WIDTH = 257
+# The levels of sharing the checkers are measured at, by form: twice the levels is twice the
+# certificate (about 5.8 kB a level with the conjunction twice in its parent, 17 kB under two
+# conjunctions) and 2 ^ levels times the ways down to the innermost conjunction.
+SHARED_LEVELS = {True: (7, 14), False: (6, 12)}
+# The assertions over one shared conjunction, and its width: 4 times both is 4 times the
+# certificate and 16 times the pairs of an assertion and a conjunct.
+ROOTED_SIZES = (500, 2000)
+# A certificate 2 (4) times as large may take z3check 4 times the peak resident memory; a peak
+# under the floor counts as the floor (an empty certificate takes 5 MB). The reference
+# checker's allocations (tracemalloc) may grow 4 times for twice the certificate.
+PEAK_GROWTH = 4
+PEAK_FLOOR = 64 * 2**20
+# The same for the reference checker with a step of every assertion: 4 times the assertions and
+# the width is 4 times the certificate (allowed: 8 times the allocations) and 16 times the pairs.
+REFERENCE_ROOTED_SIZES = (300, 1200)
+REFERENCE_ROOTED_GROWTH = 8
 
 
 class WideConjunctionCheckerTests(unittest.TestCase):
@@ -387,6 +534,122 @@ class WideConjunctionCheckerTests(unittest.TestCase):
                     # every step of the conjunction fails, and nothing else: the step of (not g)
                     # and the two propagations over the clauses of the failed steps are checked
                     self.assertIn("steps checked 1, failed %d," % (n + 6), summary)
+
+    def peak(self, certificate, what):
+        accepted, summary, seconds, peak = z3check_usage(self, certificate)
+        self.assertTrue(accepted, "z3check does not accept %s: %s" % (what, summary))
+        return seconds, peak
+
+    def test_checker_memory_grows_with_the_shared_conjunctions_not_the_ways_to_them(self):
+        """Keys are shared: a conjunction that is a member of two conjunctions, or twice of one,
+        is one key, and what the checker builds from the keys must not unfold them into a tree.
+        `implies` is memoized per key for that reason; an index that enters a conjunct once per
+        way down to it has 2 ^ levels copies of the innermost conjunction. Measured 2026-12-17,
+        peak resident memory and processor seconds of z3check: the conjunction twice in its
+        parent, 14 levels (an 81,674-byte certificate) 7.3 MB, 0.01 s; with such an index
+        1,087 MB, 2.2 s (16 levels: over 4,100 MB, 9 s); no index: 6.5 MB. Under two conjunctions,
+        12 levels (204,528 bytes): 11.9 MB; with such an index 550 MB; no index: 9.7 MB."""
+        for twice, (small, large) in SHARED_LEVELS.items():
+            with self.subTest(twice=twice):
+                _, base = self.peak(shared_certificate(small, twice), "%d levels of a shared conjunction" % small)
+                seconds, peak = self.peak(shared_certificate(large, twice), "%d levels of a shared conjunction" % large)
+                self.assertLessEqual(
+                    peak, PEAK_GROWTH * max(base, PEAK_FLOOR),
+                    "z3check took %.0f MB on %d levels of conjunctions that share the one below and %.0f MB on %d "
+                    "(allowed: %d times, a peak under %d MB counted as that): it follows every way to a shared "
+                    "conjunction" % (peak / 2**20, large, base / 2**20, small, PEAK_GROWTH, PEAK_FLOOR // 2**20))
+                self.assertLessEqual(seconds, CHECKER_GROWTH * CHECKER_FLOOR,
+                                     "z3check took %.2f s of processor time on %d levels" % (seconds, large))
+
+    def test_checker_memory_grows_with_the_assertions_over_one_conjunction_not_their_product(self):
+        """n assertions (and C a_i) over one conjunction C of n members: an index of every
+        assertion's conjuncts holds C once per assertion, n * n entries for a certificate of
+        about 60 n bytes. The index is bounded by the size of the key table; the assertions past
+        the bound are left to the walk. Measured 2026-12-17, peak resident memory of z3check at
+        n = 500 / 2,000: 10.9 / 29.9 MB (125,627 bytes at 2,000); with an index of every assertion
+        67 / 974 MB; no index: 5.2 / 7.4 MB."""
+        small, large = ROOTED_SIZES
+        _, base = self.peak(rooted_certificate(small), "%d assertions over one conjunction" % small)
+        _, peak = self.peak(rooted_certificate(large), "%d assertions over one conjunction" % large)
+        self.assertLessEqual(
+            peak, PEAK_GROWTH * max(base, PEAK_FLOOR),
+            "z3check took %.0f MB on %d assertions over one conjunction of as many members and %.0f MB on %d "
+            "(allowed: %d times, a peak under %d MB counted as that)"
+            % (peak / 2**20, large, base / 2**20, small, PEAK_GROWTH, PEAK_FLOOR // 2**20))
+
+    def test_reference_checker_memory_grows_with_the_shared_conjunctions_not_the_ways_to_them(self):
+        """The same for refcheck.py, whose index the normalizer builds through `find_assertion`.
+        Measured 2026-12-17, peak of Python's allocations (tracemalloc) at 6 / 12 levels with the
+        conjunction twice in its parent: 1.3 / 2.5 MB (1.9 times); entering a conjunct once per
+        way: 1.6 / 19.2 MB (12 times). Under two conjunctions: 3.8 / 7.8 MB; once per way: 4.1 /
+        41.1 MB."""
+        for twice in (True, False):
+            with self.subTest(twice=twice):
+                peaks = []
+                for levels in (6, 12):
+                    accepted, peak = reference_memory(shared_certificate(levels, twice))
+                    self.assertTrue(accepted, "refcheck does not accept %d levels of a shared conjunction" % levels)
+                    peaks.append(peak)
+                self.assertLessEqual(
+                    peaks[1], PEAK_GROWTH * peaks[0],
+                    "refcheck.check allocated %.1f MB on 12 levels of conjunctions that share the one below and "
+                    "%.1f MB on 6 (allowed: %d times)" % (peaks[1] / 2**20, peaks[0] / 2**20, PEAK_GROWTH))
+
+    def test_reference_checker_memory_grows_with_the_assertions_over_one_conjunction_not_their_product(self):
+        """refcheck.py enters a conjunction in its index when a step first names it (the
+        normalizer: when `find_assertion` first tries it), so here every assertion has a step.
+        Measured 2026-12-17, peak of Python's allocations at 300 / 1,200 assertions: 2.5 / 9.5 MB
+        (3.8 times); with an index of every assertion 11.0 / 166.0 MB (15 times)."""
+        small, large = REFERENCE_ROOTED_SIZES
+        peaks = []
+        for n in (small, large):
+            accepted, peak = reference_memory(rooted_certificate(n, every=True))
+            self.assertTrue(accepted, "refcheck does not accept %d assertions over one conjunction" % n)
+            peaks.append(peak)
+        self.assertLessEqual(
+            peaks[1], REFERENCE_ROOTED_GROWTH * peaks[0],
+            "refcheck.check allocated %.1f MB on %d assertions over one conjunction of as many members and "
+            "%.1f MB on %d (allowed: %d times)"
+            % (peaks[1] / 2**20, large, peaks[0] / 2**20, small, REFERENCE_ROOTED_GROWTH))
+
+    def test_checker_time_grows_with_the_clauses_reached_by_two_ways_not_their_square(self):
+        """The chain's conjunction twice in the asserted one: a conjunct entered once, by one of
+        its two ways, is still found by its key. Measured 2026-12-17, processor seconds at 2,000 /
+        16,000 / 128,000 clauses: 0.012 / 0.081 / 0.79 s; without an index 0.20 s and 12.4 s at
+        2,000 and 16,000."""
+        for small, large in CHECKER_SIZES:
+            times = []
+            for n in (small, large):
+                accepted, summary, seconds = z3check(self, under_a_shared_parent(chain_certificate(n)))
+                self.assertTrue(accepted, "z3check does not accept the chain of %d implications under a shared "
+                                          "parent: %s" % (n, summary))
+                times.append(seconds)
+            self.assertLessEqual(
+                times[1], CHECKER_GROWTH * max(times[0], CHECKER_FLOOR),
+                "z3check took %.2f s of processor time on %d input clauses reached by two ways and %.2f s on %d "
+                "(allowed: %d times)" % (times[1], large + 4, times[0], small + 4, CHECKER_GROWTH))
+
+    def test_a_shared_conjunct_belongs_to_the_assertions_that_hold_it(self):
+        """A conjunct is entered once for an assertion, and assertions may be left out of the
+        index: what is accepted does not depend on either. A step that names an assertion over
+        the shared conjunction is accepted, whichever assertion it is and whichever way leads
+        down; one that names an assertion without the conjunct is rejected."""
+        n = 300
+        certificate = rooted_certificate(n)
+        cases = [("the first assertion over it", certificate, True),
+                 ("the last assertion over it", certificate.replace("\na 0 0 1\n", "\na 0 %d 1\n" % (n - 1)), True),
+                 ("an assertion without it", certificate.replace("\na 0 0 1\n", "\na 0 %d 1\n" % n), False)]
+        for twice in (True, False):
+            shared = shared_certificate(4, twice)
+            cases.append(("the innermost of 4 levels (twice=%s)" % twice, shared, True))
+            cases.append(("another assertion (twice=%s)" % twice, shared.replace("\na 0 0 1\n", "\na 0 1 1\n"), False))
+        for name, text, expected in cases:
+            with self.subTest(step=name):
+                self.assertIn("\na 0 ", text)
+                self.assertEqual(text.count("\na 0 "), 1)
+                accepted, summary, _ = z3check(self, text)
+                self.assertEqual(accepted, expected, summary)
+                self.assertEqual(reference(text)[0], expected)
 
     def test_the_route_writes_the_steps_of_the_family(self):
         """The certificate the normalizer writes for `chain_source` has the steps of

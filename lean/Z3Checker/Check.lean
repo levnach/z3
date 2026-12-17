@@ -151,37 +151,69 @@ def Conjuncts.add (idx : Conjuncts) (root t : Nat) (e : Nat × Way) : Conjuncts 
     | some (n, l) => some (n + 1, e :: l)
     | none => some (1, [e])
 
+/-- An index in the making: the index, the keys entered for the assertion in work, and the
+number of entries made so far. -/
+abbrev Entered := Conjuncts × Std.HashSet Nat × Nat
+
 /-- Enter the members of conjunction `k`, which `way` leads from up to `root`; nested
-conjunctions at most `fuel` levels deep. -/
-def indexConjuncts (tab : Tab) (root : Nat) : Nat → Nat → Way → Conjuncts → Conjuncts
-  | 0, _, _, idx => idx
-  | fuel + 1, k, way, idx =>
+conjunctions at most `fuel` levels deep. Keys share members, and a key is entered once for a
+root, with the first way found: a conjunction that several ways lead to is not entered once
+per way (the ways through `l` levels of a conjunction that holds the one below twice are
+`2 ^ l`), and any one way is enough for `conjunctOf`. -/
+def indexConjuncts (tab : Tab) (root : Nat) : Nat → Nat → Way → Entered → Entered
+  | 0, _, _, st => st
+  | fuel + 1, k, way, (idx, seen, n) =>
     match (tab.nodes[k]? : Option KNode) with
     | some (.and ms) => Id.run do
       let mut idx := idx
+      let mut seen := seen
+      let mut n := n
       let mut j := 0
       for m in ms do
-        let e := (m, (k, j) :: way)
-        idx := idx.add root m e
-        match (tab.nodes[m]? : Option KNode) with
-        | some (.or ds) => for d in ds do idx := idx.add root d e
-        | some (.and _) => idx := indexConjuncts tab root fuel m e.2 idx
-        | _ => pure ()
+        if !seen.contains m then
+          seen := seen.insert m
+          let e := (m, (k, j) :: way)
+          idx := idx.add root m e
+          n := n + 1
+          match (tab.nodes[m]? : Option KNode) with
+          | some (.or ds) =>
+            for d in ds do idx := idx.add root d e
+            n := n + ds.size
+          | some (.and _) => (idx, seen, n) := indexConjuncts tab root fuel m e.2 (idx, seen, n)
+          | _ => pure ()
         j := j + 1
-      return idx
-    | _ => idx
+      return (idx, seen, n)
+    | _ => (idx, seen, n)
 
-/-- The index of the conjuncts of the asserted conjunctions. -/
+/-- The size of the key table: its keys and the members of its conjunctions and disjunctions.
+The entries of one assertion in the index are at most this many and one. -/
+def Tab.size (tab : Tab) : Nat :=
+  tab.nodes.foldl (fun s k => match k with
+    | .and ms => s + 1 + ms.size
+    | .or ms => s + 1 + ms.size
+    | _ => s + 1) 0
+
+/-- Assertions are entered in the index while it holds at most this many times `Tab.size`
+entries. Assertions that share no conjunct never reach it; assertions over one shared
+conjunction would each enter it again (their number times its width). -/
+def indexFactor : Nat := 4
+
+/-- The index of the conjuncts of the asserted conjunctions, in the order of the assertions,
+up to `indexFactor * tab.size` entries: an assertion past that is left to `implies`. -/
 def conjunctIndex (c : Cert) (inf : Array Info) (tab : Tab) : Conjuncts :=
-  c.assertions.foldl (fun idx a =>
+  let budget := indexFactor * tab.size
+  (c.assertions.foldl (fun (st : Conjuncts × Nat) a =>
     match inf[a]? with
     | some i =>
       match (tab.nodes[i.key]? : Option KNode) with
       | some (.and _) =>
-        if idx.contains (i.key, i.key) then idx
-        else indexConjuncts tab i.key tab.nodes.size i.key [] (idx.add i.key i.key (i.key, []))
-      | _ => idx
-    | none => idx) {}
+        if st.2 > budget || st.1.contains (i.key, i.key) then st
+        else
+          let (idx, _, n) := indexConjuncts tab i.key tab.nodes.size i.key []
+            (st.1.add i.key i.key (i.key, []), {}, st.2 + 1)
+          (idx, n)
+      | _ => st
+    | none => st) ({}, 0)).1
 
 /-- Whether an indexed conjunct of key `k` is one of the keys `tgt` or implies their disjunction.
 The conjuncts entered under the key with the fewest are tried first: a disjunction is entered
