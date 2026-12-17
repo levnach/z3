@@ -18,8 +18,9 @@ divided a linear form by the gcd of its coefficients and its constant only, so `
 were not implied by their assertions.
 
 What the tests assert:
-- on each whole input the normalizer justifies every step without an obligation, z3check derives
-  the empty clause from its certificate, and the reference checker refcheck.py agrees;
+- on each whole input, and on one file of the SMT-LIB sample (BENCHMARK), the normalizer justifies
+  every step without an obligation, z3check derives the empty clause from its certificate, and the
+  reference checker refcheck.py agrees;
 - the rounding is only for integers and only as far as the integers allow: the accepted
   certificates of three inputs, changed into certificates of satisfiable problems (Real instead of
   Int variables, one Real variable, a bound moved by one), are refused by z3check and by
@@ -37,6 +38,8 @@ import unittest
 from pathlib import Path
 
 import lean_arena
+import proof_certificate
+import proof_clause_log
 from test_proof_to_lean_checker_applications import clause_log, verified
 
 DECLARATIONS = "(declare-const p Bool) (declare-const x Int) (declare-const y Int) (declare-const z Int)" \
@@ -71,6 +74,12 @@ DIVIDED_ATOMS = {
     "2x = 3":
         "(assert (= (* 2 x) 3))",
 }
+
+# A file of the SMT-LIB sample (z3test regressions/smtlib-sample, QF_LIA/tightrhombus): four bounds
+# on 28300x - 24501y and 28301x - 24500y with no integer point between them. Checked as
+# lean/checker/z3log.py prepares it, on the trimmed clause log, whose eight cut lemmas and one
+# bound lemma are over atoms such as 2x - 2y <= 1; three of these lemmas were not justified.
+BENCHMARK = Path(__file__).resolve().parent / "data" / "QF_LIA_tightrhombus-283-245-1.smt2"
 
 # Certificates of satisfiable problems, made from the certificate of an input: (input, what to
 # change in the certificate's nodes, a model of the changed problem). `reals` turns every Int
@@ -140,10 +149,11 @@ class CheckerIntegerDivisorTests(unittest.TestCase):
         if str(lean_arena.CHECKER_DIR) not in sys.path:
             sys.path.insert(0, str(lean_arena.CHECKER_DIR))
 
-    def certified(self, assertions, with_cut):
-        """The certificate of an input the verified route accepts."""
-        source = source_of(assertions)
+    def certified(self, source, with_cut, trim=False):
+        """The certificate of an input the verified route accepts (on the trimmed clause log if trim)."""
         log = clause_log(source)
+        if trim:
+            log = str(proof_clause_log.trim_clause_log(proof_certificate.default_z3_executable(), log, 60, 4096))
         if with_cut:
             self.assertIn("(declare-fun cut ", log, "the clause log has no cut lemma:\n" + log)
         result = verified(source, log)
@@ -157,7 +167,9 @@ class CheckerIntegerDivisorTests(unittest.TestCase):
         for inputs, with_cut in ((CUT_LEMMAS, True), (DIVIDED_ATOMS, False)):
             for name, assertions in inputs.items():
                 with self.subTest(name):
-                    self.certified(assertions, with_cut)
+                    self.certified(source_of(assertions), with_cut)
+        with self.subTest(BENCHMARK.name):
+            self.certified(BENCHMARK.read_text(encoding="utf-8"), True, trim=True)
 
     def test_only_integer_atoms_are_rounded_and_no_further_than_the_integers_allow(self):
         certificates = {}
@@ -165,7 +177,8 @@ class CheckerIntegerDivisorTests(unittest.TestCase):
             with self.subTest(assertions=assertions, change=change, model=model):
                 if assertions not in certificates:
                     certificates[assertions] = None  # asked for once: a refused input fails every change of it
-                    certificates[assertions] = self.certified(assertions, assertions in CUT_LEMMAS.values())
+                    certificates[assertions] = self.certified(source_of(assertions),
+                                                              assertions in CUT_LEMMAS.values())
                 certificate = certificates[assertions]
                 self.assertIsNotNone(certificate, "the verified route does not check the unchanged input")
                 forged = changed(certificate, change)
