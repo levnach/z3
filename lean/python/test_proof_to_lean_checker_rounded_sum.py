@@ -257,7 +257,7 @@ class RoundedSumSearchTests(unittest.TestCase):
 
     def test_a_benchmark_with_gomory_cuts_certifies(self):
         """The two Gomory cuts of the file are refuted by trees of atoms x <= k (measured on
-        2026-12-17: 44 atoms and 46 Farkas leaves together, 14 atoms deep; the certificate has
+        2026-12-17: 44 atoms and 46 Farkas leaves together, 13 atoms deep; the certificate has
         423 `f` and 257 `r` steps where it had 377 and 213, and two `x` steps)."""
         import z3cert
         source = GOMORY_BENCHMARK.read_text(encoding="utf-8")

@@ -6908,7 +6908,7 @@ applications`), `log euf / equalities` on
 changes, no mutant is accepted, and the verified route's time over the
 arena's unit steps and mutants is unchanged (1.3 s). QF_LIA
 cut_lemma_03_012 now certifies: its two Gomory cuts (26 bounds over 15
-variables each) take 44 atoms and 46 Farkas leaves, 14 atoms deep;
+variables each) take 44 atoms and 46 Farkas leaves, 13 atoms deep;
 normalizer 3.4 -> 7.1 s, certificate 120 -> 140 kB, z3check 0.02 s, so all
 seven QF_LIA sample files measured so far certify. Inputs that certified
 before have the same certificates: the search runs only where an `x` step
