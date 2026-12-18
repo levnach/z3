@@ -177,8 +177,8 @@
  },
  {
   "round": "171",
-  "timestamp": "2026-12-17T23:59:52.977295+00:00",
-  "revision": "1481b24dad1c300a47435bb1257a6caa862e9788",
+  "timestamp": "2026-12-18T01:19:44.945424+00:00",
+  "revision": "024fe3de6bef9794054c65d9eb3374dd60e0e63d",
   "counts": {
    "ACCEPT": 31,
    "PARTIAL": 8,
@@ -195,6 +195,6 @@
    "NO CASE": 10,
    "UNSOUND": 0
   },
-  "note": "verified route: z3cert.py refutes a lemma that rounds a sum of its premises by splitting on atoms the input does not have (integer elimination, then branch and bound); no checker change"
+  "note": "verified route: z3cert.py refutes a lemma that rounds a sum of its premises by splitting on atoms the input does not have (integer elimination over the equalities, a bound rounded through them, then branch and bound); no checker change"
  }
 ]
