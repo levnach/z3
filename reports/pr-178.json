@@ -3,12 +3,12 @@
   "title": "z3cert: refute lemmas that round a sum of premises by atom splits",
   "pr_url": "https://github.com/levnach/z3/pull/178",
   "page": "https://levnach.github.io/z3/reports/pr-178.html",
-  "merge_sha": "",
-  "date": "2026-12-18T01:48:40Z",
+  "merge_sha": "ea629f492c0a34acf136a93466fc4810e646ae76",
+  "date": "2026-12-18T02:48:39Z",
   "iteration": 171,
   "summary": "HTML description of the pull request.",
-  "state": "OPEN",
-  "head_sha": "112de0eccf5eae126c79a4226f2612f71968ab30",
+  "state": "MERGED",
+  "head_sha": "ea629f492c0a34acf136a93466fc4810e646ae76",
   "base_sha": "0d73e53b9113834d5ec40180f34cf09b1be6421e",
   "repository": "levnach/z3"
 }

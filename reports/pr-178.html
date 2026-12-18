@@ -2,9 +2,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
 </head><body><h1>z3cert: refute lemmas that round a sum of premises by atom splits</h1>
-<p>Pull request <a href="https://github.com/levnach/z3/pull/178">#178</a>. Not merged. CI results are not inferred from local verification.</p>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/178">#178</a>, merged as <a href="https://github.com/levnach/z3/commit/ea629f492c0a34acf136a93466fc4810e646ae76"><code>ea629f492c0a</code></a> on 2026-12-18T02:48:39Z.</p>
 <p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
-<pre>## Summary
+<pre>&lt;!-- loop-html-report --&gt;
+## HTML description
+
+[Read the HTML report](https://levnach.github.io/z3/reports/pr-178.html) | [View the HTML file](https://github.com/levnach/z3/blob/gh-pages/reports/pr-178.html)
+&lt;!-- /loop-html-report --&gt;
+
+## Summary
 
 The verified route (`lean/checker/z3cert.py`, then the compiled `z3check`) now certifies inputs whose clause log has a lemma that holds only after a sum of its premises is rounded: `x + y = 3`, `x - y = 2` (the sum is `2x = 5`), an `euf` lemma that concludes an equality without an integer root, a Gomory cut.
 The change is in the normalizer only, which is not trusted: it refutes the lemma&#x27;s premises by a tree of atoms `d.x &lt;= k` that the input does not have, written as ordinary Farkas (`f`) and unit-propagation (`r`) steps. `lean/Z3Checker` (checker, proof, theorem statements), `refcheck.py` and the certificate format are unchanged.
