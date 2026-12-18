@@ -1,0 +1,96 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>z3cert: refute lemmas that round a sum of premises by atom splits</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>z3cert: refute lemmas that round a sum of premises by atom splits</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/178">#178</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+The verified route (`lean/checker/z3cert.py`, then the compiled `z3check`) now certifies inputs whose clause log has a lemma that holds only after a sum of its premises is rounded: `x + y = 3`, `x - y = 2` (the sum is `2x = 5`), an `euf` lemma that concludes an equality without an integer root, a Gomory cut.
+The change is in the normalizer only, which is not trusted: it refutes the lemma&#x27;s premises by a tree of atoms `d.x &lt;= k` that the input does not have, written as ordinary Farkas (`f`) and unit-propagation (`r`) steps. `lean/Z3Checker` (checker, proof, theorem statements), `refcheck.py` and the certificate format are unchanged.
+Lean Arena round 171: `log cut` on the verified route PARTIAL -&gt; ACCEPT (8 of 8 unit tests, 5 of 5 mutants rejected). Two more QF_LIA sample files certify: `cut_lemmas/20-vars/cut_lemma_03_012` and `rings_preprocessed/ring_2exp4_5vars_3ite_unsat`.
+A lemma the search does not refute stays an unjustified step and the input is rejected, as before.
+
+## Motivation
+
+Since #177 the checker&#x27;s keys divide one integer atom by the gcd of its coefficients, which covers lemmas that round each premise by itself. Where every premise alone has integer points, no key carries the sum and no Farkas sum of the premises is a contradiction (a Farkas sum is a rational argument). Z3&#x27;s sat.smt clause log has such lemmas as `cut` (the hint&#x27;s coefficients are all 1 and name no sum; Z3&#x27;s own `arith_theory_checker.h` does not check them) and as `euf` / `implied-eq` lemmas whose conclusion is an equality without an integer root. The normalizer wrote them as `x` steps (&quot;cut lemma not justified&quot;, &quot;euf lemma not justified&quot;) and the route rejected the input: arena class `log cut / Int, wide` FAIL, `log euf / equalities` PARTIAL (three inputs that certified before #177 were rejected since), and QF_LIA cut_lemma_03_012 stopped at two cut lemmas.
+
+The checker needs no new rule. With one more atom, `x &lt;= 2`, the premises and the atom sum to a contradiction and so do the premises and its complement, whose key is `x &gt;= 3`: the rounding is done by the checker, in the key of an atom.
+
+## Changes
+
+**Normalizer (`lean/checker/z3cert.py`)**
+- `Normalizer.rounded`, called from `infer` where an `x` step was written before (after the logged clause and the hint&#x27;s own lemma have no rational justification; not for `tseitin` hints), when every premise is `t &lt;= 0` or `t = 0` over an integer-valued form. `emit_splits` writes a tree as `f` steps (leaves) and `r` steps (one per atom); the atom is a `&lt;=` node added to the certificate&#x27;s graph.
+- `split_tree` finds the atoms:
+  1. a sum to round: the equalities among the premises, with the bounds every rational solution meets with equality (`implicit_equalities`, one LP per round), go through exact integer elimination with the multipliers kept (`rounded_sum`); it ends in `g * (d.x) + c = 0` with `g` not dividing `c` exactly when they have no common integer root;
+  2. a bound that the equalities round (added after the review): `x = 4y` has integer roots and `1 &lt;= x + 4z &lt;= 3` is not tight, yet no root has `x + 4z = 3`; the same elimination on the equalities and one bound taken as an equality gives `y + z &lt;= 0`;
+  3. otherwise branch and bound: `x &lt;= k` for the first variable with a fractional value in a rational solution (`rational_point`). This refutes a Gomory cut.
+- Limits, all counts: 256 atoms for a lemma, 32 on a branch, 20,000 elimination operations, 4,096-bit coefficients; the search also stops at a rational solution that is an integer one. A run that already has an `x` step stops searching once 256 atoms went into lemmas it did not refute (review).
+- `rational_point` uses a z3 context of its own, so a lemma&#x27;s tree does not depend on what the process did with z3 before (review).
+
+**Tests (`lean/python`)**
+- Pinned, each failed before the change (on 108af2bff, run by the test generator and again by the implementer: `FAILED (failures=1)` for the four arena tests, `failures=15` and `failures=10` for the two module tests) and passes now:
+  - `test_proof_to_lean_arena.TestLeanArena.test_log_cut__sum_of_equalities`
+  - `test_proof_to_lean_arena.TestLeanArena.test_log_cut__sum_of_strict_bounds`
+  - `test_proof_to_lean_arena.TestLeanArena.test_log_cut__even_term_equals_odd_application`
+  - `test_proof_to_lean_arena.TestLeanArena.test_log_euf__equality_without_integer_root`
+  - `test_proof_to_lean_checker_rounded_sum.CheckerRoundedSumTests.test_inputs_refuted_by_a_rounded_sum_of_premises_certify` (15 whole inputs)
+  - `test_proof_to_lean_checker_rounded_sum.CheckerRoundedSumTests.test_a_sum_is_rounded_for_integers_only_and_no_further_than_they_allow` (the accepted certificates changed into certificates of satisfiable problems, Int to Real or a numeral moved by one, are refused by `z3check` and `refcheck.py`)
+- `RoundedSumSearchTests` in the same module (fast tier, 10 tests, 28 s together, 24 s of it the benchmark): 12 more inputs that round a sum; 9 inputs that round a bound through an equality; the atom of `x = 4y`, `1 &lt;= x + 4z &lt;= 3` and its certificate changed two ways into a satisfiable problem&#x27;s; QF_LIA cut_lemma_03_012 on its trimmed log (certifies; rejected with the search switched off; a repeated search finds the same atoms; a failure names each search&#x27;s size against the limits); the shape of the steps for `x + y = 3`, `x - y = 2`; `rounded_sum` against Z3 on 300 seeded systems; `implicit_equalities`; a triangle without integer points through a hand-written `cut` lemma, refused over the reals; each limit; a rejected run of 20 lemmas the search cannot refute (fewer than 20 searches, at most 512 atoms).
+
+**Lean Arena**
+- New fixtures `log-cut/sum-of-strict-bounds`, `log-cut/even-term-equals-odd-application` (a class no test had, `Int, wide, with applications`) and `log-cut/equality-and-loose-bounds`; verified expectations added to `log-cut/sum-of-equalities` and raised to ACCEPT in `log-euf/equality-without-integer-root`.
+- Round 171 (`lean/arena/results.json`, `rounds.json`, `LeanArena.md`, `doc/lean-arena/progress.*`), recorded on 024fe3de6.
+
+**Docs**
+- `lean/Z3Checker/README.md` (what of QF_LIA the route checks), `doc/lean-proof-plan.md` (dated note).
+
+## Verification
+
+All run on 2026-12-17 on the final commit 112de0ecc (macOS, Z3 5.5.0, Lean 4.34.0), one Lean-using command at a time; no entry in the watchdog log.
+
+- Each pinned test, `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v &lt;id&gt;` in `lean/python`: 6 of 6 OK, 0.4 to 1.1 s each.
+- `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v --durations 8 test_proof_to_lean_checker_rounded_sum test_proof_to_lean_checker_cut test_proof_to_lean_checker_applications test_proof_to_lean_checker_wide_conjunction test_proof_to_lean_arena` in `lean/python`: Ran 204 tests in 69.6 s, OK. This covers every arena unit test against its `test.json` and `test_soundness_theorem_covers_function_interpretations` (builds `Z3Checker.Proof`). Slowest test: `test_a_benchmark_with_gomory_cuts_certifies`, 23.6 s.
+- `python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean*.py&#x27;`: Ran 1018 tests in 1501.1 s, OK (skipped=55: the slow tier, which needs `Z3_LEAN_SLOW_TESTS`), exit 0.
+- `python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;`: Ran 130 tests in 29.2 s, OK.
+- `./scripts/check_lean.sh`: &quot;Build completed successfully (102 jobs).&quot;, &quot;Lean checks passed.&quot;, exit 0.
+- `python3 -m unittest discover -s &lt;z3test&gt;/scripts/proofs -p &#x27;test_proof*.py&#x27;`: Ran 50 tests in 20.7 s, OK.
+- `python3 lean_arena.py run --jobs 4 --round 171 --note ...`, then `record`, in `lean/python` on 024fe3de6: scripts 31 ACCEPT / 8 PARTIAL / 1 FAIL / 17 UNSUPPORTED, verified 10 / 3 / 3 / 8 (was 9 / 4 / 3 / 8 in round 170), 0 UNSOUND; no test misses its `test.json`, `record` changed nothing. Against the base (the search switched off), per unit step on the verified route: 73 accepted on both, 5 rejected -&gt; accepted (the five fixtures above), 4 rejected and 15 unsupported on both, all 73 mutants rejected on both; 1.3 s and 1.2 s for the whole list.
+- The tests added after the review fail on the reviewed commit 583b866d3 (its `z3cert.py` loaded in place of the new one): 4 of the module&#x27;s 12 tests fail there (9 inputs &quot;cut lemma not justified&quot;, no atom for `x = 4y`, a search for each of the 20 lemmas, other atoms on a repeated search), the other 8 pass.
+- Without Lean, the search of the reviewed commit against the final one:
+  - 10,300 random unsatisfiable inputs (the fuzz sets of the reviews of #177 and of this change): 9,624 accepted by both, 3 rejected -&gt; accepted, 673 rejected by both, none lost, no divergence between `z3check` and `refcheck.py`, no exception. Against the base (the search switched off) the implementer and the reviewer measured 272 of 5,300 and 1,179 of 5,000 more accepted, none lost.
+  - 65 SMT-LIB sample files with a trimmed log (17 QF_LIA, 24 QF_UFLIA, 24 QF_AUFLIA, 100 s limit each): 34 certify (33 before the review fixes, 32 on the base); ring_2exp4_5vars_3ite_unsat is new, cut_lemma_03_012 certifies with other trees, the other 63 have the same outcome and certificate size.
+
+| input (verified route) | base 108af2bff | this PR |
+| --- | --- | --- |
+| the five arena fixtures | REJECTED: &quot;cut lemma not justified&quot; (4), &quot;euf lemma not justified&quot; (1) | ACCEPTED, mutants REJECTED |
+| 36 whole inputs of the test module | each rejected, 1 to 4 `x` steps | each certified |
+| QF_LIA cut_lemma_03_012 (2,801 B; trimmed log 273,571 B, 21 cut lemmas) | normalizer 3.4 s; certificate 120,483 B; steps f 377, a 21, r 213, x 2; z3check &quot;empty clause NOT derived&quot; | normalizer 7.7 s; certificate 142,052 B; steps f 427, a 21, r 261; z3check 0.02 s &quot;empty clause derived; steps checked 709, failed 0, obligations 0&quot;; the two Gomory cuts take 3 and 45 atoms, at most 15 on a branch |
+| QF_LIA ring_2exp4_5vars_3ite_unsat (5,179 B; trimmed log 15,263 B, 16 cut lemmas) | normalizer 0.1 s; 16 `x` steps | normalizer 0.5 s; certificate 14,629 B; z3check &quot;empty clause derived; steps checked 121, failed 0, obligations 0&quot; |
+
+Not run: the two `proof_matrix.py --lean` commands (nothing they import reaches `z3cert.py`: only `lean_arena.py` and the checker test modules do), `scripts/tests`, the z3 build and `test-z3` (no C++ or script change).
+
+CI: the new module and the arena tests match `test_proof_to_lean*.py`, which runs in the on-demand workflow &quot;Lean proofs&quot; (`.github/workflows/lean-proofs.yml`), job &quot;Lean proof checks (shard N)&quot;, step &quot;Check native proofs in Lean&quot; (`scripts/ci_lean_proofs.sh`). That step reads the arena fixtures from `Z3_LEAN_ARENA_DIR`, the Z3Prover/bench checkout, so the five arena tests run in CI only once the three new directories and the two changed `test.json` are in Z3Prover/bench. `ci.yml` runs only `test_proof_to_lean.py` and `test_proof_certificate.py`.
+
+## Review
+
+Verdict: APPROVE, no blocker or major finding. The reviewer confirmed the trust boundary (8,837 mutated certificates and step-level forgeries refused where they should be) and found:
+
+1. **Minor, fixed.** No atom for a cut that rounds a loose bound through an equality (`x = 4y`, `1 &lt;= x + 4z &lt;= 3`; the 16 cut lemmas of ring_2exp4_5vars_3ite_unsat), while the summary said no such input had been seen. Fixed in `split_tree` (the second way above) rather than recorded as a gap: 10 lines, no new machinery, since `rounded_sum` already answers the question when the bound is taken as an equality. The reviewer&#x27;s inputs, nine in all, are tests; one is the arena fixture `log-cut/equality-and-loose-bounds`; the ring file certifies. What is left is a lemma that rounds a sum of several loose bounds with no equality (`1 - u &lt;= 4x - 4y &lt;= 3 + w`, `u &lt;= 0`, `w &lt;= 0`): hand-written only, in none of the 65 sample files; README and backlog say so.
+2. **Minor, fixed.** An input that stays rejected paid a full search at every eligible lemma (the ring file: 0.1 s -&gt; 10.4 s). The ring file now certifies in 0.5 s, and a run that has an `x` step stops searching after 256 atoms spent on unrefuted lemmas (`test_a_rejected_run_stops_searching`: 8 searches for 20 lemmas). I did not take the suggestion to skip every search after the first `x` step: the count of unjustified lemmas per reason is what the next iterations read to choose a gap, and it stays exact for the lemmas the search can refute at once.
+3. **Minor, fixed in part.** The benchmark test depended on which rational solutions z3 returned, and those on the process&#x27;s history (40 atoms inside the normalizer, 39 to 54 on a repeat). `rational_point` now has its own z3 context: the tree is the same on every repeat, which the test asserts, and a failure prints each search&#x27;s atoms and depth against the limits. Not taken: asserting on the smaller cut only; the claim is that the file certifies. A different Z3 can still give other trees (today 45 atoms of 256, 15 of 32 on a branch; the reviewer saw 39 to 140 and up to 22 over 72 branchings).
+4. **Nit, fixed.** The comment&#x27;s example of a branch without end was refuted at once by the keys; replaced by one that is not.
+5. **Nit, fixed.** &quot;or below ROUNDED_DEPTH atoms&quot; in the docstring of `split_tree` reworded.
+
+Suggestion taken: this body says that the arena fixtures have to reach Z3Prover/bench.
+
+## Risks and follow-ups
+
+- Soundness does not rest on this change: every step the normalizer writes is checked by `z3check`, whose sources and proof did not change. The new steps are `f` and `r` steps over one more `&lt;=` atom; the forged-certificate tests show them refused when the integers do not justify them.
+- Inputs that certified on the base have the same certificates: the search runs only where an `x` step was written.
+- The trees of branch and bound depend on the Z3 build; the benchmark test has a margin of 5x in atoms and 2x in depth today.
+- Normalizing cut_lemma_03_012 takes 7.7 s instead of 3.4 s (about 45 ms a tree node: several z3 solvers built from Python). One solver per lemma is in the backlog.
+- Follow-ups (backlog): an atom over a general direction for a sum of several loose bounds; the `cdcl` crash (`max() iterable argument is empty`), which is what now stops xs-05-11-2-5-3-2 and seven more sample files; congruence (`euf` lemmas over applications) needs a checker rule and stops six sample files.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+</pre></body></html>
