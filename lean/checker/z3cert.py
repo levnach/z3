@@ -335,6 +335,7 @@ class Normalizer:
         self.out, self.clauses, self.next_id = [], {}, 0
         self.by_dep = {}
         self.stats = {}
+        self.unrefuted = 0  # atoms of `rounded` spent on lemmas it did not refute
 
     def graph_view(self):
         return self.g.nodes
@@ -510,15 +511,24 @@ class Normalizer:
         Farkas sum (an `f` step over the lemma and the atom) or by a further atom, and resolving
         the two on the atom gives the lemma (an `r` step). The rounding itself is the checker's:
         the complement of d.x <= k is the key of d.x >= k + 1. `split_tree` looks for the atoms.
-        Returns the id of the lemma's step, or None with nothing emitted."""
+        Returns the id of the lemma's step, or None with nothing emitted. Once the run has an `x`
+        step its certificate is lost whatever follows, so from then on the search stops when
+        ROUNDED_SPLITS atoms have gone into lemmas it did not refute: an input that stays
+        rejected pays for a bounded number of failed searches, not for one at every lemma."""
         keys = [self.k.lit_key(l) for l in lits]
         premises = [self.k.kn[self.k.neg(key)] for key in keys]
         rows = [p for p in premises if p[0] != "const"]
         if not rows or not all((p[0] == "le" or (p[0] == "eq" and p[2])) and refcheck.lin_is_int(p[1])
                                for p in rows):
             return None
-        tree = split_tree(premises, [ROUNDED_SPLITS])
-        return None if tree is None else self.emit_splits(lits, tree)
+        if self.stats.get("x") and self.unrefuted >= ROUNDED_SPLITS:
+            return None
+        budget = [ROUNDED_SPLITS]
+        tree = split_tree(premises, budget)
+        if tree is None:
+            self.unrefuted += ROUNDED_SPLITS - budget[0]
+            return None
+        return self.emit_splits(lits, tree)
 
     def emit_splits(self, lits, tree):
         """The steps of a tree of `split_tree` for the clause `lits`; the id of the last."""
@@ -1100,7 +1110,8 @@ def farkas(premises):
 
 # The search of `Normalizer.rounded` gives up after this many atoms for one lemma, or this many
 # on one branch: counts, so that a run does not depend on the machine. (A branch grows without
-# end where the rational solutions are unbounded, 0 < 2x - 3y + z < 1.)
+# end where the rational solutions are unbounded and only a sum of bounds is rounded:
+# 1 - u <= 4x - 4y <= 3 + w with u <= 0 and w <= 0.)
 ROUNDED_SPLITS = 256
 ROUNDED_DEPTH = 32
 
@@ -1113,12 +1124,17 @@ def split_tree(premises, budget, depth=0):
 
     The atom is, first, a sum of the premises that has to be rounded: the equalities among them
     and the bounds that hold with equality in every rational solution put some d.x strictly
-    between k and k + 1 (`rounded_sum`), and then both sides are Farkas sums. Failing that it
-    is x <= k for the first variable x with a fractional value in a rational solution of the
-    premises, k the integer below that value (branch and bound; Gomory cuts over bounded
-    variables are refuted this way). None when a rational solution is an integer one, when
-    budget[0], the number of atoms left for the whole tree, is used up, or below ROUNDED_DEPTH
-    atoms."""
+    between k and k + 1 (`rounded_sum`), and then both sides are Farkas sums. Second, a bound
+    that those equalities round: they have integer roots, but none where a further bound
+    t <= 0 holds with equality (x = 4y and x + 4z <= 3, that is 4(y + z) <= 3). `rounded_sum`
+    of the equalities and t = 0 then gives the atom (y + z <= 0): the bound refutes one side of
+    it by a Farkas sum, and on the other side the atom is the bound moved to the next integer
+    point. An atom the branch has already is passed over. Failing both it is x <= k for the
+    first variable x with a fractional value in a rational solution of the premises, k the
+    integer below that value (branch and bound; Gomory cuts over bounded variables are refuted
+    this way). None when a rational solution is an integer one, when budget[0], the number of
+    atoms left for the whole tree, is used up, or on a branch that is ROUNDED_DEPTH atoms
+    deep."""
     coeffs = farkas(premises)
     if coeffs is not None:
         return ("f", coeffs)
@@ -1127,7 +1143,16 @@ def split_tree(premises, budget, depth=0):
     budget[0] -= 1
     rows = [p for p in premises if p[0] != "const"]
     tight = implicit_equalities(rows)
-    found = rounded_sum([p[1] for i, p in enumerate(rows) if p[0] == "eq" or i in tight])
+    equalities = [p[1] for i, p in enumerate(rows) if p[0] == "eq" or i in tight]
+    sides = lambda d, k: (refcheck.norm_le((d, -k)), refcheck.norm_le((refcheck.lin_neg((d, 0))[0], k + 1)))
+    found = rounded_sum(equalities)
+    if found is None and equalities:
+        for i, p in enumerate(rows):
+            if p[0] == "le" and i not in tight:
+                found = rounded_sum(equalities + [p[1]])
+                if found is not None and not set(sides(*found)) & set(premises):
+                    break  # an atom this branch does not have yet
+                found = None
     if found is None:
         point = rational_point(rows)
         fractional = [v for v in sorted(point or ()) if point[v].denominator != 1]
@@ -1135,17 +1160,20 @@ def split_tree(premises, budget, depth=0):
             return None
         found = ((fractional[0], 1),), math.floor(point[fractional[0]])
     direction, bound = found
-    below = split_tree(premises + [refcheck.norm_le((direction, -bound))], budget, depth + 1)
-    above = below and split_tree(premises + [refcheck.norm_le((refcheck.lin_neg((direction, 0))[0], bound + 1))],
-                                 budget, depth + 1)
+    low, high = sides(direction, bound)
+    below = split_tree(premises + [low], budget, depth + 1)
+    above = below and split_tree(premises + [high], budget, depth + 1)
     return ("split", direction, bound, below, above) if below and above else None
 
 
 def rational_point(premises):
-    """A rational solution of the premises t <= 0 and t = 0, variable -> Fraction, or None."""
+    """A rational solution of the premises t <= 0 and t = 0, variable -> Fraction, or None.
+    Which solution z3 returns decides the atoms of `split_tree`, so the solver has a z3 context
+    of its own: the answer does not depend on what the process did with z3 before."""
     variables = sorted({v for p in premises for v, _ in p[1][0]})
-    xs = {v: z3.Real("x%d" % v) for v in variables}
-    s = z3.Solver()
+    context = z3.Context()
+    xs = {v: z3.Real("x%d" % v, context) for v in variables}
+    s = z3.Solver(ctx=context)
     for p in premises:
         t = z3.Sum([c * xs[v] for v, c in p[1][0]]) + p[1][1]
         s.add(t <= 0 if p[0] == "le" else t == 0)

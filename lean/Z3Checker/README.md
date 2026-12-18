@@ -53,11 +53,14 @@ needs none: `z3cert.py` (`Normalizer.rounded`) adds an atom `d.x <= k` to the gr
 assertion mentions, and writes the lemma as two Farkas steps, one over the lemma and the atom
 and one over the lemma and its complement, and a unit propagation; the rounding is in the key
 of the atom's complement, `d.x >= k + 1`. The atom is a sum of the premises' equalities that
-has no integer root (integer elimination), or else a bound `x <= k` of a variable with a
+has no integer root (integer elimination), or a bound that the equalities round (`x = 4y` and
+`1 <= x + 4z <= 3` give `y + z <= 0`), or else a bound `x <= k` of a variable with a
 fractional value in a rational solution, and then each side may need atoms of its own (branch
 and bound, at most 256 atoms for a lemma and 32 on a branch). A lemma the search does not
-refute is an unjustified step and the certificate is rejected. Other theories are not
-supported yet: `z3cert.py` stops with `unsupported operator` or `unsupported sort`.
+refute is an unjustified step and the certificate is rejected; that is the case of a lemma
+that rounds a sum of several bounds, none of them tight, over unbounded variables. Other
+theories are not supported yet: `z3cert.py` stops with `unsupported operator` or
+`unsupported sort`.
 Each run writes `ex.*` into `D`, overwriting the
 previous one.
 

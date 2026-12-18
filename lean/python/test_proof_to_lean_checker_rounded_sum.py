@@ -33,10 +33,11 @@ What the tests assert:
   (`2x = 6`), and the steps that excluded both sides of the atom must not check any more.
 
 The Lean Arena's unit tests of these steps are data/arena/rules/log-cut/sum-of-equalities,
-sum-of-strict-bounds, even-term-equals-odd-application and
+sum-of-strict-bounds, even-term-equals-odd-application, equality-and-loose-bounds and
 data/arena/rules/log-euf/equality-without-integer-root (test_proof_to_lean_arena).
 """
 
+import contextlib
 import math
 import re
 import sys
@@ -228,11 +229,72 @@ MORE_ROUNDED_SUMS = {
 GOMORY_BENCHMARK = Path(__file__).resolve().parent / "data" / "QF_LIA_cut_lemma_03_012.smt2"
 
 
+# Refuted by a `cut` lemma that rounds a bound through an equality: the equalities have integer
+# roots, no bound holds with equality (so there is no sum of equalities to round), and the
+# rational solutions are unbounded (so atoms x <= k go down one branch without end). Without the
+# atom for it each is "cut lemma not justified" after ROUNDED_DEPTH atoms. The cut lemmas of
+# QF_LIA rings_preprocessed/ring_2exp4_5vars_3ite_unsat (arithmetic modulo 16) are of this kind.
+BOUNDS_THROUGH_EQUALITIES = {
+    "x = 4y, 1 <= x + 4z <= 3 (1 <= 4(y + z) <= 3)":
+        "(assert (= x (* 4 y))) (assert (<= 1 (+ x (* 4 z)))) (assert (<= (+ x (* 4 z)) 3))",
+    "x + y = 4z, 1 <= x + y + 4w <= 3":
+        "(assert (= (+ x y) (* 4 z))) (assert (<= 1 (+ x y (* 4 w)))) (assert (<= (+ x y (* 4 w)) 3))",
+    "a remainder: x = 3y + 1, 2 <= x - 3z <= 3":
+        "(assert (= x (+ (* 3 y) 1))) (assert (<= (* 3 z) (- x 2))) (assert (<= x (+ (* 3 z) 3)))",
+    "modulo 16: x - y = 16z, 1 <= x - y + 16w <= 15":
+        "(assert (= (- x y) (* 16 z))) (assert (<= 1 (+ (- x y) (* 16 w)))) (assert (<= (+ (- x y) (* 16 w)) 15))",
+    "two equalities: x = 2y, y = 2z, 1 <= x + 4w <= 3":
+        "(assert (= x (* 2 y))) (assert (= y (* 2 z))) (assert (<= 1 (+ x (* 4 w)))) (assert (<= (+ x (* 4 w)) 3))",
+    "one side a sum of two bounds: x = 4y, x + 4z <= w + 3, w <= 0, 1 <= x + 4z":
+        "(assert (= x (* 4 y))) (assert (<= (+ x (* 4 z)) (+ w 3))) (assert (<= w 0)) (assert (<= 1 (+ x (* 4 z))))",
+    "strict bounds: x = 6y, 0 < x + 6z < 6":
+        "(assert (= x (* 6 y))) (assert (< 0 (+ x (* 6 z)))) (assert (< (+ x (* 6 z)) 6))",
+    "over an application: f(x) = 4y, 1 <= f(x) + 4z <= 3":
+        "(assert (= (f x) (* 4 y))) (assert (<= 1 (+ (f x) (* 4 z)))) (assert (<= (+ (f x) (* 4 z)) 3))",
+    "an equality that fixes a variable: x = 5y, u = 5, 5z + 1 <= x + u <= 5z + 4":
+        "(assert (= x (* 5 y))) (assert (= u 5)) (assert (<= (+ (* 5 z) 1) (+ x u))) (assert (<= (+ x u) (+ (* 5 z) 4)))",
+}
+
+
 def gcd_of(numbers):
     result = 0
     for number in numbers:
         result = math.gcd(result, number)
     return result
+
+
+@contextlib.contextmanager
+def recorded_searches():
+    """The searches of the normalizer while the block runs: for each top-level call of
+    z3cert.split_tree its premises, its tree (None: nothing found) and the atoms it used."""
+    import z3cert
+    original, searches = z3cert.split_tree, []
+
+    def recorded(premises, budget, depth=0):  # the search recurses through the module's name
+        before = budget[0]
+        tree = original(premises, budget, depth)
+        if depth == 0:
+            searches.append((list(premises), tree, before - budget[0]))
+        return tree
+
+    z3cert.split_tree = recorded
+    try:
+        yield searches
+    finally:
+        z3cert.split_tree = original
+
+
+def atoms_of(tree):
+    """The atoms of a tree of z3cert.split_tree, without the multipliers of its Farkas leaves."""
+    return None if tree is None or tree[0] == "f" else (tree[1], tree[2], atoms_of(tree[3]), atoms_of(tree[4]))
+
+
+def size_of(tree):
+    """(atoms, atoms on the longest branch) of a tree of z3cert.split_tree."""
+    if tree is None or tree[0] == "f":
+        return 0, 0
+    below, above = size_of(tree[3]), size_of(tree[4])
+    return 1 + below[0] + above[0], 1 + max(below[1], above[1])
 
 
 class RoundedSumSearchTests(unittest.TestCase):
@@ -257,16 +319,32 @@ class RoundedSumSearchTests(unittest.TestCase):
 
     def test_a_benchmark_with_gomory_cuts_certifies(self):
         """The two Gomory cuts of the file are refuted by trees of atoms x <= k (measured on
-        2026-12-17: 44 atoms and 46 Farkas leaves together, 13 atoms deep; the certificate has
-        423 `f` and 257 `r` steps where it had 377 and 213, and two `x` steps)."""
+        2026-12-17: 3 and 45 atoms, 4 and 46 Farkas leaves, 3 and 15 atoms deep; the certificate
+        has 427 `f` and 261 `r` steps where it had 377 and 213, and two `x` steps). The trees
+        depend on the rational solutions Z3 returns, so another Z3 can give larger ones: a
+        failure here names the searches and their sizes against the limits. They do not depend
+        on what the process did with Z3 before: each search, repeated, finds the same atoms."""
         import z3cert
         source = GOMORY_BENCHMARK.read_text(encoding="utf-8")
         log = str(proof_clause_log.trim_clause_log(proof_certificate.default_z3_executable(),
                                                    clause_log(source), 60, 4096))
         self.assertIn("(declare-fun cut ", log)
-        result = verified(source, log)
-        self.assertTrue(result["accepted"], "the verified route does not check the file: " + result["detail"])
+        with recorded_searches() as searches:
+            result = verified(source, log)
+        sizes = "; ".join("%d premises: %s, %d atoms used" % (
+            len(premises), "no tree" if tree is None else "a tree of %d atoms, %d on a branch" % size_of(tree), used)
+            for premises, tree, used in searches)
+        self.assertTrue(result["accepted"], "the verified route does not check the file: %s\nsearches (limits: %d "
+                        "atoms for a lemma, %d on a branch): %s"
+                        % (result["detail"], z3cert.ROUNDED_SPLITS, z3cert.ROUNDED_DEPTH, sizes))
         self.assertTrue(reference(result["certificate"]), "refcheck.py refuses the certificate z3check accepts")
+        self.assertTrue(any(tree is not None and size_of(tree)[0] > 1 for _, tree, _ in searches),
+                        "no lemma of the file needed a tree of several atoms: " + sizes)
+        for premises, tree, _ in searches:
+            again = z3cert.split_tree(premises, [z3cert.ROUNDED_SPLITS])
+            self.assertEqual(atoms_of(again), atoms_of(tree),
+                             "the same premises gave other atoms the second time (%s, then %s)"
+                             % (size_of(tree), size_of(again)))
         saved = z3cert.ROUNDED_SPLITS
         z3cert.ROUNDED_SPLITS = 0
         try:
@@ -388,6 +466,89 @@ class RoundedSumSearchTests(unittest.TestCase):
                 self.assertFalse(result["accepted"])
                 self.assertRegex(result["detail"], r"normalizer: .*'x': 1, .*'cut lemma not justified': 1")
                 self.assertRegex(result["certificate"], r"(?m)^x \d+ .*; cut lemma not justified$")
+
+    def test_inputs_that_round_a_bound_through_an_equality_certify(self):
+        for name, assertions in BOUNDS_THROUGH_EQUALITIES.items():
+            with self.subTest(name):
+                source = source_of(assertions, MORE_DECLARATIONS)
+                log = clause_log(source)
+                with recorded_searches() as searches:
+                    result = verified(source, log)
+                self.assertTrue(result["accepted"], "the verified route does not check the input: %s\nclause log:\n%s"
+                                % (result["detail"], log))
+                self.assertTrue(reference(result["certificate"]), "refcheck.py refuses:\n" + result["certificate"])
+                self.assertTrue(any(tree is not None and tree[0] == "split" for _, tree, _ in searches),
+                                "the input no longer needs an atom: pin another\n" + log)
+
+    def test_a_bound_is_rounded_through_an_equality_by_one_atom(self):
+        """x = 4y, 1 <= x + 4z <= 3: the atom is y + z <= 0, and both sides of it are Farkas
+        sums. The certificate is one of integers: with Real variables (x = 2, y = 1/2, z = 0),
+        or with the upper bound moved to 4 (x = 4, y = 1, z = 0), it is refused."""
+        import z3cert
+        x, y, z = 0, 2, 4
+        le = lambda coefs, const: ("le", (tuple(sorted(coefs.items())), const))
+        premises = [("eq", (((x, 1), (y, -4)), 0), True), le({x: -1, z: -4}, 1), le({x: 1, z: 4}, -3)]
+        self.assertIsNone(z3cert.farkas(premises))
+        self.assertEqual(z3cert.implicit_equalities(premises), set())
+        self.assertIsNone(z3cert.rounded_sum([premises[0][1]]), "x = 4y has integer roots")
+        budget = [z3cert.ROUNDED_SPLITS]
+        tree = z3cert.split_tree(premises, budget)
+        self.assertIsNotNone(tree)
+        self.assertEqual(budget[0], z3cert.ROUNDED_SPLITS - 1, "one atom: %r" % (tree,))
+        kind, direction, bound, below, above = tree
+        self.assertEqual((kind, below[0], above[0]), ("split", "f", "f"), tree)
+        self.assertIn((direction, bound), ((((y, 1), (z, 1)), 0), (((y, -1), (z, -1)), -1)), tree)
+        # a wider strip has an integer point (x + 4z = 4), and no atom of this kind
+        self.assertIsNone(z3cert.split_tree(premises[:2] + [le({x: 1, z: 4}, -4)], [z3cert.ROUNDED_SPLITS]))
+
+        name = "x = 4y, 1 <= x + 4z <= 3 (1 <= 4(y + z) <= 3)"
+        source = source_of(BOUNDS_THROUGH_EQUALITIES[name], MORE_DECLARATIONS)
+        result = verified(source, clause_log(source))
+        self.assertTrue(result["accepted"], result["detail"])
+        certificate = result["certificate"]
+        self.assertNotRegex(certificate, r"(?m)^[ox] ")
+        moved = BOUNDS_THROUGH_EQUALITIES[name].replace("(* 4 z)) 3)", "(* 4 z)) 4)")
+        for change, changed_source in ((REALS, source_of(BOUNDS_THROUGH_EQUALITIES[name], REAL_DECLARATIONS)),
+                                       ((r"k 3$", "k 4"), source_of(moved, MORE_DECLARATIONS))):
+            with self.subTest(change=change):
+                self.assertTrue(satisfiable(changed_source), "meant to be satisfiable:\n" + changed_source)
+                forged = changed(certificate, change)
+                if change != REALS:
+                    node = int(re.search(r"(?m)^n (\d+) " + change[0], certificate).group(1))
+                    self.assertIn(node, asserted_nodes(certificate), certificate)
+                self.assertFalse(z3check(forged)[0], forged)
+                self.assertFalse(reference(forged), forged)
+
+    def test_a_rejected_run_stops_searching(self):
+        """Twenty hand-written `cut` lemmas that hold and that the search does not refute:
+        1 + 4i - u <= 4x - 4y <= 3 + 4i + w with u <= 0 and w <= 0 rounds a sum of two bounds,
+        the rational solutions are unbounded, and each search goes down one branch to its
+        limit. The first lemma loses the certificate; the searches after it stop once a
+        lemma's worth of atoms (256) is spent, so the run costs at most two of them, not
+        twenty, and every lemma is an `x` step."""
+        import z3cert
+        shared = ["(<= u 0)", "(<= w 0)"]
+        families = [["(<= (- %d u) (- (* 4 x) (* 4 y)))" % (1 + 4 * i), "(<= (- (* 4 x) (* 4 y)) (+ %d w))" % (3 + 4 * i)]
+                    + shared for i in range(20)]
+        source = "(declare-const x Int) (declare-const y Int) (declare-const u Int) (declare-const w Int)\n%s\n" \
+                 "(check-sat)\n" % " ".join("(assert %s)" % bound for bound in families[0])
+        self.assertFalse(satisfiable(source))
+        log = "(declare-fun x () Int) (declare-fun y () Int) (declare-fun u () Int) (declare-fun w () Int)\n%s\n" \
+              "(declare-fun cut (Int Bool Int Bool Int Bool Int Bool) Proof)\n" \
+              % " ".join("(assume %s)" % bound for bound in families[0])
+        for number, bounds in enumerate(families):
+            log += "(define-const $%d Proof (cut %s))\n(infer %s $%d)\n" % (
+                number, " ".join("1 " + bound for bound in bounds), " ".join("(not %s)" % bound for bound in bounds),
+                number)
+        log += "(infer rup)\n"
+        with recorded_searches() as searches:
+            result = verified(source, log)
+        self.assertFalse(result["accepted"])
+        self.assertRegex(result["detail"], r"normalizer: .*'x': 20, .*'cut lemma not justified': 20")
+        self.assertTrue(searches and all(tree is None for _, tree, _ in searches), searches)
+        self.assertGreater(searches[0][2], 8, "the first search was meant to run to a limit")
+        self.assertLess(len(searches), 20, "a search for every lemma of a run that is lost")
+        self.assertLessEqual(sum(used for _, _, used in searches), 512)
 
     def test_bounds_without_an_integer_point_are_refuted_by_a_tree_of_atoms(self):
         """Branch and bound where no sum of equalities is rounded: the triangle x + 2y <= 0,
