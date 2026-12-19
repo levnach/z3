@@ -262,5 +262,27 @@
    "UNSOUND": 0
   },
   "note": "verified checker: integer div and mod by a numeral (graph nodes idiv and imod valued by Euclidean division; the quotient defined by its two bounds, the remainder a linear form)"
+ },
+ {
+  "round": "175",
+  "timestamp": "2026-12-19T12:13:21.238620+00:00",
+  "revision": "86b3ab22383970c0b843b3b58a1913ed2ba0c385",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 13,
+   "PARTIAL": 2,
+   "FAIL": 2,
+   "UNSUPPORTED": 7,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "verified route: the normalizer's case search takes its decision from a heap of the unassigned variables instead of a pass over all of them (same decisions and certificates; scale)"
  }
 ]
