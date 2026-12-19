@@ -23,7 +23,8 @@ divided by the gcd of its coefficients, the constant rounded up (3x - 3y - 2 <= 
 x - y <= 0; 2x + 6y - 5 = 0 is the constant false). A term's
 linear form is a pair (LIN, DEN): the value LIN / DEN, with DEN a positive integer; comparisons
 clear the denominators. An application of an uninterpreted function (node kinds fi, fr) is a
-variable too, of its own node: nothing here relates it to its arguments.
+variable too, of its own node: the keys do not relate it to its arguments. The congruence step
+(`c`, congruence_ok) does.
 """
 import math
 import sys
@@ -133,6 +134,34 @@ def norm_eq(t, positive):
 
 # Applications of uninterpreted functions, Int- and Real-valued: a function number, then nodes.
 APPLICATIONS = ("fi", "fr")
+
+
+def congruence_ok(nodes, keys, premises, lit):
+    """Whether the literal is the conclusion of a congruence from the premises (key tuples): the
+    positive literal of a node (= A B), A and B applications of one function number, both fi or
+    both fr, with as many arguments; each pair of arguments is one node twice, or two terms with
+    linear forms that are equal as they stand or by a premise: the key of their equality is
+    true or one of the premises (Lean: Z3Checker.congrLit, argsEq)."""
+    e = lit - 1
+    if lit <= 0 or e >= len(nodes) or nodes[e][0] != "=" or len(nodes[e][1]) != 2:
+        return False
+    a, b = nodes[e][1]
+    if not (a < e and b < e):
+        return False
+    (ka, xa), (kb, xb) = nodes[a], nodes[b]
+    if ka not in APPLICATIONS or kb != ka or not xa or not xb or xa[0] != xb[0] or len(xa) != len(xb):
+        return False
+    for x, y in zip(xa[1:], xb[1:]):
+        if not (x < a and y < b):
+            return False  # an argument is below its application
+        if x == y:
+            continue
+        if keys.lins[x] is None or keys.lins[y] is None:
+            return False
+        key = norm_eq(frac_diff(keys.lins[x], keys.lins[y]), True)
+        if key != ("const", True) and key not in premises:
+            return False
+    return True
 
 
 def children(kind, args):
@@ -306,6 +335,11 @@ class Keys:
             self.pos.append(K)
             self.defs.append(I(("const", True)) if D is None else D)
 
+    def lin(self, n):
+        """The linear form of term node n, or None."""
+        self.extend()
+        return self.lins[n]
+
     def key(self, n, positive):
         self.extend()
         k = self.pos[n]
@@ -461,7 +495,7 @@ def check(text):
     lines = text.splitlines()
     if lines[0] != "z3cert 1":
         raise ValueError("not a z3cert 1 certificate")
-    nodes, assertions, clauses = [], [], {}
+    nodes, assertions, clauses, functions = [], [], {}, {}
     keys = Keys(nodes)
     stats, empty = {}, False
     for line in lines[1:]:
@@ -472,7 +506,12 @@ def check(text):
             parts = rest.split()
             i, kind = int(parts[0]), parts[1]
             if kind in APPLICATIONS:  # the function's name follows ` ; `; a variable's name is free text
-                parts = rest.split(" ; ")[0].split()
+                sections = rest.split(" ; ")
+                parts = sections[0].split()
+                # one function number, one name (Lean: Z3Checker.parse)
+                name = " ".join(sections[1].split()) if len(sections) > 1 else ""
+                if len(parts) > 2 and functions.setdefault(int(parts[2]), name) != name:
+                    raise ValueError("function %s has the names %s and %s" % (parts[2], functions[int(parts[2])], name))
             if i != len(nodes):
                 raise ValueError("nodes out of order")
             if kind in ("iv", "rv", "bv"):
@@ -516,6 +555,9 @@ def check(text):
                 below = list(premises); below[i] = norm_lt(t)            # t < 0
                 above = list(premises); above[i] = norm_lt(lin_neg(t))   # t > 0
                 ok = farkas_ok(below, [int(c) for c in sections[1]]) and farkas_ok(above, [int(c) for c in sections[2]])
+        elif head == "c":
+            premises = [keys.kn[keys.neg(keys.lit_key(l))] for l in lits]
+            ok = any(congruence_ok(nodes, keys, premises, l) for l in lits)
         elif head == "r":
             value = {}
             for l in lits:

@@ -291,5 +291,137 @@ class CheckerCongruenceTests(unittest.TestCase):
         self.assertEqual(set(re.findall(r"(?m)^n \d+ fi \d+ [\d ]*; (\w+)$", certificate)), {"Succ", "Pred", "Sum"})
 
 
+# More whole inputs (iteration 173, the fix): arguments that are arithmetic ites, products, sums
+# of applications; conclusions used by distinct, by a sum, by bounds.
+MORE = {
+    "ite arguments": ["(= x y)", "(not (= (f (ite p x 0)) (f (ite p y 0))))"],
+    "an ite that is one branch": ["(= x (ite p y z))", "p", "(not (= (f x) (f y)))"],
+    "scaled arguments": ["(= x y)", "(not (= (f (* 2 x)) (f (* 2 y))))"],
+    "a Real quotient": ["(= a (/ b 2.0))", "(not (= (h a) (h (/ b 2.0))))"],
+    "an application equal to another function's": ["(= (f x) (g y y))", "(not (= (f (f x)) (f (g y y))))"],
+    "applications as arguments": ["(= x y)", "(not (= (g (f x) (f2 x)) (g (f y) (f2 y))))"],
+    "four levels": ["(= x y)", "(not (= (f (f (f (f x)))) (f (f (f (f y))))))"],
+    "distinct": ["(= x y)", "(distinct (f x) (f y) (f z))"],
+    "a sum of applications": ["(= x y)", "(= z x)", "(not (= (+ (f x) (f y)) (* 2 (f z))))"],
+    "three bounds": ["(<= x y)", "(<= y z)", "(<= z x)", "(not (= (f x) (f z)))"],
+}
+
+
+def step_certificate(nodes, premises, conclusion, clause=None):
+    """A certificate over the node lines `nodes` (a node's id is its position) that asserts the
+    nodes `premises` and the negation of the node `conclusion`, and refutes them by one
+    congruence step, the clause `clause` (default: not premises, conclusion), and unit propagation."""
+    negation, count = len(nodes), len(premises)
+    lines = ["z3cert 1"] + ["n %d %s" % (i, text) for i, text in enumerate(nodes)]
+    lines.append("n %d ! %d" % (negation, conclusion))
+    lines += ["A %d" % node for node in premises + [negation]]
+    lines += ["a %d %d %d" % (i, i, node + 1) for i, node in enumerate(premises)]
+    lines.append("a %d %d %d" % (count, count, -(conclusion + 1)))
+    if clause is None:
+        clause = [-(node + 1) for node in premises] + [conclusion + 1]
+    lines.append("c %d %s" % (count + 1, " ".join(map(str, clause))))
+    lines.append("r %d  ; %s" % (count + 2, " ".join(map(str, range(count + 2)))))
+    return "\n".join(lines) + "\n"
+
+
+XY = ["iv x", "iv y", "= 1 0", "fi 0 0 ; f", "fi 0 1 ; f", "= 3 4"]
+# (what, nodes, premises, conclusion, clause or None): congruences that hold.
+STEPS_ACCEPTED = [
+    ("the premise is y = x", XY, [2], 5, None),
+    ("the conclusion is not the last literal", XY, [2], 5, [6, -3]),
+    ("the premise is x + 1 = y + 1, with the key of x = y",
+     ["iv x", "iv y", "k 1", "+ 0 2", "+ 1 2", "= 3 4", "fi 0 0 ; f", "fi 0 1 ; f", "= 6 7"], [5], 8, None),
+    ("x + 1 and 1 + x are one linear form: no premise",
+     ["iv x", "k 1", "+ 0 1", "+ 1 0", "fi 0 2 ; f", "fi 0 3 ; f", "= 4 5"], [], 6, None),
+    ("an arithmetic ite as an argument, equal to y by a premise",
+     ["bv p", "iv x", "k 0", "ite 0 1 2", "iv y", "= 3 4", "fi 0 3 ; f", "fi 0 4 ; f", "= 6 7"], [5], 8, None),
+    ("a Bool argument that is one node on both sides",
+     ["bv p", "iv x", "iv y", "= 1 2", "fi 0 0 1 ; k2", "fi 0 0 2 ; k2", "= 4 5"], [3], 6, None),
+    ("Real-valued applications", ["rv a", "rv b", "= 0 1", "fr 0 0 ; h", "fr 0 1 ; h", "= 3 4"], [2], 5, None),
+    ("two nodes for (f x)", ["iv x", "fi 0 0 ; f", "fi 0 0 ; f", "= 1 2"], [], 3, None),
+]
+# The same for satisfiable problems, with a model: the step must fail.
+STEPS_REFUSED = [
+    ("Bool arguments that are two nodes: p true, q false, k2 true 0 = 0, k2 false 0 = 1",
+     ["bv p", "bv q", "iv x", "fi 0 0 2 ; k2", "fi 0 1 2 ; k2", "= 3 4"], [], 5, None),
+    ("the conclusion is a negated equality: x = y = 0, any f",
+     XY + ["! 5"], [2, 5], 6, None),
+    ("the argument of the first application is a later node, read as 0: y = 1, f 0 = 0, f 1 = 1",
+     ["iv x", "fi 0 2 ; f", "iv y", "fi 0 2 ; f", "= 1 3"], [], 4, None),
+    ("one argument fewer: g [0, 0] = 0, g [0] = 1",
+     ["iv x", "iv z", "fi 0 0 1 ; g", "fi 0 0 ; g", "= 2 3"], [], 4, None),
+    ("an ite against one of its branches: p false, x = 0, y = 1, f 0 = 0, f 1 = 1",
+     ["bv p", "iv x", "iv y", "ite 0 1 2", "fi 0 3 ; f", "fi 0 1 ; f", "= 4 5"], [], 6, None),
+    ("the premise is x = y + 1: x = 1, y = 0, f 0 = 0, f 1 = 1",
+     ["iv x", "iv y", "k 1", "+ 1 2", "= 0 3", "fi 0 0 ; f", "fi 0 1 ; f", "= 5 6"], [4], 7, None),
+    ("the premise is x != y: x = 0, y = 1, f 0 = 0, f 1 = 1",
+     ["iv x", "iv y", "= 0 1", "! 2", "fi 0 0 ; f", "fi 0 1 ; f", "= 4 5"], [3], 6, None),
+    ("x = y is a literal of the clause, not a premise: x = 0, y = 1, f 0 = 0, f 1 = 1", XY, [], 5, [3, 6]),
+    ("an Int-valued and a Real-valued application: x = y = 0, the function's value at 0 is 1/2",
+     ["iv x", "iv y", "= 1 0", "fi 0 0 ; f", "fr 0 1 ; f", "= 3 4"], [2], 5, None),
+    ("two function numbers: x = y = 0, f 0 = 0, f' 0 = 1",
+     ["iv x", "iv y", "= 1 0", "fi 0 0 ; f", "fi 1 1 ; f", "= 3 4"], [2], 5, None),
+]
+
+
+class CheckerCongruenceStepTests(unittest.TestCase):
+    """The congruence step by itself, on certificates written by hand, and more whole inputs."""
+
+    certified = CheckerCongruenceTests.certified
+    certified_inputs = CheckerCongruenceTests.certified_inputs
+
+    @classmethod
+    def setUpClass(cls):
+        lean_arena.build_z3check()
+        if str(lean_arena.CHECKER_DIR) not in sys.path:
+            sys.path.insert(0, str(lean_arena.CHECKER_DIR))
+
+    def test_step_on_hand_written_certificates(self):
+        import refcheck
+        for what, nodes, premises, conclusion, clause in STEPS_ACCEPTED:
+            with self.subTest(accepted=what):
+                certificate = step_certificate(nodes, premises, conclusion, clause)
+                accepted, summary = z3check(certificate)
+                self.assertTrue(accepted and " failed 0," in summary, "%s\n%s" % (summary, certificate))
+                self.assertEqual(refcheck.check(certificate)[1].get(("c", True)), 1, certificate)
+                self.assertTrue(reference(certificate), certificate)
+                # the same certificate without the step is not a refutation
+                without = certificate.replace("\nc ", "\nx ")
+                self.assertFalse(z3check(without)[0], without)
+        for what, nodes, premises, conclusion, clause in STEPS_REFUSED:
+            with self.subTest(refused=what):
+                certificate = step_certificate(nodes, premises, conclusion, clause)
+                accepted, summary = z3check(certificate)
+                self.assertFalse(accepted, "z3check accepts a satisfiable problem (%s): %s\n%s"
+                                 % (what, summary, certificate))
+                self.assertRegex(summary, r"empty clause NOT derived; steps checked \d+, failed [12],", certificate)
+                empty, steps = refcheck.check(certificate)
+                self.assertFalse(empty, certificate)
+                self.assertEqual((steps.get(("c", False)), steps.get(("a", False))), (1, None),
+                                 "only the congruence step is to fail: %s\n%s" % (steps, certificate))
+
+    def test_one_function_number_has_one_name(self):
+        """A congruence step identifies applications by their function number, so a certificate
+        that shows two names for one number is not read: x = y, f x != f2 y has a model."""
+        import refcheck
+        named = step_certificate(XY, [2], 5).replace("fi 0 1 ; f\n", "fi 0 1 ; f2\n")
+        self.assertIn("; f2", named)
+        accepted, summary = z3check(named)
+        self.assertFalse(accepted, summary)
+        self.assertIn("parse error: function 0 has the names f and f2", summary)
+        with self.assertRaisesRegex(ValueError, "function 0 has the names f and f2"):
+            refcheck.check(named)
+        # two numbers with one name are overloads: read, and not one function
+        overloaded = step_certificate(XY, [2], 5).replace("fi 0 1 ; f\n", "fi 1 1 ; f\n")
+        self.assertRegex(z3check(overloaded)[1], r"empty clause NOT derived; steps checked \d+, failed 2,")
+        self.assertFalse(reference(overloaded))
+
+    def test_more_inputs(self):
+        certificates = self.certified_inputs(MORE)
+        self.assertEqual(sorted(certificates), sorted(MORE), "inputs that need congruence are not certified")
+        for name, certificate in certificates.items():
+            self.assertRegex(certificate, r"(?m)^c \d+ ", "%s: certified without a congruence step" % name)
+
+
 if __name__ == "__main__":
     unittest.main()

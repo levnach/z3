@@ -22,6 +22,11 @@ and writes one line-based text certificate:
                               the first vector refutes t < 0, the second t > 0 (over the
                               integers, t <= -1 and t >= 1)
     r ID LIT... ; HINT...     reverse unit propagation, the clauses HINT in propagation order
+    c ID LIT...               congruence: one LIT is the positive literal of a node (= A B), A and
+                              B applications of one function number F, both fi or both fr, to as
+                              many arguments; each pair of arguments is one node twice, or two
+                              linear terms whose equality is a premise (the complement of
+                              another LIT) up to the key: (= x y), (= y x), (= (+ x 1) (+ y 1))
     o ID LIT... ; REASON      an obligation: the checker takes the clause as a hypothesis, and the
                               final theorem assumes that the assertions imply it
     x ID LIT... ; REASON      a step the normalizer could not justify (the checker rejects it)
@@ -34,7 +39,8 @@ NODE KINDS: iv NAME, rv NAME, bv NAME, fi F A.. ; NAME, fr F A.. ; NAME, k Q, + 
 (iv, rv: an integer or real variable; Q: a rational constant, written P or P/Q; fi, fr: the
 application of the uninterpreted function number F, Int- or Real-valued, to the nodes A.., with
 the function's name after ` ; ` for the reader. The checker gives an application a value that
-depends on F and on the values of A.. only; one number F is one name and signature.)
+depends on F and on the values of A.. only; one number F is one name and signature, and the
+checker refuses a certificate that gives one number two names.)
 """
 import argparse
 import math
@@ -785,6 +791,10 @@ class Normalizer:
             h = self.rup_hint(lits, preferred)
             return self.fail(lits, "unit propagation found no conflict") if h is None else \
                 self.emit("r", lits, " ; " + " ".join(map(str, h)))
+        if name == "euf" and isinstance(hint, list):
+            got = self.congruence(lits, hint)
+            if got is not None:
+                return got
         premises = [p for p in hint_literals(self.log, hint)]
         lemma = list(dict.fromkeys([-self.lit(p) for p in premises]))
         got = self.theory(lits)  # the logged clause itself, when it is the whole lemma
@@ -813,6 +823,114 @@ class Normalizer:
         h = self.rup_hint(lits, [got] + preferred)
         return self.fail(lits, "clause does not follow from its %s lemma" % name) if h is None else \
             self.emit("r", lits, " ; " + " ".join(map(str, h)))
+
+    # congruence lemmas
+    def retract(self, start, indexed):
+        """Take back the steps emitted since `start` steps (those of `indexed` were indexed)."""
+        while len(self.out) > start:
+            kind = self.out.pop()[0]
+            self.next_id -= 1
+            lits = self.clauses.pop(self.next_id)
+            if self.next_id in indexed:
+                for l in lits:
+                    self.occurrences[-l].pop()
+            self.stats[kind] -= 1
+            if not self.stats[kind]:
+                del self.stats[kind]
+
+    def congruence(self, lits, hint):
+        """The steps of an euf lemma whose hint has `cc` terms over applications of uninterpreted
+        functions: for each (cc (= A B)) a congruence step, then the lemma. Returns the id of the
+        lemma's step, or None with nothing emitted.
+
+        The equalities the lemma's complement makes true are its equality premises and, once
+        derived, the cc equalities. A congruence step for (= A B) needs, for each pair of
+        arguments (x, y) that is not one node, a literal of the key of x = y that is false in its
+        clause. That is a premise or an earlier cc equality when one has the key. Otherwise it is
+        the node (= x y), added to the graph when new, with a clause that derives it from the
+        premises and the cc equalities so far by a linear step (transitivity is a Farkas sum). A
+        hint need not list its cc terms in dependency order: those whose arguments do not follow
+        yet are tried again after the others. Last, the lemma follows from the premises and the
+        cc equalities by a linear step and unit propagation. A cc over an interpreted head (`=`
+        on Bool terms, `+`) needs no step: equal terms have equal keys or linear forms."""
+        g, kn = self.g, self.k.kn
+        pending = []
+        for a in hint[1:]:
+            body = self.log.proofs.get(a) if isinstance(a, str) else None
+            if not (isinstance(body, list) and body[0] == "cc"):
+                continue
+            node = self.log.term(body[1])
+            kind, args = g.nodes[node]
+            if kind != "=":
+                continue
+            (ka, xa), (kb, xb) = g.nodes[args[0]], g.nodes[args[1]]
+            if ka in refcheck.APPLICATIONS and kb == ka and xa[0] == xb[0] and len(xa) == len(xb):
+                # the lemma's own literal for this equality, when it is the same one the other
+                # way round: then the congruence step can be the lemma itself
+                for l in lits:
+                    if l > 0 and g.nodes[l - 1] == ("=", (args[1], args[0])):
+                        node, xa, xb = l - 1, xb, xa
+                pending.append((node, [(x, y) for x, y in zip(xa[1:], xb[1:]) if x != y]))
+        if not pending:
+            return None
+        start, indexed, helpers = len(self.out), set(), []
+        given, premises = {}, []  # key of an equality -> a literal stating it; the literals
+        for l in lits:
+            key = self.k.neg(self.k.lit_key(l))
+            if kn[key][0] == "eq" and kn[key][2] and key not in given:
+                given[key] = -l
+                premises.append(-l)
+        progress = True
+        while pending and progress:
+            progress = False
+            for item in list(pending):
+                node, pairs = item
+                mark, guard, steps, derived = len(self.out), [], [], {}
+                for x, y in pairs:
+                    lx, ly = self.k.lin(x), self.k.lin(y)
+                    if lx is None or ly is None:
+                        guard = None
+                        break
+                    equal = refcheck.norm_eq(refcheck.frac_diff(lx, ly), True)
+                    if equal == ("const", True):
+                        continue
+                    key = self.k.kidx.get(equal)
+                    stated = given.get(key, derived.get(key))
+                    if stated is None:
+                        stated = g.node("=", [x, y], "Bool") + 1
+                        cid = self.theory([-p for p in premises] + [stated])
+                        if cid is None:
+                            guard = None
+                            break
+                        steps.append(cid)
+                        derived[self.k.lit_key(stated)] = stated
+                    guard.append(-stated)
+                if guard is None:
+                    self.retract(mark, indexed)  # a later round has more cc equalities
+                    continue
+                helpers.extend(steps)
+                helpers.append(self.emit("c", list(dict.fromkeys(guard)) + [node + 1]))
+                given.update(derived)
+                given.setdefault(self.k.lit_key(node + 1), node + 1)
+                premises.append(node + 1)
+                pending.remove(item)
+                progress = True
+        if len(helpers) == 1 and sorted(self.clauses[helpers[0]]) == sorted(lits):
+            return helpers[0]  # one congruence from the lemma's premises: the step is the lemma
+        for cid in helpers:
+            self.index(cid)
+            indexed.add(cid)
+        h = propagate(self.clauses, lits, helpers, self.occurrences)
+        if h is None:
+            final = self.theory(list(dict.fromkeys(lits + [-p for p in premises])))
+            if final is not None:
+                self.index(final)
+                indexed.add(final)
+                h = propagate(self.clauses, lits, helpers + [final], self.occurrences)
+        if h is None:
+            self.retract(start, indexed)
+            return None
+        return self.emit("r", lits, " ; " + " ".join(map(str, h)))
 
     def fail(self, lits, reason):
         self.stats.setdefault("fail_reasons", {}).setdefault(reason, 0)
