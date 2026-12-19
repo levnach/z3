@@ -1,0 +1,208 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Check integer div and mod by a numeral in the verified Lean checker</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Check integer div and mod by a numeral in the verified Lean checker</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/181">#181</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+The verified route (`z3cert.py`, then the proved `z3check`) reads integer `div` and `mod` by a nonzero numeral.
+It used to stop at the first one (`unsupported operator: /` or `%`), refusing every input that mentions them.
+Two node kinds valued by Euclidean division (`Int.ediv`, `Int.emod`); Z3&#x27;s lemmas about them are checked by
+the existing `d` step against a definition of the quotient. No new step kind, and `check_sound` /
+`check_unsat` keep their statements and three axioms. Lean Arena, verified route: `log arith` UNSUPPORTED -&gt;
+ACCEPT, `log euf` and `log farkas` PARTIAL -&gt; ACCEPT (ACCEPT 10 -&gt; 13 of 34, UNSOUND 0). Focus: coverage.
+
+## Motivation
+
+Z3 keeps a quotient or remainder by a numeral as a term and logs what defines it as three lemmas with the
+hint `arith` and no premise (`mk_idiv_mod_axioms`), here for `(mod x 2)`:
+
+```
+(define-const $8 Int (mod x 2))
+(define-const $17 Int (div x 2))
+(infer (= (+ (* 2 $17) $8) x) ...)   (infer (&gt;= $8 0) ...)   (infer (&lt;= $8 1) ...)
+```
+
+Everything else in such a log is what the route already checks (input clauses, `farkas`, `euf`, `cut`,
+`bound` lemmas, unit propagation) with the two terms as opaque integer terms. But `z3check`&#x27;s graph had no
+node for them, so the normalizer raised on the input. In the Lean Arena that was three classes of the verified
+route with one cause: `log arith / Int, unit` (the rule&#x27;s only class), `log euf / equalities` and
+`log farkas / Int, wide`, all ACCEPT on the scripts route. No file of z3test&#x27;s `regressions/smtlib-sample`
+contains `div`, `mod` or `rem`, so the gap is the Arena&#x27;s three classes and user inputs with integer division.
+
+## Changes
+
+**Checker (`lean/Z3Checker`, compiled to `z3check`, soundness proved)**
+
+- `Basic.lean`: `Node.idiv a k` and `Node.imod a k d`. `value` gives them `Int.ediv` and `Int.emod` of the
+  value of node `a` rounded down, by the integer `k`: SMT-LIB&#x27;s `div` and `mod` for a divisor that is not 0.
+  The third argument of `imod` is a hint (the node of the quotient) and has no part in the value.
+- `Keys.lean`: `nodeInfo` takes the graph. A quotient of a term with an integer-valued linear form is an
+  integer variable `q` of its own with the definition `k * q &lt;= a` and `a &lt;= k * q + (|k| - 1)` in `Info.defn`
+  (`divInfo`); the existing `d` step (`Step.defn`, until now for an arithmetic `ite`) checks a clause against
+  it. A remainder is the linear form `a - k * q` (`modLin`) when the node `d` it names is `idiv a k` with
+  `a &lt; d &lt; n`, else a variable nothing is known about. So the identity `k * q + r = a` is true by its key and
+  the bounds `0 &lt;= r &lt;= |k| - 1` are the two conjuncts of the quotient&#x27;s definition. `Check.lean` is unchanged.
+- `Parse.lean`: node lines `div A K` and `mod A K D`; a divisor 0 is a parse error (SMT-LIB leaves `(div x 0)`
+  open and Lean has `x / 0 = 0`; the forward pass derives nothing about such a node either).
+- `Proof/Node.lean`: `value_idiv`, `value_imod`, `ediv_bounds`, `divInfo_spec` and the two cases of
+  `nodeInfo_spec`. `InfoOk` is unchanged; `Proof/Sound.lean` differs in one line. No `sorry`, no new axiom.
+
+**Reference checker (`lean/checker/refcheck.py`)**
+
+- The two kinds in `Keys.extend`, `children` and the node-line reader, as in Lean.
+
+**Normalizer (`lean/checker/z3cert.py`, not trusted)**
+
+- `from_z3` (`Z3_OP_IDIV`, `Z3_OP_MOD`) and `Log.term` (`div`, `mod`) build the nodes (`division_node`). A
+  divisor that is 0 or not a numeral is refused with `unsupported divisor of div|mod`.
+- `Normalizer.quotient_definition`, for a lemma with the hint `arith`: a tautology step for the identity, a
+  `d` step of the quotient for a bound of the remainder. Bounds Z3 derives from those (`(mod y 10) &gt;= 0`
+  implies `(div (mod y 10) 3) &gt;= 0`) are linear lemmas with the quotient&#x27;s two bounds, unit clauses by `d`
+  steps, as further premises.
+- `Normalizer.quotient_argument`: Z3 rewrites the argument of a quotient (`(mod (+ x 1) 2)` is
+  `(mod (+ 1 x) 2)` in the log), and the quotients of two nodes are two variables for the checker. A quotient
+  of the log that is not a node of the graph is read as the input&#x27;s quotient by the same divisor whose
+  argument has the same linear form, then as one by another divisor. The certificate&#x27;s assertions are not
+  touched.
+
+**Tests**
+
+- Pinned (commit `30418b4d7`); all six failed before the change at `unsupported operator: /` or `%`
+  (`state/iter-174/PINNED_base.md`, the driver&#x27;s run on the base) and pass now:
+  - `test_proof_to_lean_arena.TestLeanArena.test_log_arith__mod_above_divisor`
+  - `test_proof_to_lean_arena.TestLeanArena.test_log_arith__negative_divisor` (new input)
+  - `test_proof_to_lean_arena.TestLeanArena.test_log_euf__division_equality`
+  - `test_proof_to_lean_arena.TestLeanArena.test_log_farkas__int_division`
+  - `test_proof_to_lean_checker_divmod.CheckerDivModTests.test_inputs_over_div_and_mod_certify` (30 whole
+    inputs: every step justified, no obligation, `z3check` and `refcheck.py` accept, a quotient is neither a
+    fresh variable nor an uninterpreted function)
+  - `test_proof_to_lean_checker_divmod.CheckerDivModTests.test_false_claims_about_div_and_mod_are_refused`
+    (6 genuine hand-written logs accepted, 17 forged logs and 6 changed certificates refused)
+
+  No pinned test was renamed, deleted, skipped or loosened; in the pinned file only the module docstring was
+  reworded and tests and tables were added.
+- New in `test_proof_to_lean_checker_divmod.py` (8 tests in all, 3.2 s):
+  - `test_rewritten_arguments_and_derived_bounds_certify`: four inputs for the two normalizer additions.
+  - `test_node_lines_of_div_and_mod_are_checked`: ten hand-written certificates (three that hold, seven that
+    claim something false through a node line), two with a divisor 0, 13 unreadable lines; `z3check` and
+    `refcheck.py` agree on each.
+  - `test_value_of_div_and_mod_is_euclidean_division`: builds `Z3Checker.Proof` and checks a Lean file that
+    states the values of the two node kinds, that Lean&#x27;s `/` and `%` on `Int` are Euclidean, and the axioms of
+    `check_sound` and `check_unsat`.
+  - After the review: `test_a_quotient_of_the_input_is_read_as_itself`,
+    `test_defining_lemmas_take_one_step_each`, `test_a_divisor_that_is_zero_or_not_a_numeral_is_unsupported`.
+- Arena data: `lean/python/data/arena/rules/log-arith/negative-divisor` (new) and a `verified` expectation in
+  three existing `test.json`.
+
+**Docs and arena report**: header of `z3cert.py`, `lean/Z3Checker/README.md`, `doc/lean-proof-plan.md` (note of
+2026-12-18), `LeanArena.md`, `lean/arena/*.json`, `doc/lean-arena/progress.*` (round 174).
+
+## Verification
+
+All on the final commit `66880b358`, working tree clean, macOS arm64 (12 cores); one driver run,
+`python3 state/iter-174/scratch/integrate/verify_all.py`, logs in `state/iter-174/scratch/integrate/verify/`.
+
+| Command | Result |
+| --- | --- |
+| each pinned id, `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v &lt;id&gt;` in `lean/python` | 6 of 6 OK, 0.6 to 1.0 s each |
+| `lake build z3check Z3Checker Z3Checker.Proof` in `lean/` | &quot;Build completed successfully (45 jobs).&quot; (up to date: no Lean source changed after the implementer&#x27;s build; `test_value_of_div_and_mod_is_euclidean_division` checks a fresh file against it) |
+| `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v --durations 8` on the eight verified-route modules (divmod, applications, congruence, cut, farkas_cost, rounded_sum, wide_conjunction, arena) | &quot;Ran 231 tests in 59.373s&quot;, OK; slowest test 11.6 s |
+| `python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean*.py&#x27;` | &quot;Ran 1045 tests in 1272.056s&quot;, OK (skipped=56) |
+| `python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;` | &quot;Ran 130 tests in 28.187s&quot;, OK |
+| `./scripts/check_lean.sh` | exit 0, &quot;Lean checks passed.&quot; |
+| `python3 -m unittest discover -s &lt;z3test&gt;/scripts/proofs -p &#x27;test_proof*.py&#x27;` | &quot;Ran 50 tests in 17.515s&quot;, OK |
+| `python3 lean_arena.py run --jobs 4 --round 174 --note ...`, then `python3 lean_arena.py record` (on `4b28c5b6b`, the last code commit) | exit 0; against the base and against the reviewed round: &quot;worse: 0&quot; (`state/iter-168/scratch/compare_rounds.py`); no `test.json` changed by `record` |
+
+Not run: the two `proof_matrix.py --lean` cells, `scripts/tests`, `test-z3`, `test_benchmarks.py`. There is no
+C++ change, nothing under `scripts/` changed, and the scripts route does not import `z3cert.py`, `refcheck.py`
+or `z3check`. `SCALE.md` has no new row: no sample file contains `div`, `mod` or `rem`.
+
+Lean Arena round 174, verified route: ACCEPT 13 (was 10), PARTIAL 2 (was 4), FAIL 2, UNSUPPORTED 7 (was 8),
+NO CASE 10, UNSOUND 0. Scripts route unchanged: 31 / 8 / 1 / 17 / 21, UNSOUND 0. No mutant accepted.
+
+Coverage before and after, same inputs and limits (z3 60 s and 4,096 MB for the clause log; base `894cb119e`):
+
+| Inputs | Before | After |
+| --- | --- | --- |
+| the 4 arena inputs (logs 1,007 to 1,313 B) | UNSUPPORTED, `unsupported operator` | ACCEPT, units and mutants as expected |
+| the 30 inputs of the pinned test (logs 785 to 3,451 B) | all refused | all certified, 1.0 s for the test |
+| the test generator&#x27;s 45 candidates (`impl/cands_run.py`) | all refused | 30 certified; the other 15 are out of scope (below) |
+| 1,699 generated unsatisfiable inputs with a quotient in the log (`scratch/integrate/cmp_all.py`: the review&#x27;s generator, seeds 21 to 23, and the implementer&#x27;s, seeds 1 to 3) | all refused | 667 certified by `z3check`; 1,028 end in an obligation and 4 in an unjustified lemma (`classify.py`); no exception; `z3check` and `refcheck.py` agree on all 1,699 certificates |
+
+Soundness evidence beyond the proof, from the review and repeated in part here: 1,319 claims `z3check` accepts
+about a quotient or a remainder are valid for Z3 under the reading of `value`; the certificate&#x27;s assertions
+read back as SMT-LIB are equivalent to the input&#x27;s (4,493 in the review; 854 on the final tree,
+`scratch/integrate/fuzz3.py 31 3000`); structural mutants of `div` / `mod` lines are never accepted as a
+satisfiable problem (2,626 in the review; 510 on the final tree, 418 accepted, all unsatisfiable for Z3).
+
+The review fixes against the reviewed commit `900797915`, one process per file and side
+(`scratch/integrate/cmp.py`), on the 1,699 inputs above: certified by both 651, lost 0, gained 16, no input
+with more steps. Over the 651: steps 10,538 -&gt; 7,273, `d` steps 4,618 -&gt; 2,452, certificates 555,789 -&gt;
+456,508 B. With the reviewed `z3cert.py` / `refcheck.py` loaded instead (`scratch/integrate/with_reviewed.py`)
+the three tests added after the review and the new lines of `test_node_lines_of_div_and_mod_are_checked` fail,
+and the other tests of the module pass.
+
+CI: the tests are in `lean/python/test_proof_to_lean_checker_divmod.py` and `test_proof_to_lean_arena.py`,
+which match `test_proof_to_lean*.py`. They run in the workflow &quot;Lean proofs&quot; (`.github/workflows/lean-proofs.yml`,
+nightly and on demand), job &quot;Lean proof checks (shard N)&quot;, step &quot;Check native proofs in Lean&quot;
+(`scripts/ci_lean_proofs.sh`, check &quot;Lean reconstruction tests&quot;; the arena units also in shard 1&#x27;s check
+&quot;Lean Arena inference rule tests&quot;). `ci.yml` runs only `test_proof_to_lean.py` and `test_proof_certificate.py`
+by name, so no job without Lean loads them.
+
+## Review
+
+Verdict APPROVE; no blocker, no major. I read the checker, the proof and the normalizer and agree: the two
+node kinds have their meaning in `value`, the definition is used only for a divisor that is not 0 and an
+integer-valued argument, and the proof builds with the same axioms. All four findings are in the untrusted
+normalizer, the mirror and the documentation; all are fixed in `4b28c5b6b`.
+
+1. **minor**, fixed. The refusal of a divisor that is 0 or not a numeral had lost the word `unsupported`, by
+   which the arena tells UNSUPPORTED from REJECTED. It is now `unsupported divisor of div|mod: not a nonzero
+   integer numeral`; `test_a_divisor_that_is_zero_or_not_a_numeral_is_unsupported` covers `(mod x y)`,
+   `(div x y)`, `(div x 0)` and `(mod x 0)`. The README names the message.
+2. **minor**, fixed. The identity `k * (div x k) + (mod x k) = x` went through the path for derived bounds
+   (two unit `d` steps per quotient, a `t` step over the widened clause, an `r` step), not the tautology
+   step the documentation describes. `quotient_definition` now emits a `t` step for a lemma that is valid by
+   its keys. `(= y (mod x 2)) (&gt; y 1)`: 11 steps -&gt; 8; the review&#x27;s `wide` family at 160 remainders: 640 `d`
+   steps -&gt; 320. Pinned by shape in `test_defining_lemmas_take_one_step_each`. The docstring, the README and
+   the plan now say what is emitted.
+3. **minor**, fixed as suggested. `quotient_argument` took the first quotient argument with the same linear
+   form whatever the divisor, also when the log&#x27;s own quotient was a node of the input, which turned an input
+   clause that matched its assertion into an obligation. Now: the node itself when the graph has that quotient,
+   then a quotient by the same divisor, then the old mapping. The review&#x27;s input certifies (`o: 1` before), and
+   so do the three inputs of `test_a_quotient_of_the_input_is_read_as_itself`; of the 16 inputs gained above
+   none is lost. The summary&#x27;s &quot;not worse&quot; under Risks was wrong for these inputs; the remaining limit is stated
+   below.
+4. **nit**, fixed. `refcheck.py` read `div` / `mod` lines that `Parse.lean` refuses (`+3`, `+0`, a node id
+   `-1` as a Python index from the end) and refused a note after ` ; ` that `z3check` reads. It now reads such
+   a line as the parser does. `z3check` against `refcheck.py` on the review&#x27;s 19 lines (`lines.py`): 7 differed,
+   0 now; on 33 spellings (`scratch/integrate/lines2.py`): 0 differ. 13 of them and one line with a note are in
+   the test. Other node kinds keep
+   `int()`, as before this change.
+
+Suggestion taken: `_quotient_bounds` is created in `__init__`.
+
+## Risks and follow-ups
+
+- The meaning of the two node kinds is part of what `check_sound` states: a reader takes `idiv a k` as
+  Euclidean division of the argument&#x27;s value rounded down. For an Int argument the rounding changes nothing; a
+  certificate that puts a Real term under `div` gets that reading and no definition.
+- `nodeInfo` has a new parameter (the graph), used by the remainder case only; key ids of inputs without
+  `div` / `mod` are unchanged. The normalizer changes behaviour only when the graph has a quotient node or the
+  log a `div` / `mod` head; no sample file has one, so no sample outcome moved.
+- `quotient_argument` still maps by linear form: two quotients in the input by one divisor whose arguments are
+  equal without being one node are two variables for the checker, and the log&#x27;s clauses over the second are
+  read over the first (`(not (= (f (mod x 2)) (f (- x (* 2 (div x 2))))))` keeps one obligation).
+- The unit `d` clauses of a quotient&#x27;s bounds stay in the certificate once a derived bound asked for them, also
+  when that lemma is then proved another way (two short lines per quotient).
+- 1,028 of the 1,699 generated inputs end in an obligation. Those read (25 in the review, a dozen by the
+  implementer) are inputs Z3 decides or simplifies before it logs anything: `(&gt; (mod x 3) 2)`,
+  `(not (= (div x 1) x))`, quotients by 1 or -1, ground quotients. The rest were not classified.
+- Follow-ups (backlog): a numeral form for a quotient of a numeral; input clauses Z3 simplified before the log;
+  `rem` and `abs` (`unsupported operator`); a divisor that is a variable. No workflow other than &quot;Lean proofs&quot;
+  runs the verified-route modules, as for the seven older ones.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+</pre></body></html>
