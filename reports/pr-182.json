@@ -3,12 +3,12 @@
   "title": "Take the verified route's case-search decisions from a heap",
   "pr_url": "https://github.com/levnach/z3/pull/182",
   "page": "https://levnach.github.io/z3/reports/pr-182.html",
-  "merge_sha": "",
-  "date": "2026-12-19T13:51:30Z",
+  "merge_sha": "8a347121ab0f1585a7afab416ef23d01c4d474ae",
+  "date": "2026-12-19T14:47:20Z",
   "iteration": 175,
   "summary": "HTML description of the pull request.",
-  "state": "OPEN",
-  "head_sha": "ecfcfce8cc87b47da328836f4763d2a768638dbe",
+  "state": "MERGED",
+  "head_sha": "8a347121ab0f1585a7afab416ef23d01c4d474ae",
   "base_sha": "3b2e1972ea2fb92b27b59a0776107f45e0390dea",
   "repository": "levnach/z3"
 }
