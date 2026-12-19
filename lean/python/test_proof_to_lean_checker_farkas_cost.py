@@ -26,6 +26,12 @@ Where it shows (measured 2026-12-18, Apple M-series, each stage in a process of 
 With the equations written from the coefficients that are not zero (a scratch prototype) the
 same four files normalize in 6.0, 10.9, 15.2 and 9.1 s with the same outcome.
 
+Since iteration 172 the normalizer writes an LP once as SMT-LIB text, each equation from the
+premises that mention its variable, and hands it to Z3 in one call (`lp_columns`, `lp_sum`,
+`lp_solver` in z3cert.py; `implicit_equalities` too): the four files normalize in 1.2, 6.6, 8.7
+and 4.7 s, and the benchmark in 4,530,433 calls. What is said above and in the comments on the
+bounds below is the state before it.
+
 The tests count the Python-level calls the normalizer makes (`sys.setprofile`): the count does
 not depend on the machine, and it is what the time is spent on. It depends a little on the
 rational solutions Z3 returns for the LPs, which decide the lemmas of a case search; the bounds
@@ -250,6 +256,92 @@ class FarkasCostTests(unittest.TestCase):
                              "more input clauses are left as obligations than before: %s" % stats)
         derived, failed, obligations, summary = z3check(result["certificate"])
         self.assertTrue(derived and failed == 0 and obligations == stats.get("o", 0), summary)
+
+
+def checker_modules():
+    """(z3cert, refcheck) of lean/checker."""
+    if str(lean_arena.CHECKER_DIR) not in sys.path:
+        sys.path.insert(0, str(lean_arena.CHECKER_DIR))
+    import refcheck
+    import z3cert
+    return z3cert, refcheck
+
+
+def calls_of(function, *arguments):
+    """(the value of function(*arguments), the Python-level calls it made)."""
+    calls = [0]
+
+    def count(frame, event, argument):
+        if event == "call":
+            calls[0] += 1
+
+    previous = sys.getprofile()
+    sys.setprofile(count)
+    try:
+        value = function(*arguments)
+    finally:
+        sys.setprofile(previous)
+    return value, calls[0]
+
+
+class LinearProgramTests(unittest.TestCase):
+    """The two LPs of the normalizer on premises written here (key tuples of refcheck.py). Since
+    iteration 172 an LP goes to Z3 as one SMT-LIB text, written from the coefficients that are
+    not zero."""
+
+    def test_random_premises_are_refuted_exactly_when_they_have_no_rational_solution(self):
+        """Seeded random systems of bounds, strict bounds, equalities and constants over real
+        variables, with negative and very large coefficients: `farkas` answers exactly when Z3
+        finds no solution, with integer multipliers that the reference checker accepts."""
+        import random
+        import z3
+        z3cert, refcheck = checker_modules()
+        rng = random.Random(172)
+        numbers = [-3, -2, -1, 1, 2, 3, 7, -10 ** 20, 10 ** 20 + 1]
+        context = z3.Context()
+        xs = [z3.Real("x%d" % i, context) for i in range(5)]
+        refuted = 0
+        for _ in range(300):
+            premises = []
+            for _ in range(rng.randint(1, 8)):
+                kind = rng.choice(["le", "le", "lt", "eq", "const"])
+                if kind == "const":
+                    premises.append(("const", rng.random() < 0.9))
+                    continue
+                chosen = sorted(rng.sample(range(5), rng.randint(1, 3)))
+                form = (tuple((2 * v + 1, rng.choice(numbers)) for v in chosen), rng.choice(numbers + [0]))
+                premises.append((kind, form, True) if kind == "eq" else (kind, form))
+            solver = z3.Solver(ctx=context)
+            for p in premises:
+                if p[0] == "const":
+                    solver.add(z3.BoolVal(p[1], context))
+                    continue
+                term = z3.Sum([c * xs[v // 2] for v, c in p[1][0]]) + p[1][1]
+                solver.add(term <= 0 if p[0] == "le" else term < 0 if p[0] == "lt" else term == 0)
+            expected = solver.check()
+            answer = z3cert.farkas(premises)
+            self.assertEqual(answer is None, expected == z3.sat, "%s: Z3 %s, farkas %s" % (premises, expected, answer))
+            if answer is not None:
+                refuted += 1
+                self.assertTrue(all(type(c) is int for c in answer), answer)
+                self.assertTrue(refcheck.farkas_ok(premises, answer), "%s: %s" % (premises, answer))
+        self.assertGreater(refuted, 50, "the family has too few systems without a solution")
+        self.assertLess(refuted, 250, "the family has too few systems with a solution")
+
+    def test_calls_of_the_implicit_equalities_grow_with_the_bounds_not_their_square(self):
+        """`implicit_equalities` on a cycle x0 <= x1 <= ... <= x0, where every bound holds with
+        equality: 8 times the bounds may cost 20 times the calls. Measured 2026-12-18 at 50 /
+        100 / 200 / 400 bounds: 13,260 / 26,389 / 52,689 / 105,289 calls (7.9 times); with a
+        term per bound and variable built through the Python API 613,433 / 2,356,262 /
+        9,231,962 / 36,543,362 (59.6 times)."""
+        z3cert, _ = checker_modules()
+        counts = []
+        for n in (50, 400):
+            cycle = [("le", (tuple(sorted([(2 * i + 1, 1), (2 * ((i + 1) % n) + 1, -1)])), 0)) for i in range(n)]
+            found, calls = calls_of(z3cert.implicit_equalities, cycle)
+            self.assertEqual(found, set(range(n)))
+            counts.append(calls)
+        self.assertLessEqual(counts[1], 20 * counts[0], "calls at 50 and 400 bounds: %s" % counts)
 
 
 if __name__ == "__main__":
