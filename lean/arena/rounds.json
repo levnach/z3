@@ -240,5 +240,27 @@
    "UNSOUND": 0
   },
   "note": "the verified checker has a congruence step (c): log euf cc with applications checks on the verified route; the normalizer case search no longer ends in an exception"
+ },
+ {
+  "round": "174",
+  "timestamp": "2026-12-19T08:59:15.526684+00:00",
+  "revision": "7deade10b7718f49c9d56ca8f099b845cbc6d04d",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 13,
+   "PARTIAL": 2,
+   "FAIL": 2,
+   "UNSUPPORTED": 7,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "verified checker: integer div and mod by a numeral (graph nodes idiv and imod valued by Euclidean division; the quotient defined by its two bounds, the remainder a linear form)"
  }
 ]
