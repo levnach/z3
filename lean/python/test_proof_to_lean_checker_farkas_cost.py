@@ -1,0 +1,257 @@
+"""The normalizer of the verified route on Farkas queries over many premises.
+
+The verified route is Z3's sat.smt clause log, the normalizer lean/checker/z3cert.py (not
+trusted) and the compiled checker z3check. The normalizer finds the multipliers of a linear
+arithmetic lemma by an exact LP that it hands to Z3 through the Python API (`farkas`): one
+unknown per premise, one equation per variable. It writes every equation over every premise,
+`y_i * 0` included, and builds the coefficient map of a premise again for each variable: a query
+over p premises and v variables costs p * v terms, whatever the number of coefficients that are
+not zero. The LP itself is nothing: Z3 solves it in milliseconds.
+
+Where it shows (measured 2026-12-18, Apple M-series, each stage in a process of its own):
+
+- QF_LRA spider_benchmarks/mode_cntrl.base (9,039 bytes, one assertion over 126 arithmetic
+  atoms; data/QF_LRA_spider_mode_cntrl.base.smt2): clause log and trimming 0.5 s, z3check
+  0.08 s, the normalizer 61.7 s, of it 60.8 s in 358 `farkas` calls and 0.9 s of that in Z3's
+  `check`. The calls wrote 2,222,398 terms; 66,275 of the coefficients are not zero. Nearly all
+  of it is one input clause that Z3 simplified with arithmetic: the normalizer searches for it
+  by case analysis with Farkas lemmas as theory conflicts (`by_cases(..., theory=50)`), each
+  conflict a query over every arithmetic literal of the current assignment (126 premises, 56
+  variables) and two more per disequality, and after 50 conflicts leaves the clause as an
+  obligation (330 calls, 60.1 s).
+- current_frame.base: 209.7 of 212.9 s in 779 calls (14.9 million terms, 193,130 coefficients);
+  tta_startup simple_startup_11nodes: 128.6 of 136.8 s in 218 calls; clocksynchro_9clocks
+  main_invar.induct: 30.1 of 31.0 s in 2,784 calls.
+
+With the equations written from the coefficients that are not zero (a scratch prototype) the
+same four files normalize in 6.0, 10.9, 15.2 and 9.1 s with the same outcome.
+
+The tests count the Python-level calls the normalizer makes (`sys.setprofile`): the count does
+not depend on the machine, and it is what the time is spent on. It depends a little on the
+rational solutions Z3 returns for the LPs, which decide the lemmas of a case search; the bounds
+leave a factor of two and more on both sides. A count stops at its bound, so a failing run does
+not go on for minutes.
+
+- `negative_cycle_source(n)`: one cycle of n difference bounds over the reals, refuted by one
+  Farkas lemma of n premises over n variables with 2n coefficients.
+- `mode_step_source(frame)`: the benchmark's shape, reduced. One assertion: a mode `m` in 0..3,
+  its successor `m1` given by nested `ite`s (Z3 merges them into one, so the log's input clause
+  is not a subformula of the assertion and the normalizer goes to the case search), a
+  disjunction that contradicts it, and `frame` more atoms that the refutation does not need,
+  y0 <= y1 <= ... The case search assigns them all, and every theory conflict is a query over
+  all of them.
+- the benchmark itself, under a bound on the calls.
+"""
+
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import lean_arena
+import lean_test_support
+import proof_certificate
+import proof_clause_log
+
+BENCHMARK = Path(__file__).resolve().parent / "data" / "QF_LRA_spider_mode_cntrl.base.smt2"
+
+# The cycle lengths the calls are counted at (8 times the bounds) and the growth allowed.
+# Measured 2026-12-18, calls at 50 / 100 / 200 / 400 bounds: 726,186 / 2,580,707 / 9,679,807 /
+# 37,438,007 (3.9 times for twice the bounds; 0.14 / 0.48 / 1.75 / 6.68 s counted), so about
+# 149 million at 800: 58 times the calls of 100. With the equations written from the nonzero
+# coefficients: 172,712 / 343,533 / 685,233 / 1,368,633 and 2,735,433 at 800 (8.0 times).
+CYCLE_SIZES = (100, 800)
+CYCLE_GROWTH = 20
+
+# The numbers of frame atoms the calls are counted at (16 times the atoms) and the growth
+# allowed. Measured 2026-12-18, calls at 25 / 50 / 100 / 200 frame atoms: 4,032,737 / 11,178,292
+# / 33,986,085 to 43,239,435 / 106,393,912 (0.74 / 2.01 / 6.1 to 7.6 / 18.8 s counted): about
+# 2,500 calls times the square of the atoms, so about 400 million at 400, 100 times the calls of
+# 25. With the equations written from the nonzero coefficients: 609,289 to 816,254 / 1,019,955 /
+# 1,760,325 / 3,819,555 and 6,731,044 to 7,204,752 at 400 (8.2 to 11.8 times).
+FRAME_SIZES = (25, 400)
+FRAME_GROWTH = 32
+
+# The calls allowed on the benchmark. Measured 2026-12-18: 984,022,195 (173 s counted, 61.7 s
+# not counted); with the equations written from the nonzero coefficients 77,932,131 (15.0 s
+# counted, 6.0 s not counted).
+BENCHMARK_CALLS = 250_000_000
+# The input clauses the normalizer leaves as obligations on the benchmark today (the one clause
+# its case search gives up on): a cheaper search must not leave more.
+BENCHMARK_OBLIGATIONS = 1
+
+
+def negative_cycle_source(n):
+    """x0 <= x1 <= ... <= x(n-1) <= x0 - 1 over the reals, one assertion per bound."""
+    lines = ["(set-logic QF_LRA)"]
+    lines += ["(declare-const x%d Real)" % i for i in range(n)]
+    lines += ["(assert (<= (- x%d x%d) 0))" % (i, i + 1) for i in range(n - 1)]
+    lines.append("(assert (<= (- x%d x0) (- 1)))" % (n - 1))
+    lines.append("(check-sat)")
+    return "\n".join(lines) + "\n"
+
+
+def mode_step_source(frame, modes=4):
+    """One assertion, a conjunction of four: the mode m is one of 0..modes-1; the next mode m1 is
+    m + 1 when the guard of m holds (b_m and x_m < 3) and m otherwise, written as nested ites;
+    for some mode i, m = i and m1 = i + 2 and not b_i (which contradicts the step); and the
+    frame, y0 <= y1 <= ... <= y_frame, a nested conjunction of `frame` atoms over variables of
+    its own."""
+    lines = ["(set-logic QF_LRA)", "(declare-const m Real)", "(declare-const m1 Real)"]
+    lines += ["(declare-const x%d Real)" % i for i in range(modes)]
+    lines += ["(declare-const b%d Bool)" % i for i in range(modes)]
+    lines += ["(declare-const y%d Real)" % i for i in range(frame + 1)]
+    step = "m"
+    for i in reversed(range(modes)):
+        step = "(ite (and (= m %d) b%d (< x%d 3)) (+ m 1) %s)" % (i, i, i, step)
+    parts = [
+        "(or %s)" % " ".join("(= m %d)" % i for i in range(modes)),
+        "(= m1 %s)" % step,
+        "(or %s)" % " ".join("(and (= m %d) (= m1 %d) (not b%d))" % (i, i + 2, i) for i in range(modes)),
+        "(and %s)" % " ".join("(<= y%d y%d)" % (i, i + 1) for i in range(frame)),
+    ]
+    lines.append("(assert (and\n  %s))" % "\n  ".join(parts))
+    lines.append("(check-sat)")
+    return "\n".join(lines) + "\n"
+
+
+def trimmed_log(source):
+    """Z3's sat.smt clause log of an input, trimmed to the clauses its refutation uses."""
+    z3 = proof_certificate.default_z3_executable()
+    commands, _, _ = proof_certificate.query_snapshot(source, None)
+    return str(proof_clause_log.trim_clause_log(z3, proof_clause_log.run_clause_log(z3, commands, 60, 4096), 60, 4096))
+
+
+class TooManyCalls(BaseException):
+    """Raised inside the normalizer when its calls pass the limit of `normalized`. Not an
+    Exception, so that no handler of the normalizer takes it for an error of its own."""
+
+
+def normalized(source, log, limit=None):
+    """The normalizer on an input and its clause log, its Python-level calls counted:
+    dict(certificate, stats, done, calls, over). With a limit the run is stopped at the first
+    call past it: `over` is true, and there is no certificate. The count does not depend on the
+    machine."""
+    if str(lean_arena.CHECKER_DIR) not in sys.path:
+        sys.path.insert(0, str(lean_arena.CHECKER_DIR))
+    import z3cert
+    calls = [0]
+    checker = str(lean_arena.CHECKER_DIR)
+
+    def count(frame, event, argument):
+        if event == "call":
+            calls[0] += 1
+            # Stop at a call of the normalizer's own code: inside a finalizer the exception
+            # would be lost, and inside an argument conversion of ctypes it becomes another.
+            if limit is not None and calls[0] > limit and frame.f_code.co_filename.startswith(checker):
+                raise TooManyCalls()
+
+    text = stats = done = None
+    previous = sys.getprofile()
+    sys.setprofile(count)
+    try:
+        text, stats, done = z3cert.certificate(source, log)
+    except BaseException:
+        if limit is None or calls[0] <= limit:
+            raise  # an error of the run, not the stop
+    finally:
+        sys.setprofile(previous)
+    over = limit is not None and calls[0] > limit
+    return dict(certificate=None if over else text, stats=stats, done=done, calls=calls[0], over=over)
+
+
+def z3check(certificate):
+    """z3check on a certificate text: (the empty clause is derived, steps that failed,
+    obligations left, its summary line)."""
+    with tempfile.TemporaryDirectory() as directory:
+        path = Path(directory) / "input.cert"
+        path.write_text(certificate, encoding="utf-8")
+        result = subprocess.run([str(lean_arena.Z3CHECK), str(path)], capture_output=True, text=True, timeout=120)
+    lines = result.stdout.strip().splitlines()
+    summary = lines[0] if lines else result.stderr.strip()[:300]
+    derived = result.returncode == 0 and summary.startswith("empty clause derived")
+    counts = {}
+    for part in summary.replace(";", ",").split(","):
+        words = part.split()
+        if len(words) >= 2 and words[-1].isdigit():
+            counts[words[-2]] = int(words[-1])
+    return derived, counts.get("failed"), counts.get("obligations"), summary
+
+
+class FarkasCostTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        lean_arena.build_z3check()
+
+    def certified(self, result, what):
+        """The run justified every step with no obligation, and z3check accepts its certificate."""
+        self.assertTrue(result["done"] and not result["stats"].get("x") and not result["stats"].get("o"),
+                        "the normalizer does not justify %s: %s" % (what, result["stats"]))
+        derived, failed, obligations, summary = z3check(result["certificate"])
+        self.assertTrue(derived and failed == 0 and obligations == 0, "z3check on %s: %s" % (what, summary))
+
+    def test_calls_grow_with_the_bounds_of_a_negative_cycle_not_their_square(self):
+        """One Farkas lemma over n bounds, each over two of n variables: 8 times the bounds may
+        cost the normalizer 20 times the calls (linear: 8; a term per premise and variable: 64)."""
+        small, large = CYCLE_SIZES
+        counts = []
+        for n in (small, large):
+            source = negative_cycle_source(n)
+            result = normalized(source, trimmed_log(source), CYCLE_GROWTH * counts[0] if counts else None)
+            if result["over"]:
+                self.fail(
+                    "the normalizer made %d calls on a negative cycle of %d bounds and more than %d on a cycle of "
+                    "%d (stopped there): over %d times the calls for %d times the bounds. Its Farkas query "
+                    "writes a term for every pair of a premise and a variable (%d pairs, %d coefficients)."
+                    % (counts[0], small, CYCLE_GROWTH * counts[0], large, CYCLE_GROWTH, large // small,
+                       large * large, 2 * large))
+            self.certified(result, "the cycle of %d bounds" % n)
+            lemmas = [line.split(" ; ")[0].split()[2:] for line in result["certificate"].splitlines()
+                      if line.startswith("f ")]
+            self.assertIn(n, [len(lemma) for lemma in lemmas],
+                          "no Farkas step over all %d bounds: the family does not measure one wide query" % n)
+            counts.append(result["calls"])
+
+    def test_calls_grow_with_the_atoms_a_case_search_assigns_not_their_square(self):
+        """An input clause the normalizer derives by case analysis with Farkas lemmas as theory
+        conflicts, in an assertion with `frame` more atoms: 16 times the atoms may cost 32 times
+        the calls (linear: under 16; a term per premise and variable: about 100)."""
+        small, large = FRAME_SIZES
+        counts = []
+        for frame in (small, large):
+            source = mode_step_source(frame)
+            log = trimmed_log(source)
+            self.assertNotRegex(log, r"\(declare-fun y\d+ ", "Z3's refutation uses the frame: pin another input")
+            result = normalized(source, log, FRAME_GROWTH * counts[0] if counts else None)
+            if result["over"]:
+                self.fail(
+                    "the normalizer made %d calls on a mode step among %d frame atoms and more than %d among %d "
+                    "(stopped there): over %d times the calls for %d times the atoms. Every theory conflict of "
+                    "its case search is a Farkas query over all the assigned atoms, a term for every pair of "
+                    "an atom and a variable."
+                    % (counts[0], small, FRAME_GROWTH * counts[0], large, FRAME_GROWTH, large // small))
+            self.certified(result, "the mode step among %d frame atoms" % frame)
+            counts.append(result["calls"])
+
+    @lean_test_support.slow("normalizes a benchmark with every call counted: 15 s under the bound, 45 s up to it")
+    def test_a_benchmark_of_one_wide_assertion_normalizes_within_its_calls(self):
+        """QF_LRA spider_benchmarks/mode_cntrl.base: the normalizer stays under 250 million calls
+        (today 984 million, 61.7 s uncounted), leaves no more input clauses as obligations than
+        today, and z3check checks every step of its certificate."""
+        source = BENCHMARK.read_text(encoding="utf-8")
+        result = normalized(source, trimmed_log(source), BENCHMARK_CALLS)
+        if result["over"]:
+            self.fail(
+                "the normalizer made more than %d calls on %s (stopped there; 984,022,195 on 2026-12-18, when "
+                "358 Farkas queries wrote 2,222,398 terms for 66,275 coefficients)" % (BENCHMARK_CALLS, BENCHMARK.name))
+        stats = result["stats"]
+        self.assertTrue(result["done"] and not stats.get("x"), "the normalizer does not justify the file: %s" % stats)
+        self.assertLessEqual(stats.get("o", 0), BENCHMARK_OBLIGATIONS,
+                             "more input clauses are left as obligations than before: %s" % stats)
+        derived, failed, obligations, summary = z3check(result["certificate"])
+        self.assertTrue(derived and failed == 0 and obligations == stats.get("o", 0), summary)
+
+
+if __name__ == "__main__":
+    unittest.main()
