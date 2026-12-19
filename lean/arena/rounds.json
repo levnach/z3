@@ -243,8 +243,8 @@
  },
  {
   "round": "174",
-  "timestamp": "2026-12-19T08:59:15.526684+00:00",
-  "revision": "7deade10b7718f49c9d56ca8f099b845cbc6d04d",
+  "timestamp": "2026-12-19T09:55:27.157882+00:00",
+  "revision": "4b28c5b6bac3c5d60ad49cb3b90ff0c60c4b5403",
   "counts": {
    "ACCEPT": 31,
    "PARTIAL": 8,
