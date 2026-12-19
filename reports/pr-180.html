@@ -1,0 +1,204 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Add a congruence step to the verified Lean checker z3check</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Add a congruence step to the verified Lean checker z3check</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/180">#180</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+The verified route (`lean/checker/z3cert.py`, then the proved `z3check` of `lean/Z3Checker`) gets a congruence
+step: `x = y` gives `f(x) = f(y)`. It read applications of uninterpreted functions but had no rule that used
+them, so every refutation with a congruence lemma (Z3&#x27;s hint `euf` with `cc` terms) was rejected.
+The step is proved sound in Lean (`Proof/Congr.lean`); `check_sound` and `check_unsat` keep their statements
+and their three axioms. Lean Arena `log euf cc / with applications` goes from FAIL to ACCEPT on the verified
+route, and the SMT-LIB sample file QF_UFLIA EufLaArithmetic medium12 certifies. Focus: coverage.
+
+## Motivation
+
+`z3check`&#x27;s semantics has had congruence since applications were added (an application is valued by an
+interpretation of its symbol at the values of its arguments), but no step of the checker used it: an
+application is a variable of its own in the linear forms. Z3 logs a congruence lemma as
+
+```
+(define-const $13 Proof (cc (= (f y) (f x))))
+(define-const $14 Proof (euf (not (= (f x) (f y))) (= x y) $13))
+(infer (not (= x y)) (= (f x) (f y)) $14)
+```
+
+and the normalizer wrote it as an `x` step, &quot;euf lemma not justified&quot;. That is where the QF_UFLIA sample files
+with Int-valued functions stop (medium12: 169 such lemmas), and the Lean Arena showed it as
+`log euf cc / with applications` FAIL on the verified route while the scripts route accepts it.
+
+## Changes
+
+**Checker (`lean/Z3Checker`)**
+
+- `Check.lean`: `Step.congr`, certificate line `c ID LIT...`. `congrLit` accepts a clause that has the positive
+  literal of an `=` node over two `app` nodes with one function number and one value sort, whose arguments are
+  equal pairwise (`argsEq`): the same node, or two nodes with linear forms whose difference normalizes to the
+  key `true` or to the key of a premise (the complement of another literal of the clause). So `(= x y)`,
+  `(= y x)` and `(= (+ x 1) (+ y 1))` all serve for the arguments `x` and `y`.
+- `Proof/Congr.lean` (new): `argsEq_sound`, `congrLit_sound`, from `value_app`. An interpretation takes its
+  arguments as pairs (number, truth value), so the proof needs the truth-value part of a node with a linear
+  form to be `false`: new field `InfoOk.lin_snd` in `Proof/Node.lean` (an arithmetic `ite` has it from its
+  branches). `Proof/Sound.lean`: the `congr` case of `stepOk_sound`. No `sorry`, no new axiom.
+- `Parse.lean`: the `c` line. A certificate that shows two names for one function number is refused, since a
+  step now identifies applications by that number; the name is all the text after the first ` ; `.
+- `README.md`: the step, what it does not cover, and the limit of the name check.
+
+**Reference checker (`lean/checker/refcheck.py`)**
+
+- The same step (`congruence_ok`) and name check. A step line must have the sections of its kind, as in
+  `Z3Checker.parse` (it used to check `c 2 -3 6 ; text`, which `z3check` refuses as &quot;unknown step&quot;).
+
+**Normalizer (`lean/checker/z3cert.py`, not trusted)**
+
+- `Normalizer.congruence`, tried first for an `euf` hint: each `cc` term over an uninterpreted function becomes
+  a `c` step. An argument equality that no premise or earlier `cc` term states is derived by a linear step over
+  an equality node added to the graph; `cc` terms whose arguments do not follow yet are tried again after the
+  others; the lemma follows by unit propagation (and a linear step when needed). On any failure the steps are
+  rolled back and the lemma goes to the methods that were there before.
+- The linear step for an argument pair is asked of the premises linked to the pair through shared variables,
+  and its clause keeps the premises the Farkas sums use (`linked_premises`, `used_premises`,
+  `theory(trim=True)`); see Review, finding 1.
+- `cdcl` took its variables from its clauses only; an atom of the target that no clause mentions ended the case
+  search in `ValueError: max() iterable argument is empty`. The congruence step made a sample file reach it, so
+  it is fixed here (one line).
+
+**Tests**
+
+- Pinned, all six failed before the change (&quot;euf lemma not justified&quot;) and pass now:
+  - `test_proof_to_lean_arena.TestLeanArena.test_log_euf_cc__binary_congruence`
+  - `test_proof_to_lean_arena.TestLeanArena.test_log_euf_cc__nested_congruence`
+  - `test_proof_to_lean_arena.TestLeanArena.test_log_euf_cc__argument_chain`
+  - `test_proof_to_lean_checker_congruence.CheckerCongruenceTests.test_one_congruence_from_asserted_equalities`
+  - `test_proof_to_lean_checker_congruence.CheckerCongruenceTests.test_congruence_within_longer_refutations`
+  - `test_proof_to_lean_checker_congruence.CheckerCongruenceTests.test_a_benchmark_with_congruence_lemmas_certifies`
+    (the sample file medium12, 5,600 B, copied to `lean/python/data`)
+
+  They assert that every step is justified with no obligation, that `z3check` and `refcheck.py` accept the
+  certificate, that applications stay nodes over their arguments, and that certificates and clause logs changed
+  into satisfiable problems are refused.
+- New, same module, class `CheckerCongruenceStepTests` (7 tests, about 1 s): the step on 8 hand-written
+  certificates that hold and 10 that have a countermodel; one function number has one name; a step line has
+  only the sections of its kind; the shape of derived argument equalities on a 24-argument function;
+  premises that contradict one another; the case search fix; 10 more whole inputs.
+- `test_proof_to_lean_checker_applications.py`: the `REFUSED` entry `(= x y) (not (= (f x) (f y)))`, &quot;euf
+  lemma not justified&quot;, is removed. It pinned the absence of this rule; the same input is now asserted
+  accepted by the first pinned checker test.
+- Arena data: two new inputs under `lean/python/data/arena/rules/log-euf-cc` and the expectation
+  `&quot;verified&quot;: {&quot;with applications&quot;: &quot;ACCEPT&quot;}` for `binary-congruence`.
+
+**Docs and arena report**: `doc/lean-proof-plan.md` (note of 2026-12-18), `LeanArena.md`, `lean/arena/*.json`,
+`doc/lean-arena/progress.*` (round 173).
+
+## Verification
+
+All on the final commit `385aba907`, working tree clean, 2026-12-18, macOS arm64 (12 cores); logs in
+`state/iter-173/scratch/integrate/verify/`.
+
+| Command | Result |
+| --- | --- |
+| each pinned id, `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v &lt;id&gt;` in `lean/python` | 6 of 6 OK, 0.3 to 1.8 s each |
+| the six pinned ids with the base `z3cert.py` / `refcheck.py` (335a76311) loaded instead | all six fail, &quot;euf lemma not justified&quot; |
+| `lake build Z3Checker.Proof z3check` in `lean/` | &quot;Build completed successfully (44 jobs).&quot; |
+| `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v --durations 8` on the seven verified-route modules (applications, congruence, cut, farkas_cost, rounded_sum, wide_conjunction, arena) | &quot;Ran 222 tests in 58.394s&quot;, OK; slowest test 11.6 s |
+| `python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean*.py&#x27;` | &quot;Ran 1036 tests in 1283.857s&quot;, OK (skipped=56) |
+| `python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;` | &quot;Ran 130 tests in 28.408s&quot;, OK |
+| `./scripts/check_lean.sh` | exit 0, &quot;Lean checks passed.&quot; |
+| `python3 -m unittest discover -s &lt;z3test&gt;/scripts/proofs -p &#x27;test_proof*.py&#x27;` | &quot;Ran 50 tests in 17.758s&quot;, OK |
+| `python3 lean_arena.py run --jobs 4 --round 173 --note ...`, then `python3 lean_arena.py record` (on `2de011ea2`, the last code commit) | exit 0; no unit test&#x27;s outcome is worse than in the committed results; no `test.json` raised |
+
+Not run: the two `proof_matrix.py --lean` cells and `scripts/tests`. Nothing under `scripts/` changed, and the
+scripts route does not import `z3cert.py`, `refcheck.py` or `z3check`.
+
+Lean Arena round 173, verified route: ACCEPT 10, PARTIAL 4 (was 3), FAIL 2 (was 3), UNSUPPORTED 8, NO CASE 10,
+UNSOUND 0. `log euf cc` FAIL -&gt; PARTIAL: its class `with applications` is ACCEPT with 3 tests, the class
+`equalities` (select over arrays) stays UNSUPPORTED. Scripts route unchanged: 31 / 8 / 1 / 17 / 21, UNSOUND 0.
+
+Before and after on sample files (QF_UFLIA mathsat/EufLaArithmetic of z3test&#x27;s `regressions/smtlib-sample`;
+verified route on the trimmed clause log, z3 given 60 s and 4,096 MB; one fresh process per file,
+`python3 state/iter-173/scratch/integrate/stage.py base|tree FILE...`; base is 335a76311):
+
+| Input | Before | After |
+| --- | --- | --- |
+| medium12 (5,600 B; trimmed log 169,264 B, 169 `euf` lemmas) | rejected: 169 `x` steps; normalizer 0.22 s, certificate 51,279 B, peak 81 MB, wall 0.4 s | certified: `z3check` &quot;empty clause derived; steps checked 3105, failed 0, obligations 0&quot; (0.02 s), `c` 1,331, `s` 1,257; normalizer 1.45 s, certificate 167,123 B, peak 83 MB, wall 1.6 s |
+| hard5 (1,942 B; 141,672 B) | 90 `x` steps, 1 obligation; 0.32 s, 42,783 B | no `x` step, 1 obligation, `c` 256; 0.58 s, 66,039 B, peak 80 MB |
+| hard16 (8,667 B; 718,242 B) | 598 `x` steps, 1 obligation; 1.61 s, 245,979 B | no `x` step, 1 obligation, `c` 1,733; 3.48 s, 425,566 B, peak 101 MB |
+| hard17 (9,586 B; 848,829 B) | 672 `x` steps, 1 obligation; 1.95 s, 304,665 B | no `x` step, 1 obligation, `c` 1,900; 4.11 s, 507,521 B, peak 105 MB |
+| hard20 (12,643 B; 1,100,688 B) | 923 `x` steps, 1 obligation; 2.48 s, 373,842 B | no `x` step, 1 obligation, `c` 2,520; 5.37 s, 647,798 B, peak 113 MB |
+
+The hard files are still rejected: the obligation is an input clause over an application whose argument Z3
+rewrote (follow-up). `z3check` and `refcheck.py` agree on every certificate above.
+
+The review fixes against the reviewed commit (`09424eba9`), one fresh process per input and side
+(`scratch/integrate/cmp.py`, `fuzz_all.py`): 700 generated congruence inputs of the review (400 on untrimmed
+logs, 300 on trimmed ones), the 25 QF_UFLIA and 25 QF_AUFLIA sample files, 24 scale inputs. Accepted by both:
+335 + 243 + 7 + 11 + 24; lost 0, gained 0, step counts equal on every input, `z3check` against `refcheck.py`
+disagreements 0.
+
+CI: the new tests are in `lean/python/test_proof_to_lean_checker_congruence.py` and `test_proof_to_lean_arena.py`,
+which match `test_proof_to_lean*.py`. They run in the workflow &quot;Lean proofs&quot; (`.github/workflows/lean-proofs.yml`,
+nightly and on demand), job &quot;Lean proof checks (shard N)&quot;, step &quot;Check native proofs in Lean&quot;
+(`scripts/ci_lean_proofs.sh`, check &quot;Lean reconstruction tests&quot;; the arena units also in shard 1&#x27;s Lean Arena
+run). `ci.yml` runs only `test_proof_to_lean.py` by name, so no job without Lean loads them.
+
+## Review
+
+Verdict APPROVE; no blocker, no major.
+
+1. **minor**, fixed (`2de011ea2`). An argument equality that no premise states was derived by a linear step
+   over every equality premise of the lemma, and its clause restated all of them: n pairs cost n linear
+   programs over O(n) premises and O(n²) certificate text. Profiling showed the time is the linear programs,
+   not the text, so trimming the clause alone (the suggestion) would not have fixed it: the step is now asked
+   of the premises linked to the pair through shared variables, and its clause keeps the ones the Farkas sums
+   use. Premises that share no variable with a pair matter only when they contradict one another; for that
+   case the `cc` terms still pending are tried once more with every premise, so nothing that was justified
+   before is lost (`test_premises_that_contradict_one_another_still_give_the_congruence` fails without that
+   second round). The reviewer&#x27;s scale input `g(x1..xn) != g(z1..zn)`, `xi = yi`, `yi = zi`:
+
+   | n | reviewed: normalizer, certificate | fixed |
+   | --- | --- | --- |
+   | 100 | 1.09 s, 193,373 B | 0.12 s, 19,331 B |
+   | 200 | 4.15 s, 748,487 B | 0.23 s, 40,246 B |
+   | 400 | 16.46 s, 3,102,096 B | 0.47 s, 86,055 B |
+
+   Accepted on both sides with the same step counts. Sample files, reviewed -&gt; fixed: medium12 2.28 -&gt; 1.45 s
+   and 302,079 -&gt; 167,123 B, hard20 6.47 -&gt; 5.37 s and 824,357 -&gt; 647,798 B. Pinned by shape, not time:
+   `test_an_argument_equality_is_derived_from_the_premises_linked_to_it` (each derived clause has 3 literals
+   at 24 arguments; 49 on the reviewed code).
+2. **nit**, fixed in part. The name check compared only the first ` ; ` section: it now compares all the text
+   after the first ` ; ` in `Parse.lean` and `refcheck.py` (`fi 0 0 ; f ; g` against `fi 0 1 ; f ; h` is
+   refused; tested). Not done: comparing argument sorts per function number. The graph has no sorts, so the
+   reviewer&#x27;s `f (Int)` / `f (Real)` example under one number stays readable; as the review says, this is the
+   limit of a reader-level check and not a soundness defect of `check_sound`. The README now says so.
+3. **nit**, fixed. `refcheck.py` checked `c 2 -3 6 ; text` where `z3check` answers &quot;parse error: unknown
+   step&quot; (and the same for `t` and `a` lines, older). `refcheck.py` now refuses a step line whose number of
+   sections is not that of its kind (`test_a_step_line_has_only_the_sections_of_its_kind`).
+4. **nit**, fixed. `test_case_search_ends_when_no_clause_mentions_an_atom_of_its_target` asserted `&#x27;o&#x27;: 1`,
+   an open gap; it now asserts no exception, a `c` step and no `x` step.
+
+With the reviewed commit&#x27;s `z3cert.py` / `refcheck.py` loaded instead (`scratch/integrate/with_checker.py
+reviewed ...`), the three tests for findings 1 to 3 fail and the other four of the class pass.
+
+## Risks and follow-ups
+
+- The normalizer is slower on inputs with many `euf` lemmas (medium12 0.22 -&gt; 1.45 s, hard20 2.48 -&gt; 5.37 s):
+  each argument equality that no premise states is one split linear step. The certificates grow with it;
+  `z3check` stays at 0.02 to 0.05 s. Nothing in the suite is near a limit (slowest verified-route test 11.6 s).
+- A lemma whose argument pairs all hang together through shared variables still gives each linear step every
+  premise of that group; the cost is then per group, not per lemma.
+- `z3check` now refuses a certificate with two names for one function number, and `refcheck.py` a step line
+  with extra sections. `z3cert.py` writes neither; a hand-written certificate that did was accepted before.
+- A congruence attempt that fails leaves its equality nodes in the graph (the steps are rolled back): unused
+  nodes, a few bytes.
+- The soundness proof is built by `lake build Z3Checker.Proof`, not by `check_lean.sh`; the test
+  `test_soundness_theorem_covers_function_interpretations` builds it and checks the axioms.
+- Follow-ups (in the loop&#x27;s backlog): the one obligation that 14 QF_UFLIA sample files keep (an input clause
+  over an application whose argument Z3 rewrote); Bool arguments equal up to commutativity (`comm` terms,
+  `log euf comm / with applications` stays FAIL), Bool-valued functions, uninterpreted sorts; an unjustified
+  step the refutation does not use (`(infer (not k!7) rup)` on small inputs); argument equalities from a
+  union-find with explanations instead of linear programs.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+</pre></body></html>

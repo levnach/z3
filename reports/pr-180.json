@@ -1,0 +1,14 @@
+{
+  "number": 180,
+  "title": "Add a congruence step to the verified Lean checker z3check",
+  "pr_url": "https://github.com/levnach/z3/pull/180",
+  "page": "https://levnach.github.io/z3/reports/pr-180.html",
+  "merge_sha": "",
+  "date": "2026-12-19T07:26:30Z",
+  "iteration": 173,
+  "summary": "HTML description of the pull request.",
+  "state": "OPEN",
+  "head_sha": "385aba9071b297e2baadf79484a0d9e0c4f2f26d",
+  "base_sha": "335a763110fbddf8e9a7d5ff33f82e75b8e6725e",
+  "repository": "levnach/z3"
+}
