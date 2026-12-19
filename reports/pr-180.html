@@ -2,9 +2,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
 </head><body><h1>Add a congruence step to the verified Lean checker z3check</h1>
-<p>Pull request <a href="https://github.com/levnach/z3/pull/180">#180</a>. Not merged. CI results are not inferred from local verification.</p>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/180">#180</a>, merged as <a href="https://github.com/levnach/z3/commit/894cb119e183ffd3bf0076415794ddab852e07eb"><code>894cb119e183</code></a> on 2026-12-19T08:22:02Z.</p>
 <p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
-<pre>## Summary
+<pre>&lt;!-- loop-html-report --&gt;
+## HTML description
+
+[Read the HTML report](https://levnach.github.io/z3/reports/pr-180.html) | [View the HTML file](https://github.com/levnach/z3/blob/gh-pages/reports/pr-180.html)
+&lt;!-- /loop-html-report --&gt;
+
+## Summary
 
 The verified route (`lean/checker/z3cert.py`, then the proved `z3check` of `lean/Z3Checker`) gets a congruence
 step: `x = y` gives `f(x) = f(y)`. It read applications of uninterpreted functions but had no rule that used
