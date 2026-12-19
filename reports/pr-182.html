@@ -1,0 +1,222 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Take the verified route&#x27;s case-search decisions from a heap</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Take the verified route&#x27;s case-search decisions from a heap</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/182">#182</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+The normalizer of the verified route (`lean/checker/z3cert.py`, not trusted) derives an input clause that Z3
+simplified, and a tseitin lemma that is not a gate clause, by a CDCL case search. The search found each
+decision by a pass over all its variables, so d decisions among v variables cost d * v. The decision now comes
+from a heap ordered by activity, then by variable: the same decisions, so the same certificates, byte for byte
+on the 8 sample files measured. QF_LRA tta_startup/simple_startup_15nodes: normalizer 34.0 -&gt; 4.7 s, the whole
+route 34.5 -&gt; 5.2 s; uart-18.base 161.7 -&gt; 55.7 s. Nothing trusted changes: no file under `lean/Z3Checker`, not
+`refcheck.py`, no certificate format, no limit. Focus: scale.
+
+## Motivation
+
+`Normalizer.by_cases` hands an assertion&#x27;s gate clauses to `cdcl`, which emits every learned clause as a RUP
+step. At the end of its loop `cdcl` picked the unassigned variable of the largest activity like this:
+
+```python
+free = [v for v in variables if v not in value]
+v = max(free, key=lambda x: activity[x])
+```
+
+The searches that reach a full assignment decide the most: one that fails (an assertion is tried at radius 1,
+2, 4 and whole) and one with Farkas lemmas as theory conflicts, where each theory conflict needs every
+variable assigned. On simple_startup_15nodes 33.0 of the normalizer&#x27;s 34.2 s were 6 `cdcl` calls that take
+97,494 decisions among 12,730 variables: 1.24 billion variables gone over. `z3check` needs 0.1 s for the same
+file, so the route&#x27;s time was an untrusted search looking for its next decision. The lead is from the backlog
+(&quot;the time outside `farkas` on the tta_startup files&quot;, iteration 172).
+
+## Changes
+
+**Normalizer (`lean/checker/z3cert.py`, `cdcl` only: 40 lines added, 13 removed)**
+
+- `heap` holds an entry `(-activity, variable)` for every unassigned variable, so the first entry is the
+  largest activity and, on a tie, the smaller variable: the choice the pass made. `queued` is the activity of a
+  variable&#x27;s newest entry while that entry is in the heap; any other entry is stale.
+- `backjump(to)`: the code that unassigns the levels above `to` was written out twice and is now one function.
+  It pushes an entry for a variable it unassigns unless the queued one is current. An activity is bumped only
+  in conflict analysis, on assigned variables, so this is the one place where the heap has to be brought up to
+  date.
+- `decision()` pops until an entry is current and its variable unassigned.
+- After the review: once the heap has passed `4 * variables + 64` entries, `backjump` rebuilds it from the
+  current entries (at most one per variable), so its size is bounded by the variables of a search and not by
+  its conflicts.
+- `conflict_limit`, the 50 theory conflicts and the radii are as they were; the outcome on every file is the
+  same.
+
+**Tests (`lean/python/test_proof_to_lean_checker_case_search_cost.py`)**
+
+- Pinned (commit `6a4f5080a`). All three failed before the change (`state/iter-175/PINNED_base.md`, the
+  driver&#x27;s run on the base; repeated here with the base normalizer, see Verification) and pass now. They count
+  numbers that do not depend on the machine: the lines the modules of `lean/checker` execute (`sys.settrace`)
+  and, for `cdcl` alone, the dictionary and set lookups it makes with its variables.
+  - `CaseSearchCostTests.test_lines_grow_with_the_choices_a_case_search_decides_not_their_square`: at most 32
+    times the lines for 16 times the choices a search has to decide (117 times before, 15.8 now).
+  - `CaseSearchCostTests.test_a_search_looks_up_its_variables_in_proportion_to_its_decisions`: at most 16 times
+    the lookups for 8 times the choices (57.9 before, 7.8 now). This one also fails when the pass is moved
+    into a built-in.
+  - `CaseSearchCostTests.test_a_benchmark_of_long_case_searches_normalizes_within_its_lines` (slow tier):
+    simple_startup_15nodes under 400,000,000 lines (1,710,647,284 before, 123,709,153 now), no unjustified
+    step, no more than the one obligation it had, `z3check` derives the empty clause with &quot;failed 0&quot;.
+
+  No pinned test was renamed, deleted, skipped or loosened: no bound, size or assertion of the three changed.
+  After the review their docstrings, comments and failure messages say that the pass over the variables is the
+  search before this change.
+- New, `CaseSearchResultTests` (not pinned; it guards the heap&#x27;s bookkeeping, not the cost):
+  - `test_random_clauses_give_the_target_exactly_when_it_follows_by_steps_that_check`: 240 seeded random clause
+    sets around the satisfiability threshold with a target of up to two literals. `cdcl` derives the target
+    exactly when Z3 finds the clauses with the target&#x27;s complement unsatisfiable, and every step it emits
+    follows by unit propagation along its hint (the check `refcheck.py` makes).
+  - `test_a_long_search_checks_and_its_heap_stays_within_a_multiple_of_the_variables` (after the review): 7
+    pigeons in 6 holes, a search of 712 conflicts with no randomness. Every step is checked as above, the heap
+    never holds more than 10 times the variables although more than 50 times the variables are pushed (249
+    entries, 7,400 pushes), and every pop finds the smallest entry first.
+
+**Docs and arena report**: `doc/lean-proof-plan.md` (note of 2026-12-19); `LeanArena.md`, `lean/arena/*.json`,
+`doc/lean-arena/progress.*` (round 175, recorded at the last code commit).
+
+## Verification
+
+All on 2026-12-19 on the final commit `ecfcfce8c`, working tree clean, macOS arm64 (Apple M-series, 12
+cores), Z3 built from `3b2e1972e` (no C++ change). One driver run,
+`python3 state/iter-175/scratch/integrate/verify_all.py`, logs in `state/iter-175/scratch/integrate/verify/`.
+
+| Command | Result |
+| --- | --- |
+| each pinned id, `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v &lt;id&gt;` in `lean/python` | 3 of 3 OK: 3.6 s, 0.2 s and 18.9 s (the slow-tier benchmark) |
+| `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v --durations 8` on the nine modules that reach `z3cert` (`test_proof_to_lean_checker_case_search_cost`, `_divmod`, `_applications`, `_congruence`, `_cut`, `_farkas_cost`, `_rounded_sum`, `_wide_conjunction`, `test_proof_to_lean_arena`) | &quot;Ran 236 tests in 83.985s&quot;, OK, none skipped; slowest test 18.9 s (the pinned benchmark) |
+| `python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean*.py&#x27;` | &quot;Ran 1050 tests in 1293.408s&quot;, OK (skipped=57) |
+| `python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;` | &quot;Ran 130 tests in 28.318s&quot;, OK |
+| `./scripts/check_lean.sh` | exit 0, &quot;Build completed successfully (102 jobs).&quot;, &quot;Lean checks passed.&quot; (up to date: no Lean source changed) |
+| `python3 -m unittest discover -s &lt;z3test&gt;/scripts/proofs -p &#x27;test_proof*.py&#x27;` | &quot;Ran 50 tests in 17.695s&quot;, OK |
+| `python3 lean_arena.py run --jobs 4 --round 175 --note ...`, then `python3 lean_arena.py record` (at `689233cc7`, the last code commit) | exit 0; scripts 31 ACCEPT / 8 PARTIAL / 1 FAIL / 17 UNSUPPORTED / 21 NO CASE / 0 UNSOUND, verified 13 / 2 / 2 / 7 / 10 / 0: the counts of round 174. `results.json` differs from round 174&#x27;s only in `revision`, `round`, `timestamp` and 492 `ms` values (`state/iter-175/scratch/review/cmp_results.py 3b2e1972e HEAD`); `record` changed no `test.json` |
+| the pinned ids with the base normalizer (`6a4f5080a`) loaded as `z3cert` (`scratch/integrate/on_side.py --slow ... base`) | 3 of 3 FAIL in 58.5 s: &quot;over 32 times the lines for 16 times the choices&quot;, &quot;1948148 not less than or equal to 538368&quot;, &quot;more than 400000000 lines on QF_LRA_tta_startup_simple_startup_15nodes.smt2&quot; |
+
+Not run: the two `proof_matrix.py --lean` cells, `scripts/tests`, `test-z3`, `test_benchmarks.py`. There is no
+C++ change, nothing under `scripts/` changed, and the scripts route does not import `lean/checker`. Slow tier:
+run for the nine modules above, the only ones that reach `z3cert`; the other modules&#x27; slow tier was not run.
+
+### Benchmark, before and after
+
+The same inputs, commands and limits on both sides, measured here (not taken from the implementer):
+`python3 state/iter-175/scratch/integrate/stage.py base|tree NAME...`. Three stages, each in a process group
+of its own with 400 s: `z3log.py` (Z3 with the clause log, then trimming; z3 under `-T:600 -memory:8192`),
+`z3cert.py`, the compiled `z3check`. &quot;Before&quot; is the normalizer of `6a4f5080a` (the base plus the pinned
+tests), &quot;after&quot; the final tree. Wall time and the largest resident size among the stage&#x27;s processes. This
+route has no Lean text; its output is the certificate.
+
+| input | stage | before | after |
+| --- | --- | --- | --- |
+| QF_LRA tta_startup/simple_startup_15nodes.synchro.base (180,181 B), the pinned benchmark | clause log: solve + trim | 0.42 s, 93 MB; log 2,292,362 B, trimmed 302,062 B | 0.45 s, 93 MB; the same bytes |
+| | normalizer `z3cert.py` | **33.99 s**, 166 MB | **4.67 s**, 157 MB |
+| | certificate | 1,734,067 B; steps t 30687, r 1257, d 234, s 105, a 40, f 16, o 1 | the same bytes (SHA-256 `df11abf5b4cc2c63` both) |
+| | `z3check` | 0.10 s, 20 MB; 15,956 nodes, 32,340 steps, exit 0 | 0.10 s, 20 MB; the same, exit 0 |
+| | whole route | 34.5 s, 166 MB | 5.2 s, 157 MB |
+| QF_LRA tta_startup/simple_startup_11nodes.synchro.base (105,945 B) | clause log | 0.28 s, 58 MB; trimmed 181,051 B | 0.29 s, 58 MB; the same bytes |
+| | normalizer | **8.68 s**, 124 MB | **2.50 s**, 126 MB |
+| | certificate, `z3check` | 197,235 B; 0.02 s, 10 MB, exit 0 | the same bytes (`be938e84fef2b3a9`); 0.02 s, exit 0 |
+
+The normalizer stage on the other six files of the comparison (their clause logs are the same bytes on both
+sides, and `z3check` gives the same exit code and counts):
+
+| input | Z3 solve + trim | normalizer before | normalizer after | certificate |
+| --- | --- | --- | --- | --- |
+| QF_LRA uart/uart-18.base (rejected either way: 10 unjustified tseitin steps, `z3check` exit 1) | 335 s, 1,355 MB | 161.68 s, 301 MB | 55.73 s, 302 MB | 5,224,172 B, `dfcaa35e800a4e78` both |
+| QF_LRA spider_benchmarks/current_frame.base | 0.15 s | 6.55 s, 94 MB | 4.58 s, 94 MB | 48,562 B, `30ea4077aa031b72` both |
+| QF_LRA spider_benchmarks/mode_cntrl.base | 0.10 s | 1.20 s, 86 MB | 1.18 s, 87 MB | 51,218 B, `e338bbb30af601ff` both |
+| QF_LRA clock_synchro/clocksynchro_9clocks.main_invar.induct | 72 s, 250 MB | 4.86 s, 146 MB | 4.69 s, 146 MB | 1,444,961 B, `3e2ea1774b714723` both |
+| QF_LRA 2017-Heizmann copyInit_ground.i_3_2_2.bpl_7 | 177 s, 1,402 MB | 12.96 s, 288 MB | 12.78 s, 289 MB | 6,708,048 B, `921338b1ca74e650` both |
+| QF_LIA cut_lemmas/20-vars/cut_lemma_03_012 | 7.4 s | 2.08 s, 105 MB | 2.06 s, 105 MB | 141,933 B, `528c88173134209d` both |
+
+Verification is unchanged: the certificates are the same bytes, so `z3check` checks the same steps with the
+same verdict (15nodes and 11nodes: empty clause derived, failed 0, 1 obligation, as before; uart-18 rejected as
+before). Peak memory is the same within 10 MB; the files without a long case search do not move.
+
+Counts that do not depend on the machine (`python3 state/iter-175/scratch/impl/counts.py --benchmark` on the
+final tree; the base numbers are the test generator&#x27;s, reproduced by the failing pinned tests), and the
+generated family of the first pinned test in seconds (`python3 state/iter-175/scratch/fam.py impl/base|tree
+tree 200 800 3200 6400 --nocount`, run here while the suite ran):
+
+| measure | before | after |
+| --- | --- | --- |
+| lines executed in `lean/checker`, simple_startup_15nodes | 1,710,647,284 | 123,709,153 |
+| lines, a mode step among 200 / 800 / 3,200 Boolean choices | 2,314,627 / 17,921,532 / 270,879,574 (117 times from 200 to 3,200) | 1,105,295 / 4,115,004 / 17,501,521 (15.8 times) |
+| seconds, the same family at 200 / 800 / 3,200 / 6,400 choices (certificates of the same size) | 0.09 / 0.43 / 4.96 / 18.25 | 0.07 / 0.19 / 0.76 / 1.50 |
+| lookups by variable of `cdcl` alone, 100 / 200 / 400 / 800 choices | 33,648 / 127,148 / 494,148 / 1,948,148 (57.9 times) | 4,659 / 9,159 / 18,159 / 36,159 (7.8 times) |
+
+### The same decisions
+
+Checked on the final tree with a scratch copy of the normalizer that, after every heap decision, computes the
+variable again by the old pass and must agree (the reviewer&#x27;s `mk_assert.py`, here also counting rebuilds and
+checking the heap&#x27;s bound):
+
+- 6,600 random clause sets against the base `cdcl` (`fuzz_assert.py 0 300`, `300 6300`, `0 300 --hard`): the
+  same result and the same emitted steps on each; 338,543 decisions, 0 mismatches, 5,872 heap rebuilds.
+- 400 generated QF_LRA inputs that reach the search with theory conflicts: 78,911 decisions, 0 mismatches.
+- 8 sample files with saved trimmed logs: 228,501 decisions (195,968 in searches with theory conflicts, the
+  longest search 81,664), 0 mismatches.
+
+### CI
+
+The tests are in `lean/python/test_proof_to_lean_checker_case_search_cost.py`, which matches
+`test_proof_to_lean*.py`. They run in the workflow &quot;Lean proofs&quot; (`.github/workflows/lean-proofs.yml`, nightly
+and on demand), job &quot;Lean proof checks (shard N)&quot;, step &quot;Check native proofs in Lean&quot;
+(`scripts/ci_lean_proofs.sh`, check &quot;Lean reconstruction tests&quot;). That script does not set
+`Z3_LEAN_SLOW_TESTS`, so the slow-tier benchmark test is skipped there; the two fast pinned tests and the two
+result tests run. `ci.yml` runs only `test_proof_certificate.py` and `test_proof_to_lean.py` by name, so no
+push or pull-request job loads them. Fast tier of the module: 5 s; the slow-tier test 19 s.
+
+## Review
+
+Verdict APPROVE; no blocker, no major. I read `cdcl` and agree with the review&#x27;s argument for &quot;the same
+decisions&quot; (an activity changes only while its variable is assigned; `backjump` is the only place that
+unassigns; ties go to the smaller variable on both sides), and repeated its check on the final tree (above).
+One minor and two nits, all fixed in `689233cc7`.
+
+1. **minor**, fixed. `CaseSearchResultTests` asserted a longest search of more than 100 steps, which holds for
+   the test&#x27;s seed by 3 (103) and fails under 46 of the 60 seeds 150 to 209 the reviewer tried: a correct
+   change of the search order could turn it red. The bound is now 25; with the same generator under the seeds 0 to 299
+   the four sample numbers are at least 105, 90, 82 and 51 against bounds of 60, 60, 40 and 25
+   (`scratch/integrate/seeds.py 0 300`). The long search the bound was meant to secure is now a test of its
+   own on the pigeonhole problem, which has no randomness and no short refutation.
+2. **nit**, fixed by the review&#x27;s first suggestion. Stale heap entries were never removed, so the heap grew
+   with the conflicts (the review: 82,874 entries for 200 variables after 5,000 conflicts). `backjump` now
+   rebuilds the heap from the current entries once it has passed `4 * variables + 64`. 7 pigeons in 6 holes:
+   5,735 -&gt; 249 entries; over the 6,600 random sets above the largest heap is 865 entries (201 variables). The
+   emitted steps are the same and the time is the same (8 pigeons in 7 holes, 3,390 conflicts: 4.9 to 5.1 s
+   on either side in two runs each, 23,683 -&gt; 321 entries). On the sample files run with the asserting copy
+   the rebuild never ran (their searches have thousands of variables and few conflicts), and the 8 benchmark
+   certificates are the bytes of the base. The new test fails on the reviewed code (&quot;the heap of decisions held 5735 entries for 42
+   variables&quot;) and on four broken rebuilds out of five (`scratch/integrate/mk_mutants.py`: keeps the stale
+   entries, does not order the list, keeps every entry of a queued variable, never runs). The fifth, a
+   rebuild that drops the entries of assigned variables, passes the committed tests; the asserting copy
+   catches it (`fuzz_assert.py 0 100 --hard`: &quot;decision 209, the pass gives 145&quot;).
+3. **nit**, fixed. The module docstring and the pinned tests&#x27; docstrings, comments and failure messages
+   described the pass over the variables in the present tense. They now say it is the search before this
+   change; the lines counted after the change are updated (one more line per backjump: 123,707,694 -&gt;
+   123,709,153 on the benchmark; the lookups are the same).
+
+## Risks and follow-ups
+
+- &quot;Nothing but the cost changes&quot; rests on the heap returning the variable the pass returned. A later change
+  that bumps an unassigned variable would leave it without a current entry: the search would decide another
+  variable first or stop with an `IndexError` on the empty heap. Loud, and never unsound: the normalizer is
+  not trusted and `z3check` checks every step. The committed tests check results, steps and the heap&#x27;s size
+  and order, not the identity of the decisions with the old pass; that was checked with the scratch copy.
+- The heap test reaches the heap through the module&#x27;s `heapq` name. A search that keeps its queue another way
+  fails it with a message that says so.
+- The line-count pins depend on how the code is laid out in lines; the growth bounds have a factor of two.
+- The benchmark keeps its one obligation, and uart-18 is still rejected: this change is cost only.
+- Follow-ups (backlog): `propagate_local` reads every clause of a literal&#x27;s occurrence list (no watched
+  literals), now the first cost on 15nodes (4.1 of 14.6 s profiled); the search with theory conflicts asks for
+  one only at a full assignment (about 1,600 decisions per theory conflict on 15nodes) and gives up after 50,
+  which is the obligation of 15nodes and 11nodes; uart-18&#x27;s remaining 56 s in 246 searches; `by_cases` copying
+  the clauses and occurrence lists for its rollback mark.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+</pre></body></html>
