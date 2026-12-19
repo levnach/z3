@@ -1,0 +1,209 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Read Bool arguments in the verified checker&#x27;s congruence step</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Read Bool arguments in the verified checker&#x27;s congruence step</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/183">#183</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+The verified route (`lean/checker/z3cert.py`, then the compiled Lean checker `z3check`) rejected every input
+that needs a congruence over Bool arguments: `f(x = y) = f(y = x)` (Z3&#x27;s `comm` term) and `f(p) = f(q)` once
+`p` and `q` have one truth value. The congruence step of `z3check` now accepts a pair of arguments that are two
+formula nodes (any kind but `ite`) with one truth value: one key, or both keys true under the clause&#x27;s
+premises, or both false. The soundness proof covers the new case; `check_sound` and `check_unsat` keep their
+statements and their three axioms. Lean Arena, verified route: `log euf comm / with applications` FAIL -&gt;
+ACCEPT, no mutant accepted. Focus: coverage.
+
+## Motivation
+
+A function may take Bool arguments in the verified route, but the congruence step (`c`; `congrLit`, `argsEq` in
+`lean/Z3Checker/Check.lean`) took a pair of arguments only when it was one node twice or two terms with linear
+forms whose equality is true or a premise. Two formula nodes have no linear form, so the normalizer gave up on
+the `cc` term and wrote the lemma as an `x` step (&quot;euf lemma not justified&quot;). Z3 logs two shapes of such lemmas:
+
+- `(infer (= (f (= x y)) (f (= y x))))`, justified with `(comm (= (= y x) (= x y)))`: the checker already gives
+  both arguments one key (`x - y = 0`).
+- `(infer q p (= (f p) (f q)))` and `(infer (not q) (not p) (= (f p) (f q)))`: Z3&#x27;s congruence closure merges an
+  assigned Bool term with `true` or `false`, so `p = q` gives one lemma per value.
+
+Both are congruences in the checker&#x27;s semantics: `value` gives a formula node `(0, b)` with `b` its truth value,
+so two formulas with one truth value are equal arguments. This was the only FAIL of the Arena&#x27;s verified route
+inside the fragment the checker already has (Int, Real, Bool, functions with an Int or Real value), and the
+backlog&#x27;s next candidate after the congruence step (#180) and div / mod (#181).
+
+| inputs | before | after |
+| --- | --- | --- |
+| Arena, verified route: `log euf comm / with applications` | FAIL | ACCEPT |
+| Arena, verified route, rules: ACCEPT / PARTIAL / FAIL / UNSUPPORTED / UNSOUND | 13 / 2 / 2 / 7 / 0 | 13 / 3 / 1 / 7 / 0 |
+| the 35 whole inputs of the new test module (10 + 17 + 8) | 0 certified | 35 certified |
+| 1,500 generated inputs with a `cc` term over functions with Bool and Int arguments (reviewer&#x27;s generator, seeds 21 to 23) | 425 certified | 561 certified, none lost |
+| 65 sample files with a saved trimmed log (QF_AUFLIA, QF_LIA, QF_UFLIA) | 35 certified | 35 certified; the 49 certificates written are the base&#x27;s bytes |
+
+`log euf comm` as a rule is PARTIAL, not ACCEPT: its other class, `equalities`, is over an uninterpreted sort,
+which the route refuses (UNSUPPORTED). No file of `z3test/regressions/smtlib-sample` declares a function with a
+Bool argument and an Int or Real value, so no benchmark row changes.
+
+## Changes
+
+**Checker (`lean/Z3Checker/Check.lean`, compiled to `z3check`; trusted only through its proof)**
+
+- `Node.isProp`: the formula kinds whose value is `(0, truth value)` whatever is below them, that is every
+  formula kind but `ite`. An `ite` has the value of a branch, and `(ite p x q)` with a term `x` has the key of
+  a formula, so an `ite` argument stays refused.
+- `keyTrue`, `propsEq`: two nodes are formulas with one truth value when the key ids `ts` are true: one key, or
+  both keys true (one of `ts`, or the constant `true`), or the complements of both.
+- `argsEq` falls back to `propsEq` for a pair without two linear forms. `stepOk` hands the congruence step the
+  premises as key ids too (the complements of the clause&#x27;s keys). The line format `c ID LIT...` and
+  `Parse.lean` are unchanged.
+
+**Proof (`lean/Z3Checker/Proof/Congr.lean`, `Proof/Sound.lean`)**
+
+- `isProp_fst`, `keyTrue_sound`, `propsEq_sound`, the new branch of `argsEq_sound`, and the `congr` case of
+  `stepOk_sound` (the complements of a false clause&#x27;s keys are true). `InfoOk`, `value`, the key table and the
+  statements of `check_sound` and `check_unsat` are unchanged. No `sorry`, no new axiom.
+
+**Mirror (`lean/checker/refcheck.py`)**: `PROPOSITIONS`, `propositions_equal`, the premises&#x27; key ids in
+`congruence_ok`, as in Lean.
+
+**Normalizer (`lean/checker/z3cert.py`, `Normalizer.congruence`; not trusted)**
+
+- A pair of Bool arguments with one key adds nothing to the congruence step&#x27;s clause; otherwise the lemma&#x27;s own
+  literals that make both arguments true or both false go into it; with none, the `cc` term is given up as
+  before.
+- The step that ends a lemma which is more than its congruences (`f(p) = x`, `f(false) = y`, `not p` give
+  `x = y`) is tried on the lemma&#x27;s linear literals without the false equality atoms that only decide Bool
+  arguments, then with each such atom (a linear step takes one disequality), and, after the review, last on
+  the whole clause, which is what the step asked before this change.
+
+**Tests**
+
+- Pinned (commit `d85a89e15`). All six failed before the change (`state/iter-176/PINNED_base.md`, the driver&#x27;s
+  run on the base) and pass now:
+  - `test_proof_to_lean_arena.TestLeanArena.test_log_euf_comm__equality_argument` (new expectation `verified:
+    with applications: ACCEPT`), `...test_log_euf_comm__equality_argument_beside_a_premise` and
+    `...test_log_euf_cc__boolean_arguments` (two new arena inputs with mutants);
+  - `test_proof_to_lean_checker_bool_arguments.CheckerBoolArgumentTests.test_arguments_that_are_one_formula_up_to_commutativity`
+    (10 whole inputs; 5 certificates with a node line changed into a satisfiable problem are refused),
+    `...test_arguments_with_one_truth_value_under_the_premises` (17 whole inputs) and
+    `...test_hand_written_logs_and_certificates` (8 genuine logs accepted, 11 forged logs and 11 hand-written
+    certificates of satisfiable problems refused, two of them over an `ite` with a term branch).
+
+  No pinned test was renamed, deleted, skipped or loosened, and no assertion of theirs changed
+  (`git diff d85a89e15 HEAD` on the module only adds lines).
+- Not pinned, same module: `test_lemmas_that_end_with_a_linear_step` (8 whole inputs: 6 from the implementer, 2
+  added after the review) and `test_lemmas_that_end_with_a_tautology_over_a_literal_that_is_not_linear` (added
+  after the review: 3 hand-written logs accepted, 4 for satisfiable inputs refused).
+
+**Docs and arena report**: `lean/Z3Checker/README.md`, the header of `z3cert.py`, a dated note in
+`doc/lean-proof-plan.md`, the docstring of `test_proof_to_lean_checker_congruence.py`; `LeanArena.md`,
+`lean/arena/*.json`, `doc/lean-arena/progress.*` (round 176).
+
+## Verification
+
+All on 2026-12-19 on the final commit `5fdc485dc`, working tree clean, macOS arm64, Z3 built from the base (no
+C++ change). One run, `python3 state/iter-176/scratch/integrate/verify_all.py`, logs in
+`state/iter-176/scratch/integrate/verify/`.
+
+| Command | Result |
+| --- | --- |
+| each pinned id, `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v &lt;id&gt;` in `lean/python` | 6 of 6 OK, 0.4 to 0.9 s each |
+| `lake build z3check Z3Checker Z3Checker.Proof` in `lean/` (the soundness proof, which `check_lean.sh` does not build) | &quot;Build completed successfully (45 jobs).&quot; |
+| `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v --durations 8` on the nine `test_proof_to_lean_checker_*` modules and `test_proof_to_lean_arena` | &quot;Ran 243 tests in 87.744s&quot;, OK, none skipped; slowest test 19.9 s; includes `test_soundness_theorem_covers_function_interpretations` (the theorems&#x27; axioms are `propext`, `Classical.choice`, `Quot.sound`) |
+| `python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean*.py&#x27;` | &quot;Ran 1057 tests in 1305.236s&quot;, OK (skipped=57), exit 0 |
+| `python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;` | &quot;Ran 130 tests in 28.386s&quot;, OK |
+| `./scripts/check_lean.sh` | exit 0, &quot;Build completed successfully (102 jobs).&quot;, &quot;Lean checks passed.&quot; |
+| `python3 -m unittest discover -s &lt;z3test&gt;/scripts/proofs -p &#x27;test_proof*.py&#x27;` | &quot;Ran 50 tests in 17.823s&quot;, OK |
+| `python3 lean_arena.py run --jobs 4 --round 176 --note ...`, then `python3 lean_arena.py record`, at `13e339870` (the last code commit) | exit 0; scripts 31 ACCEPT / 8 PARTIAL / 1 FAIL / 17 UNSUPPORTED / 21 NO CASE / 0 UNSOUND, verified 13 / 3 / 1 / 7 / 10 / 0. `results.json` differs from the round measured before the review fix only in `revision`, `timestamp` and 541 `ms` values; `record` changed no `test.json` |
+
+The module of this gap takes 1.4 s (five tests); an arena unit about 1 s. Nothing is in the slow tier.
+
+Not run: the two `proof_matrix.py --lean` cells, `scripts/tests`, `test-z3`, `test_benchmarks.py`. There is no
+C++ change, nothing under `scripts/` changed, and the scripts route does not import `lean/checker`. The slow
+tier was run for the ten modules above, the only ones that reach `z3cert.py` or `z3check`.
+
+Beyond the tests, run here by the integrator (scripts in `state/iter-176/scratch/integrate/`, no Lean process;
+`base` is `z3cert.py` and `refcheck.py` of `d85a89e15`, `reviewed` those of `b8dd1d7af`, one process per input
+and side, `z3check` and `refcheck.py` compared on every certificate):
+
+- `cmp_all.py`: the reviewer&#x27;s 1,540 generated inputs with saved clause logs and the 65 sample files. Base
+  certifies 10 + 425 + 35, reviewed and final tree 14 + 561 + 35. Nothing a side before certifies is lost, no
+  input has more unjustified steps, no exception, `z3check` and `refcheck.py` agree everywhere, and the final
+  tree&#x27;s certificate is the reviewed code&#x27;s byte for byte on all 1,589 inputs that produce one (16 sample files
+  are refused for an unsupported sort on every side), and the base&#x27;s on the 49 sample files.
+- `gen_taut.py 31 400` + `cmp.py`: 400 generator-written logs of the lemma shape of review finding 1 (a
+  congruence, then a propositional step over a formula of `r` and the `cc` equality), 73 of them for
+  unsatisfiable inputs. Base accepts 62, reviewed 59 (3 of the base&#x27;s lost), final tree 71 (all of both, and 9
+  more over Bool arguments); none of the 327 satisfiable inputs is accepted on any side.
+- `impl/fuzz_steps.py 301 600` (the implementer&#x27;s script, a seed not run before): 600 random graphs, 2,384
+  congruence steps; `z3check` and `refcheck.py` check and fail the same steps on every certificate; 792 steps
+  accepted, 569 by the new rule only, each valid for Z3 over the reading of the graph that `value` states.
+- `review/scale.py new 2000,-1 2000,1000 2000,1000,1`: a function of 2,000 Bool arguments each decided by a
+  unit: normalizer 0.36 s, `z3check` 0.02 s; with a chain of 1,000 equalities and a refuted deciding atom:
+  0.61 s and 0.03 s.
+
+Run by the implementer and the reviewer on the reviewed commit and not repeated here (the Lean code and the
+mirror are unchanged since): 4,100 further random graphs through `fuzz_steps.py` with its self-test, 26
+hand-written one-step certificates at the edges of the rule, `#print axioms` of the two theorems.
+
+### CI
+
+The tests are in `lean/python/test_proof_to_lean_checker_bool_arguments.py`, which matches
+`test_proof_to_lean*.py`, and in three arena test directories. They run in the workflow &quot;Lean proofs&quot;
+(`.github/workflows/lean-proofs.yml`, on demand), job &quot;Lean proof checks (shard N)&quot;, step &quot;Check native proofs
+in Lean&quot; (`scripts/ci_lean_proofs.sh`: the check &quot;Lean reconstruction tests&quot; for the module, &quot;Lean Arena
+inference rule tests&quot; in shard 1 for the arena units). `ci.yml` runs only `test_proof_certificate.py` and
+`test_proof_to_lean.py` by name, so no push or pull-request job loads them.
+
+## Review
+
+Verdict APPROVE; no blocker, no major. I read the Lean change and its proof, the mirror and the normalizer, and
+agree with the review: the soundness side is carried by `propsEq_sound` and the unchanged theorems, and the one
+defect is a completeness regression in the untrusted normalizer. Fixes are in `13e339870`.
+
+1. **minor**, fixed. `z3cert.py`: the last step of a congruence lemma was asked of the linear literals only, so
+   a lemma the base closed with a tautology step over a literal that is not linear (`not (x = y) or not (r =
+   (u x = u y)) or r` with `(cc (= (u x) (u y)))`) became an `x` step. Reproduced here: the review&#x27;s
+   hand-written log is accepted by the base (`a 3, c 1, t 1, r 2`), rejected by the reviewed code (`x 1`), and
+   accepted by the final tree with the base&#x27;s steps. The fix keeps the two new attempts and tries the whole
+   clause last when it is none of the clauses already tried: the base&#x27;s call, and nothing else when the earlier
+   attempts succeed, so every certificate the reviewed code produced is unchanged (1,589 of 1,589 above). I
+   took this order rather than the review&#x27;s &quot;whole clause first&quot; for that reason; both orders pass the
+   module. New test `test_lemmas_that_end_with_a_tautology_over_a_literal_that_is_not_linear`: its three
+   genuine logs fail on the reviewed code, and two of them (Bool arguments) fail on the base.
+2. **nit**, recorded and repaired by a run. The implementer&#x27;s input fuzz called &quot;the new rule off&quot; the tree
+   with the mirror&#x27;s kind list emptied, so both arms carried the changes to the last step and the run was no
+   evidence for them. The reviewer compared against the real base (nothing lost of 1,500); `cmp_all.py` above
+   repeats that on the final tree with the real base and the reviewed code as separate sides.
+3. **nit**, fixed. No input pinned that the deciding false equalities are retried one at a time. Two inputs
+   added to `WITH_A_LINEAR_STEP` (two deciding false equalities over `h (Bool Bool) Real`, the lemma refutes
+   the first or the second; the review&#x27;s `g2` input would have needed a new declaration in the module&#x27;s
+   shared header, which the pinned inputs use). A variant that retries with all of them at once fails both, as
+   does one without the retry (`mk_mutants.py`, `on_sides.py`). Not separated by any whole input: a retry of
+   only the first deciding equality, because Z3 lists the atom a lemma refutes first in both.
+
+Review suggestions outside this change, left for the backlog: `from_z3` keeps a Bool `distinct` as a `distinct`
+node (the checker gives it an opaque key and derives nothing from it, so it is a coverage and fidelity matter,
+not an accepted wrong step); `refcheck.check` raises `IndexError` on a `c` step with a literal of a missing
+node where `z3check` fails the step (malformed certificates only, unchanged expression).
+
+## Risks and follow-ups
+
+- `propsEq` trusts `Node.isProp` for &quot;the value is `(0, b)`&quot;. That is proved by cases on the node kind
+  (`isProp_fst`); a formula kind added to `Node` later must get its case or stay out of `isProp`, and the proof
+  fails to build otherwise.
+- Premises are compared by key id. The proof does not rely on hash-consing: a key id among the premises is
+  true whatever else has that id, so a duplicate key could only make the step refuse.
+- Normalizer cost: a congruence lemma whose last step fails pays one linear program per deciding false equality
+  and one more tautology check of the whole clause. Lemmas without Bool pairs pay what they paid before, and
+  the 65 sample files produce the reviewed code&#x27;s certificates. A lemma with thousands of deciding equalities
+  that still fails was not measured (Z3 was not seen to log one).
+- Every use of the change is in unit tests, the arena and generated inputs: no sample benchmark has a function
+  with a Bool argument and an Int or Real value.
+- Follow-ups (backlog): Bool `ite` arguments (`f (ite r p q)`), every unjustified euf lemma left in the
+  implementer&#x27;s input fuzz; argument formulas equal by a congruence of their own while neither truth value is
+  known (`f (= x 12)` against `f (= z 12)` under `x = z`); inputs whose assertion Z3 rewrites before the log
+  (an obligation for the input clause); Bool-valued functions and uninterpreted sorts (`log euf comm /
+  equalities` stays UNSUPPORTED); the two review suggestions above.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+</pre></body></html>

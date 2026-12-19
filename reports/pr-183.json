@@ -1,0 +1,14 @@
+{
+  "number": 183,
+  "title": "Read Bool arguments in the verified checker's congruence step",
+  "pr_url": "https://github.com/levnach/z3/pull/183",
+  "page": "https://levnach.github.io/z3/reports/pr-183.html",
+  "merge_sha": "",
+  "date": "2026-12-19T17:02:27Z",
+  "iteration": 176,
+  "summary": "HTML description of the pull request.",
+  "state": "OPEN",
+  "head_sha": "5fdc485dcf2b0fa5f941aabbe61346b543285dc8",
+  "base_sha": "8a347121ab0f1585a7afab416ef23d01c4d474ae",
+  "repository": "levnach/z3"
+}
