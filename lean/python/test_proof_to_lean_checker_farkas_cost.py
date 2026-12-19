@@ -2,13 +2,15 @@
 
 The verified route is Z3's sat.smt clause log, the normalizer lean/checker/z3cert.py (not
 trusted) and the compiled checker z3check. The normalizer finds the multipliers of a linear
-arithmetic lemma by an exact LP that it hands to Z3 through the Python API (`farkas`): one
-unknown per premise, one equation per variable. It writes every equation over every premise,
-`y_i * 0` included, and builds the coefficient map of a premise again for each variable: a query
-over p premises and v variables costs p * v terms, whatever the number of coefficients that are
-not zero. The LP itself is nothing: Z3 solves it in milliseconds.
+arithmetic lemma by an exact LP that Z3 solves (`farkas`): one unknown per premise, one equation
+per variable. Until iteration 172 it handed the LP to Z3 through the Python API: it wrote every
+equation over every premise, `y_i * 0` included, and built the coefficient map of a premise
+again for each variable, so a query over p premises and v variables cost p * v terms, whatever
+the number of coefficients that are not zero. The LP itself is nothing: Z3 solves it in
+milliseconds.
 
-Where it shows (measured 2026-12-18, Apple M-series, each stage in a process of its own):
+Where it showed (measured 2026-12-18 before the change, Apple M-series, each stage in a process
+of its own):
 
 - QF_LRA spider_benchmarks/mode_cntrl.base (9,039 bytes, one assertion over 126 arithmetic
   atoms; data/QF_LRA_spider_mode_cntrl.base.smt2): clause log and trimming 0.5 s, z3check
@@ -24,13 +26,13 @@ Where it shows (measured 2026-12-18, Apple M-series, each stage in a process of 
   main_invar.induct: 30.1 of 31.0 s in 2,784 calls.
 
 With the equations written from the coefficients that are not zero (a scratch prototype) the
-same four files normalize in 6.0, 10.9, 15.2 and 9.1 s with the same outcome.
+same four files normalized in 6.0, 10.9, 15.2 and 9.1 s with the same outcome.
 
 Since iteration 172 the normalizer writes an LP once as SMT-LIB text, each equation from the
 premises that mention its variable, and hands it to Z3 in one call (`lp_columns`, `lp_sum`,
 `lp_solver` in z3cert.py; `implicit_equalities` too): the four files normalize in 1.2, 6.6, 8.7
-and 4.7 s, and the benchmark in 4,530,433 calls. What is said above and in the comments on the
-bounds below is the state before it.
+and 4.7 s, and the benchmark in about 4.6 million calls. The numbers above, those in the
+comments on the bounds below and the causes the failure messages name are the state before it.
 
 The tests count the Python-level calls the normalizer makes (`sys.setprofile`): the count does
 not depend on the machine, and it is what the time is spent on. It depends a little on the
@@ -328,10 +330,43 @@ class LinearProgramTests(unittest.TestCase):
         self.assertGreater(refuted, 50, "the family has too few systems without a solution")
         self.assertLess(refuted, 250, "the family has too few systems with a solution")
 
+    def test_a_coefficient_that_is_not_an_integer_is_written_exactly(self):
+        """refcheck's linear forms have integer coefficients (its keys clear the denominators),
+        but the LP text must not round one that is not: with 3/2 written as 1 the first system
+        below gets the multipliers 1, 1, which do not cancel x."""
+        from fractions import Fraction
+        z3cert, _ = checker_modules()
+        half = Fraction(1, 2)
+        systems = [
+            # 3/2 x <= 0 and 1 - x <= 0
+            [("le", (((1, Fraction(3, 2)),), 0)), ("le", (((1, -1),), 1))],
+            # x - 1/2 <= 0 and 1/3 - 2/3 x < 0: the sum is 0 < 0, the constants are not integers
+            [("le", (((1, 1),), -half)), ("lt", (((1, Fraction(-2, 3)),), Fraction(1, 3)))],
+            # -5/2 x + y = 0, y - 5 <= 0 and 2.25 - x <= 0 (a float)
+            [("eq", (((1, Fraction(-5, 2)), (3, 1)), 0), True), ("le", (((3, 1),), -5)), ("le", (((1, -1),), 2.25))],
+        ]
+        for premises in systems:
+            answer = z3cert.farkas(premises)
+            self.assertIsNotNone(answer, premises)
+            self.assertTrue(all(type(c) is int for c in answer), answer)
+            self.assertTrue(all(c >= 0 for c, p in zip(answer, premises) if p[0] != "eq"), answer)
+            left, constant = {}, Fraction(0)
+            for c, p in zip(answer, premises):
+                constant += c * Fraction(p[1][1])
+                for v, a in p[1][0]:
+                    left[v] = left.get(v, 0) + c * Fraction(a)
+            self.assertFalse(any(left.values()), "%s by %s leaves %s" % (premises, answer, left))
+            strict = any(c for c, p in zip(answer, premises) if p[0] == "lt")
+            self.assertTrue(constant > 0 or (constant == 0 and strict),
+                            "%s by %s sums to %s" % (premises, answer, constant))
+        self.assertIsNone(z3cert.farkas([("le", (((1, Fraction(3, 2)),), 0)), ("le", (((1, -1),), -1))]))
+        self.assertEqual(z3cert.implicit_equalities(
+            [("le", (((1, half), (3, half)), -3)), ("le", (((1, -1), (3, -1)), 6)), ("le", (((1, 1),), -4))]), {0, 1})
+
     def test_calls_of_the_implicit_equalities_grow_with_the_bounds_not_their_square(self):
         """`implicit_equalities` on a cycle x0 <= x1 <= ... <= x0, where every bound holds with
         equality: 8 times the bounds may cost 20 times the calls. Measured 2026-12-18 at 50 /
-        100 / 200 / 400 bounds: 13,260 / 26,389 / 52,689 / 105,289 calls (7.9 times); with a
+        100 / 200 / 400 bounds: 13,410 / 26,689 / 53,289 / 106,489 calls (7.9 times); with a
         term per bound and variable built through the Python API 613,433 / 2,356,262 /
         9,231,962 / 36,543,362 (59.6 times)."""
         z3cert, _ = checker_modules()

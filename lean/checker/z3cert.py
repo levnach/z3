@@ -1090,9 +1090,20 @@ def lp_columns(premises):
     return columns, constants
 
 
+def lp_number(c):
+    """SMT-LIB text of a rational number, exact: an integer (every coefficient of refcheck's
+    linear forms is one) or anything else Fraction takes, never rounded."""
+    if type(c) is not int:
+        c = Fraction(c)
+        if c.denominator != 1:
+            return "(/ %s %d.0)" % (lp_number(c.numerator), c.denominator)
+        c = c.numerator
+    return "%d.0" % c if c >= 0 else "(- %d.0)" % -c
+
+
 def lp_sum(terms):
-    """SMT-LIB text of the sum of c * y_i over the (i, c) of `terms`, c an integer."""
-    parts = ["(* %s y%d)" % ("%d.0" % c if c >= 0 else "(- %d.0)" % -c, i) for i, c in terms]
+    """SMT-LIB text of the sum of c * y_i over the (i, c) of `terms`, c a rational number."""
+    parts = ["(* %s y%d)" % (lp_number(c), i) for i, c in terms]
     return "(+ %s)" % " ".join(parts) if len(parts) > 1 else parts[0] if parts else "0.0"
 
 

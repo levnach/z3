@@ -6957,7 +6957,7 @@ returns, and with it which lemmas a case search learns; z3check checks
 every multiplier as before. Normalizer before -> after on the same trimmed
 logs (2026-12-18; the outcome of z3check and the obligations are unchanged
 on each): QF_LRA spider_benchmarks mode_cntrl.base 61.0 -> 1.2 s
-(984,022,195 -> 4,530,433 Python-level calls), current_frame.base 209.3 ->
+(984,022,195 -> 4,612,303 Python-level calls), current_frame.base 209.3 ->
 6.6 s, tta_startup simple_startup_11nodes 133.4 -> 8.7 s and
 simple_startup_15nodes 285.3 -> 34.2 s, clocksynchro_9clocks
 main_invar.induct 30.6 -> 4.7 s, 2017-Heizmann copyInit 47.8 -> 12.7 s;
@@ -6970,7 +6970,9 @@ before) and for 8 times the bounds of `implicit_equalities` (7.9, 59.6), at
 most 32 times for 16 times the atoms a case search assigns (12.1, about
 100), under 250 million on mode_cntrl with no more obligations; and
 `farkas` against Z3 on 300 random systems with strict bounds, constants and
-coefficients of 20 digits.
+coefficients of 20 digits. A number goes into the text exactly
+(`lp_number`): the checker's linear forms have integer coefficients, and
+one that is not an integer is written as a quotient, not rounded (review).
 
 ### The verified checker finds an input clause's conjunct by its key (2026-12-17)
 
