@@ -53,7 +53,9 @@ node line of a quotient or a remainder (test_node_lines_of_div_and_mod_are_check
 
 import re
 import sys
+import tempfile
 import unittest
+from pathlib import Path
 
 import lean_arena
 from test_proof_to_lean_checker_applications import clause_log, variables, verified
@@ -225,6 +227,36 @@ NODE_LINES = [
 ZERO_DIVISORS = ["n 0 iv x\nn 1 div 0 0\nA 1\n", "n 0 iv x\nn 1 div 0 3\nn 2 mod 0 0 1\nA 2\n"]
 
 
+# What the checker's theorem says about a quotient and a remainder: their values in `value`, the
+# semantics check_sound is stated over, are Lean's `/` and `%` on Int of the argument's value,
+# and those are Euclidean division, as SMT-LIB defines div and mod for a divisor that is not 0.
+SEMANTICS = """import Z3Checker.Proof
+open Z3Checker
+
+example (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs) (n a : Nat) (k : Int)
+    (h : g[n]? = some (.idiv a k)) :
+    (value g ρ σ β φ n).1 = (((if a < n then value g ρ σ β φ a else (0, false)).1.floor / k : Int) : Rat) :=
+  value_idiv h ρ σ β φ
+
+example (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Funs) (n a d : Nat) (k : Int)
+    (h : g[n]? = some (.imod a k d)) :
+    (value g ρ σ β φ n).1 = (((if a < n then value g ρ σ β φ a else (0, false)).1.floor % k : Int) : Rat) :=
+  value_imod h ρ σ β φ
+
+example (x k : Int) (hk : k ≠ 0) : x = k * (x / k) + x % k ∧ 0 ≤ x % k ∧ x % k < k.natAbs := by
+  have h1 := Int.emod_nonneg x hk
+  have h2 := Int.emod_lt x hk
+  have h3 := Int.emod_def x k
+  omega
+
+example : (7 : Int) / (-2) = -3 ∧ (7 : Int) % (-2) = 1 ∧ (-7 : Int) / 2 = -4 ∧ (-7 : Int) % 2 = 1 ∧
+    (-7 : Int) / (-2) = 4 ∧ (-7 : Int) % (-2) = 1 := by decide
+
+#print axioms check_sound
+#print axioms check_unsat
+"""
+
+
 def source_of(assertions):
     return DECLARATIONS + "\n".join("(assert %s)" % assertion for assertion in assertions) + "\n(check-sat)\n"
 
@@ -349,6 +381,21 @@ class CheckerDivModTests(unittest.TestCase):
                 self.assertIn("a divisor that is not 0", summary)
                 with self.assertRaisesRegex(ValueError, "a divisor that is not 0"):
                     reference("z3cert 1\n" + nodes)
+
+    def test_value_of_div_and_mod_is_euclidean_division(self):
+        """The soundness proof builds with the two node kinds, their values are Euclidean
+        quotient and remainder, and the theorems keep their three axioms."""
+        import lean_test_support
+        lean_arena.build_z3check("Z3Checker.Proof")
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "DivMod.lean"
+            path.write_text(SEMANTICS, encoding="utf-8")
+            result = lean_test_support.run_check_lean(path, timeout=300)
+        output = result.stdout + result.stderr
+        self.assertEqual(result.returncode, 0, output[-3000:])
+        for theorem in ("check_sound", "check_unsat"):
+            self.assertIn("'Z3Checker.%s' depends on axioms: [propext, Classical.choice, Quot.sound]" % theorem,
+                          " ".join(output.split()))
 
 
 if __name__ == "__main__":
