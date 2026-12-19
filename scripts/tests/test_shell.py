@@ -172,7 +172,9 @@ class TestShellArguments(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIn("trace replayed", result.stdout)
                 self.assertNotIn("Error", result.stderr)
-                if arguments[0] != "trace.log":
+                if arguments == ("trace.log",):
+                    self.assertIn("API trace", result.stderr)
+                else:
                     self.assertNotIn("WARNING", result.stderr)
 
 

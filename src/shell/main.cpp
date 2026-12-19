@@ -444,6 +444,7 @@ int STD_CALL main(int argc, char ** argv) {
                 }
                 else if (strcmp(ext, "log") == 0) {
                     g_input_kind = IN_Z3_LOG;
+                    warning_msg("'%s' is treated as a Z3 API trace because of its .log extension; use -smt2 for SMT-LIB input.", g_input_file);
                 }
                 else if (strcmp(ext, "smt2") == 0) {
                     g_input_kind = IN_SMTLIB_2;
