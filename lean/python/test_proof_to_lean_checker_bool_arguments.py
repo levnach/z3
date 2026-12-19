@@ -40,6 +40,8 @@ The Lean Arena shows the gap as `log euf comm / with applications` FAIL on the v
 What the tests assert:
 - on whole inputs, the normalizer justifies every step without an obligation, z3check derives
   the empty clause from its certificate, and refcheck.py reads that certificate the same way;
+  also when the lemma is more than the congruence (f(p) = x, f(false) = y and not p give x = y:
+  a linear step after the congruence step, which the literal that decides p has no part in);
 - the certificate's graph is the input's: its variables are the constants the input declares,
   and the assertions reach as many application nodes as the input has applications. A
   normalizer that turned (= y x) into (= x y), or (f p) and (f q) into one node, would move the
@@ -113,6 +115,20 @@ ONE_VALUE = {
     "conjunctions of three": ["(= p q)", "(= q r)", "(not (= (g (and p q r) x) (g (and r q p) x)))"],
     "Real-valued, beside a commuted equality": ["(= p q)", "(< (h p (= a b)) (h q (= b a)))"],
     "conclusion under an implication": ["(= p q)", "(=> (= (f p) (f q)) (< x x))"],
+}
+
+# The lemma is not the congruence alone: after the congruence step a linear step ends it, over
+# the lemma's equalities and not over the literals that only decide the Bool arguments.
+WITH_A_LINEAR_STEP = {
+    "transitivity through a congruence decided by a Bool variable":
+        ["(not p)", "(= (f p) x)", "(= (f false) y)", "(not (= x y))"],
+    "the deciding atom is a false equality, beside the conclusion":
+        ["(not (= y 1))", "(= (f (= y 1)) x)", "(= (f false) z)", "(not (= x z))"],
+    "the lemma refutes the deciding atom": ["(not (= y 1))", "(= (f (= y 1)) y)", "(= (f false) 1)"],
+    "the deciding atom is a true equality that the linear step needs":
+        ["(= x y)", "(= (f (= x y)) x)", "(= (f true) z)", "(not (= y z))"],
+    "two congruences and a chain": ["p", "q", "(= (f true) 1)", "(not (= (g q 1) (g p (f true))))"],
+    "a bound decides, an inequality concludes": ["(<= x 0)", "(< (f (<= x 0)) (f true))"],
 }
 
 
@@ -335,6 +351,14 @@ class CheckerBoolArgumentTests(unittest.TestCase):
         certificates = self.certified_inputs(ONE_VALUE, commuted=False)
         self.assertEqual(sorted(certificates), sorted(ONE_VALUE),
                          "inputs with a congruence over Bool arguments of one truth value are not certified")
+
+    def test_lemmas_that_end_with_a_linear_step(self):
+        certificates = self.certified_inputs(WITH_A_LINEAR_STEP, commuted=False)
+        self.assertEqual(sorted(certificates), sorted(WITH_A_LINEAR_STEP),
+                         "inputs whose euf lemma needs a linear step after the congruence are not certified")
+        for name, certificate in certificates.items():
+            with self.subTest(name):
+                self.assertRegex(certificate, r"(?m)^c \d+ ", "no congruence step:\n" + certificate)
 
     def test_hand_written_logs_and_certificates(self):
         import refcheck
