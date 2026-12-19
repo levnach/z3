@@ -287,8 +287,8 @@
  },
  {
   "round": "176",
-  "timestamp": "2026-12-19T15:24:54.324628+00:00",
-  "revision": "e5f3290bd717d00ed8f32da5b4dcfad86d03336f",
+  "timestamp": "2026-12-19T16:35:37.101326+00:00",
+  "revision": "13e339870918084bc922765723f4bb78cc150139",
   "counts": {
    "ACCEPT": 31,
    "PARTIAL": 8,

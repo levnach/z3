@@ -126,7 +126,7 @@ parallel campaign, run by id it checks only that test's input.
 
 <!-- lean-rules:start -->
 
-Measured 2026-12-19 15:24 UTC on revision `e5f3290bd` with Z3 5.5.0 and Lean 4.34.0.
+Measured 2026-12-19 16:35 UTC on revision `13e339870` with Z3 5.5.0 and Lean 4.34.0.
 
 [![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](doc/lean-arena/progress.html)
 
@@ -723,6 +723,6 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | 173 | 2026-12-19 | `2de011ea2` | 31 | 8 | 1 | 17 | 21 | 10 | 0 | the verified checker has a congruence step (c): log euf cc with applications checks on the verified route; the normalizer case search no longer ends in an exception |
 | 174 | 2026-12-19 | `4b28c5b6b` | 31 | 8 | 1 | 17 | 21 | 13 | 0 | verified checker: integer div and mod by a numeral (graph nodes idiv and imod valued by Euclidean division; the quotient defined by its two bounds, the remainder a linear form) |
 | 175 | 2026-12-19 | `689233cc7` | 31 | 8 | 1 | 17 | 21 | 13 | 0 | verified route: the normalizer's case search takes its decision from a heap of the unassigned variables instead of a pass over all of them (same decisions and certificates; scale) |
-| 176 | 2026-12-19 | `e5f3290bd` | 31 | 8 | 1 | 17 | 21 | 13 | 0 | z3check: the congruence step reads Bool arguments (one key, or both true or both false under the premises) |
+| 176 | 2026-12-19 | `13e339870` | 31 | 8 | 1 | 17 | 21 | 13 | 0 | z3check: the congruence step reads Bool arguments (one key, or both true or both false under the premises) |
 
 <!-- lean-rules:end -->
