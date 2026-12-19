@@ -58,6 +58,15 @@ A count stops at its bound, so a failing run does not go on for minutes.
   clause nor the LP of a theory conflict grows with it: the decisions are what does.
 - `choice_clauses(frame)`: the same shape as clauses for `cdcl` itself.
 - the benchmark, under a bound on the lines.
+
+Since iteration 175 `cdcl` takes the decision from a heap of the unassigned variables, ordered by
+activity and then by variable; a backjump writes an entry for a variable it unassigns unless the
+variable's entry in the heap is still the current one. The decisions and the certificates are
+those of before (the benchmark's and seven more sample files' byte for byte). Measured
+2026-12-19: the benchmark 34.0 -> 4.6 s and 123,707,694 lines; 1,105,264 / 4,114,976 /
+17,501,491 lines at 200 / 800 / 3,200 choices (15.8 times); 4,659 / 9,159 / 18,159 / 36,159
+lookups at 100 / 200 / 400 / 800 choices (7.8 times). `CaseSearchResultTests` checks the search
+itself on random clause sets: what it derives against Z3, and every step it emits.
 """
 
 import os
@@ -300,6 +309,74 @@ class CaseSearchCostTests(unittest.TestCase):
                              "more input clauses are left as obligations than before: %s" % stats)
         derived, failed, obligations, summary = z3check(result["certificate"])
         self.assertTrue(derived and failed == 0 and obligations == stats.get("o", 0), summary)
+
+
+def follows_by_propagation(clauses, lits, hint):
+    """The check of an `r` step (as lean/checker/refcheck.py makes it): under the complement of
+    `lits`, each clause of the hint in turn is unit, and the last one is false."""
+    value = {}
+    for l in lits:
+        value[-l], value[l] = True, False
+    for number in hint:
+        clause = clauses[number]
+        if any(value.get(l) is True for l in clause):
+            return False
+        unassigned = [l for l in clause if value.get(l) is None]
+        if not unassigned:
+            return True
+        if len(unassigned) != 1:
+            return False
+        value[unassigned[0]], value[-unassigned[0]] = True, False
+    return False
+
+
+class CaseSearchResultTests(unittest.TestCase):
+    """`cdcl` by itself on clauses written here. Since iteration 175 it takes its next decision
+    from a heap of the unassigned variables, kept up to date where a backjump unassigns them."""
+
+    def test_random_clauses_give_the_target_exactly_when_it_follows_by_steps_that_check(self):
+        """Seeded random clause sets of three literals around the satisfiability threshold, with
+        a target of up to two literals: the search derives the target exactly when Z3 finds the
+        clauses and the target's complement unsatisfiable, every step it emits follows by unit
+        propagation along its hint, and its last step is the target. A search that does not
+        derive the target emits only clauses that carry it."""
+        import random
+        import z3
+        z3cert, _ = checker_modules()
+        context = z3.Context()
+        rng = random.Random(175)
+        derived_count = searched = longest = 0
+        for sample in range(240):
+            count = rng.choice((8, 16, 30, 50))
+            variables = sorted(rng.sample(range(1, 4 * count), count))
+            clauses = [[v if rng.random() < 0.5 else -v for v in rng.sample(variables, 3)]
+                       for _ in range(int(count * rng.choice((3.0, 4.0, 4.4, 5.0, 6.0))))]
+            target = [v if rng.random() < 0.5 else -v
+                      for v in rng.sample(variables + [4 * count], rng.choice((0, 1, 2)))]
+            steps = Steps(clauses)
+            given = len(steps.clauses)
+            derived = z3cert.cdcl(steps, list(target), list(steps.clauses), 100000)
+            atom = lambda l: z3.Bool("p%d" % abs(l), context) if l > 0 else z3.Not(z3.Bool("p%d" % abs(l), context))
+            solver = z3.Solver(ctx=context)
+            solver.add([z3.Or([atom(l) for l in clause]) for clause in clauses] + [atom(-l) for l in target])
+            self.assertEqual(derived is not None, solver.check() == z3.unsat, (sample, clauses, target))
+            for kind, number, lits, extra in steps.out:
+                self.assertEqual(kind, "r")
+                self.assertTrue(set(target) <= set(lits), (sample, number))
+                hint = [int(x) for x in extra.split(";")[1].split()]
+                self.assertTrue(all(h < number for h in hint), (sample, number))
+                self.assertTrue(follows_by_propagation(steps.clauses, lits, hint), (sample, number, lits, hint))
+            if derived is not None:
+                self.assertEqual(steps.out[-1][:3], ("r", derived, target))
+                derived_count += 1
+            searched += len(steps.out) > 5
+            longest = max(longest, len(steps.out))
+            self.assertEqual(len(steps.clauses), given + len(steps.out))
+        # the samples are of both kinds, and many take a search of several conflicts
+        self.assertGreater(derived_count, 60)
+        self.assertGreater(240 - derived_count, 60)
+        self.assertGreater(searched, 40)
+        self.assertGreater(longest, 100)
 
 
 if __name__ == "__main__":
