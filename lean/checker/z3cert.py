@@ -1113,15 +1113,20 @@ class Normalizer:
             # A literal that decides a Bool argument has no part in the linear step unless it is
             # linear itself. One that is a false equality (the atom (= y 1) for the argument
             # (= y 1) against false) is a disequality premise, and a linear step takes one: the
-            # step is tried without those, then with each (the lemma may refute that atom).
-            clause = [l for l in dict.fromkeys(lits + [-p for p in premises])
-                      if kn[self.k.lit_key(l)][0] in ("le", "lt", "eq", "const")]
+            # step is tried without those, then with each (the lemma may refute that atom). Last
+            # the whole clause, when it is none of these: it may be a tautology by its keys over
+            # a literal that is not linear (not (r <=> A = B) or r, with the cc equality A = B).
+            whole = list(dict.fromkeys(lits + [-p for p in premises]))
+            clause = [l for l in whole if kn[self.k.lit_key(l)][0] in ("le", "lt", "eq", "const")]
             apart = [l for l in clause if l in deciding
                      and kn[self.k.lit_key(l)][0] == "eq" and kn[self.k.lit_key(l)][2]]
             rest = [l for l in clause if l not in apart]
-            final = None
-            for more in [[]] + [[l] for l in apart]:
-                final = self.theory(rest + more)
+            final, tried = None, set()
+            for attempt in [rest] + [rest + [l] for l in apart] + [whole]:
+                if frozenset(attempt) in tried:
+                    continue
+                tried.add(frozenset(attempt))
+                final = self.theory(attempt)
                 if final is not None:
                     break
             if final is not None:

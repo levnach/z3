@@ -41,7 +41,9 @@ What the tests assert:
 - on whole inputs, the normalizer justifies every step without an obligation, z3check derives
   the empty clause from its certificate, and refcheck.py reads that certificate the same way;
   also when the lemma is more than the congruence (f(p) = x, f(false) = y and not p give x = y:
-  a linear step after the congruence step, which the literal that decides p has no part in);
+  a linear step after the congruence step, which the literal that decides p has no part in),
+  and, on a log written by hand, when its last step is a tautology over a literal that is not
+  linear (not (r = (f p = f true)) or r, after the congruence step);
 - the certificate's graph is the input's: its variables are the constants the input declares,
   and the assertions reach as many application nodes as the input has applications. A
   normalizer that turned (= y x) into (= x y), or (f p) and (f q) into one node, would move the
@@ -129,6 +131,12 @@ WITH_A_LINEAR_STEP = {
         ["(= x y)", "(= (f (= x y)) x)", "(= (f true) z)", "(not (= y z))"],
     "two congruences and a chain": ["p", "q", "(= (f true) 1)", "(not (= (g q 1) (g p (f true))))"],
     "a bound decides, an inequality concludes": ["(<= x 0)", "(< (f (<= x 0)) (f true))"],
+    # Two deciding atoms that are false equalities, and the lemma refutes one of them: a linear
+    # step takes one disequality, so the step is found with that atom alone, not with both.
+    "two deciding false equalities, the lemma refutes the first":
+        ["(not (= a 1.0))", "(not (= b 2.0))", "(= (h (= a 1.0) (= b 2.0)) a)", "(= (h false false) 1.0)"],
+    "two deciding false equalities, the lemma refutes the second":
+        ["(not (= a 1.0))", "(not (= b 2.0))", "(= (h (= a 1.0) (= b 2.0)) b)", "(= (h false false) 2.0)"],
 }
 
 
@@ -251,6 +259,40 @@ FORGED = [
     (["(<= x y)"], "(f (<= x 0))", "(f (<= y 0))", None, "a bound, not an equality: x = 0, y = 1, f true = 0, f false = 1"),
 ]
 
+# Clause logs written by hand whose euf lemma is a congruence and then a propositional step over
+# a literal that is not linear: the input asserts PREMISE, (= r (= LEFT RIGHT)) and the complement
+# of CONCLUSION; the lemma is `not PREMISE or not (= r (= LEFT RIGHT)) or CONCLUSION`, with
+# (cc (= LEFT RIGHT)). With the cc equality the lemma is a tautology by its keys when CONCLUSION
+# is r. Z3 clausifies such an equivalence itself and was not seen to log this shape; the
+# normalizer accepted it before it read Bool arguments, and has to keep accepting it.
+def equivalence_log(premise, left, right, conclusion):
+    return "\n".join([
+        "(declare-fun p () Bool)", "(declare-fun r () Bool)", "(declare-fun x () Int)", "(declare-fun y () Int)",
+        "(declare-fun f (Bool) Int)", "(declare-fun u (Int) Int)",
+        "(define-const $1 Int %s)" % left, "(define-const $2 Int %s)" % right,
+        "(define-const $3 Bool (= $1 $2))", "(define-const $4 Bool (= r $3))",
+        "(assume %s)" % premise, "(assume $4)", "(assume %s)" % negated(conclusion),
+        "(declare-fun euf (Bool Bool Bool Proof) Proof)", "(declare-fun cc (Bool) Proof)",
+        "(define-const $5 Proof (cc $3))",
+        "(define-const $6 Proof (euf %s %s $4 $5))" % (negated(conclusion), premise),
+        "(infer %s (not $4) %s $6)" % (negated(premise), conclusion),
+        "(declare-fun rup () Proof)", "(infer rup)"]) + "\n"
+
+
+# (premise, left, right): the lemma with the conclusion r holds.
+EQUIVALENCES = [
+    ("(= x y)", "(u x)", "(u y)"),   # the congruence from an equality of Int arguments
+    ("p", "(f p)", "(f true)"),      # from a Bool argument that the premise makes true
+    ("(not p)", "(f false)", "(f p)"),
+]
+# (premise, left, right, conclusion, a model of the input): the lemma does not hold.
+EQUIVALENCES_FORGED = [
+    ("(= x y)", "(u x)", "(u y)", "(not r)", "x = y = 0, r true"),
+    ("(<= x y)", "(u x)", "(u y)", "r", "x = 0, y = 1, the value of u at 0 is 0, at 1 it is 1, r false"),
+    ("p", "(f p)", "(f false)", "r", "p true, f true = 0, f false = 1, r false"),
+    ("p", "(f p)", "(f true)", "(not r)", "p true, r true"),
+]
+
 # Certificates written by hand, in the shape of test_proof_to_lean_checker_congruence's
 # step_certificate: the nodes `premises` and the negation of the node `conclusion` are asserted,
 # one congruence step claims `not premises or conclusion`, unit propagation ends it. Each is a
@@ -359,6 +401,23 @@ class CheckerBoolArgumentTests(unittest.TestCase):
         for name, certificate in certificates.items():
             with self.subTest(name):
                 self.assertRegex(certificate, r"(?m)^c \d+ ", "no congruence step:\n" + certificate)
+
+    def test_lemmas_that_end_with_a_tautology_over_a_literal_that_is_not_linear(self):
+        for premise, left, right in EQUIVALENCES:
+            with self.subTest(genuine=(premise, left, right)):
+                source = source_of([premise, "(= r (= %s %s))" % (left, right), "(not r)"])
+                result = verified(source, equivalence_log(premise, left, right, "r"))
+                self.assertTrue(result["accepted"], "a lemma that holds is not accepted: %s\n%s"
+                                % (result["detail"], result["certificate"]))
+                self.assertTrue(reference(result["certificate"]))
+                self.assertRegex(result["certificate"], r"(?m)^c \d+ ", "no congruence step")
+                self.assertEqual(len(asserted_applications(result["certificate"])), applications(source))
+        for premise, left, right, conclusion, model in EQUIVALENCES_FORGED:
+            with self.subTest(forged=model):
+                source = source_of([premise, "(= r (= %s %s))" % (left, right), negated(conclusion)])
+                result = verified(source, equivalence_log(premise, left, right, conclusion))
+                self.assertFalse(result["accepted"], "a lemma that does not hold was accepted (%s): %s\n%s"
+                                 % (model, result["detail"], result["certificate"]))
 
     def test_hand_written_logs_and_certificates(self):
         import refcheck

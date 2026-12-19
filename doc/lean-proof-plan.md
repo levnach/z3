@@ -7145,14 +7145,18 @@ it (Z3's congruence closure merges an assigned Bool term with `true` or
 `false`, so it logs `q ∨ p ∨ f(p) = f(q)` and `¬q ∨ ¬p ∨ f(p) = f(q)`). The
 linear step that ends a lemma which is more than its congruences leaves out
 the literals that only decide Bool arguments (a Bool variable has no linear
-key, and a false equality atom would be a second disequality). Arena round
+key, and a false equality atom would be a second disequality: the step is
+tried without such atoms, then with each one), and falls back to the whole
+clause, which may be a tautology by its keys over a literal that is not
+linear (`¬(r ↔ A = B) ∨ r` with the cc equality `A = B`; the step asked this
+before, and only a log written by hand shows it). Arena round
 176: `log euf comm` class `with applications` FAIL -> ACCEPT on the verified
 route (the rule stays PARTIAL: its class `equalities` is over an
 uninterpreted sort); new units `log-euf-comm/equality-argument-beside-a-premise`
 and `log-euf-cc/boolean-arguments`. Not covered: Bool `ite` arguments,
 argument formulas equal by a congruence of their own while neither truth
 value is known (`f(x = 12)` against `f(z = 12)` under `x = z`). Tests:
-`test_proof_to_lean_checker_bool_arguments.py` (33 whole inputs, hand-written
+`test_proof_to_lean_checker_bool_arguments.py` (35 whole inputs, hand-written
 logs, changed and hand-written certificates).
 
 ### The verified checker reads integer div and mod by a numeral (2026-12-18)
