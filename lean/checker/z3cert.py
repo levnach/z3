@@ -947,7 +947,9 @@ def cdcl(norm, target, local, conflict_limit, theory_limit=0):
     for cid, c in clauses.items():
         for l in c:
             occ.setdefault(l, []).append(cid)
-    variables = sorted({abs(l) for c in clauses.values() for l in c})
+    # the atoms of `target` too: one that no clause mentions is assigned all the same, and the
+    # search is over when every variable is
+    variables = sorted({abs(l) for c in clauses.values() for l in c} | {abs(l) for l in target})
     value, level, reason, trail, lims = {}, {}, {}, [], []
     activity, bump = dict.fromkeys(variables, 0.0), [1.0]
     qhead = [0]

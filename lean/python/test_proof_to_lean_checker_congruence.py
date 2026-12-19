@@ -416,6 +416,30 @@ class CheckerCongruenceStepTests(unittest.TestCase):
         self.assertRegex(z3check(overloaded)[1], r"empty clause NOT derived; steps checked \d+, failed 2,")
         self.assertFalse(reference(overloaded))
 
+    def test_case_search_ends_when_no_clause_mentions_an_atom_of_its_target(self):
+        """z3cert.cdcl counted the assigned atoms against the atoms of its clauses: with an atom
+        of the target that no clause mentions the count never matched, and the search went on
+        to pick a decision among no free atoms (`max() iterable argument is empty`). Inputs with
+        a rewritten argument reach it, (+ y 1) of the input being (+ 1 y) in the log, and so did
+        the sample file QF_UFLIA wisa xs-10-18 once its euf lemmas were justified (iteration 173:
+        an orderly rejection before). The answer is now a reason, not an exception."""
+        import z3cert
+
+        class Clauses:
+            clauses = {0: [1, 2]}
+        self.assertIsNone(z3cert.cdcl(Clauses(), [3], [0], 100))
+        for assertions in (["(= x (+ y 1))", "(not (= (f x) (f (+ y 1))))"],
+                           ["(= x y)", "(not (= (f (+ x 1)) (f (+ y 1))))"]):
+            with self.subTest(assertions):
+                source = source_of(assertions)
+                result = verified(source, clause_log(source))
+                self.assertNotIn("Error", result["detail"])
+                # the input clause over the rewritten application is an obligation; the euf lemma
+                # is a congruence step
+                self.assertRegex(result["detail"], r"empty clause derived, steps .*'o': 1")
+                self.assertRegex(result["certificate"], r"(?m)^c \d+ ")
+                self.assertNotRegex(result["certificate"], r"(?m)^x ")
+
     def test_more_inputs(self):
         certificates = self.certified_inputs(MORE)
         self.assertEqual(sorted(certificates), sorted(MORE), "inputs that need congruence are not certified")
