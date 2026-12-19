@@ -137,14 +137,13 @@ def normalized(source, log, limit=None):
         sys.path.insert(0, str(lean_arena.CHECKER_DIR))
     import z3cert
     calls = [0]
-    checker = str(lean_arena.CHECKER_DIR)
 
     def count(frame, event, argument):
         if event == "call":
             calls[0] += 1
-            # Stop at a call of the normalizer's own code: inside a finalizer the exception
-            # would be lost, and inside an argument conversion of ctypes it becomes another.
-            if limit is not None and calls[0] > limit and frame.f_code.co_filename.startswith(checker):
+            # Not inside a finalizer, where the exception would be lost, nor inside an argument
+            # conversion of ctypes, which would report it as an error of its own.
+            if limit is not None and calls[0] > limit and frame.f_code.co_name not in ("__del__", "from_param"):
                 raise TooManyCalls()
 
     text = stats = done = None
