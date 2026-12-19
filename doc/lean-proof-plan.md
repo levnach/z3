@@ -7103,18 +7103,21 @@ two conjuncts of the quotient's definition. The proof is two cases of
 and `check_unsat` keep their three axioms. For `k = 0` SMT-LIB leaves the
 two open and Lean has `x / 0 = 0`: the forward pass derives nothing about
 such a node, `Parse.lean` refuses it, and `z3cert.py` refuses a divisor that
-is 0 or not a numeral. `z3cert.py` (`division_node`,
+is 0 or not a numeral ("unsupported divisor of div", so the arena reads it
+as UNSUPPORTED). `z3cert.py` (`division_node`,
 `Normalizer.quotient_definition`): the three lemmas Z3 logs per term with
 the hint `arith` become a tautology step and two `d` steps; a bound Z3
 derives from them (`(mod y 10) >= 0` implies `(div (mod y 10) 3) >= 0`) is
-a linear lemma with the two bounds, unit clauses by `d` steps, as further
-premises; and a quotient in the log is read as the quotient in the input
-whose argument has the same linear form (Z3 writes `(mod (+ x 1) 2)` as
-`(mod (+ 1 x) 2)`). Arena round 174: on the verified route `log arith`
-UNSUPPORTED -> ACCEPT, `log euf` and `log farkas` PARTIAL -> ACCEPT. Not
-covered: `rem`, `abs`, inputs Z3 decides before it logs anything (one
-obligation), two quotients in the input whose arguments are equal without
-being one node. Tests: `test_proof_to_lean_checker_divmod.py` (34 whole
+a linear lemma with the two bounds, unit clauses by `d` steps emitted when
+the first such lemma asks for them, as further premises; and a quotient in
+the log that is not a node of the input is read as the input's quotient by
+the same divisor whose argument has the same linear form, then as one by
+another divisor (Z3 writes `(mod (+ x 1) 2)` as `(mod (+ 1 x) 2)`). Arena
+round 174: on the verified route `log arith` UNSUPPORTED -> ACCEPT, `log
+euf` and `log farkas` PARTIAL -> ACCEPT. Not covered: `rem`, `abs`, inputs
+Z3 decides before it logs anything (one obligation), two quotients in the
+input by one divisor whose arguments are equal without being one node.
+Tests: `test_proof_to_lean_checker_divmod.py` (37 whole
 inputs, forged logs, changed and hand-written certificates), four arena
 inputs (`log-arith/mod-above-divisor`, `log-arith/negative-divisor`,
 `log-euf/division-equality`, `log-farkas/int-division`).

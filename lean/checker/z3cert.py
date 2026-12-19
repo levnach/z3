@@ -196,12 +196,14 @@ _Z3_DIVISIONS = {z3.Z3_OP_IDIV: "div", z3.Z3_OP_MOD: "mod"}
 def division_node(graph, kind, args):
     """Integer div or mod by an integer numeral that is not 0: the node `div A K`, or `mod A K D`
     with D the node `div A K`. The checker gives the two the values of Euclidean division, so
-    nothing else is a node: SMT-LIB leaves a division by 0 open."""
+    nothing else is a node: SMT-LIB leaves a division by 0 open. The refusals say `unsupported`,
+    as those of an operator or a sort do: the Lean Arena tells by that word an input outside the
+    fragment from one the route fails on."""
     if len(args) != 2:
-        raise ValueError("%s of %d arguments" % (kind, len(args)))
+        raise ValueError("unsupported %s of %d arguments" % (kind, len(args)))
     k = numeral_of(graph, args[1])
     if k is None or k == 0 or k.denominator != 1:
-        raise ValueError("%s by a term that is not a nonzero integer numeral" % kind)
+        raise ValueError("unsupported divisor of %s: not a nonzero integer numeral" % kind)
     quotient = graph.node("div", [args[0], int(k)], "Int")
     graph.quotients = True
     return quotient if kind == "div" else graph.node("mod", [args[0], int(k), quotient], "Int")
@@ -241,7 +243,8 @@ _LOG_KINDS = {"not": "!", "and": "&", "or": "|", "=>": "=>", "xor": "xor", "ite"
 class Log:
     def __init__(self, graph, text):
         self.graph, self.names, self.sorts, self.proofs, self.functions = graph, {}, {}, {}, {}
-        self.argument = lambda node: node  # the node to take for the argument of a quotient
+        # the node to take for the argument of a quotient by the node `divisor`
+        self.argument = lambda node, divisor: node
         self.commands = sexpressions(text)
 
     def term(self, s, declared=None):
@@ -273,7 +276,9 @@ class Log:
         if head == "/":
             return div_node(g, args)
         if head in refcheck.DIVISIONS:
-            return division_node(g, head, [self.argument(args[0])] + args[1:])
+            if len(args) == 2:
+                args = [self.argument(args[0], args[1]), args[1]]
+            return division_node(g, head, args)
         if head == "=":
             if len(args) != 2:
                 raise ValueError("n-ary equality in the log")
@@ -372,7 +377,8 @@ class Normalizer:
         self.by_dep = {}
         self.stats = {}
         self.unrefuted = 0  # atoms of `rounded` spent on lemmas it did not refute
-        self._arguments, self._scanned = {}, 0
+        self._arguments, self._scanned = {}, 0  # quotient_argument
+        self._quotient_bounds = {}
         log.argument = self.quotient_argument
 
     def graph_view(self):
@@ -872,13 +878,17 @@ class Normalizer:
         """A lemma with the hint `arith` over quotients, from their definitions; its id, or None
         with nothing emitted. Z3 logs what defines (div x k) and (mod x k) as lemmas without
         premises: x = k * (div x k) + (mod x k), true by the remainder's linear form (a tautology
-        step, left to `theory`), and the bounds 0 <= (mod x k) <= |k| - 1, which are the two
-        conjuncts of the quotient's definition: a `d` step of the quotient node. It logs
-        consequences of the two bounds the same way (x <= 2 implies (div x 3) <= 0): those are
-        linear lemmas with the bounds, unit clauses by `d` steps, as further premises."""
+        step), and the bounds 0 <= (mod x k) <= |k| - 1, which are the two conjuncts of the
+        quotient's definition: a `d` step of the quotient node. It logs consequences of the two
+        bounds the same way (x <= 2 implies (div x 3) <= 0): those are linear lemmas with the
+        bounds, unit clauses by `d` steps, as further premises. A lemma that is valid by its keys
+        is a tautology step whatever it mentions: no definition is asked for it."""
         if not self.g.quotients:
             return None
-        target = self.k.target([self.k.lit_key(l) for l in lits])
+        keys = [self.k.lit_key(l) for l in lits]
+        if self.k.valid(keys):
+            return self.emit("t", lits)
+        target = self.k.target(keys)
         quotients, stack, seen = [], [abs(l) - 1 for l in lits], set()
         while stack:
             n = stack.pop()
@@ -908,12 +918,18 @@ class Normalizer:
             return None
         return self.emit("r", lits, " ; " + " ".join(map(str, hint)))
 
-    def quotient_argument(self, a):
-        """The node to take for the argument `a` of a quotient in the log: the argument of a
-        quotient node there is with the linear form of `a`, else `a`. Z3 rewrites arguments ((mod
-        (+ x 1) 2) of the input is (mod (+ 1 x) 2) in the log), and the quotients of two nodes are
-        two variables for the checker, whatever the nodes' forms. The certificate's assertions
-        are not touched: the log's clauses are read over the input's quotients."""
+    def quotient_argument(self, a, divisor):
+        """The node to take for the argument `a` of a quotient by the node `divisor` in the log.
+        Z3 rewrites arguments ((mod (+ x 1) 2) of the input is (mod (+ 1 x) 2) in the log), and
+        the quotients of two nodes are two variables for the checker, whatever the nodes' forms.
+        So, in this order: `a` itself when the graph has its quotient by that divisor (the log's
+        term is the input's, or one read before); the argument of the first quotient by that divisor whose argument
+        has the linear form of `a`; the argument of the first quotient by any divisor with that
+        form; `a`. The certificate's assertions are not touched: the log's clauses are read over
+        the input's quotients."""
+        k = numeral_of(self.g, divisor)
+        if k is None or k.denominator != 1 or ("div", (a, int(k))) in self.g.index:
+            return a
         form = self.k.lin(a)
         if form is None:
             return a
@@ -921,15 +937,14 @@ class Normalizer:
             kind, args = self.g.nodes[self._scanned]
             self._scanned += 1
             if kind == "div" and self.k.lin(args[0]) is not None:
-                self._arguments.setdefault(self.k.lin(args[0]), args[0])
-        return self._arguments.get(form, a)
+                self._arguments.setdefault((self.k.lin(args[0]), args[1]), args[0])
+                self._arguments.setdefault((self.k.lin(args[0]), None), args[0])
+        return self._arguments.get((form, int(k)), self._arguments.get((form, None), a))
 
     def quotient_bounds(self, n):
         """The two bounds that define the quotient n of a by k, k * n <= a and a <= k * n + |k| - 1,
         as unit clauses (`d` steps, emitted once): [(literal, clause id)]. Empty for a quotient
         without a definition (an argument that is not an integer-valued linear term)."""
-        if not hasattr(self, "_quotient_bounds"):
-            self._quotient_bounds = {}
         if n not in self._quotient_bounds:
             a, k = self.g.nodes[n][1]
             scaled = self.g.node("*", [Fraction(k), n], "Int")

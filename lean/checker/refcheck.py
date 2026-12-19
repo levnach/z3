@@ -34,6 +34,7 @@ is the linear form A - K * D when D is the node `div A K`; it needs no definitio
 are the quotient's. Any other div or mod node is an integer variable without a definition.
 """
 import math
+import re
 import sys
 from fractions import Fraction
 
@@ -144,6 +145,10 @@ APPLICATIONS = ("fi", "fr")
 # The integer quotient and remainder of a node by an integer numeral: `div A K`, and `mod A K D`
 # with D the node `div A K`.
 DIVISIONS = ("div", "mod")
+# A node id and a divisor as Z3Checker.parse reads them (Lean's String.toNat?, String.toInt?):
+# digits, `_` between digits, `-` before an integer; no `+`.
+NATURAL = re.compile(r"[0-9]+(_[0-9]+)*")
+INTEGER = re.compile(r"-?[0-9]+(_[0-9]+)*")
 
 
 def congruence_ok(nodes, keys, premises, lit):
@@ -547,9 +552,15 @@ def check(text):
                 raise ValueError("nodes out of order")
             if kind in ("iv", "rv", "bv"):
                 args = (parts[2],)
-            elif kind in DIVISIONS and (len(parts) != (4 if kind == "div" else 5) or int(parts[3]) == 0):
-                # a divisor 0 is not a node: SMT-LIB leaves (div x 0) open (Lean: Z3Checker.parse)
-                raise ValueError("%s: a node, a divisor that is not 0%s" % (kind, ", a node" * (kind == "mod")))
+            elif kind in DIVISIONS:
+                # As Z3Checker.parse reads the line: the words before ` ; `, node ids without a sign
+                # and an integer divisor without `+`. A divisor 0 is not a node: SMT-LIB leaves
+                # (div x 0) open.
+                words = rest.split(" ; ")[0].split()[2:]
+                if len(words) != (2 if kind == "div" else 3) or not INTEGER.fullmatch(words[1]) \
+                        or int(words[1]) == 0 or not all(NATURAL.fullmatch(w) for w in words[:1] + words[2:]):
+                    raise ValueError("%s: a node, a divisor that is not 0%s" % (kind, ", a node" * (kind == "mod")))
+                args = tuple(int(w) for w in words)
             elif kind in ("k",):
                 args = (Fraction(parts[2]),)
             elif kind == "*":

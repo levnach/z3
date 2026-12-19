@@ -124,6 +124,26 @@ REWRITTEN_OR_DERIVED = {
     "a quotient of a remainder below zero": ["(= x 1)", "(> (div x 2) (div (mod y 10) 3))"],
 }
 
+# The log's quotient is read as the input's by the divisor too. Each input has a quotient by 2 of
+# x and a quotient or a remainder by 3 of a term with the linear form of x that is another node:
+# (- (+ x z) z), (+ x 0), 2 * (div x 2) + (mod x 2). Read as the quotient of x by 3, a node the
+# input does not have, the log's clause over it matches no assertion and is left as an
+# obligation.
+SAME_FORM_OTHER_DIVISOR = {
+    "a remainder by 3 of x plus z minus z": ["(= (div x 2) z)", "(= y (mod (- (+ x z) z) 3))", "(> y 2)"],
+    "a remainder by 3 of x plus 0": ["(= (mod x 2) 1)", "(= y (mod (+ x 0) 3))", "(> y 2)"],
+    "a quotient by 3 of x in its parts by 2": ["(= y (div (+ (* 2 (div x 2)) (mod x 2)) 3))", "(> (* 3 y) x)"],
+}
+
+# A divisor that is 0 or not a numeral is outside the fragment. The normalizer says `unsupported`,
+# the word by which the Lean Arena tells UNSUPPORTED from a rejection (lean_arena._check_verified).
+OTHER_DIVISORS = {
+    "a remainder by a variable": ["(= y 2)", "(> (mod x y) 5)"],
+    "a quotient by a variable": ["(= y 2)", "(> (* 2 (div x y)) x)"],
+    "a quotient by zero": ["(> (div x 0) (div x 0))"],
+    "a remainder by zero": ["(> (mod x 0) (mod x 0))"],
+}
+
 # Clause logs written by hand: the clause CLAIM is inferred with the hint `arith` from nothing,
 # the way Z3 logs the defining lemmas of div and mod, and the input asserts the complement of
 # each of its literals. A claim is a list of (atom, positive).
@@ -222,9 +242,19 @@ NODE_LINES = [
      "(not (<= x (+ (* 3 (div x 3)) 1)))", False),
     ("a Real x is at most 3 times the quotient of its floor plus 2", "n 0 rv x\nn 1 div 0 3\n", BOUND_STEPS % 2,
      REAL_X, False),
+    # text after ` ; ` is a note, as on any node line
+    ("x is at most 3 times its quotient plus 2, with a note", "n 0 iv x\nn 1 div 0 3 ; the quotient of x\n",
+     BOUND_STEPS % 2, "(not (<= x (+ (* 3 (div x 3)) 2)))", True),
 ]
 # A divisor 0 is not a node: SMT-LIB leaves (div x 0) open, and Lean's x / 0 is 0.
 ZERO_DIVISORS = ["n 0 iv x\nn 1 div 0 0\nA 1\n", "n 0 iv x\nn 1 div 0 3\nn 2 mod 0 0 1\nA 2\n"]
+# Lines that are not a quotient or a remainder: a node id with a sign, a divisor with `+` or that
+# is not an integer, an argument missing or one too many. z3check does not read them, and
+# refcheck.py must not read them as something else (`-1` as the last node, `+3` as 3).
+UNREADABLE_LINES = ["n 1 div 0 +3", "n 1 div +0 3", "n 1 div -1 3", "n 1 div 0 3/1", "n 1 div 0 -0", "n 1 div 0",
+                    "n 1 div 0 3 1", "n 1 div 0 3\nn 2 mod 0 3", "n 1 div 0 3\nn 2 mod 0 3 +1",
+                    "n 1 div 0 3\nn 2 mod 0 3 -1", "n 1 div 0 3\nn 2 mod -1 3 1", "n 1 div 0 3\nn 2 mod 0 +3 1",
+                    "n 1 div 0 3\nn 2 mod 0 3 1 1"]
 
 
 # What the checker's theorem says about a quotient and a remainder: their values in `value`, the
@@ -381,6 +411,53 @@ class CheckerDivModTests(unittest.TestCase):
                 self.assertIn("a divisor that is not 0", summary)
                 with self.assertRaisesRegex(ValueError, "a divisor that is not 0"):
                     reference("z3cert 1\n" + nodes)
+        for lines in UNREADABLE_LINES:
+            with self.subTest(unreadable=lines):
+                certificate = "z3cert 1\nn 0 iv x\n" + lines + "\n"
+                accepted, summary = z3check(certificate)
+                self.assertFalse(accepted)
+                self.assertIn("parse error", summary)
+                with self.assertRaisesRegex(ValueError, "a divisor that is not 0"):
+                    reference(certificate)
+
+    def test_a_quotient_of_the_input_is_read_as_itself(self):
+        """A quotient of the log that is a node of the input stays that node, and one that is not
+        is read as the input's quotient by the same divisor before one by another divisor."""
+        for name, assertions in SAME_FORM_OTHER_DIVISOR.items():
+            with self.subTest(input=name):
+                self.certified(assertions)
+
+    def test_defining_lemmas_take_one_step_each(self):
+        """The shape of what the normalizer writes for the three lemmas Z3 logs per term: the
+        identity is one tautology step and asks for no definition, a bound of the remainder is
+        one `d` step of the quotient. Nothing else is emitted for them: no unit clauses of the
+        quotient's bounds, which are for the bounds Z3 derives."""
+        def steps(certificate, kind):
+            return re.findall(r"(?m)^%s \d+ .*$" % kind, certificate)
+
+        for name, claim in GENUINE.items():
+            with self.subTest(genuine=name):
+                result = verified(source_of(claim_assertions(claim)), claim_log(claim))
+                self.assertTrue(result["accepted"], result["detail"])
+                certificate = result["certificate"]
+                identity = "times its quotient" in name
+                self.assertEqual(len(steps(certificate, "d")), 0 if identity else 1, certificate)
+                self.assertEqual(len(steps(certificate, "t")), 1 if identity else 0, certificate)
+                self.assertEqual(len(steps(certificate, "[fs]")), 0, certificate)
+        # a whole input: the identity, the two bounds, and the route's own steps
+        certificate = self.certified(ONE_TERM["a remainder above its divisor"])
+        self.assertEqual(len(steps(certificate, "d")), 2, certificate)
+        self.assertLessEqual(len(steps(certificate, "r")), 1, certificate)
+
+    def test_a_divisor_that_is_zero_or_not_a_numeral_is_unsupported(self):
+        for name, assertions in OTHER_DIVISORS.items():
+            with self.subTest(input=name):
+                source = source_of(assertions)
+                self.assertIs(satisfiable(source), False, "the test's input is not unsatisfiable")
+                result = verified(source, clause_log(source))
+                self.assertFalse(result["accepted"], "accepted with a divisor that is 0 or not a numeral")
+                self.assertIsNone(result["certificate"], "the normalizer has to stop at the divisor")
+                self.assertRegex(result["detail"], r"unsupported divisor of (div|mod)")
 
     def test_value_of_div_and_mod_is_euclidean_division(self):
         """The soundness proof builds with the two node kinds, their values are Euclidean

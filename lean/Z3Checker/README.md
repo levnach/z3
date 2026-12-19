@@ -80,9 +80,12 @@ node line names; the checker looks `D` up (`modLin`: the node `div A K`, below t
 and above `A`), and a remainder that names anything else is a term nothing is known about. So
 the lemmas Z3 logs for a quotient or a remainder with the hint `arith` are a tautology (the
 identity) and two `d` steps (the bounds of the remainder), and the bounds Z3 derives from them
-are linear lemmas over those (`Normalizer.quotient_definition`). `z3cert.py` reads a quotient
-in the log as the quotient in the input whose argument has the same linear form (Z3 reorders
-sums). A divisor that is 0 or not a numeral is refused by `z3cert.py`, and a node with the
+are linear lemmas over the quotient's two bounds as unit clauses (`d` steps;
+`Normalizer.quotient_definition`). Z3 reorders sums, so `z3cert.py` reads a quotient of the
+log that is not a node of the input as the input's quotient by the same divisor whose
+argument has the same linear form, and failing that as one by another divisor
+(`Normalizer.quotient_argument`). A divisor that is 0 or not a numeral is refused by
+`z3cert.py` (`unsupported divisor`), and a node with the
 divisor 0 by the parser: SMT-LIB leaves `(div x 0)` open, and Lean's `x / 0` is 0. Not
 covered: `rem`, `abs`, and inputs that Z3 decides before it logs anything (`(> (mod x 3) 2)`:
 the log is `(assume false)`, an obligation). Other
