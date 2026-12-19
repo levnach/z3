@@ -2,9 +2,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
 </head><body><h1>Read Bool arguments in the verified checker&#x27;s congruence step</h1>
-<p>Pull request <a href="https://github.com/levnach/z3/pull/183">#183</a>. Not merged. CI results are not inferred from local verification.</p>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/183">#183</a>, merged as <a href="https://github.com/levnach/z3/commit/4c0bb637728e745f6685e87c8e9533c784274f49"><code>4c0bb637728e</code></a> on 2026-12-19T17:58:36Z.</p>
 <p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
-<pre>## Summary
+<pre>&lt;!-- loop-html-report --&gt;
+## HTML description
+
+[Read the HTML report](https://levnach.github.io/z3/reports/pr-183.html) | [View the HTML file](https://github.com/levnach/z3/blob/gh-pages/reports/pr-183.html)
+&lt;!-- /loop-html-report --&gt;
+
+## Summary
 
 The verified route (`lean/checker/z3cert.py`, then the compiled Lean checker `z3check`) rejected every input
 that needs a congruence over Bool arguments: `f(x = y) = f(y = x)` (Z3&#x27;s `comm` term) and `f(p) = f(q)` once
