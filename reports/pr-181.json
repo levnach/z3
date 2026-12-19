@@ -3,12 +3,12 @@
   "title": "Check integer div and mod by a numeral in the verified Lean checker",
   "pr_url": "https://github.com/levnach/z3/pull/181",
   "page": "https://levnach.github.io/z3/reports/pr-181.html",
-  "merge_sha": "",
-  "date": "2026-12-19T10:21:29Z",
+  "merge_sha": "3b2e1972ea2fb92b27b59a0776107f45e0390dea",
+  "date": "2026-12-19T11:16:47Z",
   "iteration": 174,
   "summary": "HTML description of the pull request.",
-  "state": "OPEN",
-  "head_sha": "66880b3588d52bc27cd832d19d0d8948800f6f1a",
+  "state": "MERGED",
+  "head_sha": "3b2e1972ea2fb92b27b59a0776107f45e0390dea",
   "base_sha": "894cb119e183ffd3bf0076415794ddab852e07eb",
   "repository": "levnach/z3"
 }

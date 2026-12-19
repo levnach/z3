@@ -2,9 +2,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
 </head><body><h1>Check integer div and mod by a numeral in the verified Lean checker</h1>
-<p>Pull request <a href="https://github.com/levnach/z3/pull/181">#181</a>. Not merged. CI results are not inferred from local verification.</p>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/181">#181</a>, merged as <a href="https://github.com/levnach/z3/commit/3b2e1972ea2fb92b27b59a0776107f45e0390dea"><code>3b2e1972ea2f</code></a> on 2026-12-19T11:16:47Z.</p>
 <p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
-<pre>## Summary
+<pre>&lt;!-- loop-html-report --&gt;
+## HTML description
+
+[Read the HTML report](https://levnach.github.io/z3/reports/pr-181.html) | [View the HTML file](https://github.com/levnach/z3/blob/gh-pages/reports/pr-181.html)
+&lt;!-- /loop-html-report --&gt;
+
+## Summary
 
 The verified route (`z3cert.py`, then the proved `z3check`) reads integer `div` and `mod` by a nonzero numeral.
 It used to stop at the first one (`unsupported operator: /` or `%`), refusing every input that mentions them.
