@@ -2,9 +2,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
 </head><body><h1>Write the verified route&#x27;s normalizer LPs as sparse SMT-LIB text</h1>
-<p>Pull request <a href="https://github.com/levnach/z3/pull/179">#179</a>. Not merged. CI results are not inferred from local verification.</p>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/179">#179</a>, merged as <a href="https://github.com/levnach/z3/commit/335a763110fbddf8e9a7d5ff33f82e75b8e6725e"><code>335a763110fb</code></a> on 2026-12-19T05:01:46Z.</p>
 <p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
-<pre>## Summary
+<pre>&lt;!-- loop-html-report --&gt;
+## HTML description
+
+[Read the HTML report](https://levnach.github.io/z3/reports/pr-179.html) | [View the HTML file](https://github.com/levnach/z3/blob/gh-pages/reports/pr-179.html)
+&lt;!-- /loop-html-report --&gt;
+
+## Summary
 
 The normalizer of the verified route (`lean/checker/z3cert.py`, not trusted) finds the multipliers of a linear arithmetic lemma by an exact LP that Z3 solves. It built that LP through the z3 Python API, one term for every pair of a premise and a variable, zeros included; it now writes the LP once as SMT-LIB text from the nonzero coefficients and hands it to Z3 in one call.
 QF_LRA spider_benchmarks/mode_cntrl.base (9 kB): normalizer 58.4 s -&gt; 1.2 s, whole route 62.8 s -&gt; 1.4 s; six more sample files 3.7 to 32 times faster, same peak memory.
