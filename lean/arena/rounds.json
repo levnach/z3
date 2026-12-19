@@ -221,8 +221,8 @@
  },
  {
   "round": "173",
-  "timestamp": "2026-12-19T05:38:34.203805+00:00",
-  "revision": "0b8bb655bad5b3ba4c0871bbeb9e45c05efff948",
+  "timestamp": "2026-12-19T06:05:29.659955+00:00",
+  "revision": "4b46f60bdfc887ad76d53831d4b9639a5c389106",
   "counts": {
    "ACCEPT": 31,
    "PARTIAL": 8,
@@ -239,6 +239,6 @@
    "NO CASE": 10,
    "UNSOUND": 0
   },
-  "note": "the verified checker has a congruence step (c): log euf cc with applications checks on the verified route"
+  "note": "the verified checker has a congruence step (c): log euf cc with applications checks on the verified route; the normalizer case search no longer ends in an exception"
  }
 ]
