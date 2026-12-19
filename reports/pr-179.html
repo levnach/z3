@@ -1,0 +1,115 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Write the verified route&#x27;s normalizer LPs as sparse SMT-LIB text</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Write the verified route&#x27;s normalizer LPs as sparse SMT-LIB text</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/179">#179</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+The normalizer of the verified route (`lean/checker/z3cert.py`, not trusted) finds the multipliers of a linear arithmetic lemma by an exact LP that Z3 solves. It built that LP through the z3 Python API, one term for every pair of a premise and a variable, zeros included; it now writes the LP once as SMT-LIB text from the nonzero coefficients and hands it to Z3 in one call.
+QF_LRA spider_benchmarks/mode_cntrl.base (9 kB): normalizer 58.4 s -&gt; 1.2 s, whole route 62.8 s -&gt; 1.4 s; six more sample files 3.7 to 32 times faster, same peak memory.
+Verification is unchanged: `z3check` reports the same result and the same obligations on every file measured, and Lean Arena round 172 has the outcomes of round 171.
+Nothing trusted is touched: no change under `lean/Z3Checker`, in `refcheck.py`, in the certificate format, or in any limit of the search.
+
+## Motivation
+
+`farkas(premises)` solves an LP with one unknown per premise and one equation per variable. Each equation was a `z3.Sum` over every premise, `y_i * 0` included, and the coefficient map of a premise was rebuilt for each variable. A term built through the API costs 230 to 440 Python-level calls (about 27 microseconds), so a query over p premises and v variables cost p * v terms whatever the number of nonzero coefficients, while Z3 solved the LP in milliseconds: on mode_cntrl 60.8 of 60.9 s were in 358 `farkas` calls and 0.9 s of that in Z3&#x27;s `check`; the calls wrote 2,222,398 terms for 66,275 nonzero coefficients (3%).
+
+The queries are wide where the normalizer searches for an input clause that Z3 simplified with arithmetic (`by_cases(..., theory=50)`): every theory conflict of that case search is a query over all the arithmetic literals of the assignment, and two more per assigned disequality. The slow QF_LRA rows of the route&#x27;s scan had the same cause: current_frame.base 209.7 of 212.9 s in `farkas`, simple_startup_11nodes 128.6 of 136.8 s, clocksynchro_9clocks 30.1 of 31.0 s.
+
+## Changes
+
+**Normalizer (`lean/checker/z3cert.py`)**
+- `lp_columns(premises)`: for each variable the (position, coefficient) pairs of the premises that mention it, and the (position, constant) pairs, built once per query.
+- `lp_sum`, `lp_number`: the SMT-LIB text of a sum of `c * y_i`. A number is written exactly: an integer as `7.0` or `(- 7.0)`, any other rational as a quotient (added after the review).
+- `lp_solver(count, constraints)`: declares `y0 .. y&lt;count-1&gt;` and asserts the constraints with one `Solver.from_string` call. `lp_values` reads the unknowns of a feasible LP&#x27;s model.
+- `farkas` and `implicit_equalities` (the LP of the rounding search added on 2026-12-17, written the same dense way) use them. The LPs are the same as before, constraint for constraint.
+
+**Tests (`lean/python/test_proof_to_lean_checker_farkas_cost.py`, data file `data/QF_LRA_spider_mode_cntrl.base.smt2`)**
+- The tests count the normalizer&#x27;s Python-level calls (`sys.setprofile`), a number that does not depend on the machine; a count stops at its bound, so a failing run takes seconds.
+- Pinned, class `FarkasCostTests`; each failed before the change (on ee12b9a86, run by the test generator, the driver and again here against the base normalizer) and passes now:
+  - `test_calls_grow_with_the_bounds_of_a_negative_cycle_not_their_square`: one Farkas lemma over a cycle of n real difference bounds; 8 times the bounds may cost 20 times the calls. Before: &quot;2580715 calls on a negative cycle of 100 bounds and more than 51614300 on a cycle of 800&quot;. Now 8.0 times.
+  - `test_calls_grow_with_the_atoms_a_case_search_assigns_not_their_square`: the benchmark&#x27;s shape reduced, with 25 and 400 atoms the refutation does not need; 16 times the atoms may cost 32 times the calls. Before: &quot;4425739 calls ... among 25 frame atoms and more than 141623648 among 400&quot;. Now 12.1 times.
+  - `test_a_benchmark_of_one_wide_assertion_normalizes_within_its_calls` (slow tier): mode_cntrl.base under 250,000,000 calls, no unjustified step, no more obligations than before (1), `z3check` &quot;failed 0&quot;. Before: &quot;more than 250000000 calls&quot; (984,022,195 uncapped). Now 4,612,303.
+- Not pinned, class `LinearProgramTests`:
+  - `test_random_premises_are_refuted_exactly_when_they_have_no_rational_solution`: 300 seeded systems with strict bounds, equalities, constants, negative and 20-digit coefficients; `farkas` answers exactly when Z3 finds no solution, with integer multipliers that `refcheck.farkas_ok` accepts.
+  - `test_calls_of_the_implicit_equalities_grow_with_the_bounds_not_their_square`: fails on the base (&quot;36543362 not less than or equal to 12268240&quot;), 7.9 times now.
+  - `test_a_coefficient_that_is_not_an_integer_is_written_exactly` (added after the review; fails on the reviewed commit).
+
+**Lean Arena and docs**
+- Round 172 (`lean/arena/results.json`, `rounds.json`, `LeanArena.md`, `doc/lean-arena/progress.*`), recorded on f2208b03b.
+- `doc/lean-proof-plan.md`: a dated note.
+
+## Verification
+
+All run on 2026-12-18 on the final commit 8b8c8432f (macOS, Apple M-series, Z3 5.5.0, Lean 4.34.0), one Lean-using command at a time; no entry in the watchdog log.
+
+### Before / after
+
+Route: verified (Z3&#x27;s sat.smt clause log, trimmed; `z3cert.py`; compiled `z3check`). This route has no Lean text; its output is the certificate. Both sides normalize the same trimmed clause log; before is the `z3cert.py` of b79f20fc6, after the final commit. Each stage is a process group of its own with a 400 s limit; wall time and largest resident size of that process.
+
+Commands, from the repository root (a scratch driver, `measure.py base|new 400 NAME...`, starts each one and records its time and memory):
+- `python3 lean/checker/z3log.py &lt;z3&gt; INPUT.smt2 PREFIX`: solve with the clause log and trim it, once per input (`PREFIX.trim.log`);
+- `python3 lean/checker/z3cert.py INPUT.smt2 PREFIX.trim.log OUT.cert`: the normalizer;
+- `lean/.lake/build/bin/z3check OUT.cert`.
+
+| input (bytes; trimmed log) | normalizer before | normalizer after | certificate before -&gt; after | z3check after (before) |
+| --- | --- | --- | --- | --- |
+| QF_LRA spider_benchmarks/mode_cntrl.base (9,039; 18,421), the pinned benchmark | 58.37 s, 90 MB | **1.22 s**, 89 MB | 50,774 -&gt; 51,218 B | 0.03 s, 6 MB, &quot;steps checked 1568, failed 0, obligations 1&quot; (1561, 0, 1) |
+| QF_LRA spider_benchmarks/current_frame.base (22,349; 103,954) | 210.46 s, 98 MB | 6.66 s, 98 MB | 48,562 -&gt; 48,562 B, the same lines | 0.03 s, 6 MB, &quot;303, failed 0, obligations 7&quot; (the same) |
+| QF_LRA tta_startup/simple_startup_11nodes (105,945; 181,051) | 135.40 s, 131 MB | 8.71 s, 125 MB | 197,237 -&gt; 197,235 B | 0.03 s, 11 MB, &quot;391, failed 0, obligations 1&quot; (the same) |
+| QF_LRA tta_startup/simple_startup_15nodes (180,181; 302,062) | 286.35 s, 178 MB | 34.42 s, 175 MB | 1,734,060 -&gt; 1,734,067 B | 0.12 s, 21 MB, &quot;32340, failed 0, obligations 1&quot; (the same) |
+| QF_LRA clock_synchro/clocksynchro_9clocks.main_invar.induct (78,519; 2,293,226) | 30.54 s, 151 MB | 4.76 s, 151 MB | 1,444,959 -&gt; 1,444,961 B | 0.12 s, 18 MB, &quot;14556, failed 0, obligations 0&quot; (the same) |
+| QF_LRA 2017-Heizmann copyInit_ground.i_3_2_2.bpl_7 (147,410; 11,723,876) | 47.64 s, 303 MB | 12.72 s, 302 MB | 6,708,049 -&gt; 6,708,048 B | 0.36 s, 47 MB, &quot;39035, failed 0, obligations 0&quot; (the same) |
+| QF_LIA cut_lemmas/20-vars/cut_lemma_03_012 (2,801; 273,571), the rounding search | 7.92 s, 110 MB | 2.08 s, 109 MB | 142,052 -&gt; 141,933 B | 0.03 s, 6 MB, &quot;709, failed 0, obligations 0&quot; (the same) |
+| QF_LRA uart/uart-18.base (68,965; 10,983,071) | not measured (over 1,200 s on 2026-12-09) | 159.23 s, 315 MB | 5,224,172 B | rejected on both sides: 10 unjustified steps, 18 obligations |
+
+- The whole route on the pinned benchmark, the three commands in a row (400 s a stage): clause log and trimming 0.15 s (71,485 B, trimmed 18,421 B), normalizer 1.2 s, `z3check` 0.01 s, peak 89 MB. Before (the test generator&#x27;s run of the same commands on b79f20fc6): 0.5 s, 61.7 s, 0.08 s, 90 MB.
+- Certificates differ from the base&#x27;s only in which solution of an LP Z3 returned, and so in which lemmas a case search learned (mode_cntrl: `f` steps 11 -&gt; 14, `r` 57 -&gt; 61; elsewhere 0 to 26 lines of 1,717 to 48,298). Every multiplier is checked by `z3check` as before.
+- The plan note and the arena round&#x27;s note quote the implementer&#x27;s run of the same measurement (mode_cntrl 60.96 -&gt; 1.22 s).
+
+Python-level calls of the normalizer (`sys.setprofile` around `z3cert.certificate`, as the test module&#x27;s `normalized` counts them; after: measured on the final commit; before: the implementer&#x27;s and the test generator&#x27;s runs of the same scripts on the base):
+
+| input | before | after |
+| --- | --- | --- |
+| mode_cntrl.base | 984,022,195 | 4,612,303 |
+| negative cycle of 100 / 200 / 400 / 800 bounds | 2,580,707 / 9,679,807 / 37,438,007 / not run | 256,390 / 511,390 / 1,021,390 / 2,041,390 |
+| mode step among 25 / 50 / 100 / 200 / 400 frame atoms | 4,425,815 / 11,178,260 / 40,142,533 / 116,992,465 / not run | 254,746 / 362,591 / 592,812 / 1,167,812 / 3,076,578 |
+| `implicit_equalities`, a cycle of 50 / 100 / 200 / 400 tight bounds | 613,433 / 2,356,262 / 9,231,962 / 36,543,362 | 13,410 / 26,689 / 53,289 / 106,489 |
+
+### Tests
+
+- Each pinned test, `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v &lt;id&gt;` in `lean/python`, one process per id: 3 of 3 OK, in 1.1, 1.0 and 2.1 s.
+- The same two fast pinned tests and `LinearProgramTests` against the base normalizer (b79f20fc6&#x27;s `z3cert.py` loaded in place of the new one): both pinned tests FAIL (10.8 s and 28.3 s, messages above), the `implicit_equalities` growth test FAILS, the other two pass. The driver&#x27;s run of the slow pinned test on ee12b9a86: FAIL in 47.6 s.
+- `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v --durations 5 test_proof_to_lean_arena test_proof_to_lean_checker_farkas_cost test_proof_to_lean_checker_applications test_proof_to_lean_checker_cut test_proof_to_lean_checker_rounded_sum test_proof_to_lean_checker_wide_conjunction` in `lean/python` (every module that imports `z3cert` or `lean_arena`): Ran 210 tests in 53.7 s, OK. Slowest: `test_a_benchmark_with_gomory_cuts_certifies`, 11.4 s.
+- `python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean*.py&#x27;`: Ran 1024 tests in 1257.4 s, OK (skipped=56: the slow tier, which needs `Z3_LEAN_SLOW_TESTS`), exit 0.
+- `python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;`: Ran 130 tests in 28.4 s, OK.
+- `./scripts/check_lean.sh`: &quot;Build completed successfully (102 jobs).&quot;, &quot;Lean checks passed.&quot;, exit 0.
+- `python3 -m unittest discover -s &lt;z3test&gt;/scripts/proofs -p &#x27;test_proof*.py&#x27;`: Ran 50 tests in 17.7 s, OK.
+- Lean Arena round 172 (`python3 lean_arena.py run --jobs 4 --round 172 --note ...`, then `record`, run by the implementer on f2208b03b): scripts 31 ACCEPT / 8 PARTIAL / 1 FAIL / 17 UNSUPPORTED / 21 NO CASE / 0 UNSOUND, verified 10 / 3 / 3 / 8 / 10 / 0, the counts of round 171. I compared `lean/arena/results.json` of b79f20fc6 and HEAD leaf by leaf: only `ms`, `round`, `revision` and `timestamp` differ. Not run again after the review fix: the fix does not change one byte of an LP over integers (next item), and the arena tests above check every fixture against its `test.json` on the final commit.
+- The review fix against the reviewed commit dff0dd240: on 3,000 seeded integer systems (coefficients up to 30 digits, constants, strict bounds) the 6,264 LP texts handed to Z3 are the same text and the answers agree; the eight certificates of the table are byte for byte those the reviewed commit wrote.
+- Run by the reviewer, not repeated here: every query of the new normalizer asked again of the base functions, 0 differences in feasibility over 4,013 random systems, 20,563 `farkas` queries recorded from 5,200 fuzz inputs and 3,555 queries of three benchmarks; with one process per input no input certified by the base is lost; 40 runs of the pinned tests under other z3 histories all pass (growth 8.0, and 10.6 to 12.5 of 32; 4.6 to 6.8 million calls of 250 million).
+- Not run: the two `proof_matrix.py --lean` commands (the scripts route does not import `lean/checker/z3cert.py`), `scripts/tests`, the z3 build, `test-z3` and `test_benchmarks.py` (no C++ or script change).
+
+CI: the module matches `test_proof_to_lean*.py`, which runs in the on-demand workflow &quot;Lean proofs&quot; (`.github/workflows/lean-proofs.yml`), job &quot;Lean proof checks (shard N)&quot;, step &quot;Check native proofs in Lean&quot; (`scripts/ci_lean_proofs.sh`). The slow-tier pinned test runs there only with `Z3_LEAN_SLOW_TESTS` set. `ci.yml` runs only `test_proof_to_lean.py` and `test_proof_certificate.py`. The six tests of the module take 4 s together; none asserts on wall time.
+
+## Review
+
+Verdict: APPROVE, no blocker or major finding. The reviewer confirmed the trust boundary (only `z3cert.py` changes under `lean/checker`) and the claim that the LPs are the same.
+
+1. **Minor, pre-existing, not fixed here.** `cdcl` raises `ValueError: max() iterable argument is empty` when a literal of the target clause is over a variable that no clause of the search mentions. I reproduced it: the same on the base and on this branch for a small Int input (plain case search), and on two generated QF_LRA inputs where which one raises depends on the LP solutions, so on what the process normalized before (the two in one process: the base raises on the first, the new normalizer on the second; the reviewer&#x27;s run with one process per input: the base on both, the new normalizer on neither). It is fail-closed (the arena reports the normalizer refused; no certificate is written), `cdcl` is not touched by this change, and no input the base certifies is lost one process per input. Not fixed in this PR because the fix changes the case search wherever it applies (today such a search checks the theory one variable early), which a scale change that claims unchanged outcomes should not carry; it needs a test and a base/new comparison of its own. The cause and the reproducers are in the loop&#x27;s backlog.
+2. **Nit, fixed** (8b8c8432f). `lp_sum` wrote a coefficient with `&quot;%d.0&quot;`, which truncated a non-integer silently (3/2 became 1), where the API form multiplied by the value given. Unreachable today (`refcheck`&#x27;s keys clear denominators) and `z3check` would refuse wrong multipliers, but a later caller would get a wrong LP without an error. `lp_number` writes any rational exactly; integers give the same text as before. New test `test_a_coefficient_that_is_not_an_integer_is_written_exactly`, which fails on the reviewed commit (&quot;by [1, 1] leaves {1: Fraction(1, 2)}&quot;) and passes on the base and now.
+3. **Nit, fixed** (8b8c8432f). The module docstring of the test file described the dense LP in the present tense; it now says what the normalizer did until this change and what it does since. The pinned tests&#x27; failure messages, which name the dense LP, are pinned text and stay.
+
+Suggestions: the comparison of two normalizers one process per input is in the backlog entry; the follow-ups below are the ones the reviewer endorsed.
+
+## Risks and follow-ups
+
+- Soundness does not rest on this change: the normalizer is not trusted, and `z3check` checks every multiplier of every certificate; its sources and proof did not change.
+- Which solution of an LP Z3 returns can differ from before, and a case search learns its lemmas from those solutions, so a certificate can differ by a few lemmas. At the margin of the search&#x27;s budget (50 theory conflicts) that can cost or gain an obligation; on every file measured the obligations are the same, and the pinned benchmark test fails if mode_cntrl gets a second one.
+- A malformed LP text would raise a `Z3Exception` inside `farkas`; the arena reports that as a refusal. The random-systems test covers negative, 20-digit and non-integer numbers.
+- The unknowns are named `y0, y1, ...` in the process&#x27;s default z3 context, as before; a certificate can therefore depend on what the process normalized earlier.
+- Follow-ups (backlog): the `cdcl` crash of finding 1; one Z3 query with tracked literals per theory conflict and the LP over its core only (what is left of mode_cntrl&#x27;s and current_frame&#x27;s time is the number of queries); reading a model in one call instead of one unknown at a time; a z3 context of its own for `farkas`; simple_startup_15nodes spends 32 of its 34 s outside the LPs, not profiled yet; uart-18 is still rejected (10 tseitin steps not justified) and mode_cntrl&#x27;s one obligation remains (the case search gives up after 50 theory conflicts).
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+</pre></body></html>

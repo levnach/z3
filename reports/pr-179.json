@@ -1,0 +1,14 @@
+{
+  "number": 179,
+  "title": "Write the verified route's normalizer LPs as sparse SMT-LIB text",
+  "pr_url": "https://github.com/levnach/z3/pull/179",
+  "page": "https://levnach.github.io/z3/reports/pr-179.html",
+  "merge_sha": "",
+  "date": "2026-12-19T04:06:51Z",
+  "iteration": 172,
+  "summary": "HTML description of the pull request.",
+  "state": "OPEN",
+  "head_sha": "8b8c8432f42619821bbfff81685484e3772f172d",
+  "base_sha": "b79f20fc61d045371c3130208c5599d36b771be7",
+  "repository": "levnach/z3"
+}
