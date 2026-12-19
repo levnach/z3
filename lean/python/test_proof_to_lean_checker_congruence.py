@@ -82,9 +82,10 @@ LONGER = {
 
 # A file of the SMT-LIB sample (z3test regressions/smtlib-sample, QF_UFLIA/mathsat/EufLaArithmetic/
 # medium, 5,600 bytes): arithmetic modulo 12 over the functions Succ, Pred and Sum. Checked as
-# lean/checker/z3log.py prepares it, on the trimmed clause log: 169 euf lemmas, each of some
-# twelve equality literals and eight `cc` terms (congruences of Succ, Pred and Sum, and of `=`
-# itself: (= (= x 12) (= z 12))), and 113 unit propagations, 11 Farkas lemmas, 211 input clauses.
+# lean/checker/z3log.py prepares it, on the trimmed clause log: 169 euf lemmas of 12 to 15
+# literals and 8 or 10 `cc` terms each (congruences of Sum, Pred and Succ, 750, 412 and 169 of
+# them, and one of `=` itself per lemma: (= (= x 12) (= z 12))); in none are all the argument
+# equalities literals of the lemma. Also 113 unit propagations, 11 Farkas lemmas, 211 input clauses.
 # Base (2026-12-18): clause log 0.03 s, trim 0.05 s, normalizer 0.3 s, 169 `x` steps.
 BENCHMARK = Path(__file__).resolve().parent / "data" / "QF_UFLIA_EufLaArithmetic_medium12.smt2"
 
