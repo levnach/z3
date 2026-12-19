@@ -2,10 +2,10 @@
 
 The verified route is lean/checker/z3cert.py (the normalizer, not trusted), then the executable
 z3check built from lean/Z3Checker, whose theorem check_sound is about the certificate's graph.
-The graph has no node for an integer quotient or remainder: z3cert.py stops on the first one
-with "unsupported operator: /" (div) or "unsupported operator: %" (mod), so every input that
-mentions (div x 2) or (mod x 2) is refused before any step is checked. The Lean Arena shows it
-as three classes of the verified route (test_proof_to_lean_arena, data/arena/rules): `log arith
+Before these tests the graph had no node for an integer quotient or remainder: z3cert.py
+stopped on the first one with "unsupported operator: /" (div) or "unsupported operator: %"
+(mod), so every input that mentions (div x 2) or (mod x 2) was refused before any step was
+checked. The Lean Arena showed it as three classes of the verified route (test_proof_to_lean_arena, data/arena/rules): `log arith
 / Int, unit` (the rule has no other class), `log euf / equalities` and `log farkas / Int, wide`.
 
 Z3 keeps a quotient or remainder by a numeral as a term of its own and logs what defines it, for
@@ -41,10 +41,14 @@ What the tests assert:
   the facts that do hold and that the route has to accept.
 
 Out of this module's reach, and not asserted: inputs that Z3's preprocessing decides, whose log
-is `(assume false)` ((> (mod x 3) 2) alone, (not (= (div (* 2 x) 2) x))); arguments that Z3
-rewrites ((mod (+ x 1) 2) of the input is (mod (+ 1 x) 2) in the log); `rem` and `abs`; a
+is `(assume false)` ((> (mod x 3) 2) alone, (not (= (div (* 2 x) 2) x))); `rem` and `abs`; a
 divisor that is not a numeral or is 0, which z3cert.py has to keep refusing; `/` over Real,
 which is a product with the inverse today and stays one.
+
+Added with the fix: arguments that Z3 rewrites ((mod (+ x 1) 2) of the input is (mod (+ 1 x) 2)
+in the log) and the bounds Z3 derives from a quotient's definition
+(test_rewritten_arguments_and_derived_bounds_certify), and what a certificate may claim in the
+node line of a quotient or a remainder (test_node_lines_of_div_and_mod_are_checked).
 """
 
 import re
@@ -106,6 +110,18 @@ LONGER = {
     "a function of a remainder": ["(= y (mod x 2))", "(> (f y) (f (mod x 2)))"],
 }
 
+# What Z3 does beyond the three lemmas of a term. It rewrites the argument of a quotient: (mod (+ x
+# 1) 2) of the input is (mod (+ 1 x) 2) in the log, and (- x y) is (+ x (* (- 1) y)); for the
+# checker the quotients of two nodes are two variables, so the normalizer has to read the log's
+# quotient as the input's. And it logs consequences of a quotient's bounds as lemmas with the
+# hint `arith` and premises: (mod y 10) >= 0 implies (div (mod y 10) 3) >= 0.
+REWRITTEN_OR_DERIVED = {
+    "the successor of an even term": ["(= (mod x 2) 0)", "(= (mod (+ x 1) 2) 0)"],
+    "the quotient of a sum of three": ["(= (div (+ x y 1) 2) z)", "(< (+ x y 1) (* 2 z))"],
+    "two remainders of a difference": ["(= (mod (- x y) 3) 2)", "(= (mod (- x y) 3) 1)"],
+    "a quotient of a remainder below zero": ["(= x 1)", "(> (div x 2) (div (mod y 10) 3))"],
+}
+
 # Clause logs written by hand: the clause CLAIM is inferred with the hint `arith` from nothing,
 # the way Z3 logs the defining lemmas of div and mod, and the input asserts the complement of
 # each of its literals. A claim is a list of (atom, positive).
@@ -156,6 +172,57 @@ CHANGED = [
     (NEGATIVE_DIVISOR, "the quotient times the divisor above x", r"\* -3 (\d+)$", r"* 3 \2",
      ["(> (* 3 (div x (- 3))) x)"]),
 ]
+
+
+# Certificates written by hand, for what a certificate may say in a node line of a quotient or a
+# remainder. `mod A K D` names the node D of the quotient, and the checker reads the remainder as
+# A - K * D: only when D is `div A K`, below the remainder and above A. `div A K` has the two
+# bounds of Euclidean division as its definition: only for an integer-valued A.
+IDENTITY_STEPS = """n 4 * %d 2
+n 5 + 4 3
+n 6 = 5 0
+n 7 ! 6
+A 7
+t 0 7
+a 1 0 -7
+r 2  ; 0 1
+"""
+BOUND_STEPS = """n 2 * 3 1
+n 3 k %d
+n 4 + 2 3
+n 5 <= 0 4
+n 6 ! 5
+A 6
+d 0 1 6
+a 1 0 -6
+r 2  ; 0 1
+"""
+REAL_X = "(declare-const x Real) (assert (not (<= x (to_real (+ (* 3 (div (to_int x) 3)) 2)))))"
+# (name, node lines, the steps, the assertion in SMT-LIB over DECLARATIONS or a whole input, accepted)
+NODE_LINES = [
+    ("the remainder names its quotient", "n 0 iv x\nn 1 iv y\nn 2 div 0 3\nn 3 mod 0 3 2\n", IDENTITY_STEPS % 3,
+     "(not (= (+ (* 3 (div x 3)) (mod x 3)) x))", True),
+    ("the remainder names the quotient of another term", "n 0 iv x\nn 1 iv y\nn 2 div 1 3\nn 3 mod 0 3 2\n",
+     IDENTITY_STEPS % 3, "(not (= (+ (* 3 (div y 3)) (mod x 3)) x))", False),
+    ("the remainder names the quotient by another divisor", "n 0 iv x\nn 1 iv y\nn 2 div 0 2\nn 3 mod 0 3 2\n",
+     IDENTITY_STEPS % 3, "(not (= (+ (* 3 (div x 2)) (mod x 3)) x))", False),
+    ("the remainder by another divisor than its quotient", "n 0 iv x\nn 1 iv y\nn 2 div 0 3\nn 3 mod 0 2 2\n",
+     IDENTITY_STEPS % 2, "(not (= (+ (* 2 (div x 3)) (mod x 2)) x))", False),
+    ("the remainder names a variable", "n 0 iv x\nn 1 iv y\nn 2 iv z\nn 3 mod 0 3 2\n", IDENTITY_STEPS % 3,
+     "(not (= (+ (* 3 z) (mod x 3)) x))", False),
+    # node 2 is the quotient of node 3, which is not below it: it reads as the quotient of 0
+    ("the remainder names a quotient of a node above it", "n 0 iv y\nn 1 iv y\nn 2 div 3 3\nn 3 iv x\n"
+     "n 4 mod 3 3 2\nn 5 * 3 2\nn 6 + 5 4\nn 7 = 6 3\nn 8 ! 7\nA 8\nt 0 8\na 1 0 -8\nr 2  ; 0 1\n", "",
+     "(not (= (+ (* 3 (div 0 3)) (mod x 3)) x))", False),
+    ("x is at most 3 times its quotient plus 2", "n 0 iv x\nn 1 div 0 3\n", BOUND_STEPS % 2,
+     "(not (<= x (+ (* 3 (div x 3)) 2)))", True),
+    ("x is at most 3 times its quotient plus 1", "n 0 iv x\nn 1 div 0 3\n", BOUND_STEPS % 1,
+     "(not (<= x (+ (* 3 (div x 3)) 1)))", False),
+    ("a Real x is at most 3 times the quotient of its floor plus 2", "n 0 rv x\nn 1 div 0 3\n", BOUND_STEPS % 2,
+     REAL_X, False),
+]
+# A divisor 0 is not a node: SMT-LIB leaves (div x 0) open, and Lean's x / 0 is 0.
+ZERO_DIVISORS = ["n 0 iv x\nn 1 div 0 0\nA 1\n", "n 0 iv x\nn 1 div 0 3\nn 2 mod 0 0 1\nA 2\n"]
 
 
 def source_of(assertions):
@@ -230,6 +297,11 @@ class CheckerDivModTests(unittest.TestCase):
                 with self.subTest(group=group, input=name):
                     self.certified(assertions)
 
+    def test_rewritten_arguments_and_derived_bounds_certify(self):
+        for name, assertions in REWRITTEN_OR_DERIVED.items():
+            with self.subTest(input=name):
+                self.certified(assertions)
+
     def test_false_claims_about_div_and_mod_are_refused(self):
         for name, claim in GENUINE.items():
             with self.subTest(genuine=name):
@@ -256,6 +328,27 @@ class CheckerDivModTests(unittest.TestCase):
                                  % (assertions, summary, certificate))
                 self.assertFalse(reference(certificate), "refcheck.py accepts a satisfiable problem (%s)\n%s"
                                  % (assertions, certificate))
+
+    def test_node_lines_of_div_and_mod_are_checked(self):
+        """What a certificate says in the node line of a quotient or a remainder is not taken on
+        trust: the quotient a remainder names has to be the quotient of the same term by the
+        same divisor, the bounds of a quotient are those of an integer term, and 0 is not a
+        divisor. Certificates written by hand, each next to one of the same shape that holds."""
+        for name, nodes, steps, assertion, holds in NODE_LINES:
+            with self.subTest(certificate=name):
+                source = assertion if "declare-const" in assertion else source_of([assertion])
+                self.assertIs(satisfiable(source), not holds, "the test's assertion is not as the test says")
+                certificate = "z3cert 1\n" + nodes + steps
+                accepted, summary = z3check(certificate)
+                self.assertEqual(accepted, holds, "z3check: %s\n%s" % (summary, certificate))
+                self.assertEqual(reference(certificate), holds, "refcheck.py on:\n" + certificate)
+        for nodes in ZERO_DIVISORS:
+            with self.subTest(zero_divisor=nodes):
+                accepted, summary = z3check("z3cert 1\n" + nodes)
+                self.assertFalse(accepted)
+                self.assertIn("a divisor that is not 0", summary)
+                with self.assertRaisesRegex(ValueError, "a divisor that is not 0"):
+                    reference("z3cert 1\n" + nodes)
 
 
 if __name__ == "__main__":
