@@ -87,8 +87,9 @@ def parse (text : String) : Except String Cert := do
         if i.toNat? != some cert.nodes.size then throw s!"node out of order: {line}"
         let nd ← node kind (if kind == "iv" || kind == "rv" || kind == "bv" then [] else args)
         if let .app f _ _ := nd then
-          -- one function number, one name: a congruence step identifies applications by the number
-          let name := " ".intercalate (more.headD [])
+          -- one function number, one name (all the text after the first ` ; `): a congruence
+          -- step identifies applications by the number
+          let name := " ; ".intercalate (more.map (" ".intercalate ·))
           match funs[f]? with
           | some other => if other != name then throw s!"function {f} has the names {other} and {name}: {line}"
           | none => funs := funs.insert f name

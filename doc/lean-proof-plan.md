@@ -7062,13 +7062,18 @@ part `false` (`lin_snd`; an arithmetic `ite` has it from its branches).
 (`Normalizer.congruence`) writes a `c` step for each `cc` term of an `euf`
 hint over an uninterpreted function; an argument equality that no premise
 and no earlier `cc` states gets an equality node of its own, derived by a
-linear step (transitivity is a Farkas sum). Since a step now identifies
+linear step (transitivity is a Farkas sum). That step is asked of the
+premises linked to the pair through shared variables, and its clause keeps
+the ones the Farkas sums use; asked of every premise of the lemma, a
+function of 400 arguments, each pair equal through a third term, took 17 s
+and 3.1 MB of certificate (now 0.5 s, 86 kB). Since a step now identifies
 applications by their function number, `Parse.lean` refuses a certificate
 that shows two names for one number. Arena round 173: `log euf cc` on the
 verified route FAIL -> PARTIAL, its class `with applications` ACCEPT (3
 tests; the class `equalities` is select over arrays, an unsupported sort).
 SMT-LIB sample: QF_UFLIA EufLaArithmetic medium12 (169 `euf` lemmas, 1,500
-`cc` terms) certifies, 1,331 `c` steps, normalizer 2.1 s, z3check 0.02 s;
+`cc` terms) certifies, 1,331 `c` steps, normalizer 1.4 s, certificate
+167 kB, z3check 0.02 s;
 hard5, hard16 and hard17 have no unjustified step left and keep one
 obligation each (an input clause Z3 simplified). Not covered: Bool
 arguments equal up to commutativity (`comm` terms, `log euf comm`). Tests:

@@ -491,6 +491,11 @@ def farkas_ok(premises, coeffs):
     return not total[0] and (total[1] > 0 or (total[1] == 0 and strict))
 
 
+# The ` ; `-separated sections of a step line by its kind (Lean: Z3Checker.parse); `o` and `x`
+# lines end in free text.
+SECTIONS = {"a": 1, "d": 1, "t": 1, "c": 1, "f": 2, "r": 2, "s": 3}
+
+
 def check(text):
     lines = text.splitlines()
     if lines[0] != "z3cert 1":
@@ -508,8 +513,8 @@ def check(text):
             if kind in APPLICATIONS:  # the function's name follows ` ; `; a variable's name is free text
                 sections = rest.split(" ; ")
                 parts = sections[0].split()
-                # one function number, one name (Lean: Z3Checker.parse)
-                name = " ".join(sections[1].split()) if len(sections) > 1 else ""
+                # one function number, one name, all the text after the first ` ; ` (Lean: Z3Checker.parse)
+                name = " ; ".join(" ".join(s.split()) for s in sections[1:])
                 if len(parts) > 2 and functions.setdefault(int(parts[2]), name) != name:
                     raise ValueError("function %s has the names %s and %s" % (parts[2], functions[int(parts[2])], name))
             if i != len(nodes):
@@ -528,6 +533,8 @@ def check(text):
             assertions.append(int(rest))
             continue
         sections = [s.split() for s in rest.split(" ; ")]
+        if len(sections) != SECTIONS.get(head, len(sections)):
+            raise ValueError("unknown step: " + line)  # as Z3Checker.parse: `t 1 -3 ; note` is not a step
         first = [int(x) for x in sections[0]] if head != "x" else [int(x) for x in sections[0]]
         cid = first[0]
         if head in ("a", "d"):

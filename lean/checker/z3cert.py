@@ -485,8 +485,10 @@ class Normalizer:
         return None
 
     # theory lemmas
-    def theory(self, lits):
-        """Emit the lemma `lits` by Farkas (with a split) or as a tautology; return its id or None."""
+    def theory(self, lits, trim=False):
+        """Emit the lemma `lits` by Farkas (with a split) or as a tautology; return its id or None.
+        With `trim` the clause emitted has only the literals whose premises the Farkas sums use
+        (and the disequality of a split): a part of `lits`, so a stronger lemma."""
         keys = [self.k.lit_key(l) for l in lits]
         if self.k.valid(keys):
             return self.emit("t", lits)
@@ -496,7 +498,11 @@ class Normalizer:
         diseqs = [i for i, p in enumerate(premises) if p[0] == "eq" and not p[2]]
         if not diseqs:
             coeffs = farkas(premises)
-            return None if coeffs is None else self.emit("f", lits, " ; " + " ".join(map(str, coeffs)))
+            if coeffs is None:
+                return None
+            if trim:
+                lits, (coeffs,) = used_premises(lits, [coeffs])
+            return self.emit("f", lits, " ; " + " ".join(map(str, coeffs)))
         if len(diseqs) == 1:
             i = diseqs[0]
             t = premises[i][1]
@@ -505,6 +511,8 @@ class Normalizer:
             c1, c2 = farkas(below), farkas(above)
             if c1 is None or c2 is None:
                 return None
+            if trim:
+                lits, (c1, c2) = used_premises(lits, [c1, c2], i)
             return self.emit("s", lits, " ; %s ; %s" % (" ".join(map(str, c1)), " ".join(map(str, c2))))
         return None
 
@@ -852,7 +860,16 @@ class Normalizer:
         hint need not list its cc terms in dependency order: those whose arguments do not follow
         yet are tried again after the others. Last, the lemma follows from the premises and the
         cc equalities by a linear step and unit propagation. A cc over an interpreted head (`=`
-        on Bool terms, `+`) needs no step: equal terms have equal keys or linear forms."""
+        on Bool terms, `+`) needs no step: equal terms have equal keys or linear forms.
+
+        The linear step for x = y is asked of the equalities linked to x - y only (those that
+        share a variable with it, directly or through one another), and its clause keeps the
+        ones the Farkas sums use, so that a lemma with n such pairs costs n small linear
+        programs and not n programs over all its premises (a function of 400 arguments, each
+        pair equal through a third term: 17 s and 3.1 MB of certificate before). Equalities
+        that share no variable with x - y add nothing to a derivation of it unless they
+        contradict one another; for that case the cc terms still pending when the linked
+        equalities derive no more are tried once more with all of them."""
         g, kn = self.g, self.k.kn
         pending = []
         for a in hint[1:]:
@@ -875,46 +892,58 @@ class Normalizer:
             return None
         start, indexed, helpers = len(self.out), set(), []
         given, premises = {}, []  # key of an equality -> a literal stating it; the literals
+        variables, mentions = [], {}  # the variables of each premise; variable -> premises over it
+
+        def premise(key, literal):
+            variables.append([v for v, _ in kn[key][1][0]] if kn[key][0] == "eq" else [])
+            for v in variables[-1]:
+                mentions.setdefault(v, []).append(len(premises))
+            premises.append(literal)
+
         for l in lits:
             key = self.k.neg(self.k.lit_key(l))
             if kn[key][0] == "eq" and kn[key][2] and key not in given:
                 given[key] = -l
-                premises.append(-l)
-        progress = True
-        while pending and progress:
-            progress = False
-            for item in list(pending):
-                node, pairs = item
-                mark, guard, steps, derived = len(self.out), [], [], {}
-                for x, y in pairs:
-                    lx, ly = self.k.lin(x), self.k.lin(y)
-                    if lx is None or ly is None:
-                        guard = None
-                        break
-                    equal = refcheck.norm_eq(refcheck.frac_diff(lx, ly), True)
-                    if equal == ("const", True):
-                        continue
-                    key = self.k.kidx.get(equal)
-                    stated = given.get(key, derived.get(key))
-                    if stated is None:
-                        stated = g.node("=", [x, y], "Bool") + 1
-                        cid = self.theory([-p for p in premises] + [stated])
-                        if cid is None:
+                premise(key, -l)
+        for linked in (True, False):  # False: once more with every premise, for what is left
+            progress = True
+            while pending and progress:
+                progress = False
+                for item in list(pending):
+                    node, pairs = item
+                    mark, guard, steps, derived = len(self.out), [], [], {}
+                    for x, y in pairs:
+                        lx, ly = self.k.lin(x), self.k.lin(y)
+                        if lx is None or ly is None:
                             guard = None
                             break
-                        steps.append(cid)
-                        derived[self.k.lit_key(stated)] = stated
-                    guard.append(-stated)
-                if guard is None:
-                    self.retract(mark, indexed)  # a later round has more cc equalities
-                    continue
-                helpers.extend(steps)
-                helpers.append(self.emit("c", list(dict.fromkeys(guard)) + [node + 1]))
-                given.update(derived)
-                given.setdefault(self.k.lit_key(node + 1), node + 1)
-                premises.append(node + 1)
-                pending.remove(item)
-                progress = True
+                        equal = refcheck.norm_eq(refcheck.frac_diff(lx, ly), True)
+                        if equal == ("const", True):
+                            continue
+                        key = self.k.kidx.get(equal)
+                        stated = given.get(key, derived.get(key))
+                        if stated is None:
+                            over = [v for v, _ in equal[1][0]] if equal[0] == "eq" else []
+                            near = linked_premises(over, variables, mentions) if linked else range(len(premises))
+                            stated = g.node("=", [x, y], "Bool") + 1
+                            cid = self.theory([-premises[i] for i in near] + [stated], trim=True)
+                            if cid is None:
+                                guard = None
+                                break
+                            steps.append(cid)
+                            derived[self.k.lit_key(stated)] = stated
+                        guard.append(-stated)
+                    if guard is None:
+                        self.retract(mark, indexed)  # a later round has more cc equalities
+                        continue
+                    helpers.extend(steps)
+                    helpers.append(self.emit("c", list(dict.fromkeys(guard)) + [node + 1]))
+                    given.update(derived)
+                    key = self.k.lit_key(node + 1)
+                    given.setdefault(key, node + 1)
+                    premise(key, node + 1)
+                    pending.remove(item)
+                    progress = True
         if len(helpers) == 1 and sorted(self.clauses[helpers[0]]) == sorted(lits):
             return helpers[0]  # one congruence from the lemma's premises: the step is the lemma
         for cid in helpers:
@@ -1191,6 +1220,29 @@ def propagate(clauses, lits, pool, occurrences, values=None):
             if r is not None and r not in needed:
                 needed.add(r); pending.append(r)
     return [cid for cid in order if cid in needed] + [conflict]
+
+
+def used_premises(lits, vectors, keep=None):
+    """The literals of a lemma whose premises have a nonzero multiplier in one of its Farkas
+    `vectors` (and the literal at position `keep`), with the vectors cut to them."""
+    positions = [i for i in range(len(lits)) if i == keep or any(v[i] for v in vectors)]
+    return [lits[i] for i in positions], [[v[i] for i in positions] for v in vectors]
+
+
+def linked_premises(over, variables, mentions):
+    """The positions, in order, of the premises linked to the variables `over`: a premise over
+    one of them, or over a variable of a linked premise. variables: the variables of each
+    premise; mentions: variable -> the positions of the premises over it."""
+    seen, found, todo = set(over), set(), list(over)
+    while todo:
+        for i in mentions.get(todo.pop(), ()):
+            if i not in found:
+                found.add(i)
+                for v in variables[i]:
+                    if v not in seen:
+                        seen.add(v)
+                        todo.append(v)
+    return sorted(found)
 
 
 def lp_columns(premises):

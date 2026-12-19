@@ -131,6 +131,10 @@ arguments that occur. (This argument is not formalized.)
 An application's function is a number in the certificate, and the congruence step identifies
 applications by it; the name after ` ; ` on its node line is for the reader. `z3check` refuses
 (a parse error) a certificate in which one number has two names, so that two applications the
-reader sees under different names are never one function to the checker. Two numbers may
-share a name (overloads). That a number stands for the function of the input its name says is,
-like the rest of the graph, the normalizer's work.
+reader sees under different names are never one function to the checker. The name is all the
+text after the first ` ; ` of the line. Two numbers may share a name (overloads). The check is
+on names only: the graph has no sorts, so one number applied to an Int variable here and to a
+Real variable there, which a reader may take for two overloads of one name, is one function to
+the checker. `z3cert.py` gives each name and signature its own number. That a number stands
+for the function of the input its name says is, like the rest of the graph, the normalizer's
+work.

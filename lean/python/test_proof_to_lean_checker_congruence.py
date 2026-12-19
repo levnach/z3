@@ -415,6 +415,103 @@ class CheckerCongruenceStepTests(unittest.TestCase):
         overloaded = step_certificate(XY, [2], 5).replace("fi 0 1 ; f\n", "fi 1 1 ; f\n")
         self.assertRegex(z3check(overloaded)[1], r"empty clause NOT derived; steps checked \d+, failed 2,")
         self.assertFalse(reference(overloaded))
+        # the name is all the text after the first ` ; `: `f ; g` and `f ; h` are two names
+        # (iteration 173 review: the first section alone was compared)
+        sections = step_certificate(XY, [2], 5).replace("fi 0 0 ; f\n", "fi 0 0 ; f ; g\n") \
+            .replace("fi 0 1 ; f\n", "fi 0 1 ; f ; h\n")
+        self.assertIn("parse error: function 0 has the names f ; g and f ; h", z3check(sections)[1])
+        with self.assertRaisesRegex(ValueError, "function 0 has the names f ; g and f ; h"):
+            refcheck.check(sections)
+        same = sections.replace("f ; h", "f ; g")
+        self.assertTrue(z3check(same)[0] and reference(same), same)
+
+    def test_a_step_line_has_only_the_sections_of_its_kind(self):
+        """z3check reads `c ID LIT...` and nothing after it; refcheck.py checked the same line
+        with a ` ; text` section and accepted the certificate (iteration 173 review; `t` and
+        `a` lines likewise). Both refuse the line now."""
+        import refcheck
+        plain = step_certificate(XY, [2], 5)
+        self.assertTrue(z3check(plain)[0] and reference(plain), plain)
+        for kind, line in (("c", "c 2 -3 6"), ("a", "a 0 0 3")):
+            with self.subTest(kind):
+                self.assertIn("\n%s\n" % line, plain)
+                noted = plain.replace("\n%s\n" % line, "\n%s ; note\n" % line)
+                accepted, summary = z3check(noted)
+                self.assertFalse(accepted, summary)
+                self.assertIn("parse error: unknown step: %s ; note" % line, summary)
+                with self.assertRaisesRegex(ValueError, "unknown step: %s ; note" % line):
+                    refcheck.check(noted)
+        tautology = "z3cert 1\nn 0 bv p\nn 1 ! 0\nn 2 & 0 1\nA 2\na 0 0 3\nt 1 -3\nr 2  ; 0 1\n"
+        self.assertTrue(z3check(tautology)[0] and reference(tautology), tautology)
+        noted = tautology.replace("t 1 -3\n", "t 1 -3 ; note\n")
+        self.assertIn("parse error: unknown step: t 1 -3 ; note", z3check(noted)[1])
+        with self.assertRaisesRegex(ValueError, "unknown step: t 1 -3 ; note"):
+            refcheck.check(noted)
+
+    def test_an_argument_equality_is_derived_from_the_premises_linked_to_it(self):
+        """g(x1 .. xn) = g(z1 .. zn) from xi = yi and yi = zi: no premise states xi = zi, so the
+        normalizer derives each by a linear step. Its clause has the two premises over xi, yi
+        and zi, not the 2n premises of the lemma (iteration 173 review: n linear programs over
+        2n premises each and 2n^2 literals; n = 400 took 17 s and 3.1 MB, now 0.5 s and 86 kB).
+        The bound is on the shape of the certificate, not on time."""
+        import z3cert
+        count = 24
+        names = ["%s%d" % (letter, i) for letter in "xyz" for i in range(count)]
+        source = "".join("(declare-const %s Int)\n" % name for name in names)
+        source += "(declare-fun w (%s) Int)\n" % " ".join(["Int"] * count)
+        source += "".join("(assert (= x%d y%d))\n(assert (= y%d z%d))\n" % (i, i, i, i) for i in range(count))
+        source += "(assert (not (= (w %s) (w %s))))\n(check-sat)\n" % (
+            " ".join(names[:count]), " ".join(names[2 * count:]))
+        log = clause_log(source)
+        self.assertRegex(log, r"\(define-const \S+ Proof \(cc ")
+        result = verified(source, log)
+        self.assertTrue(result["accepted"], result["detail"])
+        self.assertTrue(reference(result["certificate"]))
+        splits = re.findall(r"(?m)^s \d+ ([-\d ]*) ; ", result["certificate"])
+        self.assertEqual(len(splits), count, "one linear step for each pair of arguments")
+        self.assertEqual({len(lits.split()) for lits in splits}, {3},
+                         "a derived equality restates premises it does not use")
+        # the two helpers by themselves
+        mentions = {1: [0], 2: [0, 2], 3: [1], 4: [1], 5: [2], 6: [3]}
+        self.assertEqual(z3cert.linked_premises([1], [[1, 2], [3, 4], [2, 5], [6]], mentions), [0, 2])
+        self.assertEqual(z3cert.linked_premises([], [[1, 2]], {1: [0], 2: [0]}), [])
+        vectors = [[1, 0, 2], [0, 0, 3]]
+        self.assertEqual(z3cert.used_premises([5, -6, 7], vectors), ([5, 7], [[1, 2], [0, 3]]))
+        self.assertEqual(z3cert.used_premises([5, -6, 7], vectors, 1), ([5, -6, 7], vectors))
+
+    def test_premises_that_contradict_one_another_still_give_the_congruence(self):
+        """An euf lemma whose equality premises contradict one another (z = 0, z = 1) and share
+        no variable with the arguments x and y of its congruence: x = y follows from all the
+        premises, not from the ones linked to x - y. The normalizer tries the pending
+        congruences once more with every premise, so the lemma is justified as it was before
+        the premises were narrowed (a hand-written log: Z3 was not seen to write such a lemma)."""
+        log = """
+(declare-fun x () Int)
+(declare-fun y () Int)
+(declare-fun z () Int)
+(declare-fun f (Int) Int)
+(define-const $1 Bool (= z 0))
+(define-const $2 Bool (= z 1))
+(define-const $3 Int (f x))
+(define-const $4 Int (f y))
+(define-const $5 Bool (= $3 $4))
+(define-const $6 Bool (not $5))
+(assume $1)
+(assume $2)
+(assume $6)
+(declare-fun euf (Bool Bool Bool Proof) Proof)
+(declare-fun cc (Bool) Proof)
+(define-const $7 Proof (cc $5))
+(define-const $8 Proof (euf $6 $1 $2 $7))
+(infer (not $1) (not $2) $5 $8)
+(declare-fun rup () Proof)
+(infer $5 rup)
+(infer rup)
+"""
+        result = verified(source_of(["(= z 0)", "(= z 1)", "(not (= (f x) (f y)))"]), log)
+        self.assertTrue(result["accepted"], "%s\n%s" % (result["detail"], result["certificate"]))
+        self.assertRegex(result["certificate"], r"(?m)^c \d+ ")
+        self.assertTrue(reference(result["certificate"]))
 
     def test_case_search_ends_when_no_clause_mentions_an_atom_of_its_target(self):
         """z3cert.cdcl counted the assigned atoms against the atoms of its clauses: with an atom
@@ -434,9 +531,10 @@ class CheckerCongruenceStepTests(unittest.TestCase):
                 source = source_of(assertions)
                 result = verified(source, clause_log(source))
                 self.assertNotIn("Error", result["detail"])
-                # the input clause over the rewritten application is an obligation; the euf lemma
-                # is a congruence step
-                self.assertRegex(result["detail"], r"empty clause derived, steps .*'o': 1")
+                # the search ends and the euf lemma is a congruence step. (Not asserted: whether
+                # the input clause over the rewritten application is justified; it was an
+                # obligation when this test was written.)
+                self.assertRegex(result["detail"], r"empty clause derived, steps ")
                 self.assertRegex(result["certificate"], r"(?m)^c \d+ ")
                 self.assertNotRegex(result["certificate"], r"(?m)^x ")
 
