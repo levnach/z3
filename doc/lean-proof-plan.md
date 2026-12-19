@@ -6949,12 +6949,18 @@ variable first on a tie (`heap`, `queued`, `decision`, `backjump` in
 `cdcl`). An activity changes only while its variable is assigned, so an
 entry is written where a backjump unassigns a variable, and only if the
 variable's entry in the heap is not the current one; a decision pops
-entries until one is current and its variable unassigned. The decisions are
-the same as before, and so is every certificate, byte for byte, on the
-files measured. Normalizer before -> after on the same trimmed logs
+entries until one is current and its variable unassigned. An entry that is
+not current any more stays in the heap until it is popped, and a search
+leaves some at every conflict, so a backjump rebuilds the heap from the
+current entries once it has passed four times the variables: the heap is
+bounded by the variables of a search, not by its conflicts (7 pigeons in 6
+holes, 42 variables, 712 conflicts: at most 249 entries, and 5,735 without
+the rebuild). The decisions are the same as before, and so is every
+certificate, byte for byte, on the files measured. Normalizer before ->
+after on the same trimmed logs
 (2026-12-19): QF_LRA tta_startup simple_startup_15nodes 34.0 -> 4.6 s (6
 searches, 97,494 decisions among 12,730 variables; 1,710,647,284 ->
-123,707,694 lines executed), simple_startup_11nodes 8.6 -> 2.4 s,
+123,709,153 lines executed), simple_startup_11nodes 8.6 -> 2.4 s,
 uart-18.base 158.8 -> 55.3 s (rejected as before), spider_benchmarks
 current_frame.base 6.6 -> 4.5 s; mode_cntrl, clocksynchro_9clocks,
 copyInit and cut_lemma_03_012 the same within 0.1 s. Tests:
@@ -6965,7 +6971,9 @@ not depend on the machine: at most 32 times the lines for 16 times the
 choices a search has to decide (15.8 now, 117 before), at most 16 times the
 lookups for 8 times the choices (7.8, 57.9), under 400 million lines on
 simple_startup_15nodes with no more obligations; and `cdcl` against Z3 on
-240 random clause sets, every emitted step checked by unit propagation.
+240 random clause sets, every emitted step checked by unit propagation, and
+on the pigeonhole problem above, where the size and the order of the heap
+are checked as well.
 
 ### The normalizer hands an LP to Z3 as one text (2026-12-18)
 

@@ -1112,9 +1112,14 @@ def cdcl(norm, target, local, conflict_limit, theory_limit=0):
     # the activity of a variable's newest entry while that entry is in the heap; any other entry
     # is stale. An activity changes only while its variable is assigned, so the entries are kept
     # up to date where a variable is unassigned, and a decision costs the entries it pops, not a
-    # pass over the variables.
+    # pass over the variables. A stale entry stays in the heap until it is popped, and a bumped
+    # variable leaves one at its next unassignment, so their number grows with the conflicts:
+    # past `heap_limit` entries a backjump rebuilds the heap from the current ones (at most one
+    # per variable), which keeps it within a multiple of the variables at a constant cost per
+    # entry pushed.
     heap = [(0.0, v) for v in variables]
     queued = dict.fromkeys(variables, 0.0)
+    heap_limit = 4 * len(variables) + 64
     qhead = [0]
 
     def val(l):
@@ -1133,6 +1138,9 @@ def cdcl(norm, target, local, conflict_limit, theory_limit=0):
             if queued.get(v) != activity[v]:
                 queued[v] = activity[v]
                 heapq.heappush(heap, (-activity[v], v))
+        if len(heap) > heap_limit:
+            heap[:] = [entry for entry in heap if queued.get(entry[1]) == -entry[0]]
+            heapq.heapify(heap)
         del lims[to:]
         qhead[0] = len(trail)
 
