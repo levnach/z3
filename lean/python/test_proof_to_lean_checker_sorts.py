@@ -34,9 +34,10 @@ What the tests assert:
   name at one sort and denies it at the other is not accepted with a log that reads the two as
   one. Two prototypes of the fix failed exactly here: one that made a variable node of a
   constant's name alone accepted the first two rows of SEVERAL_SORTS, one that erased the sorts
-  of a function's signature the third (iteration 177, scratch/sloppy_all.py). The fix as first
-  written failed beside them: it took a declared sort named `Array(Int, Int)` for the array
-  sort, which Z3 prints so (PRINTED_ALIKE, in test_what_is_read_and_what_is_refused).
+  of a function's signature the third (iteration 177, scratch/sloppy_all.py).
+  The fix as first written failed beside them: it took a declared sort named `Array(Int, Int)`
+  for the array sort, which Z3 prints so (PRINTED_ALIKE, in
+  test_what_is_read_and_what_is_refused).
 
 Before the fix every test fails at its first input ("unsupported sort"). The refusals pass
 before the fix for the wrong reason (nothing over a sort is read); they are here for what the
