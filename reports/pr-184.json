@@ -1,0 +1,14 @@
+{
+  "number": 184,
+  "title": "Read uninterpreted sorts on the verified route (z3cert.py)",
+  "pr_url": "https://github.com/levnach/z3/pull/184",
+  "page": "https://levnach.github.io/z3/reports/pr-184.html",
+  "merge_sha": "",
+  "date": "2026-12-21T23:38:48Z",
+  "iteration": 177,
+  "summary": "HTML description of the pull request.",
+  "state": "OPEN",
+  "head_sha": "8643aeb3b945fc3791898cc13f879dd1414ab46b",
+  "base_sha": "9f26ec7f1ca148d5ba5568bbe196f81902a26343",
+  "repository": "levnach/z3"
+}

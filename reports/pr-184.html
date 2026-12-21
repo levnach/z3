@@ -1,0 +1,108 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Read uninterpreted sorts on the verified route (z3cert.py)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Read uninterpreted sorts on the verified route (z3cert.py)</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/184">#184</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+- The verified route (`lean/checker/z3cert.py`, the untrusted normalizer, then the compiled `z3check`) now reads inputs over uninterpreted sorts (`(declare-sort U 0)`); before, it refused every one of them with `unsupported sort: U` and `z3check` never ran on QF_UF.
+- Only the normalizer changes: a constant of a sort is an integer variable of its own (one node per name and sort), a function to a sort an integer-valued application. `lean/Z3Checker` (checker and soundness proof), `refcheck.py`, the scripts route and all C++ are untouched.
+- Lean Arena, verified route: `log euf comm` PARTIAL -&gt; ACCEPT, `log euf cc / equalities` UNSUPPORTED -&gt; PARTIAL; rules accepted 13 -&gt; 14, no mutant accepted.
+- SMT-LIB sample: 12 of the 25 QF_UF files now certify (0 before), plus 4 files of other logics that only declare a sort.
+- The review found a soundness hole in the first version of the reading (a declared sort named as Z3 prints an array or bit-vector sort was taken for that sort). It is fixed here and pinned by ten test rows.
+
+## Motivation
+
+`z3cert.py` builds the certificate&#x27;s graph from Z3&#x27;s parse of the input and from the clause log, and knew Bool, Int and Real only. `from_z3` raised `unsupported sort: U` at the first constant of a declared sort, `Graph.application` raised `unsupported sort of the function f: U`, and the log reader stopped at `(declare-sort U 0)`. So in the Lean Arena the classes `log euf comm / equalities` and `log euf cc / equalities` were UNSUPPORTED on the verified route while the scripts route accepts them (two of the three parity entries), and all 25 QF_UF files of `z3test/regressions/smtlib-sample` were refused.
+
+What Z3 logs over a sort is what it logs over Int: `euf` lemmas (some with `cc` and `comm` terms), Tseitin clauses of an `ite`, unit propagation. The only atoms over a sort are equalities, so the lemmas are the linear and congruence steps the checker already has; nothing in the checker is missing, only the reading.
+
+Why an element may be an integer: a quantifier-free input uses a sort only through `=`, `distinct`, `ite` and uninterpreted functions and constants. From a model of the input, map the finitely many elements its terms denote to distinct integers (one map per sort) and keep the functions&#x27; values on the argument tuples that occur: that is a model of the graph, so no model of the graph means no model of the input. Like the argument for reals and rationals, this is about the reading of the graph and is not formalized; it is written down in `lean/Z3Checker/README.md` (&quot;What the theorem does not cover&quot;). It needs two constants (or functions) of the input to stay two nodes (or numbers), which is where the care in this change goes.
+
+## Changes
+
+**Normalizer (`lean/checker/z3cert.py`)**
+- `sort_name`: a z3 sort is read by its kind: Bool, Int, Real, or an uninterpreted sort (`Z3_UNINTERPRETED_SORT`) by its name. Every other sort raises `unsupported sort` where it is met (after review: see finding 1).
+- `Graph.uninterpreted`: one name is one sort. Z3 prints `(P Int)` and `(P Real)` of a parametric sort both as `P`, so a second z3 sort under a known name is refused (`unsupported sort: P is the name of two sorts`), as is a sort named `Bool`, `Int`, `Real` or `Proof`.
+- `Graph.element`: the constant `e` of sort `U` is the node `(&quot;iv&quot;, (&quot;e&quot;, &quot;U&quot;))`, written `n ID iv e U`. `e : U`, `e : V` and the Int `e` are three nodes (SMT-LIB lets one name be declared at several sorts). The checker reads no text after `iv`.
+- `Graph.application`: a parameter or the value may be an uninterpreted sort; the signature that picks the function number keeps the sort names, so `k (Int) U` and `k (Int) V` are two functions. A value of a sort is `fi`. Bool-valued functions are refused as before.
+- `Log.steps`: `(declare-sort NAME 0)` is read (other arities are refused); `(declare-fun a () U)` is the input&#x27;s element node. A constant name that the log declares at two sorts of which one is uninterpreted is refused (`unsupported: the log declares e with the sorts U and V`), since the log writes a constant by its name alone; for Bool, Int and Real the later declaration is taken, as before this change.
+- `certificate` / `Normalizer.fail`: names on node lines and the reason on an `x` line are joined on whitespace, so a quoted symbol with a line break (`|b\nA 0|`) cannot end a line and start an `A` line (an assertion the input does not have).
+
+**Tests (`lean/python`)**
+- Pinned, all six failed before the change (`unsupported sort: U`; driver logs of the base run) and pass now:
+  - `test_proof_to_lean_checker_sorts.CheckerSortTests.test_equalities_over_a_sort` (11 inputs, each with every assertion left out in turn, changed certificates, hand-written logs)
+  - `test_proof_to_lean_checker_sorts.CheckerSortTests.test_functions_over_sorts` (20 inputs with `cc` terms, same checks)
+  - `test_proof_to_lean_checker_sorts.CheckerSortTests.test_one_name_at_several_sorts` (a constant name at two sorts, at a sort and Int, a function name with values of two sorts)
+  - `test_proof_to_lean_arena.TestLeanArena.test_log_euf_comm__swapped_equalities`
+  - `test_proof_to_lean_arena.TestLeanArena.test_log_euf_cc__sort_ite_branches`
+  - `test_proof_to_lean_arena.TestLeanArena.test_log_euf_cc__sort_congruence`
+- No pinned test method or its data is edited: against the pinning commit db16a78d5, `test_proof_to_lean_checker_sorts.py` has additions only (178 added, 0 removed lines), and arena data has additions only. Two additions touch pinned arena tests: `lean_arena.py record` added a `scripts` expectation `ACCEPT` to the `test.json` of `sort-ite-branches` and `sort-congruence` (the scripts route already accepted both; this raises what the tests assert, nothing is lowered).
+- Added with the fix: `CheckerSortTests.test_what_is_read_and_what_is_refused`: four more inputs that certify (a sort with a space in its name, a function name over two sorts, a sort beside Int and Real terms, a constant name at Int and at Real); six refusals with their messages (a constant name at two sorts in one log, arrays, a datatype, a bit-vector argument, a parametric sort); `from_z3` on two instances of a parametric sort; ten satisfiable inputs over a declared sort named as Z3 prints an array, bit-vector, sequence or floating-point sort (`PRINTED_ALIKE`); names and a hint name with a line break; logs that declare `(declare-sort P 1)`, `Proof`, `Int`.
+- `test_proof_to_lean_checker_applications.py`: the `REFUSED` row over a sort is removed (it recorded this gap; the input is unsatisfiable and now certifies). The Bool-valued function row stays.
+
+**Lean Arena**
+- Two new inputs, `log-euf-cc/sort-ite-branches` and `log-euf-cc/sort-congruence`; `log-euf-comm/swapped-equalities` gains a `verified` expectation. Round 177 (`LeanArena.md`, `lean/arena/results.json`, `rounds.json`, `doc/lean-arena/progress.*`).
+
+**Docs**
+- `lean/Z3Checker/README.md`: what is covered, and the argument above with what it needs of the reading. `doc/lean-proof-plan.md`: dated note. Header of `z3cert.py`: `iv NAME SORT`.
+
+## Verification
+
+All on the loop machine, 2026-12-21, Z3 build of the base (no C++ change), branch head 8643aeb3b. The last commit only moves a sentence in the docstring of the sorts test module; the steps marked (d4600361a) ran one commit earlier and were repeated on the head where stated.
+
+Coverage, before and after, same limits (clause log 60 s / 4096 MB, trim, normalizer, `z3check`):
+
+| input | route | before | after |
+|---|---|---|---|
+| Lean Arena, `python3 lean_arena.py run --jobs 4 --round 177` | verified | ACCEPT 13, PARTIAL 3, FAIL 1, UNSUPPORTED 7, NO CASE 10, UNSOUND 0 | ACCEPT 14, PARTIAL 2, FAIL 1, UNSUPPORTED 7, NO CASE 10, UNSOUND 0 |
+| same | scripts | 31 / 8 / 1 / 17 / 21 / 0 | unchanged |
+| 25 QF_UF files of `z3test/regressions/smtlib-sample` | verified | 0 certify (each `unsupported sort`) | 12 certify |
+| 65 sample files of other logics with saved trimmed logs | verified | 4 refused for a declared sort | those 4 certify (3 QF_UFLIA TwoSquares, 1 QF_AUFLIA Rodin); the other 61 unchanged (49 byte-identical certificates, 12 the same refusal) |
+
+- QF_UF sweep repeated by me on the fixed normalizer (one process group per file, 150 s limit, no file near it): 12 of 25 certify, and outcome, step counts and failure reasons of all 25 files equal the implementer&#x27;s run. Largest certified: `gensys_brn805`, 47,120 steps, normalizer 15.3 s, `z3check` 0.31 s (&quot;empty clause derived; steps checked 47120, failed 0, obligations 0&quot;); peak memory of the Python process 1,181 MB at most. Not certified: 8 `gensys_*` files with 2 to 11 unjustified `euf` lemmas, 2 with 5 obligations each, 3 with Bool-valued functions.
+- Arena round 177 re-measured after the review fixes (revision 628677393): every status and detail of `results.json` equals the earlier run, only timings and the revision differ.
+
+Tests:
+
+- The six pinned tests, each as the driver runs it (`Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v ID` in `lean/python`), on 8643aeb3b: all six exit 0, &quot;OK&quot;, 0.3 to 1.2 s each (also on d4600361a).
+- Every module that imports `z3cert` (ten `test_proof_to_lean_checker_*` modules and `test_proof_to_lean_arena`), slow tier on, on 8643aeb3b: &quot;Ran 249 tests in 90.999s, OK&quot; (also on d4600361a: 91.016 s). Slowest test 20.7 s; this includes the whole arena module, every test meeting its `test.json`.
+- `python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean*.py&#x27;`, on 8643aeb3b: &quot;Ran 1063 tests in 1308.539s, OK (skipped=57)&quot;. The 57 skips are the slow tier, which this command does not enable.
+- `python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;`: &quot;Ran 130 tests in 28.766s, OK&quot; (d4600361a).
+- `./scripts/check_lean.sh`: &quot;Build completed successfully (102 jobs). Lean checks passed.&quot; (d4600361a); `lake build z3check Z3Checker Z3Checker.Proof` in `lean/`: exit 0 (no `.lean` file is in the diff).
+- `python3 -m unittest discover -s z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;`: &quot;Ran 50 tests in 17.763s, OK&quot; (d4600361a).
+- The rows added after the review fail on the reviewed normalizer: the sorts module against `z3cert.py` of 3f66e5a7a gives 13 failed subtests (the ten `PRINTED_ALIKE` rows, the Int / Real input, the hint name, the bit-vector message), all in `test_what_is_read_and_what_is_refused`; the three pinned tests pass on both.
+
+Scratch checks (not in the repository; `state/iter-177/scratch/`):
+
+- Reading against Z3: the graph `from_z3` makes is read back as a problem over Int, Real and Bool and given to Z3; its answer was the input&#x27;s on 9,400 random inputs over two sorts with overloaded names (implementer) and on 2,000 more on the final normalizer (seed 5, 275 unsatisfiable). The self-tests of that fuzz catch both unsound prototypes.
+- The whole route on the unsatisfiable fuzz inputs, final normalizer (seeds 10 and 11, 144 inputs): 88 certify, 42 are refused because the log declares a constant name at two sorts, 13 keep obligations, 1 fails in the checker; `z3check` and `refcheck.py` agree on every certificate. Same tallies as before the review fixes.
+- Sort names (`scratch/integrate/collide_more.py`): 21 interpreted sorts, each of Z3&#x27;s texts for them (`str`, `name()`, `sexpr()`) declared as a sort where Z3 allows it, three inputs each (constants, function values, a function parameter) with a hand-written log that assumes an atom and its negation. Of the 98 inputs Z3 finds satisfiable, the reviewed normalizer accepted 49; the base and the final normalizer accept 0 (every one refused).
+- Inputs without sorts are read as before: reviewed against final normalizer, one process per input and side: 540 saved fuzz inputs give 540 byte-identical certificates; the 65 sample files 53 identical certificates and 12 identical errors.
+
+Not run: the two `proof_matrix.py --lean` commands of the CI script. They go through the scripts route (`proof_to_lean.py`), which imports nothing that changed (`z3cert` is imported by the checker test modules and `lean_arena.py` only).
+
+CI: the new module and the arena tests run in the on-demand workflow &quot;Lean proofs&quot; (`.github/workflows/lean-proofs.yml`), job &quot;Lean proof checks (shard N)&quot;, step &quot;Check native proofs in Lean&quot; (`scripts/ci_lean_proofs.sh`: the check &quot;Lean reconstruction tests&quot; runs `test_proof_to_lean*.py` in shards, the check &quot;Lean Arena inference rule tests&quot; runs `lean_arena_tests.py` on shard 1). `ci.yml` runs `test_proof_to_lean.py` by exact name only, so no runner without Lean sees the new module.
+
+## Review
+
+Verdict of the review: REQUEST_CHANGES, no blocker. I reproduced findings 1 and 2 before changing anything.
+
+1. **major, fixed** (628677393). `sort_name` returned Z3&#x27;s printed text for a sort that is not read, and membership of that text among the declared sort names decided whether a sort was uninterpreted. With `(declare-sort |Array(Int, Int)| 0)` the array sort became the declared sort, two constants of the input became one node, and the satisfiable `(= (as e |Array(Int, Int)|) (as d |Array(Int, Int)|))`, `(not (= (as e (Array Int Int)) (as d (Array Int Int))))` was accepted with a three-line hand-written log. Z3 itself writes no refutation of a satisfiable input, so the honest route was not affected, but a forged log is the bar this module sets, and the base refused all of these. Fix as the review suggests: `sort_name` raises `unsupported sort` for every kind but Bool, Int, Real and uninterpreted, so no other sort has a name in the graph. The reviewer&#x27;s 10 inputs and my wider probe (49 accepted before) are all refused; ten rows are in the test module; README and plan note corrected.
+2. **minor, fixed** (628677393). The refusal of a constant name declared at two sorts in the log also hit Int / Real, where the base took the later declaration, and lost an input the base certified. Now refused only when one of the two sorts is uninterpreted; the reviewer&#x27;s input certifies again (&quot;steps checked 5, failed 0, obligations 0&quot;) and is a test row. The other four inputs of the reviewer&#x27;s script behave as on the base.
+3. **minor, addressed in this description**. The implementer&#x27;s summary said no pinned test was edited, while `record` added `scripts: ACCEPT` to the `test.json` of two pinned arena tests. The edit only raises expectations and is kept; it is stated under Changes.
+4. **nit, fixed** (628677393). The refusal words of two `NOT_READ` rows were `&quot;sort&quot;` and `&quot;unsupported&quot;`; they are now the messages of the stage that refuses (`unsupported sort: BitVec(2)`, `only uninterpreted sorts of arity 0 are supported`).
+- Suggestion outside the change, **taken** (628677393): a hint name with a line break ended an `x` line. An `x` step fails the certificate either way, so nothing was accepted, but it is the hole of 89f7d3906 in one more place and one line closes it; a test row covers it.
+
+## Risks and follow-ups
+
+- The reading of the input is the trust boundary of this route. That elements may be integers is argued in the README, not proved in Lean, and rests on `from_z3` refusing everything interpreted over a sort. It does today (only `=`, `distinct`, `ite` of the operators it maps can take an element); an operator added to `_Z3_KINDS` later must keep that.
+- `sort.kind() == Z3_UNINTERPRETED_SORT` decides that a sort has no theory (`ast_manager::is_uninterp`: no family, or the user-sort family). Instances of a parametric sort are told apart by `z3.eq` on the kept sort; the route refuses such inputs earlier.
+- A constant name used at two sorts, one of them uninterpreted, in one log is refused, not resolved (42 of 144 fuzz inputs, which overload constants on purpose; no sample file). For Bool / Int / Real the later declaration wins as before, which misreads a log that uses the earlier constant afterwards: those steps fail, they are not accepted wrongly.
+- Certificates of inputs whose names hold runs of whitespace change (joined on single spaces); the checker does not read that text.
+- Found, not fixed (on the base too): for an arithmetic `ite` whose condition is false by its key the normalizer writes a `d` step that the checker refuses; the input is rejected (completeness).
+- Follow-ups in the backlog: `euf` lemmas whose conclusion is an equivalence of two equalities (8 QF_UF files); input clauses with a disjunct Z3 dropped (2 files); Bool-valued functions (3 files); `select` over an array variable and the store axioms (the two parity entries left); the normalizer is the slow stage on large QF_UF files (20.7 s against 0.29 s of `z3check` on `gensys_brn420`).
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+</pre></body></html>
