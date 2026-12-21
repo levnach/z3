@@ -1,0 +1,422 @@
+"""The verified checker z3check on inputs over uninterpreted sorts.
+
+The verified route is lean/checker/z3cert.py (the normalizer, not trusted), then the executable
+z3check built from lean/Z3Checker. Its graph has Bool, Int and Real variables and applications
+of functions over them. An input that declares a sort (`(declare-sort U 0)`) is refused before
+anything is checked: z3cert.py stops at the first constant of the sort with "unsupported sort:
+U", at a function over it with "unsupported sort of the function f: U", and at the log's own
+declaration with "unsupported sort in the log: U". In the Lean Arena that is UNSUPPORTED for
+`log euf comm / equalities` and `log euf cc / equalities`, two classes the scripts route accepts
+(test_proof_to_lean_arena: log-euf-comm/swapped-equalities, log-euf-cc/sort-ite-branches,
+log-euf-cc/sort-congruence).
+
+What Z3 logs for such inputs is what it logs over Int: lemmas with the hint euf, with `cc` terms
+for congruences (of a function, or of an equality: a = b gives ((ite p a b) = b) =
+((ite p a b) = a)) and `comm` terms for an equality read with its sides swapped, Tseitin clauses
+of an ite over the sort, and unit propagation. The only atoms over a sort are equalities, so
+every one of these lemmas is an equality lemma or a congruence.
+
+What the tests assert:
+- on whole inputs, the normalizer justifies every step without an obligation, z3check derives
+  the empty clause from its certificate, and refcheck.py reads that certificate the same way;
+- the certificate's graph is the input's: the variable nodes its assertions reach are the
+  constants of the input, one node for each (as many nodes as constants, and each name on as
+  many of them as the input has constants of that name), and they reach as many application
+  nodes as the input has applications. A normalizer that named (f a) a variable, or took two
+  constants for one, would certify another problem;
+- a satisfiable input is not accepted: every input above with one assertion left out, checked
+  against the clause log of the whole input; clause logs written by hand whose one lemma does
+  not hold (with those of lemmas that hold, which are accepted); certificates of the inputs
+  with one node line changed;
+- sorts are told apart. SMT-LIB lets one name be declared at several sorts (`e` of sort U and
+  `e` of sort V or Int, picked by `(as e U)`; `k` from Int to U and `k` from Int to V). An input
+  that uses such a name at one sort certifies; a satisfiable input that says something of the
+  name at one sort and denies it at the other is not accepted with a log that reads the two as
+  one. Two prototypes of the fix failed exactly here: one that made a variable node of a
+  constant's name alone accepted the first two rows of SEVERAL_SORTS, one that erased the sorts
+  of a function's signature the third (iteration 177, scratch/sloppy_all.py).
+
+Before the fix every test fails at its first input ("unsupported sort"). The refusals pass
+before the fix for the wrong reason (nothing over a sort is read); they are here for what the
+fix adds.
+
+Out of this module's reach, and not asserted: Bool-valued functions over a sort (`P (U) Bool`,
+"unsupported sort of the function P: Bool"); arrays (`log euf cc / equalities` of
+log-euf-cc/select-index and `log array`); inputs Z3 decides before the log
+((distinct a b c) against (or (= a b) (= b c) (= a c)): an obligation for the input clause);
+applications whose Int arguments Z3 rewrites ((k (+ x 1)) against (k (+ 1 x))); Bool arguments
+that are equal by a congruence of their own ((fe (= a c)) against (fe (= b c)) under a = b).
+"""
+
+import sys
+import unittest
+
+import z3
+
+import lean_arena
+from test_proof_to_lean_checker_applications import clause_log, verified
+from test_proof_to_lean_checker_bool_arguments import applications, asserted_applications, negated
+from test_proof_to_lean_checker_congruence import node_lines, other_function, with_node
+from test_proof_to_lean_checker_cut import asserted_nodes, reference, z3check
+
+DECLARATIONS = """
+(declare-sort U 0) (declare-sort V 0)
+(declare-const a U) (declare-const b U) (declare-const c U) (declare-const d U)
+(declare-const v V) (declare-const w V)
+(declare-const p Bool) (declare-const q Bool)
+(declare-const x Int) (declare-const y Int)
+(declare-fun f (U) U) (declare-fun f2 (U) U) (declare-fun g (U U) U)
+(declare-fun h (U) Int) (declare-fun hr (U) Real) (declare-fun k (Int) U)
+(declare-fun m (U V) V) (declare-fun fb (Bool U) U) (declare-fun fe (Bool) U)
+"""
+
+# No function is applied: equality lemmas (hint euf, some with a `comm` term or a `cc` term over
+# an equality), the Tseitin clauses of an ite over the sort, unit propagation.
+EQUALITIES = {
+    "transitivity": ["(= a b)", "(= b c)", "(not (= a c))"],
+    "a chain of three": ["(= a b)", "(= b c)", "(= c d)", "(not (= a d))"],
+    "symmetry": ["(= a b)", "(not (= b a))"],
+    "swapped sides under an equivalence": ["(= a b)", "(not (= (= c a) (= b c)))"],
+    "a case split": ["(or (= a b) (= a c))", "(not (= a b))", "(not (= c a))"],
+    "distinct": ["(distinct a b c)", "(= a c)"],
+    "the branches of an ite": ["(= a b)", "(not (= (ite p a b) b))"],
+    "an ite that is neither branch": ["(= (ite p a b) c)", "(not (= a c))", "(not (= b c))"],
+    "equivalent equalities": ["(= (= a b) (= c d))", "(= a b)", "(not (= c d))"],
+    "the condition of an Int ite": ["(= x (ite (= a b) 1 2))", "(= a b)", "(not (= x 1))"],
+    "two sorts": ["(= a b)", "(= v w)", "(or (not (= b a)) (not (= w v)))"],
+}
+
+# Functions from, to and over sorts: congruence lemmas (hint euf with `cc` terms).
+FUNCTIONS = {
+    "congruence": ["(= a b)", "(not (= (f a) (f b)))"],
+    "two arguments": ["(= a b)", "(= c d)", "(not (= (g a c) (g b d)))"],
+    "nested": ["(= a b)", "(not (= (f (f a)) (f (f b))))"],
+    "arguments of two sorts": ["(= a b)", "(= v w)", "(not (= (m a v) (m b w)))"],
+    "an Int-valued function": ["(= a b)", "(< (h a) (h b))"],
+    "Int values in a sum": ["(= a b)", "(> (+ (h a) 1) (+ (h b) 1))"],
+    "Int values that differ": ["(= a b)", "(= (h a) 1)", "(= (h b) 2)"],
+    "a Real-valued function": ["(= a b)", "(< (hr a) (hr b))"],
+    "a function of an Int": ["(= x y)", "(not (= (k x) (k y)))"],
+    "a Bool and a sort argument": ["(= p q)", "(= a b)", "(not (= (fb p a) (fb q b)))"],
+    "an equality of the sort as a Bool argument": ["(not (= (fe (= a b)) (fe (= b a))))"],
+    "an ite argument": ["(= a b)", "(not (= (f (ite p a b)) (f a)))"],
+    "distinct applications": ["(distinct (f a) (f b))", "(= a b)"],
+    "two functions": ["(= (f a) b)", "(= (g a b) c)", "(not (= (g a (f a)) c))"],
+    "a cycle of three and a cycle of five": ["(= (f (f (f a))) a)", "(= (f (f (f (f (f a))))) a)",
+                                             "(not (= (f a) a))"],
+    "a cycle of two and a cycle of three": ["(= (f (f a)) a)", "(= (f (f (f a))) a)", "(not (= (f a) a))"],
+    "a case split": ["(or (= a b) (= a c))", "(= (f b) d)", "(= (f c) d)", "(not (= (f a) d))"],
+    "a case split under distinct": ["(distinct a b c)", "(or (= d a) (= d b))", "(= (f a) c)", "(= (f b) c)",
+                                    "(not (= (f d) c))"],
+    "a chain through applications": ["(= a b)", "(= b c)", "(= c d)", "(= (f a) (f (f d)))",
+                                     "(not (= (f (f a)) (f b)))"],
+    "three cases and a bound": ["(or (= a b) (= a c) (= a d))", "(= (h b) 0)", "(= (h c) 0)", "(= (h d) 0)",
+                                "(> (h a) 0)"],
+}
+
+
+def source_of(assertions, declarations=DECLARATIONS):
+    return declarations + "\n".join("(assert %s)" % assertion for assertion in assertions) + "\n(check-sat)\n"
+
+
+def satisfiable(source):
+    solver = z3.Solver(ctx=z3.Context())
+    solver.from_string(source)
+    return solver.check() == z3.sat
+
+
+def constants(source):
+    """The names of the constants in the assertions of an input, as Z3 parses it, sorted: one
+    entry for each name and sort."""
+    seen, found, pending = set(), set(), list(z3.parse_smt2_string(source, ctx=z3.Context()))
+    while pending:
+        term = pending.pop()
+        if term.get_id() in seen:
+            continue
+        seen.add(term.get_id())
+        if not term.num_args() and term.decl().kind() == z3.Z3_OP_UNINTERPRETED:
+            found.add((term.decl().name(), str(term.sort())))
+        pending.extend(term.children())
+    return sorted(name for name, _ in found)
+
+
+def variable_nodes(certificate):
+    """{node: its argument texts} of the variable nodes that the assertions of a certificate
+    reach: a node without child nodes that is not a numeral or a truth constant."""
+    import refcheck
+    reached = asserted_nodes(certificate)
+    return {node: args for node, (kind, args, _) in node_lines(certificate).items()
+            if node in reached and kind not in ("k", "T", "F") and not refcheck.children(kind, args)}
+
+
+def variable_node(certificate, name):
+    found = [node for node, args in variable_nodes(certificate).items() if name in args]
+    assert len(found) == 1, "%d asserted variable nodes named %s:\n%s" % (len(found), name, certificate)
+    return found[0]
+
+
+def relation(certificate, kind, left, right):
+    """The asserted node `kind left right` over the constants left and right."""
+    wanted, reached = [str(variable_node(certificate, left)), str(variable_node(certificate, right))], \
+        asserted_nodes(certificate)
+    found = [node for node, (k, args, _) in node_lines(certificate).items()
+             if k == kind and args == wanted and node in reached]
+    assert len(found) == 1, "%d asserted nodes (%s %s %s):\n%s" % (len(found), kind, left, right, certificate)
+    return found[0]
+
+
+def application_of(certificate, name):
+    """The asserted application node whose one argument is the constant `name`."""
+    wanted = [str(variable_node(certificate, name))]
+    found = [node for node in asserted_applications(certificate) if node_lines(certificate)[node][1][1:] == wanted]
+    assert len(found) == 1, "%d asserted applications to %s:\n%s" % (len(found), name, certificate)
+    return found[0]
+
+
+# Certificates of satisfiable problems, made from the certificate of an input above by rewriting
+# one node line: (input, what is changed, the change, a model of the changed problem). Only a
+# node line changes, so this does not depend on how the fix writes its steps.
+CHANGED_EQUALITIES = [
+    ("transitivity", "(= b c) is (distinct b c)",
+     lambda t: with_node(t, relation(t, "=", "b", "c"), lambda kind, args: ("distinct", args)),
+     "a and b are one element, c another"),
+    ("transitivity", "(= a b) is (= a a)",
+     lambda t: with_node(t, relation(t, "=", "a", "b"), lambda kind, args: (kind, [args[0], args[0]])),
+     "b and c are one element, a another"),
+    ("a chain of three", "(= b c) is (= b b)",
+     lambda t: with_node(t, relation(t, "=", "b", "c"), lambda kind, args: (kind, [args[0], args[0]])),
+     "a and b are one element, c and d another"),
+    ("symmetry", "(= a b) is (= a a)",
+     lambda t: with_node(t, relation(t, "=", "a", "b"), lambda kind, args: (kind, [args[0], args[0]])),
+     "a and b are two elements"),
+]
+CHANGED_FUNCTIONS = [
+    ("congruence", "(= a b) is (= a a)",
+     lambda t: with_node(t, relation(t, "=", "a", "b"), lambda kind, args: (kind, [args[0], args[0]])),
+     "a and b are two elements, f the identity"),
+    ("congruence", "(f b) is an application of another function",
+     lambda t: other_function(t, application_of(t, "b")),
+     "a and b are one element, the two functions differ on it"),
+    ("an Int-valued function", "(h b) is an application of another function",
+     lambda t: other_function(t, application_of(t, "b")),
+     "a and b are one element, the value of h there is 0, of the other function 1"),
+    ("a function of an Int", "(= x y) is (<= x y)",
+     lambda t: with_node(t, relation(t, "=", "x", "y"), lambda kind, args: ("<=", args)),
+     "x = 0, y = 1, k maps them to two elements"),
+]
+
+# Clause logs written by hand: the input asserts the literals PREMISES and the negation of
+# CONCLUSION; the log has one euf lemma, `not PREMISES or CONCLUSION`, with a (cc CONCLUSION)
+# term when the lemma is a congruence, then unit propagation. The equality lemmas belong to
+# test_equalities_over_a_sort, the congruences to test_functions_over_sorts.
+LOG_DECLARATIONS = """
+(declare-sort U 0)
+(declare-sort V 0)
+(declare-fun a () U)
+(declare-fun b () U)
+(declare-fun c () U)
+(declare-fun d () U)
+(declare-fun v () V)
+(declare-fun w () V)
+(declare-fun x () Int)
+(declare-fun y () Int)
+(declare-fun f (U) U)
+(declare-fun f2 (U) U)
+(declare-fun g (U U) U)
+(declare-fun h (U) Int)
+(declare-fun k (Int) U)
+(declare-fun m (U V) V)
+"""
+
+
+def lemma_log(premises, conclusion, congruence):
+    lines = [LOG_DECLARATIONS.strip(), "(define-const $1 Bool %s)" % conclusion]
+    lines += ["(assume %s)" % premise for premise in premises] + ["(assume (not $1))"]
+    lines.append("(declare-fun euf (Bool Proof) Proof)")
+    justification = []
+    if congruence:
+        lines += ["(declare-fun cc (Bool) Proof)", "(define-const $2 Proof (cc $1))"]
+        justification = ["$2"]
+    lines.append("(define-const $3 Proof (euf %s))" % " ".join(["(not $1)"] + premises + justification))
+    lines.append("(infer %s)" % " ".join([negated(premise) for premise in premises] + ["$1", "$3"]))
+    lines += ["(declare-fun rup () Proof)", "(infer $1 rup)", "(infer rup)"]
+    return "\n".join(lines) + "\n"
+
+
+# (premises, conclusion, whether the lemma is a congruence): lemmas that hold.
+GENUINE = [
+    (["(= a b)", "(= b c)"], "(= a c)", False),
+    (["(= a b)", "(= c b)", "(= d c)"], "(= d a)", False),
+    (["(= a b)"], "(= (f a) (f b))", True),
+    (["(= a b)", "(= c d)"], "(= (g a c) (g b d))", True),
+    (["(= a b)", "(= v w)"], "(= (m a v) (m b w))", True),
+    (["(= a b)"], "(= (h a) (h b))", True),
+    (["(= x y)"], "(= (k x) (k y))", True),
+]
+# (premises, conclusion, whether the log calls it a congruence, a model of the premises and the
+# negation of the conclusion): lemmas that do not hold.
+FORGED = [
+    (["(= a b)", "(= c d)"], "(= a d)", False, "a and b are one element, c and d another"),
+    (["(= a b)"], "(= a c)", False, "a and b are one element, c another"),
+    (["(not (= a b))", "(= b c)"], "(= a c)", False, "b and c are one element, a another"),
+    (["(= (h a) (h b))"], "(= a b)", False, "a and b are two elements, h is 0 on both"),
+    (["(= (f a) (f b))"], "(= a b)", False, "a and b are two elements, f maps both to a"),
+    (["(= a b)"], "(= (f a) (f c))", True, "a and b are one element, c another, f the identity"),
+    (["(= a b)"], "(= (f a) (f2 b))", True, "a and b are one element, c another, f the identity, f2 maps to c"),
+    (["(= a b)"], "(= (g a c) (g b d))", True, "c and d are two elements, g returns its second argument"),
+    (["(= a b)"], "(= (m a v) (m b w))", True, "v and w are two elements, m returns its second argument"),
+    (["(not (= a b))"], "(= (f a) (f b))", True, "a and b are two elements, f the identity"),
+    ([], "(= (h a) (h b))", True, "no premise: a and b are two elements, h a = 0, h b = 1"),
+    (["(<= x y)"], "(= (k x) (k y))", True, "a bound, not an equality: x = 0, y = 1, k maps them to two elements"),
+    (["(= x y)"], "(= (k x) (k (+ y 1)))", True, "k maps every integer to an element of its own"),
+]
+
+# One name at several sorts. Each row: (what, declarations, an unsatisfiable input that uses the
+# name at one sort, a satisfiable input that uses it at both, clause logs that refute the
+# satisfiable input if the two are read as one, a model of the satisfiable input).
+TWO_CONSTANTS = "(declare-sort U 0) (declare-sort V 0) (declare-fun h (U) Int)\n" \
+    "(declare-const e U) (declare-const e V) (declare-const d U) (declare-const d V)\n"
+SORT_AND_INT = "(declare-sort U 0) (declare-fun h (U) Int)\n" \
+    "(declare-const e U) (declare-const e Int) (declare-const d U) (declare-const d Int)\n"
+TWO_VALUES = "(declare-sort U 0) (declare-sort V 0) (declare-const x Int) (declare-const y Int)\n" \
+    "(declare-fun k (Int) U) (declare-fun k (Int) V)\n"
+
+
+def contradiction_log(declarations, atom):
+    """A clause log that assumes `atom` and its negation."""
+    return "\n".join(declarations + ["(define-const $1 Bool %s)" % atom, "(assume $1)", "(assume (not $1))",
+                                     "(declare-fun rup () Proof)", "(infer rup)"]) + "\n"
+
+
+SEVERAL_SORTS = [
+    ("a constant name at two sorts", TWO_CONSTANTS,
+     ["(= (as e U) (as d U))", "(not (= (h (as e U)) (h (as d U))))"],
+     ["(= (as e U) (as d U))", "(not (= (as e V) (as d V)))"],
+     [contradiction_log(["(declare-sort %s 0)" % sort, "(declare-fun d () %s)" % sort, "(declare-fun e () %s)" % sort],
+                        "(= e d)") for sort in ("U", "V")],
+     "the two of sort U are one element, the two of sort V two"),
+    ("a constant name at a sort and at Int", SORT_AND_INT,
+     ["(= (as e U) (as d U))", "(not (= (h (as e U)) (h (as d U))))"],
+     ["(= (as e U) (as d U))", "(not (= (as e Int) (as d Int)))"],
+     [contradiction_log(["(declare-sort U 0)", "(declare-fun d () %s)" % sort, "(declare-fun e () %s)" % sort],
+                        "(= e d)") for sort in ("U", "Int")],
+     "the two of sort U are one element, the Int e is 0 and the Int d is 1"),
+    ("a function name with values of two sorts", TWO_VALUES,
+     ["(= x y)", "(not (= ((as k U) x) ((as k U) y)))"],
+     ["(= ((as k U) x) ((as k U) y))", "(not (= ((as k V) x) ((as k V) y)))"],
+     [contradiction_log(["(declare-sort %s 0)" % sort, "(declare-fun k (Int) %s)" % sort, "(declare-fun y () Int)",
+                         "(declare-fun x () Int)"], "(= (k x) (k y))") for sort in ("U", "V")],
+     "x = 0, y = 1, the k to U maps both to one element, the k to V to two"),
+]
+
+
+class CheckerSortTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        lean_arena.build_z3check()
+        if str(lean_arena.CHECKER_DIR) not in sys.path:
+            sys.path.insert(0, str(lean_arena.CHECKER_DIR))
+
+    def certified(self, source, log):
+        """The certificate of an input that the verified route accepts, with the input's graph."""
+        result = verified(source, log)
+        self.assertTrue(result["accepted"], "the verified route does not check the input: %s\nclause log:\n%s"
+                        % (result["detail"], log))
+        certificate = result["certificate"]
+        self.assertTrue(reference(certificate), "refcheck.py does not accept the certificate z3check accepts")
+        names, nodes = constants(source), variable_nodes(certificate)
+        self.assertEqual(len(nodes), len(names), "the assertions of the certificate reach %d variable nodes, the "
+                         "input has the constants %s:\n%s" % (len(nodes), names, certificate))
+        for name in set(names):
+            self.assertEqual(sum(name in args for args in nodes.values()), names.count(name),
+                             "variable nodes named %s:\n%s" % (name, certificate))
+        self.assertEqual(len(asserted_applications(certificate)), applications(source),
+                         "the assertions of the certificate do not have the input's applications:\n" + certificate)
+        return certificate
+
+    def certified_inputs(self, inputs, congruence):
+        """{name: certificate} of the inputs that certify; a subtest fails for each one that does
+        not, and for each satisfiable input made by leaving one assertion out that is accepted
+        with the whole input's clause log."""
+        certificates, weakened = {}, 0
+        for name, assertions in inputs.items():
+            source = source_of(assertions)
+            log = clause_log(source)
+            with self.subTest(name):
+                if congruence:
+                    self.assertRegex(log, r"\(define-const \S+ Proof \(cc ",
+                                     "the clause log has no congruence:\n" + log)
+                certificates[name] = self.certified(source, log)
+            for index, left_out in enumerate(assertions):
+                weaker = source_of(assertions[:index] + assertions[index + 1:])
+                if not satisfiable(weaker):
+                    continue
+                weakened += 1
+                with self.subTest(name, without=left_out):
+                    result = verified(weaker, log)
+                    self.assertFalse(result["accepted"], "a satisfiable input is accepted: %s\n%s"
+                                     % (result["detail"], result["certificate"]))
+        self.assertGreaterEqual(weakened, 2 * len(inputs), "too few satisfiable variants were tried")
+        return certificates
+
+    def refuses(self, certificate, what):
+        accepted, summary = z3check(certificate)
+        self.assertFalse(accepted, "z3check accepts a satisfiable problem (%s): %s\n%s" % (what, summary, certificate))
+        self.assertFalse(reference(certificate), "refcheck.py accepts a satisfiable problem (%s)\n%s"
+                         % (what, certificate))
+
+    def changed_certificates(self, certificates, rows):
+        for name, what, change, model in rows:
+            with self.subTest(changed=name, what=what):
+                self.assertIn(name, certificates, "the input is not certified")
+                certificate = change(certificates[name])
+                self.assertNotEqual(certificate, certificates[name])
+                self.refuses(certificate, "%s; %s" % (what, model))
+
+    def hand_written_logs(self, congruence):
+        for premises, conclusion, is_congruence in GENUINE:
+            if is_congruence != congruence:
+                continue
+            with self.subTest(genuine=(premises, conclusion)):
+                source = source_of(premises + ["(not %s)" % conclusion])
+                self.assertFalse(satisfiable(source))
+                self.certified(source, lemma_log(premises, conclusion, congruence))
+        for premises, conclusion, is_congruence, model in FORGED:
+            if is_congruence != congruence:
+                continue
+            with self.subTest(forged=(premises, conclusion), model=model):
+                source = source_of(premises + ["(not %s)" % conclusion])
+                self.assertTrue(satisfiable(source), "the row is to be a satisfiable input")
+                result = verified(source, lemma_log(premises, conclusion, congruence))
+                self.assertFalse(result["accepted"], "a lemma that does not hold was accepted (%s): %s\n%s"
+                                 % (model, result["detail"], result["certificate"]))
+
+    def test_equalities_over_a_sort(self):
+        certificates = self.certified_inputs(EQUALITIES, congruence=False)
+        self.assertEqual(sorted(certificates), sorted(EQUALITIES), "inputs over a sort are not certified")
+        self.changed_certificates(certificates, CHANGED_EQUALITIES)
+        self.hand_written_logs(congruence=False)
+
+    def test_functions_over_sorts(self):
+        certificates = self.certified_inputs(FUNCTIONS, congruence=True)
+        self.assertEqual(sorted(certificates), sorted(FUNCTIONS), "inputs with functions over sorts are not certified")
+        self.changed_certificates(certificates, CHANGED_FUNCTIONS)
+        self.hand_written_logs(congruence=True)
+
+    def test_one_name_at_several_sorts(self):
+        for what, declarations, at_one_sort, at_both, logs, model in SEVERAL_SORTS:
+            with self.subTest(what, used="at one sort"):
+                source = source_of(at_one_sort, declarations)
+                self.assertFalse(satisfiable(source))
+                self.certified(source, clause_log(source))
+            source = source_of(at_both, declarations)
+            for number, log in enumerate(logs):
+                with self.subTest(what, used="at both sorts", log=number):
+                    self.assertTrue(satisfiable(source), "the row is to be a satisfiable input")
+                    result = verified(source, log)
+                    self.assertFalse(result["accepted"], "a satisfiable input is accepted (%s): %s\n%s"
+                                     % (model, result["detail"], result["certificate"]))
+
+
+if __name__ == "__main__":
+    unittest.main()

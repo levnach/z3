@@ -1,0 +1,9 @@
+{
+ "rule": "log euf cc",
+ "description": "a = b over an uninterpreted sort gives ((ite p a b) = b) = ((ite p a b) = a): a congruence of the equality itself, no function applied",
+ "expect": {
+  "verified": {
+   "equalities": "ACCEPT"
+  }
+ }
+}

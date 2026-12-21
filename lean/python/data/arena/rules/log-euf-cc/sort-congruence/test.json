@@ -1,0 +1,9 @@
+{
+ "rule": "log euf cc",
+ "description": "a = b gives f(a) = f(b) for a function from an uninterpreted sort to itself",
+ "expect": {
+  "verified": {
+   "with applications": "ACCEPT"
+  }
+ }
+}
