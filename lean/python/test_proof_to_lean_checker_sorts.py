@@ -34,7 +34,9 @@ What the tests assert:
   name at one sort and denies it at the other is not accepted with a log that reads the two as
   one. Two prototypes of the fix failed exactly here: one that made a variable node of a
   constant's name alone accepted the first two rows of SEVERAL_SORTS, one that erased the sorts
-  of a function's signature the third (iteration 177, scratch/sloppy_all.py).
+  of a function's signature the third (iteration 177, scratch/sloppy_all.py). The fix as first
+  written failed beside them: it took a declared sort named `Array(Int, Int)` for the array
+  sort, which Z3 prints so (PRINTED_ALIKE, in test_what_is_read_and_what_is_refused).
 
 Before the fix every test fails at its first input ("unsupported sort"). The refusals pass
 before the fix for the wrong reason (nothing over a sort is read); they are here for what the
@@ -324,6 +326,12 @@ ALSO_READ = [
      "(declare-sort U 0) (declare-const a U) (declare-const b U) (declare-const x Int) (declare-const r Real)\n"
      "(declare-fun h (U) Int) (declare-fun hr (U) Real)\n",
      ["(= a b)", "(< x (h a))", "(< (hr a) r)", "(or (<= (h b) x) (<= r (hr b)))"]),
+    # No sort is declared: the log declares e twice, the Real one after the last use of the Int
+    # one, and the later declaration is taken, as it was before sorts were read.
+    ("a constant name at Int and at Real, both in the log",
+     "(declare-const e Int) (declare-const e Real) (declare-const d Int) (declare-const d Real)\n"
+     "(declare-const r Real)\n",
+     ["(< (as e Int) (as d Int))", "(< (as d Int) (as e Int))", "(< (as e Real) r)"]),
 ]
 # (what, declarations, assertions, the word of the refusal): inputs that are not read. The first
 # is unsatisfiable and its clause log declares d and e twice: the log writes a constant by its
@@ -339,10 +347,11 @@ NOT_READ = [
     ("a datatype", "(declare-datatypes ((D 0)) (((one) (two))))\n(declare-const a D) (declare-const b D)\n"
      "(declare-const c D)\n", ["(distinct a b c)"], "unsupported sort"),
     ("a bit-vector argument", "(declare-sort U 0) (declare-fun f ((_ BitVec 2)) U) (declare-const a U)\n",
-     ["(= (f #b01) a)", "(not (= a (f #b01)))"], "unsupported"),
+     ["(= (f #b01) a)", "(not (= a (f #b01)))"], "unsupported sort: BitVec(2)"),
     ("instances of a parametric sort", "(declare-sort P 1) (declare-const e (P Int)) (declare-const e (P Real))\n"
      "(declare-const d (P Int)) (declare-const d (P Real))\n",
-     ["(= (as e (P Int)) (as d (P Int)))", "(not (= (as e (P Real)) (as d (P Real))))"], "sort"),
+     ["(= (as e (P Int)) (as d (P Int)))", "(not (= (as e (P Real)) (as d (P Real))))"],
+     "only uninterpreted sorts of arity 0 are supported"),
 ]
 # Z3 prints every instance of a parametric sort by the sort's name alone. The route refuses such
 # an input before the normalizer (the row above); the normalizer's own reading of the
@@ -358,6 +367,37 @@ PARAMETRIC = [
     "(declare-const y Int)\n(assert (= ((as k (P Int)) x) ((as k (P Int)) y)))\n"
     "(assert (not (= ((as k (P Real)) x) ((as k (P Real)) y))))\n",
 ]
+# A sort is read by its kind, not by how Z3 prints it: a declared sort may have the name Z3
+# prints for an array, a bit-vector, a sequence or a floating-point sort. (what, the name, the
+# sort that prints so, further declarations). For each, two satisfiable inputs, a contradiction
+# if the two sorts are one: e = d at the declared sort and not at the other, and the same of
+# the values of k. The first version of the fix accepted all ten (iteration 177, review).
+PRINTED_ALIKE = [
+    ("an array", "Array(Int, Int)", "(Array Int Int)", ""),
+    ("a bit-vector", "BitVec(2)", "(_ BitVec 2)", ""),
+    ("an array of elements", "Array(Int, W)", "(Array Int W)", "(declare-sort W 0) "),
+    ("a sequence", "Seq(Int)", "(Seq Int)", ""),
+    ("a floating-point sort", "FPSort(8, 24)", "(_ FloatingPoint 8 24)", ""),
+]
+
+
+def printed_alike(name, sort, extra):
+    """[(what, declarations, assertions, clause log)] for a declared sort |name| beside `sort`."""
+    mine = "|%s|" % name
+    return [
+        ("constants", "(declare-sort %s 0) %s(declare-const e %s) (declare-const d %s)\n"
+         "(declare-const e %s) (declare-const d %s)\n" % (mine, extra, mine, mine, sort, sort),
+         ["(= (as e %s) (as d %s))" % (mine, mine), "(not (= (as e %s) (as d %s)))" % (sort, sort)],
+         contradiction_log(["(declare-sort %s 0)" % mine, "(declare-fun d () %s)" % mine,
+                            "(declare-fun e () %s)" % mine], "(= e d)")),
+        ("function values", "(declare-sort %s 0) %s(declare-const x Int) (declare-const y Int)\n"
+         "(declare-fun k (Int) %s) (declare-fun k (Int) %s)\n" % (mine, extra, mine, sort),
+         ["(= ((as k %s) x) ((as k %s) y))" % (mine, mine), "(not (= ((as k %s) x) ((as k %s) y)))" % (sort, sort)],
+         contradiction_log(["(declare-sort %s 0)" % mine, "(declare-fun k (Int) %s)" % mine,
+                            "(declare-fun y () Int)", "(declare-fun x () Int)"], "(= (k x) (k y))")),
+    ]
+
+
 # A constant `e` of the sort U and an Int constant named `e U`: two variables, though the node
 # line of the first reads `iv e U`.
 SPACED = "(declare-sort U 0) (declare-const e U) (declare-const d U) (declare-const |e U| Int)\n" \
@@ -504,6 +544,15 @@ class CheckerSortTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "unsupported sort: P is the name of two sorts"):
                     for assertion in z3.parse_smt2_string(source, ctx=z3.Context()):
                         z3cert.from_z3(graph, assertion, memo)
+        for what, name, sort, extra in PRINTED_ALIKE:
+            for which, declarations, assertions, log in printed_alike(name, sort, extra):
+                with self.subTest("a sort named as Z3 prints " + what, of=which):
+                    source = source_of(assertions, declarations)
+                    self.assertTrue(satisfiable(source), "the row is to be a satisfiable input")
+                    result = verified(source, log)
+                    self.assertFalse(result["accepted"], "a satisfiable input is accepted: %s\n%s"
+                                     % (result["detail"], result["certificate"]))
+                    self.assertIn("unsupported sort: " + name, result["detail"])
         source = source_of(["(= e d)", "(not (= |e U| |d U|))"], SPACED)
         self.assertTrue(satisfiable(source), "the row is to be a satisfiable input")
         logs = [contradiction_log(["(declare-sort U 0)", "(declare-fun d () U)", "(declare-fun e () U)"], "(= e d)"),
@@ -525,6 +574,18 @@ class CheckerSortTests(unittest.TestCase):
                 lines = result["certificate"].splitlines()
                 self.assertEqual(sum(line.startswith("A ") for line in lines), 2, result["certificate"])
                 self.assertEqual(sum(line.startswith("n ") for line in lines), 4, result["certificate"])
+        # the same of a hint's name, which the log gives and an unjustified step repeats
+        source = source_of(["p", "(or q (not q))"], "(declare-const p Bool) (declare-const q Bool)\n")
+        log = "\n".join(["(declare-fun p () Bool)", "(declare-fun q () Bool)", "(assume p)",
+                         "(declare-fun |zz\nA 1| (Bool) Proof)", "(define-const $9 Proof (|zz\nA 1| p))",
+                         "(infer (not p) $9)", "(declare-fun rup () Proof)", "(infer rup)"]) + "\n"
+        with self.subTest("a hint name with a line break"):
+            self.assertTrue(satisfiable(source), "the row is to be a satisfiable input")
+            result = verified(source, log)
+            self.assertFalse(result["accepted"], result["detail"])
+            lines = result["certificate"].splitlines()
+            self.assertEqual(sum(line.startswith("A ") for line in lines), 2, result["certificate"])
+            self.assertEqual(sum(line.startswith("x ") for line in lines), 1, result["certificate"])
         # a log that declares what the normalizer does not read is refused, not guessed at
         for declaration in ("(declare-sort P 1)", "(declare-sort Proof 0)", "(declare-sort Int 0)"):
             with self.subTest(declaration):

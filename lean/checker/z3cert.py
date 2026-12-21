@@ -158,10 +158,8 @@ def from_z3(graph, expr, memo):
         elif z3.is_const(e) and e.decl().kind() == z3.Z3_OP_UNINTERPRETED:
             if sort in VAR_KIND:
                 memo[key] = graph.node(VAR_KIND[sort], [e.decl().name()], sort)
-            elif sort in graph.usorts:
+            else:  # sort_name gives no other name than that of an uninterpreted sort
                 memo[key] = graph.element(e.decl().name(), sort)
-            else:
-                raise ValueError("unsupported sort: %s" % e.sort())
         elif e.decl().kind() == z3.Z3_OP_UNINTERPRETED:
             decl = e.decl()
             params = [sort_name(graph, decl.domain(i)) for i in range(decl.arity())]
@@ -194,14 +192,16 @@ _Z3_SORTS = {z3.Z3_BOOL_SORT: "Bool", z3.Z3_INT_SORT: "Int", z3.Z3_REAL_SORT: "R
 
 
 def sort_name(graph, sort):
-    """The name of a z3 sort in the graph: Bool, Int, Real, the name of an uninterpreted sort
-    (noted in the graph), or, for a sort that is not read, how z3 prints it."""
+    """The name of a z3 sort in the graph: Bool, Int, Real, or the name of an uninterpreted sort
+    (noted in the graph). A sort is read by its kind and no other sort has a name here: z3
+    prints (Array Int Int) as `Array(Int, Int)`, which an input may declare as the name of a
+    sort of its own, and a name for both would make one node of two constants of the input."""
     kind = sort.kind()
     if kind in _Z3_SORTS:
         return _Z3_SORTS[kind]
     if kind == z3.Z3_UNINTERPRETED_SORT:
         return graph.uninterpreted(sort.name(), sort)
-    return str(sort)
+    raise ValueError("unsupported sort: %s" % sort)
 
 
 def numeral_of(graph, n):
@@ -392,10 +392,14 @@ class Log:
                     continue
                 if not isinstance(sort, str) or (sort not in VAR_KIND and sort not in self.graph.usorts):
                     raise ValueError("unsupported sort in the log: %s" % sort)
-                if self.sorts.get(name, sort) != sort:
-                    # the log writes a constant by its name alone: which of the two is meant is not known
+                known = self.sorts.get(name, sort)
+                if known != sort and not (isinstance(known, str) and known in VAR_KIND and sort in VAR_KIND):
+                    # The log writes a constant by its name alone: which of the two is meant is
+                    # not known. (Of a Bool, an Int and a Real constant of one name the later
+                    # declaration is taken, as before sorts were read: Z3's log declares a
+                    # constant before the first step that uses it.)
                     raise ValueError("unsupported: the log declares %s with the sorts %s and %s"
-                                     % (name, self.sorts[name], sort))
+                                     % (name, known, sort))
                 node = self.graph.node(VAR_KIND[sort], [name], sort) if sort in VAR_KIND \
                     else self.graph.element(name, sort)
                 self.names[name], self.sorts[name] = node, sort
@@ -1195,6 +1199,8 @@ class Normalizer:
         return self.emit("r", lits, " ; " + " ".join(map(str, h)))
 
     def fail(self, lits, reason):
+        # the reason may hold a hint's name from the log: joined on whitespace, as a name of a node is
+        reason = " ".join(reason.split())
         self.stats.setdefault("fail_reasons", {}).setdefault(reason, 0)
         self.stats["fail_reasons"][reason] += 1
         return self.emit("x", lits, " ; " + reason)

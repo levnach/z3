@@ -7184,10 +7184,21 @@ test generator's prototype), a function number by its name and its signature
 with the sorts by name, and an input in which one name stands for two sorts
 is refused (Z3 prints `(P Int)` and `(P Real)` of a parametric sort both as
 `P`; `proof_certificate.query_snapshot` refuses a sort with parameters
-before that). Arrays, bit-vectors and datatypes stay `unsupported sort`. A
-log that declares one constant name at two sorts is refused (`unsupported:
-the log declares e with the sorts U and V`): it writes a constant by its name
-alone. Arena round 177, verified route: `log euf comm` PARTIAL -> ACCEPT,
+before that). Arrays, bit-vectors and datatypes stay `unsupported sort`: a
+sort is read by its kind in Z3 and only Bool, Int, Real and an uninterpreted
+sort have a name in the graph. The first version named a sort that is not
+read by Z3's text for it and asked whether that name was a declared sort, so
+a declared sort named `|Array(Int, Int)|` or `|BitVec(2)|` merged with the
+array or bit-vector sort: ten satisfiable inputs (a constant pair and a
+function pair over an array, a bit-vector, an array of elements, a sequence
+and a floating-point sort) were accepted with a three-line hand-written log
+(review of iteration 177; they are rows of the test module now). A
+log that declares one constant name at two sorts of which one is
+uninterpreted is refused (`unsupported: the log declares e with the sorts U
+and V`): it writes a constant by its name alone. For Bool, Int and Real the
+later declaration is taken, as before (an input with an Int `e` and a Real
+`e` certified before this change and still does). Arena round 177,
+verified route: `log euf comm` PARTIAL -> ACCEPT,
 `log euf cc` class `equalities` UNSUPPORTED -> PARTIAL (its other input is
 `select` over an array); rules accepted 13 -> 14. SMT-LIB sample: 12 of the
 25 QF_UF files certify (all 8 `iso_*`, `gensys_brn805` with 47,120 steps in

@@ -176,7 +176,12 @@ composes (elements first), and it is not formalized. It needs two constants, or 
 functions, of the input to be two nodes, or two numbers: SMT-LIB lets one name be declared at
 several sorts, so `z3cert.py` makes a variable of a name and its sort, and a function number
 of a name and its signature with the sorts by name, and refuses an input in which one name
-stands for two sorts (the instances of a parametric sort, as Z3 prints them).
+stands for two sorts (the instances of a parametric sort, as Z3 prints them). A sort is read by
+its kind in Z3, never by how it is printed: only Bool, Int, Real and an uninterpreted sort
+have a name in the graph, and a term or a function over any other sort is refused where it is
+met. (A declared sort may be named `Array(Int, Int)` or `BitVec(2)`, which is how Z3 prints
+the array and the bit-vector sort; were the printed text the name, a constant of the declared
+sort and one of the array sort would be one node.)
 
 An application's function is a number in the certificate, and the congruence step identifies
 applications by it; the name after ` ; ` on its node line is for the reader. `z3check` refuses
