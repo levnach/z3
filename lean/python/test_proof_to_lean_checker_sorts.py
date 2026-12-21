@@ -310,6 +310,60 @@ SEVERAL_SORTS = [
 ]
 
 
+# What the normalizer reads beyond the rows above, and what it refuses (added with the fix).
+# (what, declarations, assertions): unsatisfiable inputs that certify.
+ALSO_READ = [
+    ("a sort with a space in its name",
+     "(declare-sort |my sort| 0) (declare-const a |my sort|) (declare-const b |my sort|)\n"
+     "(declare-fun f (|my sort|) |my sort|)\n", ["(= a b)", "(not (= (f a) (f b)))"]),
+    ("a function name with parameters of two sorts, both used",
+     "(declare-sort U 0) (declare-sort V 0) (declare-const a U) (declare-const b U) (declare-const v V)\n"
+     "(declare-const w V) (declare-fun h (U) Int) (declare-fun h (V) Int)\n",
+     ["(= a b)", "(= v w)", "(not (= (+ (h a) (h v)) (+ (h b) (h w))))"]),
+    ("a sort beside Int and Real terms",
+     "(declare-sort U 0) (declare-const a U) (declare-const b U) (declare-const x Int) (declare-const r Real)\n"
+     "(declare-fun h (U) Int) (declare-fun hr (U) Real)\n",
+     ["(= a b)", "(< x (h a))", "(< (hr a) r)", "(or (<= (h b) x) (<= r (hr b)))"]),
+]
+# (what, declarations, assertions, the word of the refusal): inputs that are not read. The first
+# is unsatisfiable and its clause log declares d and e twice: the log writes a constant by its
+# name alone, so which one a step means is not known.
+NOT_READ = [
+    ("a constant name at two sorts, both in the log", TWO_CONSTANTS + "(declare-fun h (V) Int)\n",
+     ["(= (as e U) (as d U))", "(= (as e V) (as d V))",
+      "(not (= (+ (h (as e U)) (h (as e V))) (+ (h (as d U)) (h (as d V)))))"], "unsupported: the log declares"),
+    ("an array of elements", "(declare-sort U 0) (declare-const A (Array Int U)) (declare-const x Int)\n"
+     "(declare-const y Int)\n", ["(= x y)", "(not (= (select A x) (select A y)))"], "unsupported sort"),
+    ("a function of an array", "(declare-sort U 0) (declare-const A (Array Int U)) (declare-const a U)\n"
+     "(declare-fun f ((Array Int U)) U)\n", ["(= (f A) a)", "(not (= a (f A)))"], "unsupported sort"),
+    ("a datatype", "(declare-datatypes ((D 0)) (((one) (two))))\n(declare-const a D) (declare-const b D)\n"
+     "(declare-const c D)\n", ["(distinct a b c)"], "unsupported sort"),
+    ("a bit-vector argument", "(declare-sort U 0) (declare-fun f ((_ BitVec 2)) U) (declare-const a U)\n",
+     ["(= (f #b01) a)", "(not (= a (f #b01)))"], "unsupported"),
+    ("instances of a parametric sort", "(declare-sort P 1) (declare-const e (P Int)) (declare-const e (P Real))\n"
+     "(declare-const d (P Int)) (declare-const d (P Real))\n",
+     ["(= (as e (P Int)) (as d (P Int)))", "(not (= (as e (P Real)) (as d (P Real))))"], "sort"),
+]
+# Z3 prints every instance of a parametric sort by the sort's name alone. The route refuses such
+# an input before the normalizer (the row above); the normalizer's own reading of the
+# assertions refuses a name that stands for two sorts. Satisfiable inputs, each a contradiction
+# if (P Int) and (P Real) are one sort.
+PARAMETRIC = [
+    "(declare-sort P 1) (declare-const e (P Int)) (declare-const e (P Real)) (declare-const d (P Int))\n"
+    "(declare-const d (P Real))\n(assert (= (as e (P Int)) (as d (P Int))))\n"
+    "(assert (not (= (as e (P Real)) (as d (P Real)))))\n",
+    "(declare-sort P 1) (declare-fun h ((P Int)) Int) (declare-fun h ((P Real)) Int) (declare-const a (P Int))\n"
+    "(declare-const c (P Real))\n(assert (= (h a) 0))\n(assert (not (= (h c) 0)))\n",
+    "(declare-sort P 1) (declare-const x Int) (declare-fun k (Int) (P Int)) (declare-fun k (Int) (P Real))\n"
+    "(declare-const y Int)\n(assert (= ((as k (P Int)) x) ((as k (P Int)) y)))\n"
+    "(assert (not (= ((as k (P Real)) x) ((as k (P Real)) y))))\n",
+]
+# A constant `e` of the sort U and an Int constant named `e U`: two variables, though the node
+# line of the first reads `iv e U`.
+SPACED = "(declare-sort U 0) (declare-const e U) (declare-const d U) (declare-const |e U| Int)\n" \
+    "(declare-const |d U| Int)\n"
+
+
 class CheckerSortTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -416,6 +470,48 @@ class CheckerSortTests(unittest.TestCase):
                     result = verified(source, log)
                     self.assertFalse(result["accepted"], "a satisfiable input is accepted (%s): %s\n%s"
                                      % (model, result["detail"], result["certificate"]))
+
+    def test_what_is_read_and_what_is_refused(self):
+        import z3cert
+        for what, declarations, assertions in ALSO_READ:
+            with self.subTest(what):
+                source = source_of(assertions, declarations)
+                self.assertFalse(satisfiable(source))
+                self.certified(source, clause_log(source))
+        for what, declarations, assertions, reason in NOT_READ:
+            with self.subTest(what):
+                source = source_of(assertions, declarations)
+                try:
+                    log = clause_log(source)
+                except Exception as error:  # noqa: BLE001 -- no clause log: any log will do
+                    self.assertIn(reason, str(error))
+                    log = contradiction_log([], "true")
+                result = verified(source, log)
+                self.assertFalse(result["accepted"], result["detail"])
+                self.assertIn(reason, result["detail"])
+        for source in PARAMETRIC:
+            with self.subTest(parametric=source):
+                self.assertTrue(satisfiable(source), "the row is to be a satisfiable input")
+                graph, memo = z3cert.Graph(), {}
+                with self.assertRaisesRegex(ValueError, "unsupported sort: P is the name of two sorts"):
+                    for assertion in z3.parse_smt2_string(source, ctx=z3.Context()):
+                        z3cert.from_z3(graph, assertion, memo)
+        source = source_of(["(= e d)", "(not (= |e U| |d U|))"], SPACED)
+        self.assertTrue(satisfiable(source), "the row is to be a satisfiable input")
+        logs = [contradiction_log(["(declare-sort U 0)", "(declare-fun d () U)", "(declare-fun e () U)"], "(= e d)"),
+                contradiction_log(["(declare-fun |d U| () Int)", "(declare-fun |e U| () Int)"], "(= |e U| |d U|)")]
+        for number, log in enumerate(logs):
+            with self.subTest("a name with a space", log=number):
+                result = verified(source, log)
+                self.assertFalse(result["accepted"], "a satisfiable input is accepted: %s\n%s"
+                                 % (result["detail"], result["certificate"]))
+        # a log that declares what the normalizer does not read is refused, not guessed at
+        for declaration in ("(declare-sort P 1)", "(declare-sort Proof 0)", "(declare-sort Int 0)"):
+            with self.subTest(declaration):
+                result = verified(source_of(["(= a b)", "(not (= a b))"]),
+                                  contradiction_log([declaration, "(declare-fun a () U)"], "(= a a)"))
+                self.assertFalse(result["accepted"], result["detail"])
+                self.assertIn("unsupported sort", result["detail"])
 
 
 if __name__ == "__main__":
