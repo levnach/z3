@@ -1783,7 +1783,8 @@ def certificate(source, log_text):
     done = norm.run()
     lines = ["z3cert 1"]
     for i, (kind, args) in enumerate(graph.nodes):
-        line = "n %d %s %s" % (i, kind, " ".join(map(str, args))) if args else "n %d %s" % (i, kind)
+        # a name is joined on whitespace: a quoted symbol with a line break is not to end the line
+        line = "n %d %s %s" % (i, kind, " ".join(" ".join(map(str, args)).split())) if args else "n %d %s" % (i, kind)
         if kind in refcheck.APPLICATIONS:
             line += " ; " + " ".join(graph.functions[args[0]].split())
         lines.append(line)

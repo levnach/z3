@@ -362,6 +362,14 @@ PARAMETRIC = [
 # line of the first reads `iv e U`.
 SPACED = "(declare-sort U 0) (declare-const e U) (declare-const d U) (declare-const |e U| Int)\n" \
     "(declare-const |d U| Int)\n"
+# (what, declarations, an equality of two constants): names with a line break and then the text
+# of an assertion line.
+BROKEN_NAMES = [
+    ("a sort", "(declare-sort |U\nA 0| 0) (declare-const a |U\nA 0|) (declare-const b |U\nA 0|)\n", "(= a b)"),
+    ("a constant of a sort", "(declare-sort U 0) (declare-const a U) (declare-const |b\nA 0| U)\n", "(= a |b\nA 0|)"),
+    ("an Int constant", "(declare-const a Int) (declare-const |b\nA 0| Int)\n", "(= a |b\nA 0|)"),
+    ("a function", "(declare-const a Int) (declare-fun |f\nA 0| (Int) Int)\n", "(= a (|f\nA 0| a))"),
+]
 
 
 class CheckerSortTests(unittest.TestCase):
@@ -505,6 +513,18 @@ class CheckerSortTests(unittest.TestCase):
                 result = verified(source, log)
                 self.assertFalse(result["accepted"], "a satisfiable input is accepted: %s\n%s"
                                  % (result["detail"], result["certificate"]))
+        # a quoted name may hold a line break: it is not to end a node line and start a line of
+        # its own, such as an assertion the input does not have
+        log = contradiction_log(["(declare-fun p () Bool)"], "p")
+        for what, declarations, equality in BROKEN_NAMES:
+            with self.subTest(what):
+                source = source_of([equality, "p"], declarations + "(declare-const p Bool)\n")
+                self.assertTrue(satisfiable(source), "the row is to be a satisfiable input")
+                result = verified(source, log)
+                self.assertFalse(result["accepted"], result["detail"])
+                lines = result["certificate"].splitlines()
+                self.assertEqual(sum(line.startswith("A ") for line in lines), 2, result["certificate"])
+                self.assertEqual(sum(line.startswith("n ") for line in lines), 4, result["certificate"])
         # a log that declares what the normalizer does not read is refused, not guessed at
         for declaration in ("(declare-sort P 1)", "(declare-sort Proof 0)", "(declare-sort Int 0)"):
             with self.subTest(declaration):
