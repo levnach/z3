@@ -6957,7 +6957,7 @@ are read off that at the end, so a chain x0 = x1 = ... = xn costs about its
 length in any order (32,000 equalities: 0.1 s; the LP took 0.9 s and 2.2 GB
 for 8,000). Numbers are integers until a coefficient other than 1 or -1 is
 divided by, Fractions then. The answer is the LP's (multipliers exist or
-not: 40,000 random systems against the base's `farkas`); the multipliers are
+not: 45,000 random systems against the base's `farkas`); the multipliers are
 those over the first equalities that suffice, where the LP returned any
 solution, so both sides of a split use the same premises and a trimmed
 lemma can be shorter, and a case search can learn another lemma from a

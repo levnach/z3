@@ -56,10 +56,13 @@ spent on. A count stops at its bound, so a failing run does not go on.
 - gensys_icl1228, for the case search with theory conflicts, under a bound on the queries.
 
 `EqualityQueryTests` is not a pin: it passes before the change and holds `farkas` to its
-answers on the queries the change is about. `EqualityEliminationTests` came with the change
-(`Equalities` in z3cert.py: exact elimination where at most one premise is a bound): which
-queries it takes, that a chain of equalities costs about its length in any order (lines
-executed, not seconds), and which multipliers it gives.
+answers on the queries the change is about.
+
+`EqualityEliminationTests` came with the change (`Equalities` in z3cert.py: exact elimination
+where the premises are equalities, true constants and at most one bound): which queries it
+takes and which still go to a solver (two bounds, or a disequality among the premises), that
+a chain of equalities costs about its length in any order (lines executed, not seconds), and
+which multipliers it gives.
 """
 
 import contextlib
@@ -378,9 +381,12 @@ class EqualityEliminationTests(unittest.TestCase):
     applies, what it costs on long chains, and which multipliers it gives. Not pins of the
     gap: written with the change."""
 
-    def test_only_a_query_with_two_bounds_goes_to_a_solver(self):
+    def test_equalities_and_at_most_one_bound_are_answered_without_a_solver(self):
         """Equalities with no bound or one are answered without a z3 solver, true constants among
-        them or not; two bounds are a linear program and still go to one."""
+        them or not; two bounds are a linear program and still go to one, and so does a query
+        with a disequality among its premises, whatever its bounds (`refute` passes the facts
+        of the input as they are): the elimination passes over a premise that is no equality,
+        so such a query must not reach it."""
         z3cert, refcheck = checker_modules()
         x, y, z = 2, 4, 6
         xy, yz = ("eq", (((x, 1), (y, -1)), 0), True), ("eq", (((y, 1), (z, -1)), 0), True)
@@ -405,6 +411,21 @@ class EqualityEliminationTests(unittest.TestCase):
             self.assertEqual(answer is not None, refuted, premises)
             if refuted:
                 self.assertTrue(refcheck.farkas_ok(premises, answer), "%s: %s" % (premises, answer))
+        # a disequality u != w over variables of its own (its multiplier can only be 0), in a query
+        # with one bound and in queries with none: the LP's answer, from a solver, as before
+        apart = ("eq", (((8, 1), (10, -1)), 0), False)
+        for premises, refuted in (([xy, yz, apart, below], True), ([xy, apart, below], False),
+                                  ([xy, ("eq", (((x, 1), (y, -1)), 2), True), apart], True),
+                                  ([xy, yz, apart], False)):
+            with solver_checks() as queries:
+                answer = z3cert.farkas(premises)
+            self.assertGreaterEqual(queries[0], 1, premises)
+            self.assertEqual(answer is not None, refuted, premises)
+            if refuted:
+                at = premises.index(apart)
+                self.assertEqual(answer[at], 0, answer)
+                rest = [p for p in premises if p is not apart]
+                self.assertTrue(refcheck.farkas_ok(rest, answer[:at] + answer[at + 1:]), "%s: %s" % (premises, answer))
 
     def test_a_chain_of_equalities_costs_about_its_length_in_any_order(self):
         """x_0 = x_1 = ... = x_n and one side of x_0 != x_n, the equalities in four orders: 8
