@@ -1,0 +1,116 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Eliminate over equalities in z3cert.py instead of asking a z3 solver</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Eliminate over equalities in z3cert.py instead of asking a z3 solver</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/185">#185</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+- `lean/checker/z3cert.py`, the untrusted normalizer of the verified route, no longer makes a z3 solver for a Farkas query whose premises are equalities, true constants and at most one bound: `farkas` answers it by exact elimination (new class `Equalities`). Every other query takes the LP as before.
+- On the QF_UF quasigroup sample files the normalizer is 2.3 to 5.9 times faster (gensys_brn805: 15.0 -&gt; 4.0 s, 21,604 solver checks -&gt; 0; gensys_brn420: 20.9 -&gt; 4.3 s), 1.2 to 2.1 times on three QF_IDL files, with the same Z3 logs, the same steps of each kind and the same `z3check` verdict.
+- Nothing trusted changes: no file under `lean/Z3Checker`, no change to `refcheck.py`, `z3log.py`, the certificate format or any limit. `z3check` checks every multiplier as it did.
+- Three pinned tests count the checks the normalizer asks of z3 solvers; they failed before the change and pass now.
+
+## Motivation
+
+`farkas(premises)` found the multipliers of every linear step with an LP written as SMT-LIB text for a z3 solver of its own: text, parse, check, the model read back, about 0.5 ms whatever the size. Most such queries are no linear program. An `euf` lemma is split on its one disequality `t != 0` into `t &lt; 0` and `t &gt; 0` (an `s` step), two queries whose premises are equalities and that one bound; so is every argument equality a congruence derives, and a case search with theory conflicts asks two for every disequality of an assignment. With at most one bound there is nothing to optimize: the equalities contradict one another, or the bound&#x27;s form is a sum of them and a constant on the wrong side, or there are no multipliers.
+
+On the QF_UF sample files this was 75 to 84 % of the normalizer&#x27;s time, the normalizer being the slowest stage of the route next to Z3&#x27;s own trimming (`state/iter-178/TESTS.md`): 21,604 solver checks on gensys_brn805, 32,214 on gensys_brn420.
+
+## Changes
+
+**Normalizer (`lean/checker/z3cert.py`, +125 -1)**
+
+- `farkas`: a query of equalities (`(&quot;eq&quot;, form, True)`), true constants and at most one `le` / `lt` goes to `Equalities(premises).refutation(...)`. A query with two or more bounds, or with a disequality among its premises, goes to the LP in the same code as before.
+- `Equalities`: each equality that the earlier ones do not imply becomes a row `v + others + constant = 0` over its smallest variable. A row is reduced by later rows only where it is used and is kept reduced then (`settled`, without recursion), and what each row is a sum of is recorded once, so the multipliers are read off at the end (`multipliers`): a chain x0 = x1 = ... = xn costs about its length in any order of the premises. Numbers are Python integers until a coefficient other than 1 or -1 is divided by, Fractions then; the result is scaled to integers as before.
+- Whether multipliers exist is the LP&#x27;s answer. Which ones can differ where the equalities are redundant: the LP returned any solution, the elimination gives the one over the first equalities that suffice. So a trimmed lemma can have fewer literals, and a case search can learn another lemma from a theory conflict.
+
+**Tests (`lean/python/test_proof_to_lean_checker_equality_lemma_cost.py`, `lean/python/data/QF_UF_QG_iso_brn043.smt2`)**
+
+- Pinned, class `EqualityLemmaCostTests` (commit 1d8ed7a5d); all three failed before the change and pass now. They count `Z3_solver_check`, `Z3_solver_check_assumptions` and `Z3_optimize_check`, a number that does not depend on the machine, and also require a complete certificate that `z3check` accepts:
+  - `test_euf_lemmas_over_equalities_are_justified_without_a_solver_query_each`: 120 generated cells of one `euf` lemma each, at most 30 solver checks. Before: 240. Now: 0.
+  - `test_a_quasigroup_benchmark_normalizes_within_its_solver_queries`: QF_UF qg7/iso_brn043 (the reduced benchmark), at most 250. Before: stopped at the 251st (5,188 to the end). Now: 0.
+  - `test_a_case_search_over_equalities_normalizes_within_its_solver_queries` (slow tier): qg5/gensys_icl1228, at most 1,000 and no more than its 5 obligations. Before: stopped at the 1,001st (12,424). Now: 5.
+- Not pins: `EqualityQueryTests` (from the test generator; `farkas` against Z3 on 400 seeded random systems of equalities with at most one bound) and `EqualityEliminationTests` (with the change): which queries take the elimination and which still go to a solver, a chain of 4,000 equalities in four orders at no more than 12 times the executed lines of one of 500 (8.0 measured), and the multipliers of a redundant system.
+
+**Documentation and generated files**
+
+- `doc/lean-proof-plan.md`: a dated section on the change and its measurements.
+- Lean Arena round 178 (`LeanArena.md`, `lean/arena/results.json`, `lean/arena/rounds.json`, `doc/lean-arena/`): the counts of round 177 on both routes, no `test.json` changed.
+
+## Verification
+
+All on this machine on 2026-12-21, at the final commit c0fb4ce91 with a clean tree (`state/iter-178/scratch/integrate/verify_all.py`, one step after the other; logs in `scratch/integrate/verify/`).
+
+| command | result |
+| --- | --- |
+| `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v &lt;id&gt;` in `lean/python`, for each of the three pinned ids | OK, 0.4 s, 1.2 s and 1.9 s |
+| `lake build z3check Z3Checker Z3Checker.Proof` in `lean` | Build completed successfully (45 jobs) |
+| `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v --durations 8` on the eleven `test_proof_to_lean_checker_*` modules and `test_proof_to_lean_arena`, in `lean/python` | 257 tests OK in 97.8 s; slowest test 21.1 s |
+| `python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;` | 130 tests OK in 29.7 s |
+| `./scripts/check_lean.sh` | &quot;Lean checks passed.&quot;, exit 0 |
+| `python3 -m unittest discover -s z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;` | 50 tests OK in 18.1 s |
+| `python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean*.py&#x27;` | 1,071 tests OK, 58 skipped (slow tier), 1,316.5 s |
+
+The pinned tests on the base normalizer (`git show 90546b020:lean/checker/z3cert.py` loaded in place of the tree&#x27;s, `scratch/integrate/on_mutant.py base`): the two fast-tier pins fail with 240 checks of 30 allowed and &quot;more than 250 checks&quot;; the slow-tier one is in the driver&#x27;s `pinned-base/3.log` (stopped at the 1,001st check).
+
+CI: the module runs in the on-demand workflow &quot;Lean proofs&quot; (`.github/workflows/lean-proofs.yml`), job &quot;Lean proof checks (shard N)&quot;, step &quot;Check native proofs in Lean&quot;, which runs `scripts/ci_lean_proofs.sh`; its check &quot;Lean reconstruction tests&quot; runs `scripts/unittest_shard.py -s lean/python -p &#x27;test_proof_to_lean*.py&#x27;`. That workflow does not set `Z3_LEAN_SLOW_TESTS`, so the two fast-tier pins and the five other tests of the module run there and the gensys_icl1228 pin is skipped (it ran here). `ci.yml` runs only `test_proof_to_lean.py` by name.
+
+Not run: the two `proof_matrix.py --lean` commands (the matrix does not import `lean/checker`), `scripts/tests`, `test-z3` and `test_benchmarks.py` (no C++ and nothing under `scripts/` changed). The Lean Arena round was recorded by the implementer at 2d842a8cb; the commit after it changes a test and a line of documentation only, and `test_proof_to_lean_arena` (170 tests) passes at the final commit.
+
+### Before / after benchmark
+
+Route: the verified one (Z3&#x27;s `sat.smt` clause log, trimmed by Z3; `z3cert.py`; the compiled `z3check`). Inputs: sample files of `z3test/regressions/smtlib-sample`. Before: `z3cert.py` of 90546b020; after: the tree. Same Z3 build, same limits (the route&#x27;s own 600 s and 8,192 MB for Z3&#x27;s log and trim, 400 s per stage here; no stage came near one).
+
+Command, one process group per stage, wall time and peak resident memory of each stage taken by a helper process:
+
+```
+python3 state/iter-178/scratch/integrate/stage.py base NAME...
+python3 state/iter-178/scratch/integrate/stage.py tree NAME...
+python3 state/iter-178/scratch/integrate/table2.py
+```
+
+Each stage is what the route runs: `python3 lean/checker/z3log.py build/z3 FILE.smt2 PREFIX`, `python3 z3cert.py FILE.smt2 PREFIX.trim.log PREFIX.cert`, `lean/.lake/build/bin/z3check PREFIX.cert`. Solver checks are counted in one more normalizer run on the same trimmed log.
+
+| input | Z3 solve + trim (before / after) | trimmed log | normalizer wall | normalizer peak | solver checks | certificate | z3check wall, peak | z3check verdict |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| QF_UF QG-classification/qg7/iso_brn043 (41,547 B) | 0.6 s, 70 MB / 0.6 s, 70 MB | 793,476 B, the same bytes | **2.96 -&gt; 0.50 s** | 107 -&gt; 85 MB | 5,188 -&gt; 0 | 481,589 B, identical | 0.03 s, 11 MB -&gt; 0.04 s, 11 MB | exit 0 on both: 7,136 steps, accepted |
+| QF_UF QG-classification/qg5/gensys_brn805 (45,839 B) | 17.0 s, 1,468 MB / 17.6 s, 1,465 MB | 8,049,095 B, the same bytes | **15.01 -&gt; 4.04 s** | 248 -&gt; 225 MB | 21,604 -&gt; 0 | 5,691,222 -&gt; 5,691,127 B | 0.29 s, 48 MB -&gt; 0.30 s, 48 MB | exit 0 on both: 47,120 steps, accepted |
+| QF_UF QG-classification/qg5/gensys_brn420 (37,463 B) | 20.6 s, 1,550 MB / 20.7 s, 1,541 MB | 9,487,647 B, the same bytes | **20.89 -&gt; 4.25 s** | 270 -&gt; 251 MB | 32,214 -&gt; 0 | 6,134,848 -&gt; 6,134,797 B | 0.29 s, 54 MB -&gt; 0.30 s, 54 MB | exit 1 on both: 55,940 steps, rejected (11 `x` steps, another gap) |
+| QF_UF QG-classification/qg5/gensys_icl565 (44,954 B) | 11.9 s, 808 MB / 11.9 s, 809 MB | 5,668,231 B, the same bytes | **7.18 -&gt; 3.14 s** | 192 -&gt; 172 MB | 7,914 -&gt; 0 | 4,028,793 B, identical | 0.21 s, 29 MB -&gt; 0.21 s, 29 MB | exit 0 on both: 21,626 steps, accepted |
+| QF_UF QG-classification/qg5/gensys_icl1228 (40,963 B) | 0.7 s, 108 MB / 0.7 s, 108 MB | 642,428 B, the same bytes | **6.12 -&gt; 1.09 s** | 101 -&gt; 99 MB | 12,424 -&gt; 5 | 333,968 B, identical | 0.03 s, 9 MB -&gt; 0.03 s, 9 MB | exit 0 on both: 4,320 steps, accepted with 5 obligations |
+| QF_UF QG-classification/qg5/gensys_icl1079 (54,904 B) | 2.9 s, 375 MB / 2.9 s, 373 MB | 1,917,428 B, the same bytes | **10.22 -&gt; 2.79 s** | 125 -&gt; 123 MB | 19,612 -&gt; 23 | 1,193,592 -&gt; 1,193,588 B | 0.07 s, 13 MB -&gt; 0.07 s, 13 MB | exit 0 on both: 10,810 steps, accepted with 5 obligations |
+| QF_IDL planning/plan-21.cvc (109,744 B) | 29.3 s, 388 MB / 29.2 s, 388 MB | 4,367,220 B, the same bytes | **4.72 -&gt; 3.29 s** | 180 -&gt; 181 MB | 3,369 -&gt; 1,421 | 2,764,683 -&gt; 2,764,695 B | 0.14 s, 23 MB -&gt; 0.15 s, 23 MB | exit 0 on both: 27,400 steps, accepted |
+| QF_IDL 20210312-Bouvier/vlsat3_c27 (495,271 B) | 15.6 s, 768 MB / 15.7 s, 768 MB | 3,454,871 B, the same bytes | **4.72 -&gt; 2.22 s** | 174 -&gt; 155 MB | 5,430 -&gt; 0 | 2,682,339 -&gt; 2,682,340 B | 0.14 s, 24 MB -&gt; 0.14 s, 24 MB | exit 0 on both: 7,798 steps, accepted |
+| QF_IDL qlock/qlock-4-10-9.base.cvc (133,404 B) | 15.9 s, 1,385 MB / 15.9 s, 1,383 MB | 3,417,705 B, the same bytes | **6.14 -&gt; 5.11 s** | 186 -&gt; 173 MB | 1,829 -&gt; 0 | 3,851,788 -&gt; 3,852,011 B | 0.21 s, 36 MB -&gt; 0.20 s, 36 MB | exit 0 on both: 35,842 steps, accepted |
+
+Normalizer over the nine files: 78.0 -&gt; 26.4 s. The number of steps of each kind is the same on every row. The peak of the whole route is Z3&#x27;s log and trim stage and does not move (1,468 MB on gensys_brn805); the whole route on that file goes from 32.3 to 21.9 s. The verified route writes no Lean text: the certificate is what `z3check` reads.
+
+Verification is unchanged, checked three more ways:
+
+- Saved trimmed logs of 108 sample files (QF_UF, QF_IDL, QF_LIA, QF_UFLIA, QF_AUFLIA, QF_LRA), base against tree, one process per run, `z3check` on both certificates (`python3 state/iter-178/scratch/impl/sweep.py scratch/integrate/sweep.jsonl 150 DIR...`, rerun for this pull request; `scratch/integrate/sweep_sum.py`): 15 are refused the same way on both sides (a sort or operator the route does not read); of the other 93, `z3check` exits 0 on 84 and 1 on 9, the same on both sides for every file. 58 certificates are identical byte for byte, 33 have the same number of steps of each kind, and 2 QF_LRA files differ because their case searches learn another lemma: mode_cntrl.base (`f` 14 -&gt; 13, `r` 61 -&gt; 59, accepted with its one obligation on both sides) and uart-18.base (rejected on both sides with 10 `x` steps; obligations 18 -&gt; 17, certificate 5,224,172 -&gt; 5,695,793 B, normalizer 57.7 -&gt; 40.7 s). Normalizer summed 326.4 -&gt; 173.0 s, solver checks 318,849 -&gt; 34,410.
+- `farkas` against the base LP on random systems (multipliers exist on both sides or on neither; the tree&#x27;s are integers that `refcheck.farkas_ok` accepts; no solver check): 45,000 systems by the implementer, the reviewer&#x27;s two generators (15,000 systems each in the review), and 13,000 more with other seeds for this pull request (`review/fuzz2.py 4000 101`, `review/fuzz3.py 4000 102`, `impl/fuzz.py 5000 7`). No difference.
+- The reviewer&#x27;s 700 generated unsatisfiable inputs over a sort, Int and Real: accepted 221 / 221 and 304 / 304, no input lost, no differing `z3check` exit code.
+
+Long chains against the LP that was replaced (`python3 state/iter-178/scratch/impl/chain_runs.py 100 base,tree 2000,8000 down fan`, rerun): 8,000 equalities 1.02 s and 2,195 MB -&gt; 0.010 s and 44 MB in the order `down`, 1.24 s and 2,275 MB -&gt; 0.026 s and 55 MB in the order `fan`; 32,000 equalities take 0.05 to 0.13 s in the four orders.
+
+## Review
+
+Verdict: approve, no blocker, major or minor; two nits, both fixed in c0fb4ce91.
+
+1. **nit**, the test `test_only_a_query_with_two_bounds_goes_to_a_solver` named less than the condition in `farkas`, and no test asked a query with a disequality among its premises (`refute` passes the facts of the input as they are). Fixed: the test is renamed `test_equalities_and_at_most_one_bound_are_answered_without_a_solver` and asks four such queries (one bound and none): a solver is asked, the answer is the LP&#x27;s, the disequality gets no multiplier. With the condition widened to every `eq` premise in a scratch copy of `z3cert.py` the test fails (0 solver checks), so the widening the review describes would be seen (`scratch/integrate/on_mutant.py widened`). Base and tree give the same answers on seven such queries (`scratch/integrate/diseq.py`).
+2. **nit**, `doc/lean-proof-plan.md` said 40,000 random systems where 45,000 were run. Fixed in the plan note. The message of commit 2d842a8cb keeps the old number; the history is left as it is.
+
+Also changed after the review: the one line of the module description that the pinning commit has is restored and the new sentence follows it, so the test module only adds lines to 1d8ed7a5d (`git diff --numstat 1d8ed7a5d HEAD`: 171 added, 0 removed).
+
+The review&#x27;s three suggestions beyond the nits are not taken: an order of the equalities that prefers the bound&#x27;s own variables, and one echelon form shared by the two sides of a split, are not needed by any input measured (`farkas` is 0.18 of 4.0 s on gensys_brn805 now, by the implementer&#x27;s timers).
+
+## Risks and follow-ups
+
+- A case search can take another path where the LP&#x27;s solution was not the elimination&#x27;s. On the 108 sample files no verdict changed and no obligation was added (one fewer on uart-18.base), but that file&#x27;s certificate grew 9 % and an input whose new path runs into the conflict or theory limit of `by_cases` is possible in principle.
+- The elimination has no pivoting strategy beyond &quot;smallest variable&quot; and no budget: on dense systems with coefficients that need Fractions it grows 8 to 14 times per doubling (the reviewer&#x27;s eight variables per equality: 400 equalities 43 s). The LP it replaces was 10 to 27 times slower at every size both ran, and no sample file has such a query.
+- Seen while testing, not changed here (the same before and after): the LP gives a disequality premise an unknown of any sign, as if it were an equality, so `farkas` can return multipliers that `refcheck.farkas_ok` refuses (`scratch/integrate/diseq.py`); `refute` is the caller that can pass such a query. A candidate for a later iteration.
+- Left in the normalizer on these files: `propagate` over a pool (2.5 of 4.0 s on gensys_brn805) and the LPs with several bounds (plan-21 keeps 1,421 solver checks). Z3&#x27;s trimming is now the longest stage of the route (14 to 17 s on the large quasigroup files).
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+</pre></body></html>
