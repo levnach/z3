@@ -1,0 +1,117 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Read array variables and select on the verified route (z3cert.py)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Read array variables and select on the verified route (z3cert.py)</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/186">#186</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+- The verified route (`lean/checker/z3cert.py`, the untrusted normalizer, then the compiled `z3check`) now checks inputs with array variables read through `select`. Before, it stopped at the first constant of an array sort (`unsupported sort: Array(Int, Int)`) and checked nothing.
+- The change is in the normalizer alone: an array sort is read as a sort of its own and `(select A i..)` as an application of an uninterpreted function. No file of the checker or its proof (`lean/Z3Checker/*.lean`), `refcheck.py`, the certificate format or any limit changes.
+- `store`, constant arrays and every other array operator stay refused (`unsupported operator`), so no array axiom is checked or taken on trust. Inputs that build an array are still outside the route.
+- Lean Arena, verified route: `log euf cc` goes from PARTIAL to ACCEPT (rules accepted 14 -&gt; 15), no mutant accepted on either route. Six pinned tests failed before the change and pass now.
+- No sample benchmark changes status: every QF_AX / QF_AUFLIA sample file uses `store`. This is the reading that the array axioms (`log array`) need first.
+
+## Motivation
+
+The Lean Arena class `log euf cc / equalities` was a parity gap: the scripts route accepts `log-euf-cc/select-index` (`i = j` gives `(select A i) = (select A j)`), the verified route reported UNSUPPORTED.
+
+An input that has array variables and `select` and builds no array needs no array axiom. Z3 logs for it what it logs over an uninterpreted sort: congruences of `select` (hint `euf` with `cc` terms), equality lemmas, Tseitin clauses of an ite over arrays, unit propagation and arithmetic over the elements. The route already checks all of these.
+
+Why the reading is sound: the arrays of a model of the input are functions and its `select` applies them, which is one interpretation of &quot;a sort and a function over it&quot;. So an input with a model has a model of the reading, and then one over the integers by the argument already made for uninterpreted sorts (`lean/Z3Checker/README.md`, &quot;What the theorem does not cover&quot;). This argument is not formalized, like the one for sorts it rests on, and it holds only while nothing else over an array is read.
+
+## Changes
+
+**Normalizer (`lean/checker/z3cert.py`, +122 -18)**
+
+- `Graph.array`, `sort_name`: an array sort is the tuple `(&quot;Array&quot;, index sorts.., value sort)` of its parts; an uninterpreted sort is a string. No sort an input declares, whatever its name (`|(Array Int Int)|`), is an array sort, and two array sorts are one only when their parts are the same sorts in the same places. A constant of an array sort is an element node (`n 3 iv A (Array Int Int)`); the checker reads no text after `iv`.
+- `Graph.select`, `from_z3`: `(select A i..)` is an `fi` / `fr` application of a function `select` of that array sort, with a function number of its own kind (a flag in the signature key), so it is no declared function. A congruence of `select` is then the `c` step the checker already has.
+- A declared sort named as Z3 prints an array sort of the same input (`|Array(Int, Int)|`) stays refused, in either order.
+- `Log`: `(Array Int Int)` is read as a sort of a declaration; `select` is the builtin when its first argument is of an array sort with that many indices and the other arguments are of its index sorts. A log term with an indexed head (`((_ array-ext 0) A C)`) is `unsupported log operator` (it was a `TypeError`).
+- After the review: `Log.selects` compares the index sorts, so a declared function `select` over an array sort and other sorts is that function in the log too; `sort_name` takes an array sort of the input apart once (`Graph.read`, keyed by Z3&#x27;s id of the sort).
+
+**Tests**
+
+- Pinned (commit 1996395d5), all six failed before the change at `unsupported sort: Array(...)` and pass now:
+  - `test_proof_to_lean_arena.TestLeanArena.test_log_euf_cc__select_index`
+  - `test_proof_to_lean_arena.TestLeanArena.test_log_euf_cc__select_equal_arrays`
+  - `test_proof_to_lean_arena.TestLeanArena.test_log_euf__array_equality_chain`
+  - `test_proof_to_lean_checker_arrays.CheckerArrayTests.test_selects_of_array_variables`
+  - `test_proof_to_lean_checker_arrays.CheckerArrayTests.test_array_terms_and_other_array_sorts`
+  - `test_proof_to_lean_checker_arrays.CheckerArrayTests.test_array_sorts_are_told_apart`
+- Not pinned, in `lean/python/test_proof_to_lean_checker_arrays.py`:
+  - `test_a_declared_sort_named_as_the_parts_of_an_array_sort` (implementer): the array over a declared sort `|(Array Int Int) Int|` against the array of two indices, which the test generator&#x27;s prototype merged. One row added after the review: `(Array Int |Int, Int|)` and `(Array Int Int Int)`, which Z3 prints alike.
+  - `test_a_declared_function_select_over_an_array_sort` (after the review): six inputs with a declared `select` over an array sort certify, satisfiable inputs that say something of the declared function and deny it of the array&#x27;s `select` are not accepted, and the two have different function numbers on the graph.
+  - `test_other_array_operators_are_refused_in_the_input` (after the review): four satisfiable inputs with `store` or a constant array are refused where the input is read, against the clause log of the input a reading without the operator would make.
+- `lean/python/test_proof_to_lean_checker_sorts.py` (not pinned): the two `NOT_READ` rows that recorded this gap are removed, as the test generator&#x27;s notes say they must be; one moves to `ALSO_READ`, where it must certify.
+- Arena data: `log-euf-cc/select-index/test.json` gains the `verified` expectation; two new units, `log-euf-cc/select-equal-arrays` and `log-euf/array-equality-chain`.
+
+**Documentation and generated files**
+
+- `lean/Z3Checker/README.md`: what is read, why it is sound, what stays refused. `doc/lean-proof-plan.md`: a dated section.
+- Lean Arena round 179 (`LeanArena.md`, `lean/arena/results.json`, `lean/arena/rounds.json`, `doc/lean-arena/`), recorded at 53acdbbd1. The status legend of `lean_arena.py` now names &quot;arrays built with `store`&quot; as its example of UNSUPPORTED.
+
+## Verification
+
+All on this machine on 2026-12-21, at the final commit 311ce3c5f with a clean tree, no C++ change and no rebuild (`state/iter-179/scratch/integrate/verify_all.py`, one step after the other; logs in `scratch/integrate/verify/`).
+
+| command | result |
+| --- | --- |
+| `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v &lt;id&gt;` in `lean/python`, for each of the six pinned ids | OK six times, 0.6 to 0.8 s each |
+| `lake build z3check Z3Checker Z3Checker.Proof` in `lean` | Build completed successfully (45 jobs) |
+| `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest discover -v --durations 8 -s . -p &#x27;test_proof_to_lean_checker_*.py&#x27;` in `lean/python` | 93 tests OK in 74.7 s, none skipped; slowest test 22.6 s; the new module and `test_proof_to_lean_checker_sorts` (10 tests) take 4.1 s together |
+| `python3 -m unittest -v test_proof_to_lean_arena` in `lean/python` | 172 tests OK in 22.4 s |
+| `python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;` | 130 tests OK in 28.4 s |
+| `./scripts/check_lean.sh` | &quot;Lean checks passed.&quot;, exit 0 |
+| `python3 -m unittest discover -s z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;` | 50 tests OK in 17.6 s |
+| `python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean*.py&#x27;` | 1,079 tests OK, 58 skipped (slow tier), 1,299.3 s |
+
+Before the change, the driver&#x27;s runs of the six pinned ids on the base (`state/iter-179/pinned-base/*.log`) each fail: the arena units with &quot;expected ACCEPT, got UNSUPPORTED&quot;, the module tests with &quot;the verified route does not check the input: normalizer: ValueError: unsupported sort: Array(...)&quot;.
+
+Lean Arena round 179 (`python3 lean_arena.py run --jobs 4 --round 179`, then `record`, at 53acdbbd1): scripts ACCEPT 31, PARTIAL 8, FAIL 1, UNSUPPORTED 17, NO CASE 21, UNSOUND 0 (unchanged); verified ACCEPT 15 (was 14), PARTIAL 1 (was 2), FAIL 1, UNSUPPORTED 7, NO CASE 10, UNSOUND 0. `log array` is still UNSUPPORTED (`unsupported operator: Store`).
+
+The reading is the trust boundary and has no proof, so it was also tested against Z3 (scratch scripts under `state/iter-179/scratch/`, final tree unless said otherwise):
+
+- The graph `from_z3` builds, read back as a problem over Int, Real and Bool with uninterpreted functions, answers as the input does: 3,300 random inputs of the implementer&#x27;s `impl/fuzz_arrays.py` (seeds 1 and 7; 9,900 on the reviewed tree) and 1,200 of the reviewer&#x27;s `review/fuzz_review.py` (seeds 5 and 6; 2,400 on the reviewed tree), plus the reviewer&#x27;s 69 hand-made inputs (`probe_reading.py`: &quot;bad: 0&quot;).
+- No satisfiable input is accepted: 331 satisfiable variants (one assertion left out, checked with the whole input&#x27;s log) of `fuzz_review.py 1 400 --route` and `3 600 --route`, &quot;bad: 0&quot; twice.
+- Reviewed normalizer against the final one (`integrate/cmp_reviewed.py`, 801 saved inputs of the review, one process per input and side): 791 give the same certificate or the same error, 6 gain a certificate, 4 differ without changing the verdict, none is lost.
+- Base against the final tree on the sample files with a saved trimmed log (`impl/same_cert.py 60`, 65 files): 53 certificates are byte-identical; the 12 QF_AX / QF_AUFLIA files change only their refusal, from `unsupported sort: Array(Int, Int)` to `unsupported operator: Store`.
+- Sorts written alike and declared functions named `select` (the implementer&#x27;s `impl/traps.py`, 60 satisfiable inputs, and `impl/declared_select.py`): &quot;bad: 0&quot; twice.
+- The tests against variants of the normalizer (`integrate/variants.py`): the reviewed code fails 5 subtests of the declared-`select` test; no flag in the signature fails it; `store` read as its array in the input fails 3 subtests and a constant array read as a constant 1 of the refusal test; a memo keyed by the printed sort fails 4 of the sort test. The reviewer&#x27;s four unsound variants (`review/tests_sloppy.py merged`, `names`, `variable`, `store`), rerun on the final tree, each fail at least one pinned test (30, 28, 47 and 7 failures in the module).
+
+CI: the tests run in the on-demand workflow &quot;Lean proofs&quot; (`.github/workflows/lean-proofs.yml`), job &quot;Lean proof checks (shard N)&quot;, step &quot;Check native proofs in Lean&quot;, which runs `scripts/ci_lean_proofs.sh`; its Lean reconstruction tests are `scripts/unittest_shard.py -s lean/python -p &#x27;test_proof_to_lean*.py&#x27;`. None of the new tests is in the slow tier, so all of them run there. `ci.yml` runs only `test_proof_to_lean.py` by name and does not run them.
+
+Not run: the two `proof_matrix.py --lean` commands (they use the scripts route; `z3cert.py` is imported by `lean_arena.py` and the `test_proof_to_lean_checker_*` modules only), `scripts/tests`, `test-z3` and `test_benchmarks.py` (no C++ and nothing under `scripts/` changed).
+
+## Review
+
+Verdict: approve, no blocker or major. All four findings are fixed (commits 53acdbbd1 and 311ce3c5f).
+
+1. **minor, fixed.** `Log.term` read a log term `(select X ..)` as the builtin whenever `X` was an array with that many indices, without looking at the index sorts. Z3 accepts `(declare-fun select ((Array Int Int) Bool) Int)`; such an input kept an obligation and was not certified (completeness only, nothing was accepted wrongly). `Log.selects` now compares the sorts of the index arguments and falls through to a declared `select` of that many parameters. I kept the builtin when the sorts differ and no such function is declared, so nothing the reviewed code certified is lost (checked on 801 inputs).
+2. **minor, fixed.** `sort_name` took an array sort apart and printed it for every term and parameter of that sort. It now does so once per sort. `from_z3` on 2,000 constants under a function, best of three, same graph on both sides (`integrate/cost_all.py`):
+
+   | sort | reviewed | final |
+   | --- | --- | --- |
+   | declared sort `U` | 0.35 s | 0.35 s |
+   | `(Array Int Int)` | 0.43 s | 0.34 s |
+   | `(Array Int (Array Int (Array Int Int)))` | 0.76 s | 0.35 s |
+   | an array of seven indices | 0.64 s | 0.34 s |
+
+   The key is Z3&#x27;s id of the sort, not its printed text: Z3 prints `(Array Int |Int, Int|)` and `(Array Int Int Int)` alike, and a memo keyed that way merges them. A test row pins this.
+3. **nit, fixed.** The status legend of `lean_arena.py` (and the generated `LeanArena.md`) gave &quot;bit-vectors and arrays in the verified checker&quot; as its example of UNSUPPORTED. It now says &quot;arrays built with `store`&quot;.
+4. **nit, fixed.** No test failed without the `builtin` flag of a signature. The new declared-`select` test checks on a `Graph` that the array&#x27;s `select` and a declared function with the same signature get two function numbers; it fails with the flag removed.
+
+Suggestions of the review:
+
+- Pin the refusal of `store` in the input directly (the pinned rows are refused by the log&#x27;s `store`): done, `test_other_array_operators_are_refused_in_the_input`.
+- A step disagreement that predates this change (`(distinct (ite false W V) V)`: the normalizer counts a `d` step as justified that `z3check` fails; not accepted): recorded in the loop&#x27;s backlog, not changed here.
+
+## Risks and follow-ups
+
+- The reading of the input is not proved, here as for uninterpreted sorts. This change adds `Graph.array`, `Graph.select`, two branches of `sort_name` and `from_z3`, and the flag of a signature to it. It was tested by reading the graph back for Z3 and by inputs made to confuse it, not by a proof.
+- Soundness of reading `select` as an uninterpreted function depends on every other array operator staying unread. A later change that reads `store` or a constant array must give its axioms a checker step, and must not drop the term or take it for its first argument; `test_other_array_operators_are_refused_in_the_input` fails if it does.
+- A quantified assertion still raises `Z3Exception: Z3 application expected` in `from_z3`, which the arena reports as a failure and not as outside the fragment. This is unchanged from the base.
+- Follow-ups, none in this pull request: the read-over-write axioms (`log array / Int, unit`, the last parity gap of the arena, needed by every QF_AX and QF_AUFLIA sample file), Z3&#x27;s extensionality lemma, arrays with Bool elements, an index Z3 rewrites (`(select A (+ j 1))` keeps an obligation).
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+</pre></body></html>
