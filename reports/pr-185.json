@@ -3,12 +3,12 @@
   "title": "Eliminate over equalities in z3cert.py instead of asking a z3 solver",
   "pr_url": "https://github.com/levnach/z3/pull/185",
   "page": "https://levnach.github.io/z3/reports/pr-185.html",
-  "merge_sha": "",
-  "date": "2026-12-22T02:59:40Z",
+  "merge_sha": "2e7914939c124def1375b507e96fd8274a624049",
+  "date": "2026-12-22T03:55:45Z",
   "iteration": 178,
   "summary": "HTML description of the pull request.",
-  "state": "OPEN",
-  "head_sha": "c0fb4ce91272ab3d3756d3dd7c13505326aab542",
+  "state": "MERGED",
+  "head_sha": "2e7914939c124def1375b507e96fd8274a624049",
   "base_sha": "90546b02026b280aea9a04df342057af64b7e476",
   "repository": "levnach/z3"
 }
