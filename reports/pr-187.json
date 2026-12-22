@@ -1,0 +1,14 @@
+{
+  "number": 187,
+  "title": "Check the read-over-write axioms of arrays in z3check (store)",
+  "pr_url": "https://github.com/levnach/z3/pull/187",
+  "page": "https://levnach.github.io/z3/reports/pr-187.html",
+  "merge_sha": "",
+  "date": "2026-12-22T10:27:02Z",
+  "iteration": 180,
+  "summary": "HTML description of the pull request.",
+  "state": "OPEN",
+  "head_sha": "8087780d26c79a9d295f4556d3bf08ef4d180d88",
+  "base_sha": "5892eac3d3357cf5f7b41e0c8c0c577f16e3cca6",
+  "repository": "levnach/z3"
+}

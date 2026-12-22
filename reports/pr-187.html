@@ -1,0 +1,165 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Check the read-over-write axioms of arrays in z3check (store)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Check the read-over-write axioms of arrays in z3check (store)</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/187">#187</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+- The verified route (`lean/checker/z3cert.py`, then the compiled checker `z3check`) now reads `store` and
+  checks the two read-over-write axioms of arrays; before, it stopped at the first `store`.
+- `z3check` has a new step `w ID ASSERTION LIT...` and a new formula node `arr SEL STO` (&quot;these two function
+  symbols are the `select` and the `store` of arrays&quot;). The step is proved sound in Lean; `check_sound` and
+  `check_unsat` keep their statements and depend on Lean&#x27;s three axioms only.
+- Lean Arena, verified route: `log array` goes from UNSUPPORTED to ACCEPT (16 rules accepted, was 15). No
+  parity entry is left against the scripts route. 4 of the 12 QF_AUFLIA sample files with a `store` now certify.
+- The certificates of inputs without a `store` do not change (53 sample files byte-identical).
+
+## Motivation
+
+`z3cert.py` read array variables and `select` (#186) and refused every input with a `store`
+(`unsupported operator: Store`), so nothing over a written array was checked. In the Lean Arena that was
+UNSUPPORTED for `log array / Int, unit`, a class the scripts route accepts.
+
+For a read of a written array Z3 logs a lemma with the hint `array` for each instance of
+`(select (store a i v) i) = v` and of `i = j or (select (store a i v) j) = (select a j)`. Reading `store` as
+one more uninterpreted function would be sound and would certify nothing, since these lemmas are the axioms.
+The checker cannot simply accept them either: its theorem quantifies over every interpretation of the
+function symbols, and under an arbitrary one the axioms are false.
+
+## Changes
+
+**Checker (`lean/Z3Checker`)**
+- `Basic.lean`: `ReadOverWrite φ sel sto`, the two axioms as a property of an interpretation, and the node
+  `Node.arr sel sto` whose truth value is that property. It is decided classically, so `value`, `holds` and
+  the definitions over them are now `noncomputable`; the compiled checker never computed a value.
+- `Check.lean`, `Parse.lean`, `Keys.lean`: `Step.store` (`w`). The assertion it names must be an `arr` node,
+  and one literal must be the positive literal of an equality between a read `SEL [S, j..]` of
+  `S = STO [a, i.., v]` and either `v` (indices equal pairwise, and an integer-valued `v` under an Int-valued
+  read) or `SEL [a, j..]` (some index pair different by its key or by a premise of the clause).
+- `Proof/Store.lean` (new), `Proof/Sound.lean`, `Proof/Node.lean`: `holds_arr`, `storeLit_sound` and the new
+  case of `stepOk_sound`. No hypothesis, axiom or `InfoOk` field was added.
+- `Proof/StoreModel.lean` (new): `readOverWrite_model`, one interpretation that satisfies `ReadOverWrite` for
+  every select / store pair at once, so the theorem is not vacuous for a certificate with `arr` assertions.
+
+**Mirror (`lean/checker/refcheck.py`)**
+- `store_ok`, `read_ok`, `read_of_store`, `arguments_differ`; `arguments_equal` factored out of
+  `congruence_ok`; node kind `arr`, step `w`.
+
+**Normalizer (`lean/checker/z3cert.py`, not trusted for steps, trusted for the reading)**
+- `Graph.store`: `(store a i.. v)` is the application of a builtin function of its array sort, from the input
+  and from the log (told from a declared function named `store` by the argument sorts). The first store of an
+  array sort adds `arr SEL STO`, which the certificate asserts after the input&#x27;s assertions.
+- `Normalizer.read_over_write`: for a lemma with the hint `array`, a `w` step for the logged clause, the
+  negated hint literals or the hint&#x27;s equality, then the logged clause by unit propagation.
+- Arrays with Bool elements, constant arrays, `map`, lambdas and extensionality lemmas stay refused.
+
+**Tests (`lean/python`)**
+- Pinned, all six failed before the change at `unsupported operator: Store`:
+  `test_proof_to_lean_arena.TestLeanArena.test_log_array__select_of_stored_array`,
+  `test_proof_to_lean_arena.TestLeanArena.test_log_array__select_at_either_index`, and in
+  `test_proof_to_lean_checker_store.CheckerStoreTests`: `test_a_read_at_the_index_written`,
+  `test_a_read_at_another_index`, `test_a_store_is_a_term_of_its_own`, `test_benchmarks_over_stores_certify`.
+- Added with the fix: `test_the_axioms_are_those_of_an_asserted_pair` (certificates with the `arr` assertion
+  removed or changed are refused) and `test_soundness_theorem_states_read_over_write` (Lean checks the
+  statement of `check_unsat`, `holds_arr` written out, a model for three `arr` nodes, and the axioms used).
+- Added after the review: `test_forged_lemmas_are_refused_by_z3check_itself` and
+  `test_a_bool_index_is_told_apart_by_no_step_yet` (see Review).
+- `test_proof_to_lean_checker_arrays.py`: `test_other_array_operators_are_refused_in_the_input` recorded the
+  gap. Its three `store` rows are satisfiable and are still asserted not accepted; the `unsupported operator`
+  assertion stays for the constant-array row only.
+- New data: two QF_AUFLIA sample files and the arena input `log-array/select-at-either-index`.
+
+**Docs and arena data**
+- `lean/Z3Checker/README.md`, `doc/lean-proof-plan.md`, the header of `z3cert.py`, the status text of
+  `lean_arena.py`; arena round 180 (`lean/arena/*.json`, `LeanArena.md`, `doc/lean-arena/progress.*`).
+
+## Verification
+
+All on the final tree, clean, one Lean-using command at a time. The runs below were made at 41fb3cf51; the
+final commit 8087780d2 is that commit with its message corrected (`git diff 41fb3cf51 8087780d2` is empty),
+and the six pinned tests and the proof build were run again at 8087780d2.
+
+| Command | Result |
+|---|---|
+| Each pinned id alone, `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v ID` in `lean/python` | 6 of 6 `OK`, 0.3 to 0.8 s each |
+| `lake build z3check Z3Checker Z3Checker.Proof` in `lean/` | `Build completed successfully (51 jobs).` |
+| `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest discover -v -s . -p &#x27;test_proof_to_lean_checker_*.py&#x27;` | `Ran 101 tests in 79.980s`, `OK` |
+| `python3 -m unittest -v test_proof_to_lean_arena` | `Ran 173 tests in 22.175s`, `OK` |
+| `python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean*.py&#x27;` | `Ran 1088 tests in 1301.675s`, `OK (skipped=58)`; slowest test 87 s |
+| `python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;` | `Ran 130 tests in 28.587s`, `OK` |
+| `./scripts/check_lean.sh` | `Build completed successfully (102 jobs).` `Lean checks passed.` |
+| `python3 -m unittest discover -s z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;` | `Ran 50 tests in 18.077s`, `OK` |
+| The README&#x27;s in-Lean demo (`checker/demo/RouteB.lean`) on a store certificate | theorem checked; without the `arr` assertion, exit 1 |
+
+Coverage measured on the 65 sample files with a saved trimmed clause log (base 5892eac3d against this branch):
+
+| | Base | This branch |
+|---|---|---|
+| Files without a `store` (53) | certificates | byte-identical certificates |
+| Files with a `store` (12) | all `unsupported operator: Store` | 4 certify, 3 stop at extensionality, 1 keeps an obligation, 4 have failed `euf` steps |
+
+The four that certify: storecomm_t3_pp_nf_ni_00010_009 (40 `w` steps), storecomm_t3_pp_sf_ni_00040_003 (156),
+storeinv_t3_pp_sf_ai_00008_001 (34), swap_t1_pp_sf_ai_00003_002 (19).
+
+Arena round 180 (recorded at 8f96e6af6): verified route ACCEPT 16 (was 15), UNSUPPORTED 6 (was 7), UNSOUND 0;
+scripts route unchanged; no mutant accepted. The round was not re-recorded after the review fix, because that
+fix changes no certificate: 476 satisfiable variants of the reviewer&#x27;s fuzz inputs (each against the whole
+input&#x27;s log), 999 hand-written lemma logs, the 98 rows of the store module and the 65 sample logs give the
+same bytes as the reviewed normalizer (0 differ), and
+`test_proof_to_lean_arena` holds every arena test to its `test.json` on the final tree.
+
+Fuzzing by the implementer and the reviewer at ac774e101 (not repeated in full here): 3,400 random clauses,
+1,300 random inputs with 1,848 satisfiable variants and 800 hand-written lemmas; nothing satisfiable accepted,
+no disagreement between `z3check` and `refcheck.py`. Rerun here with the final normalizer: the reviewer&#x27;s
+seed 6 (350 inputs, 476 satisfiable variants) and seed 4 (400 lemmas), 0 bad.
+
+Not run: the two `proof_matrix.py --lean` commands. They exercise the scripts route, which this change does
+not touch.
+
+CI: workflow `lean-proofs.yml` (&quot;Lean proofs&quot;, nightly and on demand), job &quot;Lean proof checks (shard N)&quot;, step
+&quot;Check native proofs in Lean&quot; (`scripts/ci_lean_proofs.sh`, which runs
+`scripts/unittest_shard.py -s lean/python -p &#x27;test_proof_to_lean*.py&#x27;` and the arena on shard 1). None of the
+new tests is in the slow tier, so CI runs all of them. `ci.yml` runs none of them.
+
+## Review
+
+Verdict: approve. No blocker, no major.
+
+1. **Minor, fixed by documenting and recording.** The second axiom is never accepted at a Bool index
+   (`argsDiff` compares linear forms only), and nothing said so. Completeness only: such a lemma is a failed
+   step, never an acceptance. Now stated in `lean/Z3Checker/README.md` and the plan note, entered in the
+   backlog, and recorded by `test_a_bool_index_is_told_apart_by_no_step_yet` (first-axiom reads at a Bool
+   index certify; two second-axiom inputs fail with `array lemma not justified`). The checker branch was not
+   added here: what Z3 logs has the literal `(= p q)`, not the truth values of `p` and `q`, so the fix needs
+   the clause&#x27;s nodes in `argsDiff` and a new case in its soundness proof, which is a feature of its own.
+2. **Nit, fixed.** `Graph.store` rebuilt the signature of the sort&#x27;s `select` by hand. The signature now
+   comes from `Graph.reads` and the number from `Graph.function`, shared with `Graph.select` and
+   `Graph.application`. No certificate changes.
+3. **Nit, fixed.** The README&#x27;s argument that a model of the input gives a model of the graph took arrays as
+   functions on index tuples, while `ReadOverWrite` asks for the axioms at every list of values and at an `a`
+   that is no array&#x27;s number. The prose now takes arrays as functions on all lists of values, 0 outside the
+   index tuples of their sort.
+4. **Nit, fixed.** The 25 forged hand-written lemmas never reached `z3check` with a `w` step, because the
+   normalizer asks `refcheck.store_ok` first. `test_forged_lemmas_are_refused_by_z3check_itself` switches
+   that test off in the normalizer: 60 certificates with a forged `w` step, each refused by `z3check` and by
+   `refcheck.py`. With the normalizer&#x27;s test left in place the new test fails (0 such certificates), and it
+   fails under three laxer variants of the mirror.
+
+## Risks and follow-ups
+
+- **Trust boundary.** The certificate now asserts a formula the input does not contain (`arr SEL STO`). That
+  this loses no model of the input is an argument about the reading, given in the README and not formalized;
+  Lean proves only that the assertion has a model. A wrong pair in the assertion would be an unsoundness of
+  the normalizer that the checker cannot see; the pair is built in one place from the builtin signatures of
+  one array sort.
+- `value` and `holds` are `noncomputable`. Nothing in the tree evaluates them.
+- The diff is large (26 files, 2,418 insertions, 653 deletions), about half of it generated arena data. The
+  hand-written part is about 1,200 lines.
+- Follow-ups, all in the loop&#x27;s backlog: the second axiom at a Bool index; extensionality
+  (`(_ array-ext 0)`, 3 sample files); constant arrays; the 4 sample files with failed `euf` steps over
+  stores; `refcheck.py` and `z3check` differ on which malformed certificates they can parse (never an
+  acceptance).
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+</pre></body></html>
