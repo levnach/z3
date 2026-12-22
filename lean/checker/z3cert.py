@@ -261,7 +261,8 @@ def from_z3(graph, expr, memo):
     it, and the name and the sorts of a declared function once (`signature`). Nothing is read
     from how z3 prints a term, a sort or a declaration."""
     context, ctx = expr.ctx, expr.ctx_ref()
-    ast_id, ast_kind, get_sort, sort_kind = core.Z3_get_ast_id, core.Z3_get_ast_kind, core.Z3_get_sort, core.Z3_get_sort_kind
+    ast_id, ast_kind, get_sort, sort_kind = (core.Z3_get_ast_id, core.Z3_get_ast_kind, core.Z3_get_sort,
+                                             core.Z3_get_sort_kind)
     num_args, app_arg, app_decl, decl_kind = (core.Z3_get_app_num_args, core.Z3_get_app_arg, core.Z3_get_app_decl,
                                               core.Z3_get_decl_kind)
 
@@ -278,7 +279,7 @@ def from_z3(graph, expr, memo):
         found = graph.declared.get(number)
         if found is None:
             decl = z3.FuncDeclRef(declaration, context)
-            params = [sort_name(graph, decl.domain(i)) for i in range(decl.arity())]
+            params = tuple([sort_name(graph, decl.domain(i)) for i in range(decl.arity())])
             found = graph.declared[number] = decl, (decl.name(), params, sort_name(graph, decl.range()))
         return found[1]
 
@@ -312,10 +313,9 @@ def from_z3(graph, expr, memo):
         elif op == z3.Z3_OP_ANUM:  # an integer or a rational numeral; its value as z3 writes it, P or P/Q
             sort = "Int" if sort_kind(ctx, get_sort(ctx, a)) == z3.Z3_INT_SORT else "Real"
             memo[key] = graph.node("k", [Fraction(core.Z3_get_numeral_string(ctx, a))], sort)
-        elif op == z3.Z3_OP_UNINTERPRETED:
-            if args:
-                memo[key] = graph.application(*signature(declaration), args)
-                continue
+        elif op == z3.Z3_OP_UNINTERPRETED and args:
+            memo[key] = graph.application(*signature(declaration), args)
+        elif op == z3.Z3_OP_UNINTERPRETED:  # a constant: read once (the memo), so nothing of it is kept
             name, sort = z3.FuncDeclRef(declaration, context).name(), sort_of(a)
             if sort in VAR_KIND:
                 memo[key] = graph.node(VAR_KIND[sort], [name], sort)
