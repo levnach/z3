@@ -1,0 +1,14 @@
+{
+  "number": 188,
+  "title": "Read the input by raw z3 handles in the verified route's normalizer",
+  "pr_url": "https://github.com/levnach/z3/pull/188",
+  "page": "https://levnach.github.io/z3/reports/pr-188.html",
+  "merge_sha": "",
+  "date": "2026-12-22T13:55:45Z",
+  "iteration": 181,
+  "summary": "HTML description of the pull request.",
+  "state": "OPEN",
+  "head_sha": "f92470627a87818aa161509650f32c6c3bc998be",
+  "base_sha": "34777782dff59d35e18038702c58e0fbbceac361",
+  "repository": "levnach/z3"
+}

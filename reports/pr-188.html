@@ -1,0 +1,132 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Read the input by raw z3 handles in the verified route&#x27;s normalizer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Read the input by raw z3 handles in the verified route&#x27;s normalizer</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/188">#188</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+- `lean/checker/z3cert.py`, the untrusted normalizer of the verified route, reads the input from raw z3 handles (`z3.z3core`) instead of z3&#x27;s Python wrappers: `from_z3` makes 52 to 53 Python-level calls for a node where it made 785 to 791.
+- On inputs that are large beside their refutation the reading was the time of the whole route. QF_IDL parity/10.700.graph (6.5 MB, 315,168 nodes): normalizer 16.7 -&gt; 4.0 s, route 25.3 -&gt; 12.7 s; parity/13.400.graph 5.4 -&gt; 1.3 s; QF_LIA RC-14 1.65 -&gt; 0.49 s. Seven sample files measured, the normalizer 44.9 -&gt; 21.3 s over them.
+- The certificate is the same bytes on every file measured and `z3check` accepts it as before. The graph read is the same node for node on about 80,000 generated inputs and more than 1,300 files.
+- Nothing trusted changes: no Lean file, no change to `refcheck.py`, `z3log.py`, the certificate format or any limit. Only `from_z3` and one field of `Graph` changed.
+- One refusal changed on purpose: a quantifier, a lambda or a bound variable is `ValueError: unsupported term: a quantifier` (and so on), where z3py raised its own `Z3 application expected`.
+- Five pinned tests bound the Python-level calls for each node of the graph; they failed before the change and pass now.
+
+## Motivation
+
+Before it looks at the clause log, the normalizer reads the input: Z3 parses it and `from_z3` makes a node of the certificate&#x27;s graph for every subterm. The walk went through z3&#x27;s Python wrappers: `e.children()` twice a node (an `ExprRef` per child each time), `get_id()` of every child twice, `e.sort()` and `sort_name` for every node, and a chain of `z3.is_int_value`, `z3.is_rational_value`, `z3.is_const` and `e.decl().kind()`, a `FuncDeclRef` each time and nine of them before a Boolean connective is recognized. That is about 80 calls of the C API and 790 Python-level calls a node, 45 microseconds, where Z3&#x27;s own parser takes half a microsecond.
+
+Nothing in it grows faster than the input, but it is paid on every file, and on a file whose refutation is short it is all there is: on parity/10.700.graph the trimmed log has 57 clauses and the reading was 14.3 of the normalizer&#x27;s 16.7 s, more than half of the route.
+
+## Changes
+
+**Normalizer (`lean/checker/z3cert.py`, +95 -44)**
+
+- `from_z3(graph, expr, memo)` keeps its signature, its memo by z3&#x27;s id, its order of iteration (so every node has the number it had) and every `Graph` call it made. A node is read from its handle: `Z3_get_ast_id`, `Z3_get_ast_kind`, `Z3_get_app_num_args` / `Z3_get_app_arg` and the ids of the arguments once (kept on the stack with the node until the arguments are read), `Z3_get_app_decl` / `Z3_get_decl_kind` once. No `ExprRef` is made for a node.
+- The sort is asked for only where the operator does not give it. A connective, a comparison, `=` and `distinct` are formulas (`_Z3_FORMULAS`, derived from the operator table `_Z3_KINDS`); `ite`, sums, products and constants ask (`Z3_get_sort`, `Z3_get_sort_kind`), and a sort that is not Bool, Int or Real goes through the unchanged `sort_name`, by kind and part by part.
+- The name and the sorts of a declared function are read once per declaration (`Graph.declared`, by `Z3_get_func_decl_id`, with the `FuncDeclRef` kept so that the id stays that declaration&#x27;s).
+- A numeral is `Fraction(Z3_get_numeral_string)` and is recognized by its declaration kind `Z3_OP_ANUM`. The ast kind `Z3_NUMERAL_AST` also covers `pi`, which stays `unsupported operator: pi`.
+- A term that is not an application has no declaration or arguments to ask for, so it is refused where it is met, and named (`not_an_application`): `unsupported term: a quantifier`, `a lambda` or `a bound variable`. Before, z3py&#x27;s own debug assertion ended the walk (`Z3Exception: Z3 application expected`), or something in the quantifier&#x27;s body was refused first. Both refuse; the new message has the word `unsupported`, by which the arena tells an input outside the fragment.
+- Nothing is read from how z3 prints a term, a sort or a declaration.
+
+**Tests (`lean/python/test_proof_to_lean_checker_input_reading_cost.py`, `lean/python/data/QF_IDL_parity_24.100.graph.smt2`)**
+
+- Pinned, class `InputReadingCostTests` (commit 20d91b406). They count the Python-level calls of the whole normalizer (`sys.setprofile`), a number that does not depend on the machine, allow 250 for each node of the graph, and also require that the graph is the whole input (the nodes of each kind) and that `z3check` accepts the certificate with no obligation. All five failed before the change, each stopped at its bound, and pass now:
+
+  | test | input | nodes | calls before | calls now | allowed |
+  | --- | --- | --- | --- | --- | --- |
+  | `test_a_parity_benchmark_is_read_within_its_calls` | QF_IDL parity/24.100.graph, the reduced benchmark (150,663 B) | 8,081 | 6,653,522 | 736,308 | 2,000,000 |
+  | `test_a_wide_conjunction_of_clauses_is_read_within_its_calls_per_node` | generated, the benchmark&#x27;s shape, 200 cells | 4,012 | 3,265,735 | 284,043 | 1,000,000 |
+  | `test_linear_terms_are_read_within_their_calls_per_node` | generated, linear terms, 200 cells | 7,553 | 6,124,721 | 693,499 | 1,850,000 |
+  | `test_applications_are_read_within_their_calls_per_node` | generated, functions over a sort and arrays, 200 cells | 7,011 | 5,768,133 | 645,083 | 1,750,000 |
+  | `test_a_conjunction_of_100_000_nodes_is_read_within_its_calls_per_node` (slow tier, 4.7 s) | generated, the first shape at 5,000 cells | 100,012 | 81,443,338 | 7,076,055 | 25,000,000 |
+
+  That is 811 to 826 calls a node before and 71 to 92 now (&quot;calls now&quot; counted for this pull request with `state/iter-181/scratch/review/counts.py`).
+- Not pins, class `InputReadingTests` (added with the change, 0.02 s): the graph of an input over every operator that is read, node for node as the wrapper walk made it (61 nodes, their order and sorts, the function numbers, the sorts noted, the `arr` axiom); eight numerals made through the API, each by its value; 21 terms that are not read and the message of each, with two bound variables made through the API; a term shared by assertions read once.
+- No pinned test, bound or input was edited: the module only adds lines to 20d91b406 (`git diff --numstat 20d91b406 HEAD`: 181 added, 0 removed).
+
+**Documentation and generated files**
+
+- `doc/lean-proof-plan.md`: a dated section on the change and its measurements. `lean/Z3Checker/README.md`: the refusal of a quantifier.
+- Lean Arena round 181 (`LeanArena.md`, `lean/arena/results.json`, `lean/arena/rounds.json`, `doc/lean-arena/`), recorded on the final normalizer: the counts of round 180 on both routes, no `test.json` changed.
+
+## Verification
+
+All on this machine on 2026-12-22, at the final commit f92470627 with a clean tree (`state/iter-181/scratch/integrate/verify_all.py`, one step after the other; logs in `scratch/integrate/verify/`).
+
+| command | result |
+| --- | --- |
+| `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v &lt;id&gt;` in `lean/python`, for each of the five pinned ids | OK: 0.6, 0.4, 0.6, 0.5 and 4.7 s |
+| `lake build z3check Z3Checker Z3Checker.Proof` in `lean` | Build completed successfully (51 jobs) |
+| `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest discover -v --durations 8 -s . -p &#x27;test_proof_to_lean_checker_*.py&#x27;` in `lean/python` (the 14 modules that import the normalizer) | 110 tests OK in 80.0 s; slowest test 20.4 s |
+| `python3 -m unittest -v test_proof_to_lean_arena` in `lean/python` | 173 tests OK in 22.5 s |
+| `python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;` | 130 tests OK in 28.5 s |
+| `./scripts/check_lean.sh` | &quot;Build completed successfully (102 jobs). Lean checks passed.&quot;, exit 0 |
+| `python3 -m unittest discover -s z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;` | 50 tests OK in 17.7 s |
+| `python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean*.py&#x27;` | 1,097 tests OK, 59 skipped (slow tier), 1,303.2 s; slowest test 87.4 s |
+
+The pinned tests on the base: the driver&#x27;s `state/iter-181/pinned-base/1.log` to `5.log` (commit 20d91b406), each `FAILED (failures=1)` with &quot;the normalizer made more than N calls&quot;.
+
+CI: the module runs in the on-demand workflow &quot;Lean proofs&quot; (`.github/workflows/lean-proofs.yml`), job &quot;Lean proof checks (shard N)&quot;, step &quot;Check native proofs in Lean&quot;, which runs `scripts/ci_lean_proofs.sh`; its reconstruction check runs `scripts/unittest_shard.py -s lean/python -p &#x27;test_proof_to_lean*.py&#x27;`. That workflow does not set `Z3_LEAN_SLOW_TESTS`, so the four fast-tier pins and the four reading tests run there and the 100,012-node pin is skipped (it ran here, 4.7 s). `ci.yml` runs only `test_proof_certificate.py` and `test_proof_to_lean.py` by name.
+
+Not run: the two `proof_matrix.py --lean` commands (the matrix runs the scripts route, which does not import `lean/checker`), `scripts/tests`, `test-z3` and `test_benchmarks.py` (no C++ and nothing under `scripts/` changed).
+
+### Before / after benchmark
+
+Route: the verified one (Z3&#x27;s `sat.smt` clause log, trimmed by Z3; `z3cert.py`; the compiled `z3check`). Inputs: sample files of `z3test/regressions/smtlib-sample`. Before: `z3cert.py` of 20d91b406 (the base); after: the tree at a1faf0388, the normalizer of this pull request. Same Z3 build, same machine, the two sides run back to back with nothing else running, same limits (the route&#x27;s own 600 s and 8,192 MB for Z3&#x27;s log and trim, 400 s per stage here; no stage came near one).
+
+Command, one process group per stage, wall time and peak resident memory of each stage taken by a helper process:
+
+```
+python3 state/iter-181/scratch/integrate/stage.py base NAME...
+python3 state/iter-181/scratch/integrate/stage.py tree NAME...
+python3 state/iter-181/scratch/integrate/table.py
+```
+
+Each stage is what the route runs: `python3 lean/checker/z3log.py build/z3 FILE.smt2 PREFIX`, `python3 z3cert.py FILE.smt2 PREFIX.trim.log PREFIX.cert`, `lean/.lake/build/bin/z3check PREFIX.cert`. The time inside `from_z3` is taken in one more normalizer run on the same trimmed log. &quot;Route wall&quot; is the sum of the three stages; peaks are in MiB.
+
+| input (smtlib-sample) | input | nodes | Z3 solve + trim (before / after) | log -&gt; trimmed | normalizer process, wall | of it `from_z3` | normalizer peak | route wall | certificate | z3check |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| QF_IDL parity/10.700.graph | 6,501,481 B | 315,168 | 7.9 / 8.1 s | 11,953,232 -&gt; 10,142 B | **16.74 -&gt; 3.97 s** | 14.31 -&gt; 1.47 s | 860 -&gt; 851 MB | 25.3 -&gt; 12.7 s | 8,603,693 B, the same bytes | exit 0 on both, 24,628 steps, 0.61 / 0.62 s, 213 MB |
+| QF_IDL parity/13.400.graph | 2,029,676 B | 100,221 | 1.5 / 1.5 s | 3,756,182 -&gt; 34,028 B | **5.39 -&gt; 1.28 s** | 4.53 -&gt; 0.46 s | 304 -&gt; 298 MB | 7.1 -&gt; 3.0 s | 2,737,354 B, the same bytes | exit 0 on both, 19,002 steps, 0.20 / 0.19 s, 75 MB |
+| QF_IDL mathsat/post_office/PO4-10-PO4 | 1,281,969 B | 87,687 | 1.0 / 0.9 s | 5,806,579 -&gt; 1,269,909 B | **14.38 -&gt; 10.55 s** | 4.19 -&gt; 0.34 s | 567 -&gt; 563 MB | 16.6 -&gt; 12.7 s | 11,747,121 B, the same bytes | exit 0 on both, 258,594 steps, 1.26 / 1.24 s, 232 MB |
+| QF_LIA 20220307-SMPT/BART-PT-040/RC-14 | 908,597 B | 32,207 | 0.6 / 0.6 s | 1,639,344 -&gt; 12,974 B | **1.65 -&gt; 0.49 s** | 1.36 -&gt; 0.18 s | 137 -&gt; 137 MB | 2.3 -&gt; 1.2 s | 794,736 B, the same bytes | exit 0 on both, 62 steps, 0.05 / 0.06 s, 20 MB |
+| QF_UF 2018-Goel-hwbench/sokoban.3.prop1_ab_br_max | 1,391,629 B | 20,831 | 1.9 / 1.8 s | 5,286,508 -&gt; 733,924 B | **3.96 -&gt; 3.36 s** | 0.75 -&gt; 0.13 s | 147 -&gt; 150 MB | 5.9 -&gt; 5.2 s | 688,030 B, the same bytes | exit 0 on both, 4,243 steps, 0.08 / 0.08 s, 39 MB |
+| QF_IDL 20210312-Bouvier/vlsat3_c27 | 495,271 B | 23,419 | 15.4 / 15.3 s | 22,155,825 -&gt; 3,454,871 B | **2.32 -&gt; 1.43 s** | 1.01 -&gt; 0.10 s | 156 -&gt; 156 MB | 17.8 -&gt; 16.9 s | 2,682,340 B, the same bytes | exit 0 on both, 7,798 steps, 0.14 / 0.14 s, 24 MB |
+| QF_IDL parity/24.100.graph (the reduced benchmark) | 150,663 B | 8,081 | 0.2 / 0.2 s | 272,306 -&gt; 14,936 B | **0.50 -&gt; 0.18 s** | 0.36 -&gt; 0.04 s | 98 -&gt; 98 MB | 0.7 -&gt; 0.4 s | 210,962 B, the same bytes | exit 0 on both, 2,886 steps, 0.02 / 0.02 s, 11 MB |
+
+Normalizer over the seven files: 44.9 -&gt; 21.3 s. `table.py` asserts for every row that the two sides had the same trimmed log, wrote the same certificate (sha256), with the same steps of each kind and no `x` or `o` step, and that `z3check` exits 0 with the same summary on both. The peak does not move: it is the graph, Z3&#x27;s parse and the steps, not the wrappers; the peak of the route on 10.700.graph is Z3&#x27;s log stage (897 MB before, 919 MB after, the same command on both sides). The verified route writes no Lean text: the certificate is what `z3check` reads.
+
+Verification is unchanged, checked three more ways for this pull request (base = 20d91b406, reviewed = 65ca84b6f, tree = the final normalizer):
+
+- The reading alone, the reviewer&#x27;s `rdiff.py` with either side for the old one (`python3 state/iter-181/scratch/integrate/rdiff2.py base|reviewed traps | random SEED COUNT | files DIR...`): the whole `Graph` state with its insertion orders (nodes, sorts, functions and their index, sorts noted, arrays, printed names, axioms, quotients), the memo and the assertion nodes, or the refusal with its type and message. Base against tree on 20,000 random inputs (seed 7): 14,696 read, all identical; 948 differences, each a quantifier (693) or a lambda (255) refused under the new message where the base refused too. Base against tree on `lean/python/data` and z3test `regressions/smt2`: 284 read, all identical, 109 differences, all that refusal. Reviewed against tree on 12,000 random inputs (seed 181), the 80 traps and 1,018 saved files that parse (`lean/python/data` and the review inputs of iterations 179 and 180): 8,821 + 34 + 962 read, all identical; the 553 differences are the reworded refusal. No input moved between read and refused. (The generator and the seeds are the reviewer&#x27;s, so these are the review&#x27;s inputs again, on the final normalizer.)
+- The whole certificate, base against tree, one process a run (`python3 state/iter-181/scratch/review/cert_cmp.py`): the same bytes on ten more inputs (the pinned inputs, the three shapes at 2,000 cells, `QF_IDL_FISCHER6-4-ninc`, `QF_IDL_ckt_PROP1_tf_20`, `BubbleSort_safe_bgmc007`), every one complete with no `x` or `o` step; `from_z3` 4.60 -&gt; 0.47 s on the 100,012-node input.
+- Lean Arena round 181 against round 180 (`state/iter-168/scratch/compare_rounds.py`, `scratch/integrate/cmp_results_tree.py 34777782d`): &quot;worse: 0&quot;; of the 6,480 leaves of `results.json` only 576 timings, the revision, the round and the timestamp differ. Scripts ACCEPT 31, PARTIAL 8, FAIL 1, UNSUPPORTED 17, NO CASE 21, UNSOUND 0; verified ACCEPT 16, PARTIAL 1, FAIL 1, UNSUPPORTED 6, NO CASE 10, UNSOUND 0.
+
+The implementer&#x27;s and the reviewer&#x27;s own comparisons (39,000 + 32,000 random inputs with two other generators, 1,376 + 1,014 files; no difference but the quantifier refusal) are in `state/iter-181/CHANGE_SUMMARY.md` and `REVIEW.md`; they were run on 65ca84b6f and are not repeated here beyond the runs above.
+
+## Review
+
+Verdict: approve; no blocker, major or minor; three nits, all addressed (commits a1faf0388 and f92470627).
+
+1. **nit**, the docstring of the test module still described the wrapper walk in the present tense and a prototype &quot;not for merging&quot;. Fixed: a paragraph at its head says that the text, the comments on the bounds and the failure messages describe the reading the tests were written against, and what replaced it. Lines are only added; no test, bound or input changed.
+2. **nit**, arena round 181 was recorded on 0e2eee97b, before `z3cert.py` was edited again. Fixed: the round was dropped and run again on a1faf0388, the normalizer of this branch (`lean_arena.py run --round 181`, `record`). Same counts; against the first recording only 547 timings, the revision and the timestamp differ.
+3. **nit**, a lambda was refused as &quot;a quantifier or a bound variable&quot;, and a quantifier over bit-vectors is now refused as a term where the base said `unsupported sort: BitVec(4)`. First part fixed: the refusal names what was met by its ast kind (`not_an_application`; `Z3_is_lambda` tells a lambda), asked only on the refusal path, so the counts of the pinned tests are those of the reviewed code. The added test checks a quantifier, an existential one, a lambda and a bound variable by their messages; on the reviewed normalizer the lambda and the two bound-variable rows fail (`scratch/integrate/tests_on.py reviewed`). Second part is not a defect and is kept: the quantifier is refused where it is met and nothing under it is looked at; both messages carry `unsupported`, which is all the arena reads. A row of the test pins it.
+
+Suggestions of the review, not taken:
+
+- A cache of `sort_name`&#x27;s answer by `Z3_get_sort_id` (the &quot;applications&quot; shape from 92 calls a node towards 71). It is a new key in the reading, the route&#x27;s trust boundary, and is not needed for the bound; recorded in the backlog with the reviewer&#x27;s numbers.
+- A backlog line for the crash of `z3.parse_smt2_string` on z3test&#x27;s `get-consequences` files: the backlog already has it, with the two file names.
+
+## Risks and follow-ups
+
+- The reading is the route&#x27;s trust boundary: a node read as something else would be a wrong statement that `z3check` then proves. The evidence that the graph is the one read before is the same operator table and the same `Graph` calls in the same order, the differentials of the implementer, the reviewer and this pull request (two generators, about 80,000 generated inputs and more than 1,300 files in all, no difference in a graph), and identical certificates on 16 inputs.
+- The sort is no longer asked of a connective, a comparison, `=`, `distinct`, `/`, `div`, `mod`, `select` or `store`. The first group is Bool by its declaration kind (the bit-vector operators have kinds of their own); a term of a sort that is not read is still refused at its leaf or at an operator that is not read (the sort is asked before `unsupported operator`), so no node is made above it.
+- `Z3_get_app_num_args` and `Z3_get_app_arg` do not check that a term is an application, so the ast kind is checked first for every node. `from_z3` relies, as before, on the caller keeping the parsed assertions alive while the memo is used.
+- A caller that matched z3py&#x27;s `Z3 application expected` for quantified inputs would see a `ValueError` now; the tree has none (the arena catches both, and refuses quantified units before the normalizer).
+- Left on parity/10.700.graph: Z3&#x27;s solve with the clause log, 8 s, now the longest stage (the trim keeps 10 kB of 11.95 MB); in the normalizer the reading 1.5 s (about ten `z3core` calls a node; less needs a batch call in the C API), `Normalizer.__init__` 0.8 s, the steps 0.7 s; and its peak of 851 MB, which this change does not touch.
+- PO4-10-PO4 keeps 10.5 s of normalizer, 8.9 s of it in 16 case searches; sokoban 3.2 s outside the reading. Both are in the backlog.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+</pre></body></html>
