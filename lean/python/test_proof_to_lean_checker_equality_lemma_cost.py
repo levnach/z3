@@ -56,10 +56,15 @@ spent on. A count stops at its bound, so a failing run does not go on.
 - gensys_icl1228, for the case search with theory conflicts, under a bound on the queries.
 
 `EqualityQueryTests` is not a pin: it passes before the change and holds `farkas` to its
-answers on the queries the change is about.
+answers on the queries the change is about. `EqualityEliminationTests` came with the change
+(`Equalities` in z3cert.py: exact elimination where at most one premise is a bound): which
+queries it takes, that a chain of equalities costs about its length in any order (lines
+executed, not seconds), and which multipliers it gives.
 """
 
 import contextlib
+import os
+import sys
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -300,6 +305,151 @@ class EqualityQueryTests(unittest.TestCase):
         answer = z3cert.farkas([xy, ("eq", (((x, 1), (y, -1)), 1), True), yz])
         self.assertIsNotNone(answer)
         self.assertTrue(refcheck.farkas_ok([xy, ("eq", (((x, 1), (y, -1)), 1), True), yz], answer), answer)
+
+
+@contextlib.contextmanager
+def solver_checks():
+    """Counts, in the list it yields, the checks asked of z3 solvers inside the block."""
+    import z3
+    queries = [0]
+
+    def counting(real):
+        def check(*arguments, **named):
+            queries[0] += 1
+            return real(*arguments, **named)
+        return check
+
+    with contextlib.ExitStack() as patches:
+        for module in (z3, z3.z3, z3.z3core):
+            for name in SOLVER_CHECKS:
+                patches.enter_context(mock.patch.object(module, name, counting(getattr(module, name))))
+        yield queries
+
+
+def lines_of(function, *arguments):
+    """(the value of function(*arguments), the lines the modules of lean/checker executed for
+    it): the line of a loop once per round, so a number that does not depend on the machine."""
+    z3cert, refcheck = checker_modules()
+    directories = tuple({os.path.dirname(os.path.abspath(module.__file__)) + os.sep for module in (z3cert, refcheck)})
+    inside, lines = {}, [0]
+
+    def line(frame, event, argument):
+        if event == "line":
+            lines[0] += 1
+        return line
+
+    def enter(frame, event, argument):
+        name = frame.f_code.co_filename
+        if name not in inside:
+            inside[name] = os.path.abspath(name).startswith(directories)
+        return line if inside[name] else None
+
+    previous = sys.gettrace()
+    sys.settrace(enter)
+    try:
+        value = function(*arguments)
+    finally:
+        sys.settrace(previous)
+    return value, lines[0]
+
+
+def equality_chain(n, order):
+    """Premises of `farkas`: the equalities x_i = x_{i+1} of a chain of n over integer elements
+    and, last, the bound x_0 - x_n + 1 <= 0 (one side of x_0 != x_n). Orders: `up` (i rising),
+    `down`, `shuffled`, and `fan`: the chain upwards, then n equalities y_k = x_0 over variables
+    below every x, with the bound y_0 - x_n + 1 <= 0, so that each y_k meets the whole chain."""
+    import random
+    x = lambda i: 2 * (n + 1 + i)  # integer variables have even numbers
+    link = lambda a, b: ("eq", (tuple(sorted(((a, 1), (b, -1)))), 0), True)
+    equalities = [link(x(i), x(i + 1)) for i in range(n)]
+    first = x(0)
+    if order == "down":
+        equalities.reverse()
+    elif order == "shuffled":
+        random.Random(178).shuffle(equalities)
+    elif order == "fan":
+        equalities += [link(2 * (k + 1), x(0)) for k in range(n)]
+        first = 2
+    return equalities + [("le", (((first, 1), (x(n), -1)), 1))]
+
+
+class EqualityEliminationTests(unittest.TestCase):
+    """The elimination that answers `farkas` on equalities and at most one bound: where it
+    applies, what it costs on long chains, and which multipliers it gives. Not pins of the
+    gap: written with the change."""
+
+    def test_only_a_query_with_two_bounds_goes_to_a_solver(self):
+        """Equalities with no bound or one are answered without a z3 solver, true constants among
+        them or not; two bounds are a linear program and still go to one."""
+        z3cert, refcheck = checker_modules()
+        x, y, z = 2, 4, 6
+        xy, yz = ("eq", (((x, 1), (y, -1)), 0), True), ("eq", (((y, 1), (z, -1)), 0), True)
+        below, above = ("le", (((x, 1), (z, -1)), 1)), ("le", (((x, -1), (z, 1)), 1))
+        strict = ("lt", (((1, 1), (3, -1)), 0))  # over the reals: u - v < 0
+        uv = ("eq", (((1, 1), (3, -1)), 0), True)
+        for premises, refuted in (([xy, yz, below], True), ([xy, ("const", True), above, yz], True),
+                                  ([xy, below], False), ([xy, yz], False), ([uv, strict], True),
+                                  ([uv, ("le", strict[1])], False),
+                                  ([xy, ("eq", (((x, 1), (y, -1)), 2), True)], True)):
+            with solver_checks() as queries:
+                answer = z3cert.farkas(premises)
+            self.assertEqual(queries[0], 0, premises)
+            self.assertEqual(answer is not None, refuted, premises)
+            if refuted:
+                self.assertTrue(refcheck.farkas_ok(premises, answer), "%s: %s" % (premises, answer))
+        for premises, refuted in (([xy, ("le", (((x, 1), (z, -1)), 0)), ("le", (((x, -1), (z, 1)), 0))], False),
+                                  ([xy, below, ("le", (((y, -1), (z, 1)), 0))], True)):
+            with solver_checks() as queries:
+                answer = z3cert.farkas(premises)
+            self.assertGreaterEqual(queries[0], 1, premises)
+            self.assertEqual(answer is not None, refuted, premises)
+            if refuted:
+                self.assertTrue(refcheck.farkas_ok(premises, answer), "%s: %s" % (premises, answer))
+
+    def test_a_chain_of_equalities_costs_about_its_length_in_any_order(self):
+        """x_0 = x_1 = ... = x_n and one side of x_0 != x_n, the equalities in four orders: 8
+        times the chain takes at most 12 times the lines (8.0 measured 2026-12-21 in each order;
+        a first version, which kept the multipliers by row and did not keep a row reduced once
+        it was used, took 62 times in the order `down` and 64 in `fan`), with no solver query,
+        and the multipliers are 1 or -1 on every equality of the path."""
+        z3cert, refcheck = checker_modules()
+        small, large = 500, 4000
+        for order in ("up", "down", "shuffled", "fan"):
+            lines = {}
+            for n in (small, large):
+                premises = equality_chain(n, order)
+                with solver_checks() as queries:
+                    answer, lines[n] = lines_of(z3cert.farkas, premises)
+                self.assertEqual(queries[0], 0, order)
+                self.assertIsNotNone(answer, order)
+                self.assertTrue(refcheck.farkas_ok(premises, answer), order)
+                self.assertEqual(sum(1 for c in answer if c), n + 2 if order == "fan" else n + 1, order)
+                self.assertTrue(all(c in (-1, 0, 1) for c in answer), order)
+            self.assertLessEqual(lines[large], 12 * lines[small],
+                                 "order %s: %d lines for %d equalities, %d for %d: not linear in the chain"
+                                 % (order, lines[small], small, lines[large], large))
+
+    def test_the_multipliers_are_over_the_first_equalities_that_suffice(self):
+        """An equality that the ones before it imply gets no multiplier, on either side of a
+        split, so a trimmed lemma keeps one path between the two terms and not two; and
+        coefficients that do not divide one another give integer multipliers."""
+        z3cert, refcheck = checker_modules()
+        x, y, z = 2, 4, 6
+        xy, yz, xz = (("eq", (((a, 1), (b, -1)), 0), True) for a, b in ((x, y), (y, z), (x, z)))
+        for bound in (("le", (((x, 1), (z, -1)), 1)), ("le", (((x, -1), (z, 1)), 1))):
+            answer = z3cert.farkas([xy, yz, xz, bound])
+            self.assertTrue(refcheck.farkas_ok([xy, yz, xz, bound], answer), answer)
+            self.assertEqual([c != 0 for c in answer], [True, True, False, True])
+            answer = z3cert.farkas([xz, xy, yz, bound])
+            self.assertEqual([c != 0 for c in answer], [True, False, False, True])
+        # 2x = 3y, 5y = 7z, so 10x = 21z: the bound 10x - 21z + 1 <= 0 is refuted
+        premises = [("eq", (((x, 2), (y, -3)), 0), True), ("eq", (((y, 5), (z, -7)), 0), True),
+                    ("le", (((x, 10), (z, -21)), 1))]
+        answer = z3cert.farkas(premises)
+        self.assertTrue(all(type(c) is int for c in answer), answer)
+        self.assertTrue(refcheck.farkas_ok(premises, answer), answer)
+        self.assertEqual(answer, [-5, -3, 1])
+        self.assertIsNone(z3cert.farkas(premises[:2] + [("le", (((x, 10), (z, -20)), 1))]))
 
 
 if __name__ == "__main__":
