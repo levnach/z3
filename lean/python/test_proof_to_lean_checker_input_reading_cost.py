@@ -1,5 +1,12 @@
 """The normalizer of the verified route reading a large input.
 
+(What follows, the comments on the bounds and the failure messages of the tests describe the
+reading as it was when the tests were written, on 2026-12-22 at 34777782d: that is what they
+failed on. `from_z3` has since been rewritten the way of the "prototype" below, a walk over the
+raw handles through z3.z3core with no wrapper for a node, and makes 71 to 92 calls a node on
+the inputs here, against the bound of 250. The class InputReadingTests was added with that
+change. The measurements after it are in doc/lean-proof-plan.md.)
+
 The verified route is Z3's sat.smt clause log, the normalizer lean/checker/z3cert.py (not
 trusted) and the compiled checker z3check. Before anything of the log is looked at, the
 normalizer reads the input: Z3 parses it, and `from_z3` walks every assertion and makes a node
@@ -214,10 +221,16 @@ READ_FUNCTIONS = [
 
 # Terms that are not read, and the refusal of each (a part of its message).
 NOT_READ = [
-    ("a quantifier", "(declare-const p Bool)", "(or p (forall ((i Int)) (> i 0)))", "unsupported term"),
+    ("a quantifier", "(declare-const p Bool)", "(or p (forall ((i Int)) (> i 0)))",
+     "unsupported term: a quantifier"),
     ("a quantifier over a formula without its variable", "(declare-const p Bool)", "(forall ((i Int)) p)",
-     "unsupported term"),
-    ("a lambda", "(declare-const A (Array Int Int))", "(= A (lambda ((i Int)) 1))", "unsupported term"),
+     "unsupported term: a quantifier"),
+    ("an existential quantifier", "(declare-const p Bool)", "(not (exists ((i Int)) (and p (> i 0))))",
+     "unsupported term: a quantifier"),
+    # refused where it is met: nothing of its body is looked at, whatever is not read there
+    ("a quantifier over a sort that is not read", "(declare-const p Bool)", "(forall ((v (_ BitVec 4))) (= v #x1))",
+     "unsupported term: a quantifier"),
+    ("a lambda", "(declare-const A (Array Int Int))", "(= A (lambda ((i Int)) 1))", "unsupported term: a lambda"),
     # Z3 calls pi a numeral (Z3_NUMERAL_AST: a term that is its own value); it has no numeral's value
     ("a constant of the reals that is no numeral", "(declare-const r Real)", "(> r pi)", "unsupported operator: pi"),
     ("a function of the reals", "(declare-const r Real)", "(> r (sin r))", "unsupported operator: sin"),
@@ -312,13 +325,23 @@ class InputReadingTests(unittest.TestCase):
     def test_what_is_not_read_is_refused(self):
         """A term that z3 calls a numeral and that has no value, an operator or a sort outside
         the fragment: each refused with the message it had when the wrappers were asked. A
-        quantifier (a term with no declaration to ask for) is refused as `unsupported term`,
-        where the wrappers raised their own `Z3 application expected`."""
+        quantifier or a lambda (a term with no declaration to ask for) is refused as
+        `unsupported term` and named, where the wrappers raised their own `Z3 application
+        expected`; so is a bound variable, which only the API gives without its quantifier."""
         for what, declarations, assertion, reason in NOT_READ:
             with self.subTest(what):
                 with self.assertRaises(ValueError) as refusal:
                     reading("%s\n(assert %s)\n" % (declarations, assertion))
                 self.assertIn(reason, str(refusal.exception))
+        import z3
+        import z3cert
+        context = z3.Context()
+        for what, term in (("a bound variable", z3.Var(0, z3.IntSort(context))),
+                           ("a bound variable under an operator", z3.Var(1, z3.IntSort(context)) + 1 > 0)):
+            with self.subTest(what):
+                with self.assertRaises(ValueError) as refusal:
+                    z3cert.from_z3(z3cert.Graph(), term, {})
+                self.assertEqual(str(refusal.exception), "unsupported term: a bound variable")
 
     def test_a_term_shared_by_assertions_is_one_node(self):
         """The nodes read are kept by z3's id across the assertions: a subterm of two

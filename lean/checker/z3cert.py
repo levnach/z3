@@ -292,7 +292,7 @@ def from_z3(graph, expr, memo):
             continue
         if ids is None:
             if ast_kind(ctx, a) not in _Z3_APPLICATIONS:
-                raise ValueError("unsupported term: a quantifier or a bound variable")
+                raise ValueError("unsupported term: %s" % not_an_application(ctx, a))
             arguments = [app_arg(ctx, a, i) for i in range(num_args(ctx, a))]
             ids = [ast_id(ctx, c) for c in arguments]
             pending = [(c, k, None) for c, k in zip(arguments, ids) if k not in memo]
@@ -340,6 +340,15 @@ def from_z3(graph, expr, memo):
 VAR_KIND = {"Bool": "bv", "Int": "iv", "Real": "rv"}
 _Z3_SORTS = {z3.Z3_BOOL_SORT: "Bool", z3.Z3_INT_SORT: "Int", z3.Z3_REAL_SORT: "Real"}
 _Z3_APPLICATIONS = (z3.Z3_APP_AST, z3.Z3_NUMERAL_AST)  # the kinds of the terms with a declaration and arguments
+
+
+def not_an_application(ctx, a):
+    """What a term with no declaration and no arguments is, for its refusal. It is refused
+    where it is met: nothing under a quantifier or a lambda is looked at."""
+    kind = core.Z3_get_ast_kind(ctx, a)
+    if kind == z3.Z3_QUANTIFIER_AST:
+        return "a lambda" if core.Z3_is_lambda(ctx, a) else "a quantifier"
+    return "a bound variable" if kind == z3.Z3_VAR_AST else "not an application"
 
 
 def sort_name(graph, sort):

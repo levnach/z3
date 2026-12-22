@@ -6960,9 +6960,11 @@ operator. The graph is the one read before, node for node (nodes, their
 order, sorts, function numbers, the sorts noted): compared on 40,000 inputs
 (39,000 random ones over every operator read and refused, the test data, the
 z3test regressions and the SMT-LIB sample files under 3 MB); the refusals are
-the same but one: a quantifier or a bound variable is refused as
-`unsupported term`, where the wrappers raised their own `Z3 application
-expected` or the walk went on into the body and refused something there.
+the same but one: a quantifier, a lambda or a bound variable is refused as
+`unsupported term` and named (`unsupported term: a quantifier`) where it is
+met, where the wrappers raised their own `Z3 application expected` or the
+walk went on into the body and refused something there (a quantifier over
+bit-vectors was `unsupported sort: BitVec(4)`).
 Normalizer before -> after, the whole route repeated on the same inputs with
 the same limits (2026-12-22; the certificate is the same bytes on each and
 z3check accepts it): QF_IDL parity/10.700.graph (6.5 MB, 315,168 nodes, a
