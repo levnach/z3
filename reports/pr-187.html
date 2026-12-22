@@ -2,9 +2,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
 </head><body><h1>Check the read-over-write axioms of arrays in z3check (store)</h1>
-<p>Pull request <a href="https://github.com/levnach/z3/pull/187">#187</a>. Not merged. CI results are not inferred from local verification.</p>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/187">#187</a>, merged as <a href="https://github.com/levnach/z3/commit/34777782dff59d35e18038702c58e0fbbceac361"><code>34777782dff5</code></a> on 2026-12-22T11:23:25Z.</p>
 <p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
-<pre>## Summary
+<pre>&lt;!-- loop-html-report --&gt;
+## HTML description
+
+[Read the HTML report](https://levnach.github.io/z3/reports/pr-187.html) | [View the HTML file](https://github.com/levnach/z3/blob/gh-pages/reports/pr-187.html)
+&lt;!-- /loop-html-report --&gt;
+
+## Summary
 
 - The verified route (`lean/checker/z3cert.py`, then the compiled checker `z3check`) now reads `store` and
   checks the two read-over-write axioms of arrays; before, it stopped at the first `store`.
