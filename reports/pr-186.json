@@ -3,12 +3,12 @@
   "title": "Read array variables and select on the verified route (z3cert.py)",
   "pr_url": "https://github.com/levnach/z3/pull/186",
   "page": "https://levnach.github.io/z3/reports/pr-186.html",
-  "merge_sha": "",
-  "date": "2026-12-22T05:57:07Z",
+  "merge_sha": "5892eac3d3357cf5f7b41e0c8c0c577f16e3cca6",
+  "date": "2026-12-22T06:53:22Z",
   "iteration": 179,
   "summary": "HTML description of the pull request.",
-  "state": "OPEN",
-  "head_sha": "311ce3c5f0ec9d84bd7eccfb8b2a422da4f5897f",
+  "state": "MERGED",
+  "head_sha": "5892eac3d3357cf5f7b41e0c8c0c577f16e3cca6",
   "base_sha": "aee9952b91b655ff2cc2fb568388fb0f09ff0b04",
   "repository": "levnach/z3"
 }
