@@ -173,6 +173,164 @@ def node_kinds(certificate):
     return kinds
 
 
+# What the reading makes of an input, whatever it costs: an input over every operator that is
+# read, and the nodes of its graph in the order they are made (`number kind arguments : sort`),
+# as the reading through z3's Python wrappers made them (the normalizer of 34777782d).
+READ = """\
+(declare-sort U 0)
+(declare-fun f (U) U) (declare-fun f (Int) Int) (declare-fun g (U Int) Real)
+(declare-const a U) (declare-const b U) (declare-const x Int) (declare-const y Int) (declare-const r Real)
+(declare-const p Bool) (declare-const x Real) (declare-const A (Array Int U)) (declare-const M (Array Int Int Real))
+(assert (=> p (xor (= (f a) b) (distinct a b (f b)))))
+(assert (= p (and (<= (+ (as x Int) (* 2 y) (- 3)) (div (as x Int) 4)) (< (mod y 3) (f (as x Int)))
+                  (or (>= r (/ r 2.0)) (> (g a y) 0.125) true (not false)))))
+(assert (= (select (store A y a) (as x Int)) (ite p a (select A (- (as x Int) y 1)))))
+(assert (not (= (select M y y) (* (/ 1.0 3.0) (- (as x Real))))))
+(assert (= r (ite (= p (< r 0.0)) 12345678901234567890.5 (+ r (as x Real) 2.0))))
+"""
+READ_NODES = [
+    "0 iv b U : U", "1 fi 0 0 : U", "2 iv a U : U", "3 distinct 2 0 1 : Bool", "4 fi 0 2 : U", "5 = 4 0 : Bool",
+    "6 xor 5 3 : Bool", "7 bv p : Bool", "8 => 7 6 : Bool", "9 F  : Bool", "10 ! 9 : Bool", "11 T  : Bool",
+    "12 k 1/8 : Real", "13 iv y : Int", "14 fr 1 2 13 : Real", "15 > 14 12 : Bool", "16 k 2 : Real", "17 rv r : Real",
+    "18 k 1/2 : Real", "19 * 1/2 17 : Real", "20 >= 17 19 : Bool", "21 | 20 15 11 10 : Bool", "22 iv x : Int",
+    "23 fi 2 22 : Int", "24 k 3 : Int", "25 div 13 3 : Int", "26 mod 13 3 25 : Int", "27 < 26 23 : Bool",
+    "28 k 4 : Int", "29 div 22 4 : Int", "30 ~ 24 : Int", "31 * 2 13 : Int", "32 + 22 31 30 : Int",
+    "33 <= 32 29 : Bool", "34 & 33 27 21 : Bool", "35 <=> 7 34 : Bool", "36 k 1 : Int", "37 - 22 13 : Int",
+    "38 - 37 36 : Int", "39 iv A (Array Int U) : (Array Int U)", "40 fi 3 39 38 : U", "41 ite 7 2 40 : U",
+    "42 fi 4 39 13 2 : (Array Int U)", "43 arr 3 4 : Bool", "44 fi 3 42 22 : U", "45 = 44 41 : Bool",
+    "46 rv x : Real", "47 ~ 46 : Real", "48 k 1/3 : Real", "49 * 1/3 47 : Real",
+    "50 iv M (Array Int Int Real) : (Array Int Int Real)", "51 fr 5 50 13 13 : Real", "52 = 51 49 : Bool",
+    "53 ! 52 : Bool", "54 + 17 46 16 : Real", "55 k 24691357802469135781/2 : Real", "56 k 0 : Real",
+    "57 < 17 56 : Bool", "58 <=> 7 57 : Bool", "59 ite 58 55 54 : Real", "60 = 17 59 : Bool",
+]
+READ_ASSERTIONS = [8, 35, 45, 53, 60]
+# (number, name, the sorts of the parameters, the sort, whether it is an array sort's own)
+READ_FUNCTIONS = [
+    (0, "f", ("U",), "U", False), (1, "g", ("U", "Int"), "Real", False), (2, "f", ("Int",), "Int", False),
+    (3, "select", (("Array", "Int", "U"), "Int"), "U", True),
+    (4, "store", (("Array", "Int", "U"), "Int", "U"), ("Array", "Int", "U"), True),
+    (5, "select", (("Array", "Int", "Int", "Real"), "Int", "Int"), "Real", True),
+]
+
+# Terms that are not read, and the refusal of each (a part of its message).
+NOT_READ = [
+    ("a quantifier", "(declare-const p Bool)", "(or p (forall ((i Int)) (> i 0)))", "unsupported term"),
+    ("a quantifier over a formula without its variable", "(declare-const p Bool)", "(forall ((i Int)) p)",
+     "unsupported term"),
+    ("a lambda", "(declare-const A (Array Int Int))", "(= A (lambda ((i Int)) 1))", "unsupported term"),
+    # Z3 calls pi a numeral (Z3_NUMERAL_AST: a term that is its own value); it has no numeral's value
+    ("a constant of the reals that is no numeral", "(declare-const r Real)", "(> r pi)", "unsupported operator: pi"),
+    ("a function of the reals", "(declare-const r Real)", "(> r (sin r))", "unsupported operator: sin"),
+    ("a conversion", "(declare-const x Int)", "(= (to_real x) 1.5)", "unsupported operator: ToReal"),
+    ("a bit-vector", "(declare-const v (_ BitVec 4))", "(= v #x1)", "unsupported sort: BitVec(4)"),
+    ("a bit-vector numeral", "(declare-const p Bool)", "(or p (= #x1 #x2))", "unsupported sort: BitVec(4)"),
+    ("an operator over a sort that is not read", "(declare-const v (_ BitVec 4))", "(bvult (bvadd v v) v)",
+     "unsupported sort: BitVec(4)"),
+    ("a function to a sort that is not read", "(declare-fun f (Int) String)", "(= (f 1) (f 2))",
+     "unsupported sort: String"),
+    ("a product of two variables", "(declare-const x Int) (declare-const y Int)", "(= (* x y) 1)", "nonlinear product"),
+    ("a division by a variable", "(declare-const r Real) (declare-const s Real)", "(= (/ r s) 1.0)",
+     "division by a term that is not a nonzero numeral"),
+    ("a quotient by 0", "(declare-const x Int)", "(= (div x 0) 1)", "unsupported divisor of div"),
+    ("a remainder by a variable", "(declare-const x Int) (declare-const y Int)", "(= (mod x y) 1)",
+     "unsupported divisor of mod"),
+    ("a constant array", "(declare-const A (Array Int Int))", "(= A ((as const (Array Int Int)) 0))",
+     "unsupported operator: K"),
+    ("an array of formulas", "(declare-const A (Array Int Bool))", "(select A 1)",
+     "unsupported sort of the function select: Bool"),
+    ("a write of a formula", "(declare-const A (Array Int Bool))", "(= A (store A 1 true))",
+     "unsupported sort of the elements of a store: Bool"),
+    ("a Bool-valued function", "(declare-fun q (Int) Bool)", "(q 1)", "unsupported sort of the function q: Bool"),
+    ("a datatype", "(declare-datatypes ((D 0)) (((one) (two))))", "(= one two)", "unsupported sort: D"),
+]
+
+
+def reading(source):
+    """The graph that the normalizer's reading makes of the assertions of an input, and their
+    nodes."""
+    import sys
+    if str(lean_arena.CHECKER_DIR) not in sys.path:
+        sys.path.insert(0, str(lean_arena.CHECKER_DIR))
+    import z3
+    import z3cert
+    graph, memo = z3cert.Graph(), {}
+    return graph, [z3cert.from_z3(graph, assertion, memo) for assertion in z3.parse_smt2_string(source, ctx=z3.Context())]
+
+
+def node_lines(graph):
+    """The nodes of a graph, a line each: `number kind arguments : sort`."""
+    import z3cert
+
+    def text(sort):
+        return z3cert.sort_text(sort) if isinstance(sort, tuple) else str(sort)
+
+    return ["%d %s %s : %s" % (number, kind, " ".join(map(text, args)), text(sort))
+            for number, ((kind, args), sort) in enumerate(zip(graph.nodes, graph.sorts))]
+
+
+class InputReadingTests(unittest.TestCase):
+    """What is read, with no count of what it costs."""
+
+    def test_the_graph_of_an_input_is_the_one_read_through_the_wrappers(self):
+        """Every operator that is read, twice over where a name has two signatures or two
+        sorts: the nodes, their order and their sorts, the function numbers and the nodes of
+        the assertions are those of the reading before it walked raw handles."""
+        graph, assertions = reading(READ)
+        self.assertEqual(node_lines(graph), READ_NODES)
+        self.assertEqual(assertions, READ_ASSERTIONS)
+        self.assertEqual(sorted((number, name, tuple(params), sort, builtin) for (name, params, sort, builtin), number
+                                in graph.function_index.items()), READ_FUNCTIONS)
+        self.assertEqual(sorted(graph.usorts), ["U"])
+        self.assertEqual(sorted(graph.arrays), [("Array", "Int", "Int", "Real"), ("Array", "Int", "U")])
+        self.assertEqual(list(graph.axioms), [("Array", "Int", "U")])
+        self.assertTrue(graph.quotients)
+
+    def test_numerals_are_read_by_their_value(self):
+        """Numerals made through the API (the parser writes a negative one as a negation): an
+        integer, a negative one, one beyond 64 bits, a fraction, a negative fraction, and a
+        real that is a whole number, each a node `k` of its value and sort."""
+        import sys
+        from fractions import Fraction
+        if str(lean_arena.CHECKER_DIR) not in sys.path:
+            sys.path.insert(0, str(lean_arena.CHECKER_DIR))
+        import z3
+        import z3cert
+        context = z3.Context()
+        rows = [(z3.IntVal(7, context), Fraction(7), "Int"), (z3.IntVal(-5, context), Fraction(-5), "Int"),
+                (z3.IntVal(-(10 ** 40) - 1, context), Fraction(-(10 ** 40) - 1), "Int"),
+                (z3.RealVal("1/3", context), Fraction(1, 3), "Real"), (z3.RealVal("-7/2", context), Fraction(-7, 2), "Real"),
+                (z3.RealVal("0.125", context), Fraction(1, 8), "Real"), (z3.RealVal(4, context), Fraction(4), "Real"),
+                (z3.RealVal("-%d/%d" % (10 ** 30 + 1, 10 ** 25), context), Fraction(-(10 ** 30) - 1, 10 ** 25), "Real")]
+        for numeral, value, sort in rows:
+            with self.subTest(numeral=str(numeral), sort=sort):
+                graph = z3cert.Graph()
+                node = z3cert.from_z3(graph, numeral, {})
+                self.assertEqual(graph.nodes[node], ("k", (value,)))
+                self.assertIs(type(graph.nodes[node][1][0]), Fraction)
+                self.assertEqual(graph.sorts[node], sort)
+
+    def test_what_is_not_read_is_refused(self):
+        """A term that z3 calls a numeral and that has no value, an operator or a sort outside
+        the fragment: each refused with the message it had when the wrappers were asked. A
+        quantifier (a term with no declaration to ask for) is refused as `unsupported term`,
+        where the wrappers raised their own `Z3 application expected`."""
+        for what, declarations, assertion, reason in NOT_READ:
+            with self.subTest(what):
+                with self.assertRaises(ValueError) as refusal:
+                    reading("%s\n(assert %s)\n" % (declarations, assertion))
+                self.assertIn(reason, str(refusal.exception))
+
+    def test_a_term_shared_by_assertions_is_one_node(self):
+        """The nodes read are kept by z3's id across the assertions: a subterm of two
+        assertions is read once, and a second reading of an assertion adds nothing."""
+        source = ("(declare-const x Int) (declare-fun f (Int) Int)\n(assert (> (f (+ x 1)) 0))\n"
+                  "(assert (< (f (+ x 1)) 5))\n(assert (> (f (+ x 1)) 0))\n")
+        graph, assertions = reading(source)
+        self.assertEqual(len(graph.nodes), 8, node_lines(graph))  # x, 1, +, f, 0, >, 5, <
+        self.assertEqual(assertions[0], assertions[2])
+        self.assertEqual(len(graph.functions), 1)
+
+
 class InputReadingCostTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
