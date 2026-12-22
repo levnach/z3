@@ -40,6 +40,12 @@ What the tests assert:
   something at one sort and denies it at the other is not accepted with a log that reads the
   two as one. The same for a declared sort named as parts of an array sort are written: the
   array over `|(Array Int Int) Int|` against the array of two indices (added with the fix).
+- a function `select` that an input declares over an array sort (Z3 accepts one whose other
+  argument sorts are not the array's index sorts) is that function, in the input and in the
+  log, and not the select of the array sort (added after the review of the fix);
+- an input with `store` or a constant array is refused where the input is read, whatever the
+  log says: with the clause log of the input that a reading without the operator would make
+  of it, which names no `store` (added after the review).
 
 Before the fix every test fails at its first input ("unsupported sort: Array(...)"). The
 refusals pass before the fix for the wrong reason (nothing over an array is read); they are
@@ -344,6 +350,9 @@ NAMED_AS_PARTS = [
     ("(Array Int Int) Int", "(Array Int |(Array Int Int) Int|)", "(Array Int (Array Int Int) Int)"),
     ("Int Int", "(Array Int |Int Int|)", "(Array Int Int Int)"),
     ("(Array Int Int)", "(Array Int |(Array Int Int)|)", "(Array Int (Array Int Int))"),
+    # Z3 prints both array sorts as `Array(Int, Int, Int)`: an array sort is not to be known
+    # again by that text either (z3cert.py keeps the sorts it has read by Z3's id of the sort)
+    ("Int, Int", "(Array Int |Int, Int|)", "(Array Int Int Int)"),
 ]
 
 # (what, declarations, assertions): unsatisfiable inputs that certify.
@@ -363,6 +372,67 @@ ALSO_READ = [
     ("an array over a sort with a space in its name",
      "(declare-sort |my sort| 0) (declare-const E (Array Int |my sort|)) (declare-const i Int) (declare-const j Int)\n",
      ["(= i j)", "(not (= (select E i) (select E j)))"]),
+]
+
+# A function `select` that the input declares over an array sort. Z3 refuses a declaration with
+# the argument sorts of the array's own select and accepts any other: (what, declarations,
+# assertions), unsatisfiable inputs that certify. In the log the declared function is told from
+# the select of the array sort by the sorts of the other arguments (the log declares the first
+# and not the second). All but the last row kept an obligation before that (review of the fix).
+OVER_ARRAYS = "(declare-const A (Array Int Int)) (declare-const B (Array Int Int))\n" \
+    "(declare-const p Bool) (declare-const q Bool) (declare-const i Int) (declare-const j Int)\n"
+DECLARED_SELECT = [
+    ("a Bool where the index is", OVER_ARRAYS + "(declare-fun select ((Array Int Int) Bool) Int)\n",
+     ["(= p q)", "(not (= (select A p) (select A q)))"]),
+    ("equal arrays", OVER_ARRAYS + "(declare-fun select ((Array Int Int) Bool) Int)\n",
+     ["(= A B)", "(not (= (select A p) (select B p)))"]),
+    ("beside the select of the array sort", OVER_ARRAYS + "(declare-fun select ((Array Int Int) Bool) Int)\n",
+     ["(= p q)", "(= i j)", "(not (= (+ (select A p) (select A i)) (+ (select A q) (select A j))))"]),
+    ("a Real value", OVER_ARRAYS + "(declare-fun select ((Array Int Int) Bool) Real)\n",
+     ["(= p q)", "(< (select A p) (select A q))"]),
+    ("an Int where the index is an array", OVER_ARRAYS + "(declare-const N (Array (Array Int Int) Int))\n"
+     "(declare-fun select ((Array (Array Int Int) Int) Int) Int)\n",
+     ["(= A B)", "(= i j)", "(not (= (+ (select N A) (select N i)) (+ (select N B) (select N j))))"]),
+    ("one argument more", OVER_ARRAYS + "(declare-fun select ((Array Int Int) Int Int) Int)\n",
+     ["(= i j)", "(not (= (+ (select A i i) (select A i)) (+ (select A j j) (select A j))))"]),
+]
+# Satisfiable: something said of the declared function and denied of the array's select, with
+# logs that assume an atom and its negation, the atom read as either. (declarations, assertions,
+# the declarations and the atom of each log, a model.)
+DECLARED_APART = [
+    (OVER_ARRAYS + "(declare-fun select ((Array Int Int) Bool) Int)\n",
+     ["(= (select A p) 0)", "(not (= (select A i) 0))"],
+     [(["(declare-fun A () (Array Int Int))", "(declare-fun select ((Array Int Int) Bool) Int)",
+        "(declare-fun p () Bool)"], "(= (select A p) 0)"),
+      (["(declare-fun A () (Array Int Int))", "(declare-fun i () Int)"], "(= (select A i) 0)"),
+      (["(declare-fun A () (Array Int Int))", "(declare-fun select ((Array Int Int) Bool) Int)",
+        "(declare-fun i () Int)"], "(= (select A i) 0)"),
+      (["(declare-fun A () (Array Int Int))", "(declare-fun select ((Array Int Int) Int) Int)",
+        "(declare-fun i () Int)"], "(= (select A i) 0)")],
+     "the function is 0 at A and p, the array A is 1 everywhere"),
+    (OVER_ARRAYS + "(declare-fun select ((Array Int Int) Int Int) Int)\n",
+     ["(= (select A i i) 0)", "(not (= (select A i) 0))"],
+     [(["(declare-fun A () (Array Int Int))", "(declare-fun select ((Array Int Int) Int Int) Int)",
+        "(declare-fun i () Int)"], "(= (select A i i) 0)"),
+      (["(declare-fun A () (Array Int Int))", "(declare-fun i () Int)"], "(= (select A i) 0)")],
+     "the function is 0 everywhere, the array A is 1 everywhere"),
+]
+
+# Inputs over `store` and a constant array, each satisfiable, beside what a reading that drops
+# the operator makes of it, which is unsatisfiable: (assertions, the same with (store X I V)
+# read as X, or with every constant array read as the one array K, a model). The clause log of
+# the second names no `store` and no constant array, so nothing in the log is what refuses the
+# first: the input is, where it is read.
+UNREAD = [
+    (["(= B (store A x 1))", "(not (= (select B i) (select A i)))"],
+     ["(= B A)", "(not (= (select B i) (select A i)))"], "i = x, and A is 0 there"),
+    (["(= (store A x 1) (store B x 1))", "(not (= (select A i) (select B i)))"],
+     ["(= A B)", "(not (= (select A i) (select B i)))"], "i = x, and A and B differ there alone"),
+    (["(= (h (store A x 1)) (h B))", "(= B C)", "(not (= (h A) (h C)))"],
+     ["(= (h A) (h B))", "(= B C)", "(not (= (h A) (h C)))"], "h is 0 on A and 1 on every other array"),
+    (["(= A ((as const (Array Int Int)) 0))", "(= B ((as const (Array Int Int)) 1))",
+      "(not (= (select A i) (select B i)))"],
+     ["(= A K)", "(= B K)", "(not (= (select A i) (select B i)))"], "A is 0 everywhere, B is 1 everywhere"),
 ]
 
 
@@ -498,6 +568,52 @@ class CheckerArrayTests(unittest.TestCase):
                 for number, log in enumerate(constant_logs(first, second, [sort])):
                     with self.subTest(name, said_at=first, log=number):
                         self.not_accepted(source, log, "e = d at one sort, not at the other")
+
+    def test_a_declared_function_select_over_an_array_sort(self):
+        for what, declarations, assertions in DECLARED_SELECT:
+            source = source_of(assertions, declarations)
+            log = clause_log(source)
+            with self.subTest(what):
+                self.assertFalse(satisfiable(source))
+                self.assertRegex(log, r"\(declare-fun select \(", "the clause log does not declare the function")
+                self.certified(source, log)
+            for index, left_out in enumerate(assertions):
+                weaker = source_of(assertions[:index] + assertions[index + 1:], declarations)
+                if not satisfiable(weaker):
+                    continue
+                with self.subTest(what, without=left_out):
+                    self.not_accepted(weaker, log, "one assertion left out")
+        for declarations, assertions, logs, model in DECLARED_APART:
+            source = source_of(assertions, declarations)
+            for lines, atom in logs:
+                with self.subTest(assertions=assertions, log=lines, atom=atom):
+                    self.not_accepted(source, contradiction_log(lines, atom), model)
+        # The select of an array sort has a function number of its own, whatever is declared:
+        # were a function `select` with its very signature to reach the graph (Z3 refuses the
+        # declaration today), the two would still be two functions.
+        import z3cert
+        graph = z3cert.Graph()
+        sort = graph.array(["Int"], "Int")
+        array, index = graph.element("A", sort), graph.node(z3cert.VAR_KIND["Int"], ["i"], "Int")
+        builtin = graph.select([array, index])
+        declared = graph.application("select", (sort, "Int"), "Int", [array, index])
+        self.assertNotEqual(builtin, declared, "the select of an array sort and a declared function are one node")
+        self.assertNotEqual(graph.nodes[builtin][1][0], graph.nodes[declared][1][0],
+                            "the select of an array sort and a declared function have one function number")
+        self.assertEqual(graph.select([array, index]), builtin)
+
+    def test_other_array_operators_are_refused_in_the_input(self):
+        for assertions, without, model in UNREAD:
+            with self.subTest(assertions=assertions):
+                other = source_of(without, DECLARATIONS + "(declare-const K (Array Int Int))\n")
+                self.assertFalse(satisfiable(other), "the row is to be unsatisfiable without the operator")
+                log = clause_log(other)
+                self.assertNotRegex(log, r"\(store |as const", "the clause log names the operator:\n" + log)
+                self.certified(other, log)
+                source = source_of(assertions, DECLARATIONS)
+                self.not_accepted(source, log, model)
+                self.assertIn("unsupported operator", verified(source, log)["detail"],
+                              "the input is not refused where it is read")
 
 
 if __name__ == "__main__":

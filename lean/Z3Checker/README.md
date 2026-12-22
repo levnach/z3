@@ -203,7 +203,8 @@ and an uninterpreted sort is its name, a string: `(Array Int |my sort|)` and `(A
 sort)`, an array of two indices, are two tuples, and no sort an input declares (`|(Array Int
 Int)|`) is an array sort. The `select` of an array sort is a function number of its own kind,
 whatever functions named `select` the input declares (Z3 lets none have the builtin's
-argument sorts). A declared sort named as Z3 prints an array sort of the same input
+argument sorts; one over an array sort and other sorts, `(declare-fun select ((Array Int Int)
+Bool) Int)`, is that declared function, in the input and in the log). A declared sort named as Z3 prints an array sort of the same input
 (`|Array(Int, Int)|`) is still refused.
 
 An application's function is a number in the certificate, and the congruence step identifies

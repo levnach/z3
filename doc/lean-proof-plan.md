@@ -7254,10 +7254,20 @@ named `select` (Z3 refuses a declared `select` whose argument sorts are the
 builtin's). A declared sort named as Z3 prints an array sort of the same
 input (`|Array(Int, Int)|`) stays refused, as before. In the log, `(Array Int
 Int)` is read as the sort of a declaration, and `select` as the builtin when
-its first argument is of an array sort with that many indices (the log does
-not declare it); a log term with an indexed operator (`((_ array-ext 0) A
+its first argument is of an array sort with that many indices and the other
+arguments are of its index sorts (the log does not declare it). When an
+index is of another sort and the log declares a function `select` of that
+many parameters, the term is an application of that function: Z3 accepts
+`(declare-fun select ((Array Int Int) Bool) Int)`, and an input that used it
+kept an obligation, its applications being read as the builtin in the log
+(review of the change; 6 of 801 generated inputs gain a certificate, none
+loses one). A log term with an indexed operator (`((_ array-ext 0) A
 B)`, Z3's extensionality lemma) is `unsupported log operator` (it was a
-TypeError). Arena round 179, verified route: `log euf cc` PARTIAL -> ACCEPT
+TypeError). An array sort of the input is taken apart once (`Graph.read`,
+by Z3's id of the sort, not by its printed text: Z3 prints `(Array Int |Int,
+Int|)` and `(Array Int Int Int)` alike): before, every term and parameter of
+the sort took it apart and printed it again (2,000 constants of an array of
+arrays: `from_z3` 0.76 s, now 0.35 s, as over a declared sort). Arena round 179, verified route: `log euf cc` PARTIAL -> ACCEPT
 (9 of 9 units), rules accepted 14 -> 15; `log array` is still UNSUPPORTED
 (`unsupported operator: Store`). Of 37 small array inputs, 27 certify; the
 others need `store` or a constant array (5), an extensionality lemma (1),
@@ -7268,7 +7278,9 @@ log now stop at `unsupported operator: Store`; the certificates of the other
 53 are byte-identical). Tests: `test_proof_to_lean_checker_arrays.py` (25
 whole inputs with each assertion left out in turn, 26 hand-written lemmas,
 12 changed certificates, array sorts told apart from each other and from
-declared sorts written alike), arena inputs `log-euf-cc/select-index`,
+declared sorts written alike, 6 inputs with a declared function `select`
+over an array sort, 4 inputs with `store` or a constant array against the
+log of the input a reading without the operator would make), arena inputs `log-euf-cc/select-index`,
 `log-euf-cc/select-equal-arrays`, `log-euf/array-equality-chain`.
 
 ### The verified route reads uninterpreted sorts (2026-12-21)

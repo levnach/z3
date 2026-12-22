@@ -83,6 +83,7 @@ class Graph:
         self.usorts = {}  # the uninterpreted sorts by name: the z3 sort of the input, None for the log's
         self.arrays = set()  # the array sorts: tuples ("Array", index sort.., value sort)
         self.printed = set()  # how z3 prints the array sorts of the input
+        self.read = {}  # the array sorts of the input by z3's id: (the z3 sort, its tuple)
 
     def uninterpreted(self, name, sort=None):
         """Note the uninterpreted sort `name` (sort: the z3 sort, for a sort of the input) and
@@ -257,9 +258,14 @@ def sort_name(graph, sort):
     if kind == z3.Z3_UNINTERPRETED_SORT:
         return graph.uninterpreted(sort.name(), sort)
     if kind == z3.Z3_ARRAY_SORT:
-        arity = z3.Z3_get_array_arity(sort.ctx_ref(), sort.ast)
-        return graph.array([sort_name(graph, sort.domain_n(i)) for i in range(arity)],
-                           sort_name(graph, sort.range()), printed=str(sort))
+        # taken apart, noted and printed once: every term and parameter of the sort comes here.
+        # (The z3 sort is kept with its tuple, so that its id is that of no other sort.)
+        key = sort.get_id()
+        if key not in graph.read:
+            arity = z3.Z3_get_array_arity(sort.ctx_ref(), sort.ast)
+            graph.read[key] = sort, graph.array([sort_name(graph, sort.domain_n(i)) for i in range(arity)],
+                                                sort_name(graph, sort.range()), printed=str(sort))
+        return graph.read[key][1]
     raise ValueError("unsupported sort: %s" % sort)
 
 
@@ -384,10 +390,7 @@ class Log:
         head, args = s[0], [self.term(a) for a in s[1:]]
         if not isinstance(head, str):  # an indexed operator, ((_ array-ext 0) A B) of an array lemma
             raise ValueError("unsupported log operator: %s" % " ".join(map(str, head)))
-        array = g.sorts[args[0]] if head == "select" and args else None
-        if isinstance(array, tuple) and len(array) == len(args) + 1:
-            # the log does not declare the select of an array sort, and z3 lets no input
-            # declare a function of that name with the same argument sorts
+        if head == "select" and self.selects(s[1:], args):
             return g.select(args)
         signature = self.signature(head, s[1:], args, declared)
         if signature is not None:
@@ -414,6 +417,20 @@ class Log:
             kind = _LOG_KINDS[head]
             return g.node(kind, args, sort if kind == "+" else ("Bool" if kind != "ite" else g.sorts[args[1]]))
         raise ValueError("unsupported log operator: %s" % head)
+
+    def selects(self, terms, args):
+        """Whether (select TERMS) of the log (nodes args) is the select of an array sort, which
+        the log does not declare: the first argument is of an array sort with that many
+        indices, and the others are of its index sorts. Z3 lets no input declare a function
+        `select` with those argument sorts, and lets one declare it with others (over (Array
+        Int Int) and Bool): when an index is of another sort, the application is one of a
+        declared function `select` of that many parameters, if the log declares one."""
+        array = self.graph.sorts[args[0]] if args else None
+        if not isinstance(array, tuple) or len(array) != len(args) + 1:
+            return False
+        if tuple(self.sort(t, a) for t, a in zip(terms[1:], args[1:])) == array[1:-1]:
+            return True
+        return not any(len(f[0]) == len(args) for f in self.functions.get("select", ()))
 
     def signature(self, name, terms, args, sort):
         """The declared (parameter sorts, sort) of the function `name` applied to the log terms
