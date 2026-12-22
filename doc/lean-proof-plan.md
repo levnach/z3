@@ -7248,8 +7248,12 @@ depend on Lean's three axioms only (`Proof/Store.lean`: `holds_arr`,
 rest of the graph: that the builtin `select` and `store` of an array sort
 satisfy read-over-write in a model of the input, coded as the README of
 `lean/Z3Checker` describes (arrays numbered, a countable set closed under
-writing a cell). That some interpretation satisfies `ReadOverWrite` is argued
-there and not proved in Lean. Arrays with Bool elements are refused (an
+writing a cell). That the input's models are kept is argued there and not
+proved in Lean; that some interpretation satisfies `ReadOverWrite` for every
+pair of a select and a store symbol at once is proved
+(`readOverWrite_model` in `Proof/StoreModel.lean`, an array as the numbered
+list of its writes), so the theorem is not empty for a certificate on account
+of its `arr` assertions. Arrays with Bool elements are refused (an
 application has a number for its value), as are constant arrays, `map`,
 lambdas and extensionality lemmas (`unsupported`). In the normalizer the
 hint `array` goes to `Normalizer.read_over_write`: a `w` step for the logged
@@ -7267,7 +7271,8 @@ byte-identical. Tests: `test_proof_to_lean_checker_store.py` (24 whole inputs
 with each assertion left out in turn, 10 changed certificates, 7 genuine and
 25 forged hand-written lemmas, stores misread, declared functions named
 `store` and `select`, two sample files, certificates with the asserted pair
-removed or changed, and the statement of the theorem over `ReadOverWrite`),
+removed or changed, the statement of the theorem over `ReadOverWrite`, and
+three `arr` nodes holding together),
 arena inputs `log-array/select-of-stored-array` and
 `log-array/select-at-either-index`. Arena round 180, verified route: `log
 array` UNSUPPORTED -> ACCEPT (3 of 3 units, 3 of 3 mutants rejected), rules

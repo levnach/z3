@@ -16,7 +16,7 @@ obligations. Both depend only on `propext`, `Classical.choice` and `Quot.sound`.
 | `Check.lean` | steps, Farkas and split lemmas, congruence (`congrLit`, `argsEq`, `propsEq`), the array axioms (`storeLit`, `readOk`, `argsDiff`), reverse unit propagation, the index of the assertions' conjuncts (a cache: `conjunctOf` checks every answer; a key once per assertion, at most `indexFactor` times the key table in all), `check` |
 | `Parse.lean` | the `z3cert 1` text format |
 | `Main.lean` | the `z3check` executable |
-| `Proof/*.lean` | the soundness proof |
+| `Proof/*.lean` | the soundness proof; `Proof/StoreModel.lean`: `ReadOverWrite` has a model (`readOverWrite_model`) |
 
 The certificate format is described at the top of `lean/checker/z3cert.py`, the untrusted
 normalizer that writes it from an SMT-LIB input and a Z3 `sat.smt` clause log.
@@ -228,9 +228,12 @@ cell of the array with the given number (of some fixed array when the number is 
 and return the result's number, and let `select` read a cell of it. Then `store` and `select`
 terms have the values the model gives them, equalities between arrays keep their truth values
 (one array, one number), the other functions keep their values on the arguments that occur,
-and the two axioms hold at every argument, as `ReadOverWrite` asks. (This argument is not
-formalized; in particular Lean does not check that some interpretation satisfies
-`ReadOverWrite`, which the construction above shows.) An application has a number for its
+and the two axioms hold at every argument, as `ReadOverWrite` asks. (This argument, that the
+models of the input are kept, is not formalized. What Lean does check is that the assertion
+can hold at all: `readOverWrite_model` in `Proof/StoreModel.lean` gives one interpretation in
+which every pair of a `select` and a `store` symbol satisfies `ReadOverWrite`, with an array
+the numbered list of its writes; so the theorem is not empty for a certificate with `arr`
+nodes on their account.) An application has a number for its
 value, so an array with Bool elements cannot be read this way (two stores that differ in the
 truth value written would be one number), and `z3cert.py` refuses it. It reads nothing else
 over an array: an input with a constant array, a lambda or `map` is refused, not read with

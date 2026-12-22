@@ -57,8 +57,10 @@ What the tests assert:
   Z3Checker.Proof: check_unsat is stated as before, over every interpretation of the function
   symbols; an `arr` node holds exactly where its two symbols satisfy the two read-over-write
   axioms, written out; in a graph with such a node asserted, a read of a store at its index is
-  the value written and a read at another index is the read of the array below. The proof
-  uses no axiom beyond Lean's three.
+  the value written and a read at another index is the read of the array below; three `arr`
+  nodes over two stores and two selects hold together under some interpretation (the assertion
+  the route adds is satisfiable, `readOverWrite_model`, so the theorem is not empty for it). The
+  proofs use no axiom beyond Lean's three.
 
 Before the fix every test fails at its first input ("unsupported operator: Store"). The
 refusals pass before the fix for the wrong reason (nothing over a store is read); they are here
@@ -440,8 +442,18 @@ example (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Boo
   refine ⟨by rw [vx]; exact h1, fun hne => ?_⟩
   rw [vy, vz, h2 (fun h => hne (by simp at h; rw [h]))]
 
+example : ∃ (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Nat → List (Rat × Bool) → Rat),
+    holds #[.arr 0 1, .arr 2 1, .arr 2 3] ρ σ β φ 0 = true ∧
+    holds #[.arr 0 1, .arr 2 1, .arr 2 3] ρ σ β φ 1 = true ∧
+    holds #[.arr 0 1, .arr 2 1, .arr 2 3] ρ σ β φ 2 = true := by
+  obtain ⟨φ, h⟩ := readOverWrite_model (fun f => f % 2 == 1)
+  exact ⟨fun _ => 0, fun _ => 0, fun _ => false, φ,
+    (holds_arr (by rfl) _ _ _ _).mpr (h 0 1 rfl rfl), (holds_arr (by rfl) _ _ _ _).mpr (h 2 1 rfl rfl),
+    (holds_arr (by rfl) _ _ _ _).mpr (h 2 3 rfl rfl)⟩
+
 #print axioms check_sound
 #print axioms check_unsat
+#print axioms readOverWrite_model
 """
 
 
@@ -590,7 +602,7 @@ class CheckerStoreTests(unittest.TestCase):
             result = lean_test_support.run_check_lean(path, timeout=300)
         output = result.stdout + result.stderr
         self.assertEqual(result.returncode, 0, output[-3000:])
-        for theorem in ("check_sound", "check_unsat"):
+        for theorem in ("check_sound", "check_unsat", "readOverWrite_model"):
             self.assertIn("'Z3Checker.%s' depends on axioms: [propext, Classical.choice, Quot.sound]" % theorem,
                           " ".join(output.split()))
 
