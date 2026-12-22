@@ -126,7 +126,7 @@ parallel campaign, run by id it checks only that test's input.
 
 <!-- lean-rules:start -->
 
-Measured 2026-12-22 04:33 UTC on revision `7779b951d` with Z3 5.5.0 and Lean 4.34.0.
+Measured 2026-12-22 05:30 UTC on revision `53acdbbd1` with Z3 5.5.0 and Lean 4.34.0.
 
 [![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](doc/lean-arena/progress.html)
 
@@ -142,7 +142,7 @@ Each rule's unit tests are directories of their own, `lean/python/data/arena/rul
 | UNSOUND | 0 | 0 |
 | not applicable | 0 | 44 |
 
-Status: **ACCEPT**: every unit test of the rule checks and every mutant is rejected. **PARTIAL**: some unit tests check. **FAIL**: the route rejects them. **UNSUPPORTED**: the route does not handle the formulas or the rule yet (for example quantifiers, or bit-vectors and arrays in the verified checker). **NO CASE**: no test makes Z3 use the rule yet, a gap of the catalog. **UNSOUND**: a mutant was accepted. The verified checker reads clause logs only, so it does not apply to the rules of the legacy proof object.
+Status: **ACCEPT**: every unit test of the rule checks and every mutant is rejected. **PARTIAL**: some unit tests check. **FAIL**: the route rejects them. **UNSUPPORTED**: the route does not handle the formulas or the rule yet (for example quantifiers, or bit-vectors and arrays built with `store` in the verified checker). **NO CASE**: no test makes Z3 use the rule yet, a gap of the catalog. **UNSOUND**: a mutant was accepted. The verified checker reads clause logs only, so it does not apply to the rules of the legacy proof object.
 
 Coverage of the catalog: 57 of 78 inference rules have a unit test (170 tests: 134 aimed at their rule, 36 with an input shared by several rules); the scripts accept 31 of the rules, the verified checker 15 of the 34 clause-log rules.
 
@@ -728,6 +728,6 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | 176 | 2026-12-19 | `13e339870` | 31 | 8 | 1 | 17 | 21 | 13 | 0 | z3check: the congruence step reads Bool arguments (one key, or both true or both false under the premises) |
 | 177 | 2026-12-21 | `628677393` | 31 | 8 | 1 | 17 | 21 | 14 | 0 | z3cert.py reads uninterpreted sorts: a constant of a sort is an integer variable of its own, a function to a sort an integer-valued application |
 | 178 | 2026-12-22 | `2d842a8cb` | 31 | 8 | 1 | 17 | 21 | 14 | 0 | z3cert.py: farkas eliminates over equalities (and at most one bound) instead of asking a z3 solver; no change to the checker or the certificate format |
-| 179 | 2026-12-22 | `7779b951d` | 31 | 8 | 1 | 17 | 21 | 15 | 0 | verified route: array variables and select read as a sort of its own and an uninterpreted function (z3cert.py) |
+| 179 | 2026-12-22 | `53acdbbd1` | 31 | 8 | 1 | 17 | 21 | 15 | 0 | verified route: array variables and select read as a sort of its own and an uninterpreted function (z3cert.py) |
 
 <!-- lean-rules:end -->
