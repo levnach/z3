@@ -2,9 +2,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
 </head><body><h1>Read the input by raw z3 handles in the verified route&#x27;s normalizer</h1>
-<p>Pull request <a href="https://github.com/levnach/z3/pull/188">#188</a>. Not merged. CI results are not inferred from local verification.</p>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/188">#188</a>, merged as <a href="https://github.com/levnach/z3/commit/3a741f3ba71167013db1d2981a9b50b6da95c3c1"><code>3a741f3ba711</code></a> on 2026-12-22T14:51:57Z.</p>
 <p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
-<pre>## Summary
+<pre>&lt;!-- loop-html-report --&gt;
+## HTML description
+
+[Read the HTML report](https://levnach.github.io/z3/reports/pr-188.html) | [View the HTML file](https://github.com/levnach/z3/blob/gh-pages/reports/pr-188.html)
+&lt;!-- /loop-html-report --&gt;
+
+## Summary
 
 - `lean/checker/z3cert.py`, the untrusted normalizer of the verified route, reads the input from raw z3 handles (`z3.z3core`) instead of z3&#x27;s Python wrappers: `from_z3` makes 52 to 53 Python-level calls for a node where it made 785 to 791.
 - On inputs that are large beside their refutation the reading was the time of the whole route. QF_IDL parity/10.700.graph (6.5 MB, 315,168 nodes): normalizer 16.7 -&gt; 4.0 s, route 25.3 -&gt; 12.7 s; parity/13.400.graph 5.4 -&gt; 1.3 s; QF_LIA RC-14 1.65 -&gt; 0.49 s. Seven sample files measured, the normalizer 44.9 -&gt; 21.3 s over them.
