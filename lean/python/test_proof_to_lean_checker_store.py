@@ -46,7 +46,19 @@ What the tests assert:
   that such a reading would make of them. Functions named `store` and `select` that an input
   declares over a sort of its own are those functions: an input over them certifies when
   congruence is all it needs, beside the stores of an array sort too, and hand-written `array`
-  lemmas over them are not accepted.
+  lemmas over them are not accepted;
+- (added with the fix) the axioms are those of a pair of functions that the certificate asserts
+  to be a select and a store (a node `arr SEL STO` with an `A` line, which the `w` step names):
+  a certificate without that assertion, with the two numbers exchanged or the store's number
+  twice, with a step that names an input assertion or none, or with the store Real-valued is
+  refused by z3check and by refcheck.py. The first is a satisfiable problem: of functions of
+  which nothing is asserted, nothing follows;
+- (added with the fix) what the checker's theorem says of arrays, checked by Lean against
+  Z3Checker.Proof: check_unsat is stated as before, over every interpretation of the function
+  symbols; an `arr` node holds exactly where its two symbols satisfy the two read-over-write
+  axioms, written out; in a graph with such a node asserted, a read of a store at its index is
+  the value written and a read at another index is the read of the array below. The proof
+  uses no axiom beyond Lean's three.
 
 Before the fix every test fails at its first input ("unsupported operator: Store"). The
 refusals pass before the fix for the wrong reason (nothing over a store is read); they are here
@@ -62,6 +74,7 @@ the input clause).
 
 import re
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -350,6 +363,88 @@ BENCHMARKS = [
 ]
 
 
+def without_the_pair(certificate):
+    """The certificate without the `A` line of its `arr` node."""
+    (node,) = [node for node, (kind, _, _) in node_lines(certificate).items() if kind == "arr"]
+    assert certificate.count("\nA %d\n" % node) == 1
+    return certificate.replace("\nA %d\n" % node, "\n")
+
+
+def named_assertion(certificate, index):
+    """The certificate with every `w` step naming the assertion `index`."""
+    text, count = re.subn(r"(?m)^w (\d+) \d+ ", r"w \1 %d " % index, certificate)
+    assert count, "no array step in the certificate:\n" + certificate
+    return text
+
+
+# Certificates of "a variable" (WRITTEN) and "a store with a name" (BELOW) changed in what the
+# fix added to the format: (what, the change, why the checker has to refuse).
+FORGED_PAIRS = [
+    ("the pair is not asserted", without_the_pair,
+     "a satisfiable problem: nothing is said of the two functions"),
+    ("the select and the store exchanged", lambda t: changed(t, (r"arr (\d+) (\d+)$", r"arr \3 \2")),
+     "the asserted pair is not the one the clause is over"),
+    ("the store twice", lambda t: changed(t, (r"arr (\d+) (\d+)$", r"arr \3 \3")),
+     "the asserted pair is not the one the clause is over"),
+    ("the step names an input assertion", lambda t: named_assertion(t, 0),
+     "the assertion named is no `arr` node"),
+    ("the step names no assertion", lambda t: named_assertion(t, 99),
+     "the assertion named is not there"),
+    ("the store is Real-valued", lambda t: changed(t, (r"fi (\d+ \d+ \d+ \d+ ; store)$", r"fr \2")),
+     "the axioms are about the store rounded down, as an Int-valued application is"),
+]
+
+# What the soundness theorem says about arrays (see the module docstring).
+SEMANTICS = """import Z3Checker.Proof
+open Z3Checker
+
+example (c : Cert) (h : (check c).empty = true) (hO : (check c).obligations = #[]) :
+    ¬ ∃ (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool) (φ : Nat → List (Rat × Bool) → Rat),
+      ∀ a ∈ c.assertions.toList, holds c.nodes ρ σ β φ a = true :=
+  check_unsat c h hO
+
+example (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool)
+    (φ : Nat → List (Rat × Bool) → Rat) (n sel sto : Nat) (h : g[n]? = some (.arr sel sto)) :
+    holds g ρ σ β φ n = true ↔
+      ∀ (a : Rat × Bool) (is : List (Rat × Bool)) (v : Rat × Bool),
+        φ sel ((((φ sto (a :: (is ++ [v]))).floor : Rat), false) :: is) = v.1 ∧
+        ∀ js, js ≠ is →
+          φ sel ((((φ sto (a :: (is ++ [v]))).floor : Rat), false) :: js) = φ sel (a :: js) :=
+  holds_arr h ρ σ β φ
+
+example (g : Array Node) (ρ : Nat → Int) (σ : Nat → Rat) (β : Nat → Bool)
+    (φ : Nat → List (Rat × Bool) → Rat) (r sel sto x s a i j v : Nat)
+    (hr : g[r]? = some (.arr sel sto)) (hh : holds g ρ σ β φ r = true)
+    (hs : g[s]? = some (.app sto true #[a, i, v])) (hx : g[x]? = some (.app sel false #[s, i]))
+    (hy : g[x + 1]? = some (.app sel false #[s, j])) (hz : g[x + 2]? = some (.app sel false #[a, j]))
+    (ha : a < s) (hi : i < s) (hv : v < s) (hj : j < s) (hsx : s < x) :
+    (value g ρ σ β φ x).1 = (value g ρ σ β φ v).1 ∧
+      ((value g ρ σ β φ i).1 ≠ (value g ρ σ β φ j).1 →
+        value g ρ σ β φ (x + 1) = value g ρ σ β φ (x + 2)) := by
+  have hrw := (holds_arr hr ρ σ β φ).mp hh
+  have h1 := (hrw (value g ρ σ β φ a) [value g ρ σ β φ i] (value g ρ σ β φ v)).1
+  have h2 := (hrw (value g ρ σ β φ a) [value g ρ σ β φ i] (value g ρ σ β φ v)).2 [value g ρ σ β φ j]
+  have e1 : i < x := by omega
+  have e2 : s < x + 1 := by omega
+  have e3 : j < x + 1 := by omega
+  have e4 : a < x + 2 := by omega
+  have e5 : j < x + 2 := by omega
+  have vs := value_app hs ρ σ β φ
+  have vx := value_app hx ρ σ β φ
+  have vy := value_app hy ρ σ β φ
+  have vz := value_app hz ρ σ β φ
+  simp only [List.map_cons, List.map_nil, ha, hi, hv, hsx, e1, e2, e3, e4, e5, ↓reduceIte,
+    Bool.false_eq_true] at vs vx vy vz
+  simp only [List.cons_append, List.nil_append] at h1 h2
+  rw [vs] at vx vy
+  refine ⟨by rw [vx]; exact h1, fun hne => ?_⟩
+  rw [vy, vz, h2 (fun h => hne (by simp at h; rw [h]))]
+
+#print axioms check_sound
+#print axioms check_unsat
+"""
+
+
 class CheckerStoreTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -470,6 +565,34 @@ class CheckerStoreTests(unittest.TestCase):
                 self.certified(source, log)
         self.hand_written([], OWN_FORGED, OWN, OWN_LOG)
         self.hand_written([], OWN_SELECT_FORGED, OWN_SELECT, OWN_SELECT_LOG)
+
+    def test_the_axioms_are_those_of_an_asserted_pair(self):
+        for name, inputs in (("a variable", WRITTEN), ("a store with a name", BELOW)):
+            source = source_of(inputs[name], DECLARATIONS)
+            certificate = self.certified(source, clause_log(source))
+            self.assertRegex(certificate, r"(?m)^w \d+ \d+ ", "the certificate has no array step")
+            for what, change, why in FORGED_PAIRS:
+                with self.subTest(name, what=what):
+                    forged = change(certificate)
+                    self.assertNotEqual(forged, certificate)
+                    accepted, summary = z3check(forged)
+                    self.assertFalse(accepted, "z3check accepts the certificate (%s; %s): %s\n%s"
+                                     % (what, why, summary, forged))
+                    self.assertFalse(reference(forged), "refcheck.py accepts the certificate (%s; %s)\n%s"
+                                     % (what, why, forged))
+
+    def test_soundness_theorem_states_read_over_write(self):
+        import lean_test_support
+        lean_arena.build_z3check("Z3Checker.Proof")
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "Semantics.lean"
+            path.write_text(SEMANTICS, encoding="utf-8")
+            result = lean_test_support.run_check_lean(path, timeout=300)
+        output = result.stdout + result.stderr
+        self.assertEqual(result.returncode, 0, output[-3000:])
+        for theorem in ("check_sound", "check_unsat"):
+            self.assertIn("'Z3Checker.%s' depends on axioms: [propext, Classical.choice, Quot.sound]" % theorem,
+                          " ".join(output.split()))
 
 
 if __name__ == "__main__":
