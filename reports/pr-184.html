@@ -2,9 +2,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
 </head><body><h1>Read uninterpreted sorts on the verified route (z3cert.py)</h1>
-<p>Pull request <a href="https://github.com/levnach/z3/pull/184">#184</a>. Not merged. CI results are not inferred from local verification.</p>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/184">#184</a>, merged as <a href="https://github.com/levnach/z3/commit/631cff90af0b85d84474c9326650068cdc058ebc"><code>631cff90af0b</code></a> on 2026-12-22T00:35:00Z.</p>
 <p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
-<pre>## Summary
+<pre>&lt;!-- loop-html-report --&gt;
+## HTML description
+
+[Read the HTML report](https://levnach.github.io/z3/reports/pr-184.html) | [View the HTML file](https://github.com/levnach/z3/blob/gh-pages/reports/pr-184.html)
+&lt;!-- /loop-html-report --&gt;
+
+## Summary
 
 - The verified route (`lean/checker/z3cert.py`, the untrusted normalizer, then the compiled `z3check`) now reads inputs over uninterpreted sorts (`(declare-sort U 0)`); before, it refused every one of them with `unsupported sort: U` and `z3check` never ran on QF_UF.
 - Only the normalizer changes: a constant of a sort is an integer variable of its own (one node per name and sort), a function to a sort an integer-valued application. `lean/Z3Checker` (checker and soundness proof), `refcheck.py`, the scripts route and all C++ are untouched.
