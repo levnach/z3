@@ -1,0 +1,9 @@
+{
+ "rule": "log euf",
+ "description": "A = B and B = C contradict A != C over arrays from Int to Int",
+ "expect": {
+  "verified": {
+   "equalities": "ACCEPT"
+  }
+ }
+}
