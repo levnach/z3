@@ -7269,7 +7269,9 @@ with each assertion left out in turn, 10 changed certificates, 7 genuine and
 `store` and `select`, two sample files, certificates with the asserted pair
 removed or changed, and the statement of the theorem over `ReadOverWrite`),
 arena inputs `log-array/select-of-stored-array` and
-`log-array/select-at-either-index`.
+`log-array/select-at-either-index`. Arena round 180, verified route: `log
+array` UNSUPPORTED -> ACCEPT (3 of 3 units, 3 of 3 mutants rejected), rules
+accepted 15 -> 16; no parity entry is left.
 
 ### The verified route reads array variables and `select` (2026-12-21)
 
