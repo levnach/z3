@@ -38,7 +38,8 @@ What the tests assert:
   `Array(Int, Int)`, as the array sort is written, and have a function `select` of its own. For
   each, an input that uses the name at one sort certifies, and a satisfiable input that says
   something at one sort and denies it at the other is not accepted with a log that reads the
-  two as one.
+  two as one. The same for a declared sort named as parts of an array sort are written: the
+  array over `|(Array Int Int) Int|` against the array of two indices (added with the fix).
 
 Before the fix every test fails at its first input ("unsupported sort: Array(...)"). The
 refusals pass before the fix for the wrong reason (nothing over an array is read); they are
@@ -333,6 +334,18 @@ def written_alike(name):
     ]
 
 
+# A declared sort named as parts of an array sort are written: (the name, the array sort over
+# the declared sort, the array sort that the name spells out). The two array sorts are written
+# alike but for the bars. A name for an array sort made by joining the names of its parts can
+# take them for one sort: the prototype the tests above were written against (a part that
+# begins with a parenthesis was not put between bars) accepted the two satisfiable inputs of
+# the first row, with either log (iteration 179; z3cert.py has a tuple of the parts instead).
+NAMED_AS_PARTS = [
+    ("(Array Int Int) Int", "(Array Int |(Array Int Int) Int|)", "(Array Int (Array Int Int) Int)"),
+    ("Int Int", "(Array Int |Int Int|)", "(Array Int Int Int)"),
+    ("(Array Int Int)", "(Array Int |(Array Int Int)|)", "(Array Int (Array Int Int))"),
+]
+
 # (what, declarations, assertions): unsatisfiable inputs that certify.
 ALSO_READ = [
     ("a function select of a declared sort beside the arrays' select",
@@ -471,6 +484,20 @@ class CheckerArrayTests(unittest.TestCase):
                 source = source_of(assertions, declarations)
                 self.assertFalse(satisfiable(source))
                 self.certified(source, clause_log(source))
+
+    def test_a_declared_sort_named_as_the_parts_of_an_array_sort(self):
+        for name, over, spelled in NAMED_AS_PARTS:
+            sort = "(declare-sort |%s| 0)" % name
+            declarations = two_constants(over, spelled, sort + " ")
+            with self.subTest(name, used="at one sort"):
+                source = source_of(congruent(over), declarations)
+                self.assertFalse(satisfiable(source))
+                self.certified(source, clause_log(source))
+            for first, second in ((over, spelled), (spelled, over)):
+                source = source_of(apart(first, second), declarations)
+                for number, log in enumerate(constant_logs(first, second, [sort])):
+                    with self.subTest(name, said_at=first, log=number):
+                        self.not_accepted(source, log, "e = d at one sort, not at the other")
 
 
 if __name__ == "__main__":

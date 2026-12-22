@@ -350,5 +350,27 @@
    "UNSOUND": 0
   },
   "note": "z3cert.py: farkas eliminates over equalities (and at most one bound) instead of asking a z3 solver; no change to the checker or the certificate format"
+ },
+ {
+  "round": "179",
+  "timestamp": "2026-12-22T04:33:00.787936+00:00",
+  "revision": "7779b951d0686cf2c69a6cb69900d59dc8a920dc",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 15,
+   "PARTIAL": 1,
+   "FAIL": 1,
+   "UNSUPPORTED": 7,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "verified route: array variables and select read as a sort of its own and an uninterpreted function (z3cert.py)"
  }
 ]
