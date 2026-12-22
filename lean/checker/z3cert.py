@@ -175,7 +175,14 @@ class Graph:
         array = self.sorts[args[0]] if args else None
         if not isinstance(array, tuple) or len(array) != len(args) + 1:
             raise ValueError("unsupported select of %d arguments" % len(args))
-        return self.application("select", (array,) + array[1:-1], array[-1], args, builtin=True)
+        return self.application("select", *self.reads(array), args, builtin=True)
+
+    @staticmethod
+    def reads(array):
+        """The (parameter sorts, sort) of the `select` of the array sort `array`: the one place
+        that says which function reads a sort, for a select node and for the pair of an `arr`
+        node (`store`)."""
+        return (array,) + array[1:-1], array[-1]
 
     def store(self, args):
         """Node of (store A I.. V), A of an array sort with as many index sorts as there are
@@ -194,13 +201,19 @@ class Graph:
             raise ValueError("unsupported sort of the elements of a store: Bool")
         node = self.application("store", (array,) + array[1:], array, args, builtin=True)
         if array not in self.axioms:
-            select = ("select", (array,) + array[1:-1], array[-1], True)
-            if select not in self.function_index:
-                self.function_index[select] = len(self.functions)
-                self.functions.append("select")
-            numbers = self.function_index[select], self.nodes[node][1][0]
+            numbers = self.function("select", *self.reads(array), builtin=True), self.nodes[node][1][0]
             self.axioms[array] = numbers + (self.node("arr", list(numbers), "Bool"),)
         return node
+
+    def function(self, name, params, sort, builtin=False):
+        """The number of the function `name` from the sorts params to `sort`: one for each name
+        and signature, and for the `select` and the `store` of an array sort (builtin) one of
+        their own kind."""
+        signature = (name, tuple(params), sort, builtin)
+        if signature not in self.function_index:
+            self.function_index[signature] = len(self.functions)
+            self.functions.append(name)
+        return self.function_index[signature]
 
     def application(self, name, params, sort, args, builtin=False):
         """Node of an uninterpreted function applied to the nodes args: kind fi or fr, the number
@@ -217,11 +230,8 @@ class Graph:
                 raise ValueError("unsupported sort of an argument of %s: %s" % (name, sort_text(param)))
         if len(args) != len(params):
             raise ValueError("%s takes %d arguments, not %d" % (name, len(params), len(args)))
-        signature = (name, tuple(params), sort, builtin)
-        if signature not in self.function_index:
-            self.function_index[signature] = len(self.functions)
-            self.functions.append(name)
-        return self.node("fr" if sort == "Real" else "fi", [self.function_index[signature]] + list(args), sort)
+        number = self.function(name, params, sort, builtin)
+        return self.node("fr" if sort == "Real" else "fi", [number] + list(args), sort)
 
 
 _Z3_KINDS = {

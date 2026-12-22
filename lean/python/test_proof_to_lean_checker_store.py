@@ -61,6 +61,15 @@ What the tests assert:
   nodes over two stores and two selects hold together under some interpretation (the assertion
   the route adds is satisfiable, `readOverWrite_model`, so the theorem is not empty for it). The
   proofs use no axiom beyond Lean's three.
+- (added after the review) z3check itself refuses the forged lemmas. The normalizer asks the
+  step's own test (refcheck.store_ok) before it writes a `w` step, so the forged hand-written
+  lemmas above reach z3check without one. With that test answering yes to every clause, each
+  forged lemma over a store of an array sort is a certificate with a `w` step for it: z3check
+  and refcheck.py refuse every one;
+- (added after the review) a Bool index. A read at the index written, or at one with the same
+  truth value, certifies. A read at an index with the other truth value does not yet: the step
+  tells two indices apart by their linear forms only, so the second axiom at a Bool index is a
+  step the normalizer cannot justify (`array lemma not justified`), a refusal and no acceptance.
 
 Before the fix every test fails at its first input ("unsupported operator: Store"). The
 refusals pass before the fix for the wrong reason (nothing over a store is read); they are here
@@ -79,6 +88,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import lean_arena
 import proof_certificate
@@ -396,6 +406,35 @@ FORGED_PAIRS = [
      "the axioms are about the store rounded down, as an Int-valued application is"),
 ]
 
+
+class EveryClauseAnAxiom:
+    """refcheck as the normalizer sees it, with the array step's test answering yes to every
+    clause: the normalizer then writes a `w` step for whatever an `array` lemma says."""
+
+    def __getattr__(self, name):
+        import refcheck
+        return getattr(refcheck, name)
+
+    @staticmethod
+    def store_ok(*_):
+        return True
+
+
+# Arrays with a Bool index. (what, assertions): the first rows certify (the first axiom; two Bool
+# indices are equal as a congruence step compares Bool arguments). The second rows are
+# unsatisfiable by the second axiom at two indices with different truth values, which the step
+# does not accept yet (lean/Z3Checker/README.md): they record that limit.
+BOOL_INDEX = "(declare-const P (Array Bool Int)) (declare-const Q (Array Bool Int))\n" \
+    "(declare-const p Bool) (declare-const q Bool) (declare-const v Int)\n"
+BOOL_INDEX_WRITTEN = {
+    "the index written": ["(= Q (store P p v))", "(not (= (select Q p) v))"],
+    "an index with the same truth value": ["(= Q (store P p v))", "p", "q", "(not (= (select Q q) v))"],
+}
+BOOL_INDEX_BELOW = {
+    "indices that differ": ["(= Q (store P p v))", "(not (= p q))", "(not (= (select Q q) (select P q)))"],
+    "either index": ["(= Q (store P p v))", "(not (= (select Q q) v))", "(not (= (select Q q) (select P q)))"],
+}
+
 # What the soundness theorem says about arrays (see the module docstring).
 SEMANTICS = """import Z3Checker.Proof
 open Z3Checker
@@ -592,6 +631,52 @@ class CheckerStoreTests(unittest.TestCase):
                                      % (what, why, summary, forged))
                     self.assertFalse(reference(forged), "refcheck.py accepts the certificate (%s; %s)\n%s"
                                      % (what, why, forged))
+
+    def test_forged_lemmas_are_refused_by_z3check_itself(self):
+        import z3cert
+        written = 0
+        for rows, declarations, log_declarations in (
+                (FORGED_WRITTEN + FORGED_BELOW, DECLARATIONS, LOG_DECLARATIONS),
+                (OWN_FORGED, OWN, OWN_LOG), (OWN_SELECT_FORGED, OWN_SELECT, OWN_SELECT_LOG)):
+            for premises, clause, model in rows:
+                source = source_of(premises + [negated(literal) for literal in clause], declarations)
+                self.assertTrue(satisfiable(source), "the row is to be a satisfiable input (%s)" % model)
+                for number, hinted in enumerate(hints(premises, clause)):
+                    log = axiom_log(premises, clause, hinted, log_declarations)
+                    with mock.patch.object(z3cert, "refcheck", EveryClauseAnAxiom()):
+                        try:
+                            certificate = z3cert.certificate(source, log)[0]
+                        except ValueError:
+                            continue  # the log is not read: nothing for the checker to refuse
+                    if not re.search(r"(?m)^w \d+ \d+ ", certificate):
+                        continue  # no store of an array sort, so no pair to name
+                    written += 1
+                    with self.subTest(forged=clause, premises=premises, hint=number):
+                        accepted, summary = z3check(certificate)
+                        self.assertFalse(accepted, "z3check accepts a forged array step (%s): %s\n%s"
+                                         % (model, summary, certificate))
+                        self.assertRegex(summary, r" failed [1-9]", "no step of the certificate failed:\n"
+                                         + certificate)
+                        self.assertFalse(reference(certificate), "refcheck.py accepts a forged array step (%s)\n%s"
+                                         % (model, certificate))
+        self.assertGreaterEqual(written, 50, "too few forged lemmas became an array step")
+
+    def test_a_bool_index_is_told_apart_by_no_step_yet(self):
+        certificates = self.certified_inputs(BOOL_INDEX_WRITTEN, axiom=True, declarations=BOOL_INDEX)
+        self.assertEqual(sorted(certificates), sorted(BOOL_INDEX_WRITTEN), "reads at a Bool index written are "
+                         "not certified")
+        for name, assertions in BOOL_INDEX_BELOW.items():
+            with self.subTest(name):
+                source = source_of(assertions, BOOL_INDEX)
+                self.assertFalse(satisfiable(source), "the row is to be an unsatisfiable input")
+                log = clause_log(source)
+                self.assertRegex(log, r"\(define-const \S+ Proof \(array ", "the clause log has no array axiom")
+                result = verified(source, log)
+                # the limit recorded: when the step compares Bool indices, these rows certify and
+                # belong with BOOL_INDEX_WRITTEN
+                self.assertFalse(result["accepted"], "a read at another Bool index certifies: move the row")
+                self.assertIn("array lemma not justified", result["detail"])
+                self.assertNotIn("unsupported", result["detail"])
 
     def test_soundness_theorem_states_read_over_write(self):
         import lean_test_support

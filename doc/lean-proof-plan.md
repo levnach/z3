@@ -7255,7 +7255,9 @@ pair of a select and a store symbol at once is proved
 list of its writes), so the theorem is not empty for a certificate on account
 of its `arr` assertions. Arrays with Bool elements are refused (an
 application has a number for its value), as are constant arrays, `map`,
-lambdas and extensionality lemmas (`unsupported`). In the normalizer the
+lambdas and extensionality lemmas (`unsupported`). Two indices are told
+apart by their linear forms, so the second axiom at a Bool index is not
+accepted yet (a failed step; the first axiom at a Bool index is). In the normalizer the
 hint `array` goes to `Normalizer.read_over_write`: a `w` step for the logged
 clause, or for the negated literals of the hint (Z3 leaves `i = j` out of the
 clause when it is false at level 0), or for the hint's one equality (the
@@ -7271,8 +7273,10 @@ byte-identical. Tests: `test_proof_to_lean_checker_store.py` (24 whole inputs
 with each assertion left out in turn, 10 changed certificates, 7 genuine and
 25 forged hand-written lemmas, stores misread, declared functions named
 `store` and `select`, two sample files, certificates with the asserted pair
-removed or changed, the statement of the theorem over `ReadOverWrite`, and
-three `arr` nodes holding together),
+removed or changed, the statement of the theorem over `ReadOverWrite`,
+three `arr` nodes holding together, the 60 certificates that the forged
+lemmas become when the normalizer's own test of an instance is switched off,
+each refused by `z3check`, and reads at a Bool index),
 arena inputs `log-array/select-of-stored-array` and
 `log-array/select-at-either-index`. Arena round 180, verified route: `log
 array` UNSUPPORTED -> ACCEPT (3 of 3 units, 3 of 3 mutants rejected), rules

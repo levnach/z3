@@ -85,7 +85,11 @@ compares arguments) and, under an Int-valued read, `v` has an integer-valued lin
 Int-valued application is its function's value rounded down); or `SEL [a, j..]`, Int-valued as
 the read is, when for some place the disequality of `i` and `j` has the key `true` (two
 numerals, `x` and `x + 1`) or the key of a premise (the complement of another literal of the
-clause, the `i = j` of Z3's lemma). Z3 logs each instance as a lemma with the hint `array`,
+clause, the `i = j` of Z3's lemma). Two indices are told apart by their linear forms only
+(`argsDiff`), so the second axiom at a Bool index (`(Array Bool Int)`: `p` and `q` with
+`(not (= p q))`) is not accepted, and a refutation that needs it has a failed step (`array
+lemma not justified`); two Bool indices with one truth value are equal for the first axiom, as
+for a congruence. Z3 logs each instance as a lemma with the hint `array`,
 and leaves `i = j` out of the clause when it is false at level 0: `z3cert.py`
 (`Normalizer.read_over_write`) writes the `w` step for the logged clause, or else for the
 negated literals of the hint, or for the hint's own, whichever the test accepts, then the
@@ -219,16 +223,23 @@ theorem then says: no model of the input's assertions in which these two functio
 `select` and the `store` of arrays. That assertion is part of the reading, like the rest of
 the graph: the checker's proof does not show that it is the right thing to assert, only that
 every `w` step follows from it. It is the right thing because a model of the input gives a
-model of the graph in which it holds. Take the arrays of the model as functions from index
-tuples to elements, with elements and indices already numbers (the arguments for sorts above
-and for the reals); close the finitely many arrays that the input's terms denote under writing
-one cell, which gives countably many functions; number them, each array an integer of its
-own, and give an array variable the number of its array. Let the `store` function write a
-cell of the array with the given number (of some fixed array when the number is no array's)
-and return the result's number, and let `select` read a cell of it. Then `store` and `select`
-terms have the values the model gives them, equalities between arrays keep their truth values
-(one array, one number), the other functions keep their values on the arguments that occur,
-and the two axioms hold at every argument, as `ReadOverWrite` asks. (This argument, that the
+model of the graph in which it holds. `ReadOverWrite` asks for the two axioms at every
+argument the two functions can be given, not only at the arrays, index tuples and elements of
+an array sort: at index lists of every length, at values as `value` gives them (a number and a
+truth value each; the value written counts by its number), and at an `a` that is no array's
+number. So take the arrays of the model, with elements and indices already numbers (the
+arguments for sorts above and for the reals; a Bool index is its truth value), as functions
+from all lists of such values to numbers: an array of the model is 0 at every list that is no
+index tuple of its sort. Close the finitely many arrays that the input's terms denote under
+writing any number to one cell, at any list, which gives countably many functions; number
+them, each array an integer of its own, and give an array variable the number of its array.
+Let the `store` function write a cell of the array with the given number (of some fixed array
+when the first argument is no array's number: no integer, another integer, or with the truth
+value `true`) and return the result's number, and let `select` read a cell of the array found
+the same way. Then `store` and `select` terms have the values the model gives them (writing a
+cell and extending by 0 commute), equalities between arrays keep their truth values (one
+array, one number), the other functions keep their values on the arguments that occur, and
+the two axioms hold at every argument, as `ReadOverWrite` asks. (This argument, that the
 models of the input are kept, is not formalized. What Lean does check is that the assertion
 can hold at all: `readOverWrite_model` in `Proof/StoreModel.lean` gives one interpretation in
 which every pair of a `select` and a `store` symbol satisfies `ReadOverWrite`, with an array
