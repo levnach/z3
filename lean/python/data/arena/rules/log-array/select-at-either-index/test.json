@@ -1,0 +1,10 @@
+{
+ "rule": "log array",
+ "description": "a read of a store is the value written or the element below it, by a case split on the index",
+ "expect": {
+  "verified": {
+   "Int, binary": "ACCEPT",
+   "Int, unit": "ACCEPT"
+  }
+ }
+}
