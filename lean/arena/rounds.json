@@ -394,5 +394,27 @@
    "UNSOUND": 0
   },
   "note": "z3check checks the read-over-write axioms of arrays (store read on the verified route)"
+ },
+ {
+  "round": "181",
+  "timestamp": "2026-12-22T12:09:35.393405+00:00",
+  "revision": "0e2eee97b65cbb499993f1610c791b0d7e0c289d",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 16,
+   "PARTIAL": 1,
+   "FAIL": 1,
+   "UNSUPPORTED": 6,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "the normalizer reads the input by raw z3 handles (from_z3 over z3core); every outcome is that of round 180"
  }
 ]
