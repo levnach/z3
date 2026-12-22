@@ -195,8 +195,9 @@ From a model of the input, take the arrays that the input's terms denote as the 
 that sort and the model's `select` as the function: a model of the reading, to which the
 argument for sorts above applies. This holds because `z3cert.py` reads nothing else over an
 array: an input with `store`, a constant array, a lambda or `map` is refused, not read with
-those terms dropped or renamed. What is lost is completeness only (a refutation that needs
-an array axiom, extensionality among them, has a lemma no step justifies). In `z3cert.py` an
+those terms dropped or taken for one of their arguments. What is lost is completeness only
+(a refutation that needs an array axiom, extensionality among them, has a lemma no step
+justifies). In `z3cert.py` an
 array sort is the tuple of its parts (index sorts, value sort), each a sort of the graph,
 and an uninterpreted sort is its name, a string: `(Array Int |my sort|)` and `(Array Int my
 sort)`, an array of two indices, are two tuples, and no sort an input declares (`|(Array Int
