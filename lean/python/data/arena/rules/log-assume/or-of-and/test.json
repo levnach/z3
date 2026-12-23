@@ -6,7 +6,7 @@
    "Bool, unit": "PARTIAL"
   },
   "verified": {
-   "Bool, unit": "PARTIAL"
+   "Bool, unit": "ACCEPT"
   }
  }
 }
