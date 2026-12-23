@@ -32,6 +32,10 @@ What the tests assert:
   as an assertion would have moved it out of what the checker checks;
 - each of those inputs with one assertion left out is satisfiable and is not accepted with the
   same log;
+- the lemma is derived from its clause alone (added with the fix, iteration 186): the conclusion
+  at any place of the clause, the hint without its `cc` term, a premise that is not needed, the
+  atoms themselves among the premises; the certificate has input clauses, linear lemmas,
+  tautologies and unit propagations, and no other kind of step;
 - the lemma is a congruence and nothing more. Logs of clauses that are no congruence are not
   accepted, each with a satisfiable input and with the hint as Z3 writes it and without its `cc`
   term: no premise, a premise about another term, atoms over two different third terms, the
@@ -284,6 +288,38 @@ class CheckerEqualityAtomTests(unittest.TestCase):
             for cc in (True, False):
                 with self.subTest(forged=clause, cc=cc):
                     self.not_accepted(source, lemma_log(assertions, clause, hinted, clause[-1], gate, cc), model)
+
+    def test_the_lemma_is_derived_from_its_clause_alone(self):
+        """The derivation reads the clause, not the hint, and uses the steps the checker had: the
+        conclusion at any place of the clause, a hint without its `cc` term, a premise the
+        congruence does not need, and a lemma that has an atom of its own among its premises
+        (the atoms (= a c) and (= b a) under c = b and a = c: no case over the first atom is
+        left to split on; with both atoms among the premises the clause is a tautology by its
+        keys) all certify, with input clauses, linear lemmas, tautologies and unit propagation
+        only."""
+        rows = [(premises, first, second, place, cc)
+                for premises, first, second in GENUINE for place in range(len(premises) + 1) for cc in (True, False)]
+        rows += [(["(= a b)", "(= c d)"], "(= c a)", "(= c b)", 1, True),
+                 (["(= x y)", "(<= z 3)"], "(= z x)", "(= z y)", 0, True),
+                 (["(= c b)", "(= a c)"], "(= a c)", "(= b a)", 0, True),
+                 (["(= c b)", "(= a c)"], "(= a c)", "(= b a)", 2, False),
+                 (["(= y z)", "(= x y)"], "(= x y)", "(= z x)", 1, True),
+                 (["(= c a)", "(= a b)"], "(= c a)", "(= a b)", 2, True)]
+        for premises, first, second, place, cc in rows:
+            for forward in (True, False):
+                conclusion = "(= %s %s)" % (first, second)
+                holds, fails = (second, first) if forward else (first, second)
+                assertions = premises + [holds, negated(fails)]
+                clause = [negated(premise) for premise in premises]
+                clause.insert(place, conclusion)
+                log = lemma_log(assertions, clause, premises + [negated(conclusion)], conclusion,
+                                [negated(conclusion), negated(holds), fails], cc)
+                with self.subTest(clause=clause, cc=cc, forward=forward):
+                    certificate = self.certified(source_of(assertions, DECLARATIONS), log)
+                    self.assertEqual(asserted(certificate), len(assertions))
+                    kinds = set(re.findall(r"(?m)^([a-z]) \d", certificate)) - {"n"}
+                    self.assertLessEqual(kinds, {"a", "f", "s", "t", "r"}, "the lemma is to be derived by "
+                                         "linear lemmas, tautologies and unit propagation:\n" + certificate)
 
     def test_the_lemmas_of_z3_on_a_small_input_certify(self):
         for name in ARENA_INPUTS:

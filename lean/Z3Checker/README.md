@@ -62,6 +62,19 @@ congruence of their own while neither truth value is known (`f (= x 12)` against
 under `x = z`), and Bool-valued functions, which `z3cert.py`
 refuses.
 
+To Z3's congruence closure an equality atom is an application of `=`, and a congruence of two
+atoms that a refutation has used ten times becomes a clause of its own (dynamic
+Ackermannization): `(not (= a b))` or `(= (= c a) (= c b))`, hint `(euf (= a b) (not I) (cc
+I))` for the conclusion `I`, an equivalence of two formulas that Z3 then uses through its gate
+clauses. This needs no step of its own, and no `c` step either
+(`Normalizer.equality_atoms`): with `P` the other literals and `E`, `F` the two atoms, `P or
+(not E) or F` and `P or E or (not F)` are linear lemmas (transitivity with one disequality: `s`
+steps), `I or E or F` and `I or (not E) or (not F)` are tautologies by the key of the
+equivalence (`t` steps), and two unit propagations give the lemma. Only the clause is read,
+never the hint, and nothing is asserted: a clause that is no congruence has no such linear
+lemmas and stays a failed step. Atoms over formulas (an equivalence of two equivalences) are
+not read.
+
 Equality chains are a step of their own too (`e`, `chainLit` in `Check.lean`): a clause with the
 positive literal of an equality `x = y` whose sides are linked by a path `x = t1`, `t1 = t2`,
 ..., `tk = y`, each link a pair that `argsEq` would accept as one pair of arguments (one node
