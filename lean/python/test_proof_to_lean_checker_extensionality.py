@@ -48,7 +48,16 @@ What the tests assert:
 - what the lemma rests on is asserted. The checker's theorem is about every interpretation of
   the function symbols, and under one of them an `array-ext` term is any index: a certificate of
   an instance with only the input's assertions left (its first `A` lines) is a satisfiable
-  problem, and z3check and refcheck.py refuse it.
+  problem, and z3check and refcheck.py refuse it;
+- an instance is over two array terms of the input. A clause log is not trusted, and a term that
+  only the log has need not be well sorted: `(store A 0.5 5)` over an array from Int is read as
+  a store (the graph has one node for 1 and 1.0, so sorts are not compared), and the checker's
+  read-over-write axioms hold at every index, 1/2 included. An index where that store and `A`
+  differ is an integer, so the instance of extensionality for the two says that they are equal,
+  the same for `(store A 0.5 6)`, and `A` would hold 5 and 6 at 1/2: with the two instances
+  asserted, a log refutes any input. The lemmas over such terms are not justified (added with
+  the fix, iteration 185: a normalizer that asserted an instance for any two array nodes
+  accepted these logs).
 
 Before the fix every test fails at its first input ("unsupported log operator: _ array-ext 0",
 or "unsupported operator: Ext" where the input states the index). The refusals pass before the
@@ -264,6 +273,46 @@ BENCHMARKS = [
 ]
 
 
+# A clause log that refutes any input over an array A from Int to Int, were the instance of
+# extensionality asserted for arrays that only the log has: S = (store A I 5) and T = (store A I 6)
+# with an index I that is no integer. For each of the two: the lemma, read-over-write at the index
+# K where it differs from A (K is an integer and I is not, so the reads are equal and the store
+# is A), the value at I, and the congruence of the reads at I.
+ANY_INPUT = "(declare-const A (Array Int Int))\n(assert (= (select A 0) 0))\n(check-sat)\n"
+NOT_AN_INDEX = ["0.5", "(/ 1 2)"]
+WRITE_LOG = """
+(define-const NAME (Array Int Int) (store A INDEX VALUE))
+(define-const $kNAME Int ((_ array-ext 0) NAME A))
+(define-const $eNAME Proof (array (not (= NAME A)) (= (select NAME $kNAME) (select A $kNAME))))
+(infer (= NAME A) (not (= (select NAME $kNAME) (select A $kNAME))) $eNAME)
+(define-const $wNAME Proof (array (not (= INDEX $kNAME)) (not (= (select NAME $kNAME) (select A $kNAME)))))
+(infer (= INDEX $kNAME) (= (select NAME $kNAME) (select A $kNAME)) $wNAME)
+(define-const $fNAME Proof (farkas 1 (= INDEX $kNAME)))
+(infer (not (= INDEX $kNAME)) $fNAME)
+(infer (= NAME A) rup)
+(define-const $vNAME Proof (array (= VALUE (select NAME INDEX))))
+(infer (= (select NAME INDEX) VALUE) $vNAME)
+(define-const $cNAME Proof (cc (= (select NAME INDEX) (select A INDEX))))
+(define-const $uNAME Proof (euf (= NAME A) (not (= (select NAME INDEX) (select A INDEX))) $cNAME))
+(infer (not (= NAME A)) (= (select NAME INDEX) (select A INDEX)) $uNAME)
+"""
+
+
+def forged_log(index):
+    """The clause log above for the index term `index`."""
+    lines = ["(declare-fun A () (Array Int Int))", "(assume (= (select A 0) 0))",
+             "(declare-fun array (Bool Bool) Proof)", "(declare-fun farkas (Real Bool) Proof)",
+             "(declare-fun euf (Bool Bool Proof) Proof)", "(declare-fun cc (Bool) Proof)",
+             "(declare-fun rup () Proof)"]
+    lines += [WRITE_LOG.strip().replace("NAME", name).replace("VALUE", value) for name, value in (("$s", "5"), ("$t", "6"))]
+    held = ["(= (select $s INDEX) 5)", "(= (select $s INDEX) (select A INDEX))", "(= (select $t INDEX) 6)",
+            "(= (select $t INDEX) (select A INDEX))"]
+    lines.append("(define-const $z Proof (farkas %s))" % " ".join("1 " + literal for literal in held))
+    lines.append("(infer %s $z)" % " ".join("(not %s)" % literal for literal in held))
+    lines.append("(infer rup)")
+    return "\n".join(lines).replace("INDEX", index) + "\n"
+
+
 def hints(premises, clause):
     """The hints to try on a clause that is no instance: the negated literals with the premises
     (as Z3 writes the lemma), the negated literals alone, and the literals themselves."""
@@ -387,6 +436,20 @@ class CheckerExtensionalityTests(unittest.TestCase):
                 self.assertIn("array-ext", log)
                 self.certified(other, log)
                 self.not_accepted(source_of(assertions, DECLARATIONS), log, model)
+
+    def test_an_instance_is_over_arrays_of_the_input(self):
+        for index in NOT_AN_INDEX:
+            with self.subTest(index=index):
+                log = forged_log(index)
+                self.not_accepted(ANY_INPUT, log, "A is 0 everywhere")
+                # every other step of the log is justified: what stops it is the two lemmas
+                result = verified(ANY_INPUT, log)
+                self.assertIn("'array lemma not justified': 2", result["detail"])
+                lines = result["certificate"].splitlines()
+                self.assertEqual(len([line for line in lines if line.startswith("x ")]), 2, result["certificate"])
+                added = [int(line.split()[1]) for line in lines if line.startswith("A ")][1:]
+                self.assertEqual({node_lines(result["certificate"])[node][0] for node in added}, {"arr"},
+                                 "an instance over a term of the log is asserted:\n" + result["certificate"])
 
     def test_benchmarks_over_equal_arrays_certify(self):
         for name, changed_text, model in BENCHMARKS:
