@@ -3,12 +3,12 @@
   "title": "Certify input clauses that Z3 simplified with a unit (verified route)",
   "pr_url": "https://github.com/levnach/z3/pull/190",
   "page": "https://levnach.github.io/z3/reports/pr-190.html",
-  "merge_sha": "",
-  "date": "2026-12-23T07:31:43Z",
+  "merge_sha": "a2c7de564e27954e02f405574830c0db444baf58",
+  "date": "2026-12-23T08:28:07Z",
   "iteration": 182,
   "summary": "HTML description of the pull request.",
-  "state": "OPEN",
-  "head_sha": "5222f57ed9a3c5aee491e6090e2dab4a1771757c",
+  "state": "MERGED",
+  "head_sha": "a2c7de564e27954e02f405574830c0db444baf58",
   "base_sha": "cd65a0993fef867643c05d410fa359bbd0e0b256",
   "repository": "levnach/z3"
 }

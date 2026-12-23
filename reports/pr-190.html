@@ -2,9 +2,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
 </head><body><h1>Certify input clauses that Z3 simplified with a unit (verified route)</h1>
-<p>Pull request <a href="https://github.com/levnach/z3/pull/190">#190</a>. Not merged. CI results are not inferred from local verification.</p>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/190">#190</a>, merged as <a href="https://github.com/levnach/z3/commit/a2c7de564e27954e02f405574830c0db444baf58"><code>a2c7de564e27</code></a> on 2026-12-23T08:28:07Z.</p>
 <p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
-<pre>## Summary
+<pre>&lt;!-- loop-html-report --&gt;
+## HTML description
+
+[Read the HTML report](https://levnach.github.io/z3/reports/pr-190.html) | [View the HTML file](https://github.com/levnach/z3/blob/gh-pages/reports/pr-190.html)
+&lt;!-- /loop-html-report --&gt;
+
+## Summary
 
 - Z3&#x27;s sat.smt core leaves a literal out of an input clause when a unit it already has refutes it, and the clause log has what is left (`p`, then `(or (not p) q r)`, is logged as `(assume p)`, `(assume q r)`). No single assertion implies such a clause, so the verified route (`z3cert.py`, then `z3check`) left it as an obligation and rejected the input.
 - The normalizer (not trusted) now puts the left-out literals back: an `a` step for the clause with them, which one assertion implies, and an `r` step that resolves them away against unit clauses. Nothing trusted changes: no change to z3check, its soundness proof, `refcheck.py`, the certificate format or any limit.
