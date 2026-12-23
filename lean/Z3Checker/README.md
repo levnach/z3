@@ -70,10 +70,15 @@ clauses. This needs no step of its own, and no `c` step either
 (`Normalizer.equality_atoms`): with `P` the other literals and `E`, `F` the two atoms, `P or
 (not E) or F` and `P or E or (not F)` are linear lemmas (transitivity with one disequality: `s`
 steps), `I or E or F` and `I or (not E) or (not F)` are tautologies by the key of the
-equivalence (`t` steps), and two unit propagations give the lemma. Only the clause is read,
-never the hint, and nothing is asserted: a clause that is no congruence has no such linear
-lemmas and stays a failed step. Atoms over formulas (an equivalence of two equivalences) are
-not read.
+equivalence (`t` steps), and two unit propagations give the lemma. Z3 leaves a premise that is
+true at level 0 out of the logged clause and keeps it in the hint (`(infer I (euf (= a b) (not
+I) (cc I)))`; in untrimmed logs, Z3 keeps the clause whole in trim mode): then the clause the hint
+lists is derived this way and the logged clause follows from it by unit propagation. Nothing
+is asserted and the hint is not believed: whichever clause is tried is derived by these
+checked steps, so a clause that is no congruence has no such linear lemmas and stays a failed
+step, and a premise the hint names that is no unit leaves the logged clause underived. Not
+read: atoms over formulas (an equivalence of two equivalences) and an equivalence with a
+negated side.
 
 Equality chains are a step of their own too (`e`, `chainLit` in `Check.lean`): a clause with the
 positive literal of an equality `x = y` whose sides are linked by a path `x = t1`, `t1 = t2`,

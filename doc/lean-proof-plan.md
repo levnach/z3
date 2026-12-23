@@ -6956,19 +6956,28 @@ E or F` and `I or (not E) or (not F)` (`t` steps, by the key of the
 equivalence), and two unit propagations, the first for the case that `E` is
 false. Six steps a lemma, no search, tried after the linear lemma and the
 tautology and only for a clause with a literal of that shape, so an `euf`
-lemma that is not justified costs what it did. Only
-the clause is read (never the hint), so a clause that is no congruence stays a
-failed step. On the trimmed logs saved by the last sweep of the sample (182
+lemma that is not justified costs what it did. The derivation reads one clause
+and believes no hint, so a clause that is no congruence stays a failed step.
+Z3 logs the lemma without a premise that is true at level 0
+(`sat::solver::mk_clause_core` drops the false literal unless it runs in trim
+mode; the hint keeps it; 3 of 207 such lemmas in the untrimmed logs of 33
+sample files): for those the clause the hint lists is derived the same way,
+last, after everything else failed, and the logged clause follows from it by
+unit propagation (found in review; without it the Lean Arena's cut-outs of
+such steps stayed `euf lemma not justified`). On the trimmed logs saved by the
+last sweep of the sample (182
 files with a log, same limits): 112 -> 125 certified, the 13 files, none lost;
 134 certificates are the same bytes, the normalizer takes 103.9 s before and
 101.4 s after over all files, and no `euf lemma not justified` is left on
 them. Not read: atoms over formulas (an equivalence of two equivalences; one
-in the untrimmed log of gensys_brn023, none in a trimmed log). Tests:
+in the untrimmed log of gensys_brn023, none in a trimmed log) and an
+equivalence with a negated side. Tests:
 `test_proof_to_lean_checker_equality_atoms.py` (10 lemmas in the shapes of the
 sample logs with either atom true, each assertion left out, 8 clauses that are
 no congruence with and without the `cc` term, every such lemma of Z3's log of
 two small inputs with its mutant, two sample files, the lemma read from its
-clause alone), two arena tests under `log-euf-cc`.
+clause alone, the lemma logged without a premise by hand and by Z3), three
+arena tests under `log-euf-cc`.
 
 ### The verified route reads array extensionality (2026-12-23)
 

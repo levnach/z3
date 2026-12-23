@@ -1446,7 +1446,10 @@ class Normalizer:
         read-over-write, nla: a product), then as a linear lemma: the logged clause, then the
         literals the hint lists when they are another clause, from which the logged one is to
         follow by unit propagation. An euf lemma that is neither is tried as Z3's congruence of
-        two equality atoms (`equality_atoms`).
+        two equality atoms (`equality_atoms`): the logged clause, and last, when nothing else
+        justified it, the hint's clause (Z3 leaves a premise that is true at level 0 out of the
+        logged clause and keeps it in the hint). The hint's clause is derived like any other,
+        so nothing the hint says is taken on trust.
 
         The hint `nla` is the one whose literals are not read (`hint_literals` is not called for
         it): it carries a polynomial refutation, which says what Z3 did and is not checked, and
@@ -1513,6 +1516,10 @@ class Normalizer:
             if got is not None:
                 return got
             got = self.rounded(lemma) if premises and sorted(lemma) != sorted(lits) else None
+        if got is None and name == "euf" and premises and sorted(lemma) != sorted(lits):
+            # the congruence of two equality atoms, logged without a premise that is true at
+            # level 0: the hint lists the whole lemma, and the logged clause follows from it
+            got = self.equality_atoms(lemma)
         if got is None:
             return self.fail(lits, "%s lemma not justified" % name)
         self.index(got)
@@ -1907,9 +1914,11 @@ class Normalizer:
         Farkas sum; the false atom is a disequality, so each is a step with a split), the
         clauses I or E or F and I or (not E) or (not F) are tautologies by the key of the
         equivalence, and two unit propagations give the lemma: the first over the case that E
-        is false, the second from its result. Only the clause is read: a clause that is no
-        congruence has no such linear lemmas, whatever its hint says. Atoms over formulas
-        (an equality of two equivalences) are not read."""
+        is false, the second from its result. Only the clause `lits` is read: a clause that is
+        no congruence has no such linear lemmas, whatever its hint says. (`infer` calls this
+        for the logged clause and, when Z3 left a premise that is true at level 0 out of it,
+        for the clause its hint lists, from which the logged one is then to follow by unit
+        propagation.) Atoms over formulas (an equality of two equivalences) are not read."""
         g = self.g
         for conclusion in lits:
             if conclusion <= 0 or g.nodes[conclusion - 1][0] != "<=>":

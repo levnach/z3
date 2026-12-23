@@ -54,6 +54,18 @@ What the tests assert:
   this test does not depend on which steps it samples, and fails if Z3 stops logging the lemma
   on these inputs. The trimmed logs of these inputs do not have the lemma (Z3's trimmer finds a
   refutation without it), so the whole inputs certify already.
+- the lemma logged without a premise (added after the review of iteration 186). Z3 adds the
+  clause through sat::solver::mk_clause_core, which leaves out a literal that is false at
+  level 0 and logs the rest with the same hint: when a = b is a unit, the log has
+  (infer I (euf (= a b) (not I) (cc I))). The normalizer derives the clause the hint lists by
+  the same steps and the logged clause from it by unit propagation; nothing the hint says is
+  taken on trust. Each genuine lemma with a premise left out of its clause certifies; the same
+  log over the input with one assertion left out (the premise among them) is not accepted, nor
+  is a clause that is no congruence logged this way. The third arena input (data/arena/rules/
+  log-euf-cc/equality-atoms-without-premise: two of eight applications are asserted equal to a
+  third) makes Z3 log 10 of its 21 such lemmas this way; they are the shortest, so the arena
+  test samples two of them, and every one of the 21 certifies with its mutant refused. Only
+  untrimmed logs have the form: in trim mode Z3 keeps the clause whole.
 """
 
 import re
@@ -150,6 +162,7 @@ FORGED = [
 # lemmas.
 DATA = Path(__file__).resolve().parent / "data"
 ARENA_INPUTS = ["equality-atoms", "equality-atoms-over-int"]
+WITHOUT_PREMISE = "equality-atoms-without-premise"
 BENCHMARKS = [
     ("QF_AX_swap_t2_np_sf_ai_00009_002.cvc.smt2", "(assert (= e_997 (select a_994 i5)))",
      "e_997 is any element: the last write at i2 differs on the two sides"),
@@ -337,6 +350,69 @@ class CheckerEqualityAtomTests(unittest.TestCase):
                 with self.subTest(name, mutant=entry):
                     mutant, log, _ = lean_arena.isolate_log(source, entries, definitions, position, True)
                     self.not_accepted(mutant, log, "the clause with its first literal negated does not hold")
+
+    def test_the_lemma_logged_without_a_premise_certifies(self):
+        """The lemma as Z3 logs it when an argument equality is true at level 0: the premise is
+        in the hint and not in the clause (one or both of two premises left out). Each
+        certifies with the kinds of steps the whole lemma has; the hint is not believed: with
+        an assertion left out, the premise among them, the same log is not accepted, and a
+        clause that is no congruence stays one when its premise is only in the hint."""
+        certified = weakened = 0
+        for premises, first, second in GENUINE:
+            conclusion = "(= %s %s)" % (first, second)
+            for forward in (True, False):
+                holds, fails = (second, first) if forward else (first, second)
+                assertions = premises + [holds, negated(fails)]
+                for kept in ([[]] if len(premises) == 1 else [[], premises[:1], premises[1:]]):
+                    clause = [negated(premise) for premise in kept] + [conclusion]
+                    log = lemma_log(assertions, clause, premises + [negated(conclusion)], conclusion,
+                                    [negated(conclusion), negated(holds), fails])
+                    with self.subTest(clause=clause, forward=forward):
+                        certificate = self.certified(source_of(assertions, DECLARATIONS), log)
+                        self.assertEqual(asserted(certificate), len(assertions))
+                        kinds = set(re.findall(r"(?m)^([a-z]) \d", certificate)) - {"n"}
+                        self.assertLessEqual(kinds, {"a", "f", "s", "t", "r"}, certificate)
+                        certified += 1
+                    for position, left_out in enumerate(assertions):
+                        with self.subTest(clause=clause, forward=forward, without=left_out):
+                            self.not_accepted(source_of(assertions[:position] + assertions[position + 1:],
+                                                        DECLARATIONS), log, "one assertion left out")
+                            weakened += 1
+        self.assertEqual(certified, 2 * (len(GENUINE) + 2), "lemmas logged without a premise are not certified")
+        self.assertGreaterEqual(weakened, 6 * len(GENUINE), "too few satisfiable variants were tried")
+        forged = 0
+        for assertions, clause, hinted, gate, model in FORGED:
+            for cc in (True, False) if len(clause) > 1 else ():
+                with self.subTest(forged=clause[-1:], hinted=hinted, cc=cc):
+                    self.not_accepted(source_of(assertions, DECLARATIONS),
+                                      lemma_log(assertions, clause[-1:], hinted, clause[-1], gate, cc), model)
+                    forged += 1
+        self.assertEqual(forged, 2 * (len(FORGED) - 1))
+
+    def test_the_lemmas_of_z3_logged_without_a_premise_certify(self):
+        """Z3's own log of an input whose assertions make argument equalities units: at least
+        two of its congruences of two equality atoms have fewer literals than their hints list
+        (10 of 21 today). Every one of them, cut out as the Lean Arena cuts a step (the
+        premise the clause lacks becomes an assertion of the cut-out input), certifies, and its
+        mutant is not accepted."""
+        source = (DATA / "arena" / "rules" / "log-euf-cc" / WITHOUT_PREMISE / "input.smt2").read_text(encoding="utf-8")
+        entries, definitions = lean_arena._clause_log(source)[1:]
+        steps = equality_atom_steps(entries, definitions)
+        shortened = [position for position in steps
+                     if len(entries[position]) - 2 < sum(lean_arena._is_literal(argument, definitions, entries)
+                                                         for argument in definitions[entries[position][-1]][1:])]
+        self.assertGreaterEqual(len(shortened), 2, "Z3's clause log of %s has fewer than two congruences of two "
+                                "equality atoms logged without a premise: the input no longer tests the form"
+                                % WITHOUT_PREMISE)
+        for position in steps:
+            entry = lean_arena._sexpr_text(entries[position])
+            with self.subTest(step=entry, shortened=position in shortened):
+                unit, log, _ = lean_arena.isolate_log(source, entries, definitions, position)
+                self.assertFalse(satisfiable(unit), "the cut-out step is to be an unsatisfiable input")
+                self.certified(unit, log)
+            with self.subTest(mutant=entry, shortened=position in shortened):
+                mutant, log, _ = lean_arena.isolate_log(source, entries, definitions, position, True)
+                self.not_accepted(mutant, log, "the clause with its first literal negated does not hold")
 
     def test_benchmarks_with_the_lemma_certify(self):
         for name, needed, model in BENCHMARKS:
