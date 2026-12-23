@@ -51,20 +51,42 @@ What a search must still find is in AssertionSearchTests (logs written by hand; 
 before the change): a clause that an assertion implies only through a disjunction of
 conjunctions, under nested conjunctions, as a weaker clause, behind other assertions over the
 same variables, and a pair of a `distinct`.
+
+Since iteration 184 (2026-12-23) `find_assertion` asks no assertion. It has one table over
+the keys under all the assertions, key -> the conjunctions and disjunctions it is a member
+of, and marks the keys that imply the clause upward from the clause's own: a conjunction once
+one member is marked, a disjunction once all are, until the key of an assertion is marked.
+That is `Keys.implies` asked of every assertion at once (the random test below), and it
+costs the keys marked and the keys they are members of. Measured after the change, the same
+commands: the full benchmark's normalizer 0.73 s instead of 3.35 s (`find_assertion` 0.02 s;
+3,488,511 calls), the reduced one 0.51 s instead of 3.14 s (2,014,471 calls), the same
+steps, two `a` steps naming another assertion that implies their clause; z3check accepts
+both.
+
+The marking is loops inside one function, which a count of calls does not see, so
+AssertionSearchLineTests count the lines that the modules of lean/checker execute (the
+`normalized` helper of test_proof_to_lean_checker_case_search_cost.py) on inputs written by
+hand where a key is shared by every assertion: a literal of every input clause, and a wide
+conjunction under every assertion.
 """
 
+import random
+import types
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import lean_arena
 import lean_test_support
-from test_proof_to_lean_checker_farkas_cost import normalized, trimmed_log, z3check
+from test_proof_to_lean_checker_case_search_cost import normalized as normalized_by_lines
+from test_proof_to_lean_checker_farkas_cost import checker_modules, normalized, trimmed_log, z3check
 
 BENCHMARK = Path(__file__).resolve().parent / "data" / "QF_UF_hwbench_sokoban.3.prop1_reduced.smt2"
 
 # The calls allowed on the reduced benchmark (7,330 nodes, 1,458 assumed clauses, 4,239 steps).
 # Measured 2026-12-23: 53,456,639, of which the search for the assertions of the assumed
 # clauses is all but 2 million; prototype 2,031,267.
+# After the change (iteration 184): 2,014,471.
 BENCHMARK_CALLS = 8_000_000
 
 # The elements of the benchmark's wide `distinct` (209: 21,736 pairs), and of a narrow one.
@@ -75,16 +97,30 @@ WIDE, NARROW = 209, 16
 # at 300 cells, 209 values against 16 (21,616 pairs more): 1,218 calls a pair (792,650 ->
 # 26,968,772 calls: every pair is walked again for nearly every clause); prototype 21.4
 # (390,424 -> 853,191). At 2,000 cells: 7,551 a pair (14,591,719 -> 177,825,957, 9.3 s
-# uncounted); prototype 21.3 (2,561,608 -> 3,022,929, 0.6 s).
+# uncounted); prototype 21.3 (2,561,608 -> 3,022,929, 0.6 s). After the change (iteration
+# 184): 21.3 a pair at both sizes (376,792 -> 838,213; 2,471,471 -> 2,931,446, 0.5 s).
 CALLS_PER_PAIR = 100
 CELLS = 300
 LARGE_CELLS = 2000
 
 # Cells over two values, every clause sharing an element with every other: 4 times the cells
 # may cost 6 times the calls. Measured 2026-12-23: 788,899 -> 8,398,041 calls (10.6 times; the
-# candidates asked grow with the square); prototype 338,083 -> 1,344,975 (3.98 times).
+# candidates asked grow with the square); prototype 338,083 -> 1,344,975 (3.98 times). After
+# the change (iteration 184): 330,058 -> 1,312,950 (3.98 times; 0.06 and 0.24 s uncounted
+# where the base took 0.15 and 1.32 s).
 SHARED_SIZES = (250, 1000)
 SHARED_GROWTH = 6
+
+# Inputs written by hand in which every assertion holds one key (AssertionSearchLineTests), n
+# and 4 n assertions, and the growth allowed for the lines the normalizer executes. Measured
+# 2026-12-23, lines before -> after the change: a literal of every clause, 250 / 1,000
+# assertions: 1,065,912 / 15,136,287 (14.2 times) -> 138,171 / 550,671 (3.99 times); one
+# conjunction of n members under each of n assertions, 300 / 1,200 (both wider than the
+# bound to which a nested conjunction is spliced): 3,325,355 / 50,022,555 (15.0 times) ->
+# 272,226 / 1,090,126 (4.00 times).
+HUB_SIZES = (250, 1000)
+ROOTED_SIZES = (300, 1200)
+LINE_GROWTH = 6
 
 
 def cells_source(cells, values, conjoined):
@@ -168,6 +204,85 @@ FOUND = [
 ]
 
 
+def random_graph(rng):
+    """(the nodes of a certificate, formula nodes, assertions), made by hand: Boolean atoms,
+    comparisons and `distinct` over integer variables, the constants, and connectives over
+    them; the assertions are formulas picked at random."""
+    nodes = []
+
+    def add(kind, *arguments):
+        nodes.append((kind, tuple(arguments)))
+        return len(nodes) - 1
+
+    atoms = [add("bv", "p%d" % i) for i in range(rng.randint(2, 8))]
+    ints = [add("iv", "x%d" % i) for i in range(rng.randint(0, 4))]
+    for _ in range(rng.randint(1, 4) if ints else 0):
+        if len(ints) >= 3 and rng.random() < 0.3:
+            atoms.append(add("distinct", *rng.sample(ints, rng.randint(3, len(ints)))))
+        else:
+            atoms.append(add(rng.choice(["<=", "<", "="]), rng.choice(ints), rng.choice(ints)))
+    atoms += [add(kind) for kind in ("T", "F") if rng.random() < 0.2]
+    formulas = list(atoms)
+    for _ in range(rng.randint(3, 30)):
+        kind = rng.choice(["!", "&", "&", "|", "|", "|", "=>", "<=>", "xor", "ite"])
+        count = 1 if kind == "!" else 3 if kind == "ite" else rng.randint(2, 5) if kind in "&|" else 2
+        formulas.append(add(kind, *[rng.choice(formulas if rng.random() < 0.6 else atoms) for _ in range(count)]))
+    return nodes, formulas, [rng.choice(formulas) for _ in range(rng.randint(1, 8))]
+
+
+def random_clause(rng, nodes, formulas, assertions):
+    """Signed literals: any, or a clause read off an assertion (a conjunct of it, the
+    disjuncts of that), sometimes with a literal more or a literal less."""
+    signed = lambda node: (node + 1) * rng.choice([1, 1, -1])
+    if rng.random() < 0.3:
+        return [signed(rng.choice(formulas)) for _ in range(rng.randint(0, 4))]
+    literals, stack = [], [(rng.choice(assertions), True)]
+    while stack:
+        node, positive = stack.pop()
+        kind, arguments = nodes[node]
+        if kind == "!" and rng.random() < 0.8:
+            stack.append((arguments[0], not positive))
+        elif kind == ("&" if positive else "|") and rng.random() < 0.8:
+            stack.append((rng.choice(arguments), positive))
+        elif kind == ("|" if positive else "&") and rng.random() < 0.8:
+            stack.extend((argument, positive) for argument in arguments)
+        else:
+            literals.append((node + 1) if positive else -(node + 1))
+    if rng.random() < 0.3:
+        literals.append(signed(rng.choice(formulas)))
+    if literals and rng.random() < 0.2:
+        literals.pop(rng.randrange(len(literals)))
+    return literals
+
+
+def bool_names(names):
+    """The declarations of Boolean constants in an input and in a clause log."""
+    return ("".join("(declare-const %s Bool)\n" % name for name in names),
+            "".join("(declare-fun %s () Bool)\n" % name for name in names))
+
+
+def hub_input(n):
+    """n assertions (or a_i h), each an assumed clause: the literal h is in every clause, and
+    its key a member of every assertion's. With (not h) and (not a_0) it is unsatisfiable."""
+    names = ["a%d" % i for i in range(n)]
+    source, log = bool_names(names + ["h"])
+    source += "".join("(assert (or %s h))\n" % a for a in names) + "(assert (not h))\n(assert (not a0))\n"
+    log += "".join("(assume %s h)\n" % a for a in names) + "(assume (not h))\n(assume (not a0))\n" + RUP
+    return source, log
+
+
+def rooted_input(n):
+    """n assertions (and C a_i) over one conjunction C of n members (wider than the bound to
+    which a nested conjunction is spliced into its parent, so C is one key under every
+    assertion); every a_i and every member of C is an assumed clause."""
+    members, names = ["c%d" % i for i in range(n)], ["a%d" % i for i in range(n)]
+    source, log = bool_names(members + names)
+    source += "".join("(assert (and (and %s) %s))\n" % (" ".join(members), a) for a in names)
+    source += "(assert (or (not a0) (not c0)))\n"
+    log += "".join("(assume %s)\n" % name for name in names + members) + "(assume (not a0) (not c0))\n" + RUP
+    return source, log
+
+
 def certificate_of(source, log):
     """(the certificate, the step counts, whether the empty clause is derived) of the
     normalizer on an input and a clause log, uncounted."""
@@ -196,6 +311,30 @@ class AssertionSearchTests(unittest.TestCase):
                 self.assertEqual([int(words[2]) for words in step_lines(certificate, "a")], expected)
                 derived, failed, obligations, summary = z3check(certificate)
                 self.assertTrue(derived and failed == 0 and obligations == 0, summary)
+
+    def test_the_search_names_an_assertion_exactly_when_one_implies_the_clause(self):
+        """On random formulas `find_assertion` names an assertion exactly when `Keys.implies`,
+        asked of every assertion, says that one implies the clause, and the one it names is
+        one of those; also with nested conjunctions and disjunctions kept as keys of their
+        own (the bound to which they are spliced into their parent set to 2)."""
+        z3cert, refcheck = checker_modules()
+        for splice in (refcheck.SPLICE_MAX, 2):
+            rng = random.Random(184 + splice)
+            found = 0
+            with mock.patch.object(refcheck, "SPLICE_MAX", splice):
+                for _ in range(300):
+                    nodes, formulas, assertions = random_graph(rng)
+                    norm = z3cert.Normalizer(types.SimpleNamespace(nodes=nodes), assertions, types.SimpleNamespace())
+                    for _ in range(12):
+                        literals = random_clause(rng, nodes, formulas, assertions)
+                        target = norm.k.target([norm.k.lit_key(l) for l in literals])
+                        implying = [i for i, a in enumerate(assertions) if norm.k.implies(norm.k.key(a, True), target)]
+                        named = norm.find_assertion(literals)
+                        self.assertEqual(named is None, not implying, (nodes, assertions, literals, named, implying))
+                        self.assertTrue(named is None or named in implying, (nodes, assertions, literals, named, implying))
+                        found += named is not None
+            # both answers occur: the comparison is not of two searches that find nothing
+            self.assertTrue(1500 < found < 3300, found)
 
     def test_a_clause_that_no_assertion_implies_is_not_assumed_from_one(self):
         """`(or a b)` where the input has `(or a b c)` and no unit: no `a` step states it, and
@@ -298,6 +437,46 @@ class AssertionSearchCostTests(unittest.TestCase):
         benchmark's): today 7,551 calls a pair, 177.8 million calls and 9.3 s uncounted where
         the cells beside a `distinct` over 16 values take 14.6 million."""
         self.cells_beside_a_wide_distinct(LARGE_CELLS)
+
+
+class AssertionSearchLineTests(unittest.TestCase):
+    """The lines the normalizer executes where one key is under every assertion."""
+
+    @classmethod
+    def setUpClass(cls):
+        lean_arena.build_z3check()
+
+    def lines_grow_with_the_assertions(self, make, sizes, what):
+        counts = []
+        for n in sizes:
+            source, log = make(n)
+            result = normalized_by_lines(source, log, LINE_GROWTH * counts[0] if counts else None)
+            self.assertFalse(
+                result["over"],
+                "the normalizer executed %s lines on %d assertions with %s and more than %s on %d (stopped "
+                "there): over %d times the lines for %d times the assertions"
+                % (counts and counts[0], sizes[0], what, counts and LINE_GROWTH * counts[0], n, LINE_GROWTH,
+                   sizes[1] // sizes[0]))
+            stats = result["stats"]
+            self.assertTrue(result["done"] and not stats.get("x") and not stats.get("o"), stats)
+            self.assertEqual(stats.get("a"), assumed(log), stats)
+            derived, failed, obligations, summary = z3check(result["certificate"])
+            self.assertTrue(derived and failed == 0 and obligations == 0, summary)
+            counts.append(result["lines"])
+        return counts
+
+    def test_lines_grow_with_the_clauses_that_share_a_literal_not_their_square(self):
+        """n clauses (or a_i h): the key of h is a member of every assertion's key. The key of
+        a_i, which one assertion has, is followed first, so a clause is found without a look
+        at the other assertions (before the change each assertion before the clause's own
+        was walked)."""
+        self.lines_grow_with_the_assertions(hub_input, HUB_SIZES, "one literal in every clause")
+
+    def test_lines_grow_with_the_assertions_over_one_conjunction_not_their_product(self):
+        """n assertions (and C a_i) over one conjunction C of n members: the table of the
+        search enters C and its members once, not once for each assertion over it (the
+        product of iteration 169's index), and a member of C is found in the first of them."""
+        self.lines_grow_with_the_assertions(rooted_input, ROOTED_SIZES, "one conjunction of as many members under each")
 
 
 if __name__ == "__main__":
