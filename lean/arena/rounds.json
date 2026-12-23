@@ -507,8 +507,8 @@
  },
  {
   "round": "186",
-  "timestamp": "2026-12-23T21:30:46.415895+00:00",
-  "revision": "bb888cddd532e41ffa8a7efd8aa46252bb15ffc0",
+  "timestamp": "2026-12-23T22:53:39.057600+00:00",
+  "revision": "f1e831b88a9fd25caff66b647fc57161d8954d42",
   "counts": {
    "ACCEPT": 31,
    "PARTIAL": 8,
@@ -525,6 +525,6 @@
    "NO CASE": 10,
    "UNSOUND": 0
   },
-  "note": "The verified route derives Z3's congruence of two equality atoms, (not (= a b)) or (= (= c a) (= c b)), from two linear lemmas, two tautologies and unit propagation (log euf cc: two new tests)"
+  "note": "The verified route derives Z3's congruence of two equality atoms, (not (= a b)) or (= (= c a) (= c b)), from two linear lemmas, two tautologies and unit propagation, also when Z3 logged it without a premise that is true at level 0 (log euf cc: three new tests)"
  }
 ]
