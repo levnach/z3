@@ -1,0 +1,167 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Read array extensionality on the verified route (normalizer)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Read array extensionality on the verified route (normalizer)</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/193">#193</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+The verified route (`lean/checker/z3cert.py`, then the compiled `z3check`) now checks refutations that prove
+two arrays equal. Z3&#x27;s index term `((_ array-ext I) a b)` is read as a builtin function of the array sort, and
+for two array terms **of the input** the normalizer asserts the instance
+`(or (= a b) (not (= (select a k..) (select b k..))))`, from which the logged `array` lemma is an ordinary `a`
+step. Only the normalizer changes: no `.lean` file, no change to `z3check`, its soundness proof, `refcheck.py`,
+the certificate format or any limit. On the saved clause logs of z3test&#x27;s smtlib-sample, QF_AX goes from 0 to
+22 of 25 files certified and QF_AUFLIA from 17 to 19 of 25, with no file lost.
+
+## Motivation
+
+Z3 decides a disequality of two arrays by naming an index where they would differ and logging
+`a = b` or `(select a k) != (select b k)` with the hint `array`. The normalizer stopped at the term
+(`unsupported log operator: _ array-ext 0`, or `unsupported operator: Ext` where an input states it), so
+nothing of such a refutation was looked at: all 25 QF_AX sample files, 3 of the 25 QF_AUFLIA files, and every
+Lean Arena unit test of `log array` that holds the index. It was the largest group of sample files that one
+mechanism opens.
+
+## Changes
+
+**Normalizer (`lean/checker/z3cert.py`)**
+- `Graph.ext`: `((_ array-ext I) a b)` is the application of a builtin function of the array sort and place
+  (as `select` and `store`), read from an input by `Z3_OP_ARRAY_EXT` and from a log by its indexed head. A
+  function that an input declares as `|(_ array-ext 0)|` is another function. A Bool index is refused.
+- `Graph.extensionality`: the instance for two nodes, built by the graph from the two nodes alone and asserted
+  after the input&#x27;s assertions (`Graph.added`, which now also orders the `arr` nodes). It is made only for
+  array terms of the input (`Graph.input`): a clause log is not trusted and its terms are not sort-checked, and
+  an instance over `(store A 0.5 5)`, `A` an array over Int, contradicts read-over-write. The test generator&#x27;s
+  prototype, which took any two array nodes, accepted a satisfiable input with such a forged log.
+- `Normalizer.extensionality`: tried for an `array` lemma after read-over-write. The hint only says which two
+  arrays to take; the lemma is an `a` step naming the instance, then the logged clause by unit propagation.
+- After the review: an instance that does not justify the lemma that asked for it is taken back
+  (`Graph.unused`), so a certificate asserts an instance only where a step names it; `Graph.indices` is a set.
+
+**Documentation**
+- `lean/Z3Checker/README.md`: how the lemma is checked, and under &quot;What the theorem does not cover&quot; why an
+  instance loses no model of the input, the two restrictions that argument needs (instances only, terms of the
+  input only), what a stated index means, and that `to_int` must never be read as its argument.
+- `doc/lean-proof-plan.md`: a dated note. `LeanArena.md`, `lean/arena/*`, `doc/lean-arena/*`: round 185.
+
+**Tests (`lean/python`)**
+- Pinned, all six failed before the change (driver record at 81d406ab3, `unsupported operator: Ext` /
+  `unsupported log operator: _ array-ext 0|1`) and pass now:
+  - `test_proof_to_lean_arena.TestLeanArena.test_log_array__extensionality_after_write`
+  - `test_proof_to_lean_arena.TestLeanArena.test_log_array__extensionality_over_a_sort`
+  - `test_proof_to_lean_checker_extensionality.CheckerExtensionalityTests.test_inputs_that_need_extensionality_certify`
+  - `...test_the_lemma_is_extensionality_and_nothing_more`
+  - `...test_an_index_is_that_of_its_two_arrays_at_its_place`
+  - `...test_benchmarks_over_equal_arrays_certify`
+- Added with the change: `test_an_instance_is_over_arrays_of_the_input` (forged logs over a store at 1/2 with
+  a satisfiable input). Added after the review: the forged logs in both orders of the pair and on an input
+  that has the store itself, `test_an_index_stated_by_the_input_is_where_its_arrays_differ`,
+  `test_only_an_instance_that_a_step_names_is_asserted`, and a second oracle `satisfiable_as_read` for every
+  row that is to be satisfiable.
+- No pinned test was renamed, deleted, skipped or loosened. `lean_arena.py record` wrote a `scripts` block into
+  the two pinned `test.json` files (what the frozen scripts route reaches); the `verified` expectations and
+  both inputs are as pinned.
+
+## Verification
+
+All on this machine, 2026-12-23, at af122d0ed (working tree clean), one Lean user at a time, through
+`state/iter-185/scratch/integrate/verify_all.py` (each command in its own process group; logs in `verify/`).
+
+| command | result |
+| --- | --- |
+| `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v ID` in `lean/python`, each of the six pinned ids | 6 of 6 OK, 0.3 to 0.8 s each |
+| `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_checker_extensionality` | Ran 7 tests in 1.6 s, OK |
+| `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest discover -s . -p &#x27;test_proof_to_lean_checker_*.py&#x27;` (18 modules, slow tier) | Ran 145 tests in 113.2 s, OK (slowest test 20.3 s) |
+| `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_arena` | Ran 181 tests in 26.7 s, OK |
+| `python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean*.py&#x27;` | Ran 1140 tests in 1345.8 s, OK (skipped=61, the slow tier; slowest test 87.5 s) |
+| `python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;` | Ran 130 tests in 28.7 s, OK |
+| `./scripts/check_lean.sh` | Build completed successfully (102 jobs). Lean checks passed. |
+| `lake build z3check Z3Checker Z3Checker.Proof` in `lean` | Build completed successfully (57 jobs) |
+| `python3 -m unittest discover -s z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;` | Ran 50 tests in 17.7 s, OK |
+
+Coverage on the sample (trimmed clause logs saved by the last sweep; same files and limits; `sweep.py 120`,
+re-run at the final commit):
+
+| logic | files | certified before | certified after | normalizer, all files | z3check, all files |
+| --- | --- | --- | --- | --- | --- |
+| QF_AX | 25 | 0 | 22 | 4.0 s (largest 0.8 s) | 0.46 s |
+| QF_AUFLIA | 25 | 17 | 19 | 17.6 s (largest 5.8 s, a file rejected before and after) | 2.49 s |
+
+- Verification is unchanged elsewhere: on the 183 sample files with a saved log, the certificates of the base
+  and of the reviewed change are the same bytes for 121 files, 28 are read by the change only (the `array-ext`
+  files), 34 are refused by both, none is lost (implementer&#x27;s and reviewer&#x27;s runs); the reviewed code and the
+  final tree give the same bytes for all 149 certificates written (`cmp_reviewed.py 120`, mine).
+- Lean Arena round 185, recorded again at eec8fd6ce after the review fixes: scripts ACCEPT 31 / PARTIAL 8 /
+  FAIL 1 / UNSUPPORTED 17 / NO CASE 21 / UNSOUND 0; verified ACCEPT 18 / UNSUPPORTED 6 / NO CASE 10 / UNSOUND 0.
+  `log array`: verified 9 of 9 steps, 9 of 9 mutants rejected, two new classes. The scripts column of that
+  rule goes ACCEPT -&gt; PARTIAL only because the two new tests state the index in their input, which the frozen
+  scripts exporter does not read. No result differs from the round the reviewer saw.
+- Teeth, the module against variants of the normalizer (`on_variant.py`, no change to the tree): the reviewed
+  code fails `test_only_an_instance_that_a_step_names_is_asserted`; the restriction to terms of the input
+  required of the first array only, the second only, either, or none fails
+  `test_an_instance_is_over_arrays_of_the_input` (2, 2, 4, 4 subtests; before the review fix the first of these
+  passed the module); `to_int` read as its argument fails the two rows over `0.5`; an instance taken back
+  although a step names it fails 2 subtests.
+- Fuzz on the final normalizer: the implementer&#x27;s `fuzz_ext.py` (seed 11, 400 cases: 218 accepted, 0 accepted
+  and satisfiable, 0 disagreements of z3check and refcheck.py; seed 12, 1,500 cases: 829 accepted, the same
+  counts as on the reviewed code), the reviewer&#x27;s `lost_model.py 5 300` (229 satisfiable inputs, 4,489
+  instances, 0 models lost).
+- Not run: the two `proof_matrix.py --lean` cells (they run the scripts route, which this change does not
+  touch), `scripts/tests` (untouched), a fresh sweep of the 225 sample files with new clause logs (Z3 is
+  unchanged).
+
+CI: the new module and the two arena tests run in the workflow `lean-proofs.yml` (nightly and on demand), job
+&quot;Lean proof checks (shard N)&quot;, step &quot;Check native proofs in Lean&quot; (`scripts/ci_lean_proofs.sh`: the
+reconstruction tests `unittest_shard.py -s lean/python -p &#x27;test_proof_to_lean*.py&#x27;`, and the arena tests through
+`lean_arena_tests.py` on shard 1). Nothing of it runs in `ci.yml`. Every new test takes under 1 s.
+
+## Review
+
+Verdict: approve; no blocker, no major.
+
+- **minor 1, the meaning of an index that an input states** (fixed in the texts, pinned). The README and the
+  docstrings said &quot;what Z3 means by the terms&quot;. That holds for Z3&#x27;s documentation of `Z3_OP_ARRAY_EXT` and for
+  the `sat.smt` core, which writes the clause log; Z3&#x27;s default solver leaves a stated term free until it
+  decides whether the two arrays differ. Reproduced: on `(= (select A 0) 1)`, `(= (select B 0) 2)` and equal
+  reads at the index of `A` and `B` the default solver answers `sat`, `sat.smt=true` answers `unsat`, and the
+  route certifies `unsat` on Z3&#x27;s own log. The route&#x27;s reading is the documented one, so the behaviour stays;
+  the README, `z3cert.py` and the plan note now say what is true, and
+  `test_an_index_stated_by_the_input_is_where_its_arrays_differ` pins the case (the default solver&#x27;s answer is
+  not asserted, so a later fix in Z3 does not break the test). Because the default solver is then no oracle
+  for a row that states an index, every row that is to be satisfiable is also checked with
+  `satisfiable_as_read` (the input with the instance of each stated pair); the 123 rows of the reviewed module
+  agreed under both oracles. No SMT-LIB input has the term.
+- **minor 2, the restriction pinned for one order of the pair** (fixed). Confirmed with the reviewer&#x27;s mutant:
+  with only the first array required to be a term of the input the module passed. The forged logs now name the
+  index of (store, A) and of (A, store); each one-sided mutant fails 2 subtests.
+- **nit 3, `Graph.indices` stores a place that is never read** (fixed): a set, with a comment on why the place
+  is not compared.
+- Suggestion, `to_int` is load-bearing (taken): stated in `Graph.extensionality` and the README, and the forged
+  logs are also tried on an input that has `(store A 0.5 5)` itself; a normalizer that reads the coercion as
+  its argument accepts that satisfiable input and fails the test.
+- Suggestion, an unused instance stays asserted (taken): `Graph.unused`, with a test that fails on the reviewed
+  code. It only removes assertions, and a step that named a wrong place would be refused by z3check.
+- Suggestion, drop the recorded `scripts` expectation `PARTIAL` from one `test.json` (declined): the block is
+  what `lean_arena.py record` writes, and the next `record` would write it back; it lowers nothing.
+- Suggestion, a Bool index beside another index ends the normalization where a failed step would do
+  (declined): Z3&#x27;s own log of such an input is refused at the term already, so no outcome changes.
+
+## Risks and follow-ups
+
+- **The trusted reading grew.** For the first time an `A` line exists because the untrusted log asked for it.
+  What keeps it true is `Graph.extensionality` (it builds the instance itself, for terms of the input only)
+  and the README&#x27;s argument that such an instance loses no model; that argument is on paper, like the rest of
+  &quot;What the theorem does not cover&quot;, and no Lean theorem covers it. A later change that lets the normalizer
+  assert anything over log terms, or that reads `to_int`, has to keep ill-sorted array terms out.
+- An input that states `array-ext` itself is read with Z3&#x27;s documented meaning, on which Z3&#x27;s default solver
+  can answer `sat` where the route certifies `unsat` (see minor 1). Only the arena&#x27;s unit inputs do this.
+- Completeness: a lemma over an array that Z3 rebuilt while simplifying (QF_AX swap_t1_np_nf_ai_00006_006 and
+  _00006_004, QF_AUFLIA dlx-regfile) and one that mixes the two orders of a pair are failed steps. Instances
+  for well-sorted terms of the log need a structural sort check in the graph (BACKLOG, first candidate).
+- Still refused or not certified: constant arrays, `map`, lambdas, Bool elements or indices; equalities that
+  Z3&#x27;s simplifier decides before logging; five sample files with 2 to 11 unjustified `euf` lemmas.
+- `lean-proofs.yml` does not run on pull requests; the new tests are not gated by `ci.yml`.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+</pre></body></html>
