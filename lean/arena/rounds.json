@@ -441,8 +441,8 @@
  },
  {
   "round": "183",
-  "timestamp": "2026-12-23T09:29:26.709615+00:00",
-  "revision": "f78e63723a11a6e1a8205945c4e266cf3d5e69ed",
+  "timestamp": "2026-12-23T10:52:54.022943+00:00",
+  "revision": "205af137c9bcecfbdb795c0a2f33cb40da7734c3",
   "counts": {
    "ACCEPT": 32,
    "PARTIAL": 7,
