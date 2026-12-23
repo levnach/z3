@@ -666,6 +666,8 @@ class Normalizer:
         self._arguments, self._scanned = {}, 0  # quotient_argument
         self._quotient_bounds = {}
         self._unit_ids, self._units_seen = {}, 0  # unit_clauses
+        # unit_resolved_assumption: whether it is tried, and the clauses it justified
+        self.unit_resolution, self.unit_resolved = True, 0
         log.argument = self.quotient_argument
 
     def graph_view(self):
@@ -826,6 +828,7 @@ class Normalizer:
             ids.append(cid)
         whole = list(dict.fromkeys(lits + [-self.clauses[cid][0] for cid in ids]))
         wid = self.emit("a", whole, prefix="%d " % assertion)
+        self.unit_resolved += 1
         if not ids:
             return wid
         self.index(wid)
@@ -854,12 +857,12 @@ class Normalizer:
         extra = [m for m in disjunction[1] if m not in set(keys)]
         if any(m not in self._lit_of for m in disjunction[1]):
             return None
-        mark = (len(self.out), self.next_id, dict(self.clauses))
+        start, first = len(self.out), self.next_id
         refuted = []
         for m in extra:
             cid = self.refute(m)
             if cid is None:
-                self.out[:], self.next_id, self.clauses = self.out[:mark[0]], mark[1], mark[2]
+                self.take_back(start, first)
                 return None
             refuted.append(cid)
         whole = [self._lit_of[m][0] for m in disjunction[1]]
@@ -869,9 +872,27 @@ class Normalizer:
             self.index(c)
         h = propagate(self.clauses, lits, [wid] + refuted, self.occurrences)
         if h is None:
-            self.out[:], self.next_id, self.clauses = self.out[:mark[0]], mark[1], mark[2]
+            self.take_back(start, first)
             return None
         return self.emit("r", lits, " ; " + " ".join(map(str, h)))
+
+    def take_back(self, start, first):
+        """Take back the steps emitted since `start` steps, the clauses from id `first` on, with
+        their occurrences (indexed once, twice or not at all: `refute` indexes what it emits).
+        Nothing else was indexed since, so they are the last entries of their lists. Left in
+        `occurrences`, an id that is taken back names no clause, or a later one that lacks the
+        literal, and unit propagation over all clauses raised KeyError on the first kind."""
+        for cid in range(first, self.next_id):
+            for l in self.clauses.pop(cid):
+                found = self.occurrences.get(-l)
+                while found and found[-1] >= first:
+                    found.pop()
+        for line in self.out[start:]:
+            self.stats[line[0]] -= 1
+            if not self.stats[line[0]]:
+                del self.stats[line[0]]
+        del self.out[start:]
+        self.next_id = first
 
     def refute(self, key):
         """Emit steps deriving the unit clause [not key] from input facts; its id, or None."""
@@ -1182,7 +1203,7 @@ class Normalizer:
                     # true by its keys, whatever is asserted: `2x != 2y + 1` over the integers
                     cid = self.emit("t", lits)
                 else:
-                    cid = self.unit_resolved_assumption(lits)
+                    cid = self.unit_resolved_assumption(lits) if self.unit_resolution else None
                     if cid is None:
                         cid = self.simplified_assumption(lits)
                     for i in (self.candidates(lits) if cid is None else ()):
@@ -2262,6 +2283,29 @@ def rounded_sum(equalities):
 
 
 def certificate(source, log_text):
+    """(certificate text, steps by kind, whether the empty clause was derived). An input clause
+    that `unit_resolved_assumption` justifies is three steps, where the case searches derived it
+    with clauses of their own (parts of assertions, gate clauses) that stay in the certificate,
+    and a later step that the normalizer cannot justify by itself (a Tseitin lemma that Z3
+    logged without a literal a unit refutes) may have followed from those. So a log that is not
+    justified with such clauses in it is normalized once more without that step, and the second
+    certificate is taken when every step of it is justified. The cost is a second run for an
+    input that is rejected either way, when the step was used."""
+    text, stats, done, resolved = normalized(source, log_text, True)
+    if resolved and (not done or stats.get("x") or stats.get("o")):
+        try:
+            again = normalized(source, log_text, False)
+        except Exception:  # noqa: BLE001 -- the first run stands, with what it could not justify
+            return text, stats, done
+        if again[2] and not again[1].get("x") and not again[1].get("o"):
+            text, stats, done = again[:3]
+    return text, stats, done
+
+
+def normalized(source, log_text, unit_resolution):
+    """One run of the normalizer, with `unit_resolved_assumption` or without: the certificate
+    text, its steps by kind, whether the empty clause was derived, and how many input clauses
+    that step justified."""
     graph = Graph()
     context = z3.Context()
     sys.setrecursionlimit(100000)
@@ -2272,6 +2316,7 @@ def certificate(source, log_text):
     assertions = [from_z3(graph, a, memo) for a in parsed]
     log = Log(graph, log_text)
     norm = Normalizer(graph, assertions, log)
+    norm.unit_resolution = unit_resolution
     done = norm.run()
     lines = ["z3cert 1"]
     for i, (kind, args) in enumerate(graph.nodes):
@@ -2290,7 +2335,7 @@ def certificate(source, log_text):
         stats[line[0]] = stats.get(line[0], 0) + 1
     if "fail_reasons" in norm.stats:
         stats["fail_reasons"] = norm.stats["fail_reasons"]
-    return "\n".join(lines) + "\n", stats, done
+    return "\n".join(lines) + "\n", stats, done, norm.unit_resolved
 
 
 def main():

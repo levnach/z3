@@ -61,12 +61,21 @@ of an assertion), and `refute` and `farkas` give a disequality no multiplier. Th
 with that fix are at the end of the class: a unit that the log does not assume (a trimmed log,
 a step cut out by the Lean Arena), a disjunct that only a sum of bounds refutes, and `farkas`
 itself.
+
+Two more tests come from the review of that fix. A clause that the new step justifies is three
+steps, where the case searches used to derive it with clauses of their own that stayed in the
+certificate, and a later lemma that the normalizer cannot justify by itself had followed from
+those: 9 of 8,500 random inputs that were certified lost their certificate. `certificate` now
+normalizes a log that is not justified once more without the step (RESTED_ON_THE_SEARCH). And
+`drop_disjuncts`, when it gave up after `refute` had emitted steps, left their ids in the
+occurrence lists (PARTLY_REFUTED), which unit propagation then read: KeyError on an edited log.
 """
 
 import re
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import z3
 
@@ -141,6 +150,35 @@ REFUTED_BY_A_SUM = {
     "an Int bound": (["(>= x 5)", "(or (<= x 0) (= y 1) (= y 2))", "(not (= y 1))", "(not (= y 2))"], "(<= x 0)"),
     "a Real bound": (["(>= u 1.0)", "(or (<= u 0.0) (= v 1.0) (= v 2.0))", "(not (= v 1.0))", "(not (= v 2.0))"],
                      "(<= u 0.0)"),
+}
+
+# Inputs of the review's fuzz (Z3's own log, nothing edited) that were certified before the fix
+# and not with `unit_resolved_assumption` alone: the step justifies an input clause, and a
+# Tseitin lemma that Z3 logged without a literal a unit refutes (the first and the last input),
+# or an input clause that Z3 also rewrote (the second), no longer finds the clauses that the
+# case search for that input clause had left in the certificate.
+RESTED_ON_THE_SEARCH = {
+    "a Tseitin lemma of a conjunction": [
+        "q", "(or (< v u) (= 1 x))", "(not (> u v))", "(or (= a b) (< v u) (= b a))",
+        "(or (<= x 0) (> u v) (= a b) (and q (not (= b a)) (= 1 x)))", "(not (< v u))", "(not q)"],
+    "an input clause that Z3 rewrote": [
+        "p", "(or (not (not (> x 0))) p)", "(or (not (<= x 0)) (not (not (not p))))",
+        "(or (=> (not (<= x 0)) (xor (<= v 0.0) (not (< v u)))) (not (not (not p))) (not (>= 0.0 v)))",
+        "(<= v 0.0)", "(or (=> (not p) (not (<= x 0))) (not (not (not p))) (<= v 0.0) (not (= 1 (f x))))",
+        "(not (> x 0))", "(not (= 1 (f x)))"],
+    "a Tseitin lemma under two conjunctions": [
+        "(not t)", "(and (or (and (not (= (g a) a)) (not t)) (not (= x 1))) (and (not (= a (g a))) (= 1 x)))",
+        "(= x 1)", "(not (= a b))", "(= (- z x) 1)", "(or (= a (g a)) t)",
+        "(and (or (not r) (and (not (= (g a) a)) (not t))) (= (- z x) 1))"],
+}
+
+# Inputs for a log that lacks two disjuncts of an input disjunction: one that a sum of the
+# asserted bounds refutes (`refute` emits its steps) and a Boolean one that no sum refutes, so
+# that `drop_disjuncts` gives up after steps were emitted. The test edits Z3's log.
+PARTLY_REFUTED = {
+    "an Int bound": ["(>= x 5)", "(or (<= x 0) q (= y 1) (= y 2))", "(not (= y 1))", "(not (= y 2))", "(not q)"],
+    "a Real bound": ["(>= u 1.0)", "(or (<= u 0.0) (= v 1.0) t (= v 2.0))", "(not (= v 1.0))", "(not (= v 2.0))",
+                     "(not t)"],
 }
 
 # QF_UF QG-classification qg5 files of the SMT-LIB sample (copied to data/ in earlier
@@ -332,6 +370,73 @@ class SimplifiedInputClauseTests(unittest.TestCase):
         self.assertIsNotNone(answer)
         self.assertEqual((answer[0], answer[3]), (0, 0), answer)
         self.assertTrue(answer[1] > 0 and answer[1] == answer[2], answer)
+
+    # ------------------------------------------------------------ added after the review
+
+    def test_a_step_that_rested_on_the_case_search_of_an_input_clause_is_still_justified(self):
+        """Inputs that were certified before `unit_resolved_assumption` and are not with it
+        alone: a later step followed from clauses that the case search for an input clause
+        left in the certificate, and the new step, which takes that clause over, leaves none.
+        `certificate` normalizes such a log once more without the step, so the input is
+        certified as it was. The step is used on each input (the table stays about this)."""
+        if str(lean_arena.CHECKER_DIR) not in sys.path:
+            sys.path.insert(0, str(lean_arena.CHECKER_DIR))
+        import z3cert
+        for name, assertions in RESTED_ON_THE_SEARCH.items():
+            with self.subTest(input=name):
+                source = source_of(assertions)
+                log = clause_log(source)
+                result = verified(source, log)
+                self.assertTrue(result["accepted"],
+                                "the verified route does not certify %s: %s" % (" ".join(assertions), result["detail"]))
+                self.assertGreater(z3cert.normalized(source, log, True)[3], 0,
+                                   "no input clause of the log is justified by putting literals back")
+
+    def test_a_failed_refutation_of_left_out_disjuncts_takes_back_its_occurrences(self):
+        """`drop_disjuncts` refutes the left-out members of an input disjunction one after the
+        other and gives up at the first that `refute` cannot. The steps emitted for the
+        members before it are taken back, and so are their entries in the occurrence lists:
+        left there, an id names no clause (KeyError in a later unit propagation over all
+        clauses) or a later clause that lacks the literal. Here the log lacks x <= 0, which
+        x >= 5 refutes by a sum, and q, which no sum refutes."""
+        if str(lean_arena.CHECKER_DIR) not in sys.path:
+            sys.path.insert(0, str(lean_arena.CHECKER_DIR))
+        import z3cert
+        emit, drop_disjuncts = z3cert.Normalizer.emit, z3cert.Normalizer.drop_disjuncts
+        emitted, given_up = [0], []
+
+        def counted(self, *args, **kwargs):
+            emitted[0] += 1
+            return emit(self, *args, **kwargs)
+
+        def state(self):
+            return (len(self.out), self.next_id, sorted(self.clauses),
+                    {literal: list(ids) for literal, ids in self.occurrences.items() if ids})
+
+        def checked(self, *args):
+            before, count = state(self), emitted[0]
+            cid = drop_disjuncts(self, *args)
+            if cid is None:
+                given_up.append((emitted[0] - count, state(self) == before))
+            return cid
+
+        for name, assertions in PARTLY_REFUTED.items():
+            with self.subTest(input=name):
+                source = source_of(assertions)
+                log = clause_log(source)
+                clause = re.search(r"(?m)^\(assume (\S+) (\S+) (\S+) (\S+)\)$", log)
+                self.assertIsNotNone(clause, log)
+                definitions = dict(re.findall(r"\(define-const (\S+) Bool (.*)\)", log))
+                kept = [literal for literal in clause.groups() if definitions.get(literal, literal).startswith("(= ")]
+                self.assertEqual(len(kept), 2, log)
+                del given_up[:]
+                with mock.patch.object(z3cert.Normalizer, "emit", counted), \
+                        mock.patch.object(z3cert.Normalizer, "drop_disjuncts", checked):
+                    z3cert.certificate(source, log.replace(clause.group(0), "(assume %s)" % " ".join(kept)))
+                self.assertTrue(any(steps for steps, _ in given_up),
+                                "no attempt gave up after emitting steps: %s" % given_up)
+                self.assertTrue(all(restored for _, restored in given_up),
+                                "a failed attempt left steps, clauses or occurrences behind: %s" % given_up)
 
 
 if __name__ == "__main__":

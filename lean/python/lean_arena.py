@@ -858,8 +858,9 @@ def isolate_log(source, entries, definitions, index, mutant=False):
         # input clause when a unit it already has refutes it (p, then (or (not p) q r), is
         # logged as p and (or q r)): no single assertion implies such a clause, and the test
         # states assertions that imply it together, none of which can be left out. They are
-        # chosen for the clause of the log, so a mutant is stated with the same ones, which do
-        # not imply it (a mutant they imply is skipped: `_follows`).
+        # chosen for the clause of the log, so a mutant is stated with the same ones (a mutant
+        # they imply is skipped: `_follows`). They have a model: a contradiction among the
+        # assertions that has nothing to do with the clause would imply it too, and its mutant.
         context = z3.Context()
         assertions = list(z3.parse_smt2_string(source, ctx=context))
         declarations = _declarations_of(source)
@@ -873,15 +874,40 @@ def isolate_log(source, entries, definitions, index, mutant=False):
             solver.add(*given, *negation)
             return solver.check() == z3.unsat
 
+        def satisfiable(given):
+            solver = z3.Solver(ctx=context)
+            solver.set("timeout", 10000)
+            solver.add(*given)
+            return solver.check() == z3.sat
+
+        def needed(positions):
+            """The assertions at `positions` less each one the others imply the clause without."""
+            for position in list(positions):
+                rest = [other for other in positions if other != position]
+                if implied([assertions[other] for other in rest]):
+                    positions = rest
+            return [assertions[position] for position in positions]
+
         justifying = next(([assertion] for assertion in assertions if implied([assertion])), None)
         if justifying is None:
+            everything = list(range(len(assertions)))
             if not implied(assertions):
                 raise Unsupported("the assertions do not imply the input clause")
-            justifying = assertions
-            for assertion in assertions:
-                rest = [other for other in justifying if other is not assertion]
-                if implied(rest):
-                    justifying = rest
+            justifying = needed(everything)
+            if not satisfiable(justifying):
+                # What is left refutes itself. Start again from assertions that have a model
+                # together: each one that the ones kept before it leave satisfiable, in the
+                # order of the input and then in the reverse order.
+                for order in (everything, everything[::-1]):
+                    kept = []
+                    for position in order:
+                        if satisfiable([assertions[other] for other in kept + [position]]):
+                            kept.append(position)
+                    if implied([assertions[position] for position in kept]):
+                        justifying = needed(sorted(kept))
+                        break
+                else:
+                    raise Unsupported("no satisfiable set of assertions was found that implies the input clause")
         stated = [declarations] + ["(assert %s)" % assertion.sexpr() for assertion in justifying]
     else:
         stated = [_sexpr_text(entry) for entry in header if entry[0] in ("declare-sort", "define-sort")

@@ -6980,21 +6980,62 @@ are new; 65 certificates are the same bytes, and four files that certified
 have fewer steps, since a clause that the case search used to derive is now
 three steps (QF_UFLIA plan-21 27,400 -> 12,064 steps, 2.76 -> 2.19 MB;
 qlock-4-10-9 35,842 -> 34,417; QF_LIA RF-09 41 -> 30, RF-14 58 -> 47). On
-2,800 random inputs with units and nested clauses 260 more certify and none
-fewer (2,174 before); the 366 still rejected have a Tseitin lemma that Z3
-logged without a literal a unit refutes (not closed here), but 2, and 5 of
-them keep an obligation: the two looked at are clauses that Z3 also rewrote
-(a flipped `ite`, a repeated conjunct). The Lean Arena cut an input clause
+2,800 random inputs with units and nested clauses 2,434 certify, 259 more
+than before and none fewer; of the 366 still rejected, 364 have a Tseitin
+lemma that Z3 logged without a literal a unit refutes (not closed here) and
+5 keep an obligation (3 have both): the two looked at are clauses that Z3
+also rewrote (a flipped `ite`, a repeated conjunct).
+The step alone does lose inputs, which the review's fuzz found (units as
+atoms with a second spelling, in conjunctions, as what is left of a clause):
+9 of 8,500 random inputs that the base certified were rejected. A clause
+that the step justifies is three steps, where the case searches derived it
+with clauses of their own that stay in the certificate (parts of assertions,
+gate clauses), and a later step that the normalizer cannot justify by itself
+(eight times a Tseitin lemma of the kind above, once an input clause that Z3
+also rewrote) had followed from those. So `certificate` normalizes a log
+that is not justified, when the step was used on it, once more without the
+step, and takes the second certificate when every step of it is justified.
+The 9 certify again; on the review's four seeds and two new ones (12,000
+inputs, 16,463 logs with those less some unit lines) no input that the base
+certified is rejected, and none of 19,179 satisfiable weakenings is
+certified. The second run is paid only by an input that is rejected either
+way: the 23 rejected files of the sample take 23.0 s of normalizer with the
+retry and 22.9 s without, the 74 files 44.9 against 44.8 s.
+The same review reached a defect that the base has too: `drop_disjuncts`,
+giving up after `refute` had emitted steps for an earlier member, took the
+steps back and left their ids in the occurrence lists, where a later unit
+propagation over all clauses found an id that names no clause (KeyError on a
+log with unit lines removed). The ids are taken back with the steps
+(`take_back`).
+The Lean Arena cut an input clause
 out with the one assertion that implies it and had no test for the others
 ("no single assertion implies the input clause"): `isolate_log` now states
 assertions that imply the clause together, none of which can be left out,
-chosen for the logged clause so that a mutant keeps its teeth. `log assume`
+chosen for the logged clause so that a mutant keeps its teeth. The stated
+assertions have a model: a contradiction among the assertions that has
+nothing to do with the clause implies it too, and its mutant, and the
+deletion can end there (`p`, `(or (not p) q r)`, `s`, `(not s)` was cut out
+with `s`, `(not s)`). When what is left refutes itself the deletion starts
+again from assertions that are satisfiable together, each one that the ones
+kept before it leave satisfiable, in input order and then in the reverse
+order; a clause for which neither order gives a set that implies it is
+unsupported. `log assume`
 is ACCEPT on both routes for `log-assume/or-of-and` and the new tests
 `unit-resolved-disjunct` and `application-unit-resolved-disjunct`.
 Tests: `test_proof_to_lean_checker_simplified_input_clauses.py` (15 inputs
 with a dropped disjunct, 4 with disequalities among the facts, the two
 files in the slow tier; a log without the unit's line with and without the
-unit's assertion; a disjunct that only a sum of bounds refutes; `farkas`).
+unit's assertion; a disjunct that only a sum of bounds refutes; `farkas`;
+three inputs that are certified only by the second run; the occurrence
+lists after a failed `drop_disjuncts`) and
+`test_proof_to_lean_arena.InputClauseCutOutTests` (six inputs with a
+contradiction beside the clause: the stated assertions are satisfiable, the
+step is accepted and its mutant rejected).
+Not closed: a clause with two or more literals to put back is looked for in
+every candidate assertion, so n such clauses over n candidates cost n squared
+walks, the order of `find_assertion` before it (n units `p_i` and n clauses
+`(or (not p_i) (not p_i+1) q r)`: 0.20, 0.76, 3.1, 12.0 s of normalizer at n
+= 200, 400, 800, 1600, all certified; the base certifies none of them).
 
 ### The normalizer reads the input by raw handles (2026-12-22)
 
