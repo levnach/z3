@@ -1,0 +1,14 @@
+{
+  "number": 194,
+  "title": "Derive Z3's congruence of two equality atoms on the verified route",
+  "pr_url": "https://github.com/levnach/z3/pull/194",
+  "page": "https://levnach.github.io/z3/reports/pr-194.html",
+  "merge_sha": "",
+  "date": "2026-12-23T23:21:45Z",
+  "iteration": 186,
+  "summary": "HTML description of the pull request.",
+  "state": "OPEN",
+  "head_sha": "d56ebe8b680cf41ae28f9a6bbbacc9da70772409",
+  "base_sha": "98a30251219de188bf7b3eb37a4d6ba036e739a8",
+  "repository": "levnach/z3"
+}

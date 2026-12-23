@@ -1,0 +1,129 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Derive Z3&#x27;s congruence of two equality atoms on the verified route</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Derive Z3&#x27;s congruence of two equality atoms on the verified route</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/194">#194</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+- The verified route (`lean/checker/z3cert.py`, then the compiled, proved checker z3check) now derives Z3&#x27;s congruence of two equality atoms, `(not (= a b)) or (= (= c a) (= c b))`, which Z3 states as a clause of its own after using it ten times (dynamic Ackermannization) and which was left as `euf lemma not justified`.
+- Normalizer only: the lemma is derived from two linear lemmas, two tautologies and two unit propagations, step kinds z3check already checks. No change to `lean/Z3Checker`, its soundness proof, `refcheck.py`, the certificate format, any limit, C++ or the frozen scripts route; nothing is asserted.
+- Coverage on the saved trimmed logs of z3test&#x27;s smtlib-sample (182 files with a log, same limits): 112 -&gt; 125 files certified, 13 gained (8 QF_UF qg5, 4 QF_AUFLIA swap, 1 QF_AX swap), none lost; 134 of 148 certificates are the same bytes.
+- After review the same lemma is also derived when Z3 logged it without a premise that is true at level 0 (untrimmed logs, which the Lean Arena cuts its unit tests from).
+
+## Motivation
+
+To Z3&#x27;s congruence closure an equality atom is an application of `=`. When a refutation has used the congruence of the same two atoms ten times, Z3 adds it as a clause (`src/sat/smt/euf_ackerman.cpp`, `add_cc`) and logs
+
+    (infer (not (= a b)) (= (= c a) (= c b)) H)      H = (euf (= a b) (not I) (cc I)), I the conclusion
+
+and then uses `I` through its gate clauses. The normalizer&#x27;s congruence step reads `cc` terms over uninterpreted functions only, and the conclusion is a literal over an equivalence, so it is no linear lemma either: the step ended as an unjustified `x` step and z3check rejected the certificate. This was the only reason 13 files of the sample were rejected (2 to 11 such lemmas each among thousands of justified steps), and it was a parity gap: the scripts route accepts the lemma (two new arena tests of `log euf cc`: scripts ACCEPT, verified FAIL on the base).
+
+## Changes
+
+**Normalizer (`lean/checker/z3cert.py`)**
+
+- `Normalizer.equality_atoms(lits)`: for a clause with a positive literal `I` over an equivalence of two equality atoms `E`, `F`, and `P` its other literals: `P or (not E) or F` and `P or E or (not F)` as linear lemmas (`Normalizer.theory`; transitivity with one disequality, `s` steps), `I or E or F` and `I or (not E) or (not F)` as `t` steps (tautologies by the key of the equivalence), then `lits or E` and `lits` by unit propagation. A lemma that has `E` or its complement among its own literals needs no case. If any part fails, the steps are taken back. Six steps a lemma, no search.
+- `Normalizer.infer`: an `euf` lemma is tried this way after the congruence step and the linear-lemma attempts, before the product and rounding attempts, and only for a clause with a literal of that shape, so a lemma that was justified before is justified as before and one that is not costs what it did.
+- After review: when everything else has failed, `infer` also tries `equality_atoms` on the clause the hint lists; the logged clause then follows from it by unit propagation, as it already does for a linear lemma found on the hint&#x27;s clause. This is the form Z3 logs when the argument equality is a unit (`sat::solver::mk_clause_core` drops the false literal outside trim mode): `(infer I (euf (= a b) (not I) (cc I)))`. The hint is not believed: its clause is derived by the same checked steps, and a premise it names that is no unit leaves the logged clause underived.
+
+**Tests (`lean/python`)**
+
+Pinned tests, committed at c75389f69 before the change; all six failed on the base (driver record `PINNED_base.md`) and pass now:
+
+- `test_proof_to_lean_arena.TestLeanArena.test_log_euf_cc__equality_atoms`
+- `test_proof_to_lean_arena.TestLeanArena.test_log_euf_cc__equality_atoms_over_int`
+- `test_proof_to_lean_checker_equality_atoms.CheckerEqualityAtomTests.test_the_lemma_as_z3_logs_it_certifies`
+- `test_proof_to_lean_checker_equality_atoms.CheckerEqualityAtomTests.test_the_lemma_is_a_congruence_and_nothing_more`
+- `test_proof_to_lean_checker_equality_atoms.CheckerEqualityAtomTests.test_the_lemmas_of_z3_on_a_small_input_certify`
+- `test_proof_to_lean_checker_equality_atoms.CheckerEqualityAtomTests.test_benchmarks_with_the_lemma_certify`
+
+No pinned test was renamed, deleted, skipped or loosened (`git diff --numstat c75389f69 HEAD` on the module: 112 lines added, 0 removed). Also in the module:
+
+- `test_an_input_without_an_assertion_is_not_accepted` (from the test generator, not pinned; failed on the base).
+- `test_the_lemma_is_derived_from_its_clause_alone` (implementer): the conclusion at every place of the clause, with and without the hint&#x27;s `cc` term, unneeded premises, atoms among the premises; only `a`, `f`, `s`, `t`, `r` steps and no added assertion.
+- `test_the_lemma_logged_without_a_premise_certifies` (after review): the 10 genuine lemmas with either atom true and each proper subset of the premises left in the clause (24 logs) certify; the same logs over the input with one assertion left out (78 satisfiable inputs) and 14 clauses that are no congruence, logged this way, are not accepted.
+- `test_the_lemmas_of_z3_logged_without_a_premise_certify` (after review): Z3&#x27;s own log of the new arena input has 21 such lemmas, 10 of them without their premise; each certifies when cut out as the arena cuts a step, and each mutant is refused.
+- Data: `data/QF_AX_swap_t2_np_sf_ai_00009_002.cvc.smt2` (5 kB) and `data/QF_UF_QG_gensys_brn023.smt2` (38 kB), copies of z3test sample files; arena tests `data/arena/rules/log-euf-cc/equality-atoms`, `equality-atoms-over-int`, and `equality-atoms-without-premise` (after review; the reviewer&#x27;s input).
+
+**Lean Arena**
+
+- Round 186, recorded at f1e831b88: totals unchanged (scripts ACCEPT 31 / PARTIAL 8 / FAIL 1 / UNSUPPORTED 17 / NO CASE 21 / UNSOUND 0; verified ACCEPT 18 / UNSUPPORTED 6 / NO CASE 10 / UNSOUND 0). `log euf cc`: 15 of 15 steps on both routes, 15 of 15 mutants rejected (9 of 9 before the iteration); 180 unit tests (177). `lean_arena.py record` wrote the observed `scripts` expectation (ACCEPT) into the three new `test.json` files; the pinned `verified` expectations are unchanged.
+
+**Docs**
+
+- `lean/Z3Checker/README.md` (a paragraph after the congruence step), `doc/lean-proof-plan.md` (a dated note), the docstrings of `infer`, `congruence` and `equality_atoms`.
+
+## Verification
+
+All on this machine, 2026-12-23, at d56ebe8b6 with a clean tree, one Lean user at a time (`state/iter-186/scratch/integrate/verify_all.py`, each command in its own process group).
+
+| command | result |
+| --- | --- |
+| `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v ID` in `lean/python`, for each of the six pinned ids | each `Ran 1 test`, OK (1.1 s, 1.1 s, 0.5 s, 0.2 s, 1.0 s, 9.6 s) |
+| `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_checker_equality_atoms` | Ran 8 tests in 14.1 s, OK |
+| `lake build z3check Z3Checker Z3Checker.Proof` in `lean` | Build completed successfully (57 jobs); no `.lean` file changed |
+| `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest discover -s . -p &#x27;test_proof_to_lean_checker_*.py&#x27;` (19 modules, slow tier) | Ran 153 tests in 126.9 s, OK (slowest test 20.1 s) |
+| `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_arena` | Ran 184 tests in 28.4 s, OK |
+| `python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;` | Ran 130 tests in 28.8 s, OK |
+| `./scripts/check_lean.sh` | Build completed successfully (102 jobs). Lean checks passed. |
+| `python3 -m unittest discover -s z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;` | Ran 50 tests in 18.1 s, OK |
+| `python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean*.py&#x27;` | Ran 1151 tests in 1347.7 s, OK (skipped=61, the slow tier) |
+
+Nothing failed, and the watchdog log has no entry of today. No test is near the 10-minute limit: the slowest of the default tier takes 87.8 s (`test_nested_ite_chains_verify_through_folded_facts`, not of this change), of the checker modules&#x27; slow tier 20.1 s; the slowest test of the new module is the two sample files, 9.6 s.
+
+Coverage, before and after, on the trimmed logs iteration 184 saved for the sample (normalizer, then z3check; one process a file; implementer&#x27;s sweep at bb888cddd, recomputed from its logs by the reviewer):
+
+| | base (c75389f69) | change |
+| --- | --- | --- |
+| files with a saved log | 182 | 182 |
+| certified (every step justified, no obligation, z3check `empty clause derived`, `failed 0`) | 112 | 125 |
+| gained / lost | | 13 / 0 |
+| refused by the reading | 34 | 34 |
+| files with an `euf lemma not justified` | 14 | 0 |
+| certificates that are the same bytes | | 134 of 148 |
+| normalizer, all files | 103.9 s | 101.4 s |
+
+The review fix does not move these: the reviewed normalizer (5594b1074) against the final one on the same 182 logs, one process a file and side (`scratch/integrate/sweep.py`), gives 148 certificates with the same bytes, 34 files refused alike, 125 files with every step justified on both sides, 101.9 s against 101.0 s.
+
+Fresh logs at the final commit (`python3 state/iter-186/scratch/bench.py FILE...`: clause log, trim, normalizer and z3check):
+
+| input | clause log | trimmed log | base (c75389f69; the test generator&#x27;s run, not repeated here) | change (d56ebe8b6): normalizer + z3check |
+| --- | --- | --- | --- | --- |
+| QF_AX swap_t2_np_sf_ai_00009_002 (5,375 B) | 8,612,928 B in 0.4 s | 1,851,123 B in 0.8 s; 1,588 `euf` lemmas, 8 of this kind | 0.8 s, refused: 8 `euf lemma not justified`, z3check `empty clause NOT derived; steps checked 26265, failed 816` | 1.0 s, accepted: `empty clause derived; steps checked 27121, failed 0, obligations 0`; certificate 1,758,200 B |
+| QF_UF qg5 gensys_brn023 (38,334 B) | 8,630,956 B in 0.7 s | 2,058,283 B in 2.5 s; 3,206 `euf` lemmas, 5 of this kind | 1.1 s, refused: 5 `euf lemma not justified`, `steps checked 10702, failed 1777` | 1.2 s, accepted: `steps checked 12504, failed 0, obligations 0`; certificate 1,317,793 B |
+| QF_UF qg5 gensys_icl388 (36,802 B) | 10,934,355 B in 0.9 s | 3,178,960 B in 3.1 s; 6,023 `euf` lemmas, 4 of this kind | 1.5 s, refused: 4 `euf lemma not justified` | 1.6 s, accepted: `steps checked 19342, failed 0, obligations 0`; certificate 1,799,778 B |
+
+Peak memory was not measured for these rows (the route&#x27;s stages on them take a few seconds each; no limit was changed).
+
+Other checks at the final code:
+
+- New tests against the reviewed code (`scratch/integrate/on_variant.py reviewed`): 35 subtests fail in the two new tests and nothing else; they pass on the tree. A variant that writes the logged clause as a tautology once the hint&#x27;s clause is derived fails the same 35 (z3check refuses the step).
+- Z3&#x27;s untrimmed logs (`scratch/integrate/probe.py tree full`): the reviewer&#x27;s four generated inputs, gensys_icl665 and iso_icl701: 74 such lemmas, 33 of them logged without a premise, all accepted when cut out; all 74 mutants are satisfiable and refused. On the reviewed code the simplified ones were refused (10 of 10 on `chain_8_7_Int`, 2 of 2 on gensys_icl665).
+- Fuzz (`scratch/integrate/fuzz_short.py`, the implementer&#x27;s `fuzz_atoms.py` with each premise left out of the logged clause with probability 0.6; seeds 11 and 13, 3,000 cases, 1,888 shortened): 732 satisfiable inputs, 0 accepted; z3check and `refcheck.py` agree on all 2,082 accepted. Seed 11 on the reviewed code: 303 valid lemmas missed; on the tree 1 (and 1 for seed 13), both with a negated side in the equivalence, a shape the derivation does not read. Without shortening (seed 12, 1,500 cases) the reviewed code and the tree give the same tally.
+
+CI: the new module and `test_proof_to_lean_arena` run in the workflow `Lean proofs` (`.github/workflows/lean-proofs.yml`, nightly and on demand), job `Lean proof checks (shard N)`, step `Check native proofs in Lean` (`scripts/ci_lean_proofs.sh`, pattern `test_proof_to_lean*.py`; the arena tests once more through `lean_arena_tests.py` on shard 1). None of the new tests is in the slow tier. `ci.yml` does not run them.
+
+Not run: `proof_matrix.py --lean` (the scripts route is untouched), `test_benchmarks.py` and `test-z3` (no C++ change), a fresh sweep of all 225 sample files with new clause logs (Z3 is unchanged; three files were run on fresh logs).
+
+## Review
+
+Verdict: APPROVE, no blocker, no major, two minors, no nit.
+
+1. **minor**, fixed (f1e831b88). `equality_atoms` was tried on the logged clause only, so the lemma logged without a premise that is true at level 0 stayed `euf lemma not justified` (22 of 22 hand-written rows; 3 of 207 such lemmas in the untrimmed logs of 33 sample files; an arena test over such an input failed). The finding is right, and the implementer&#x27;s summary was wrong to say the direct derivation gives up only lemmas &quot;of some other shape&quot;. Fixed as the review suggests, with one difference: the attempt on the hint&#x27;s clause is made last, where the reviewed code went to `fail`, not right after the attempt on the logged clause. So it is reached only by steps that failed before, and every certificate the reviewed code produced is unchanged (148 of 148 on the sample logs). Tests: the two new tests above and the arena test `log-euf-cc/equality-atoms-without-premise`; round 186 was recorded again.
+2. **minor**, fixed (f1e831b88). The README, the plan note and the docstring said &quot;Only the clause is read, never the hint&quot; and listed only atoms over formulas as not read. They now say that the hint&#x27;s clause is derived (not believed) when the logged one lacks a premise, and name what is not read: atoms over formulas and an equivalence with a negated side.
+
+The review&#x27;s third suggestion (use `arena_pick.py` rather than `lean_arena.py probe` for such inputs) is about scratch tooling and needs no change here.
+
+## Risks and follow-ups
+
+- Soundness rests on z3check as before: the normalizer writes `s`, `t` and `r` steps, each checked, and no `A` line beyond the input&#x27;s (pinned by the `A` count and the step kinds). A wrong derivation is a failed step, not an accepted one.
+- Completeness is shape-bound: a positive literal over an equivalence of two equality atoms whose two implications are linear lemmas over the other literals. Atoms over formulas (an equivalence of two equivalences, one in the untrimmed log of gensys_brn023) and an equivalence with a negated side stay failed steps.
+- A derived lemma leaves four helper clauses and one case clause in the certificate that no later step uses (at most 55 extra steps a file on the sample).
+- The three arena tests and the two tests over Z3&#x27;s own logs depend on Z3 stating the Ackermann clause on small inputs (ten conflicts on one pair of atoms), and the third on Z3 learning the argument equality as a unit first; they fail with a message that says so if Z3 stops. The hand-written logs and the two sample files do not depend on it.
+- With the fix, a mutant of such a step is rejected as `clause does not follow from its euf lemma` (the hint&#x27;s lemma is derived, the mutant does not follow); the arena records this text for the mutants of the two pinned tests. Outcomes are unchanged.
+- The sample counts are on logs saved by iteration 184; three files were re-run on fresh logs.
+- Follow-ups (not this change): the 20 sample files left with obligations only (an input clause Z3 rewrote); `tseitin` lemmas logged without a literal a unit refutes (untrimmed logs: 56 on the two arena inputs); Bool-valued functions (6 files) and quantifiers (28 files), refused by the reading.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+</pre></body></html>
