@@ -128,7 +128,7 @@ parallel campaign, run by id it checks only that test's input.
 
 <!-- lean-rules:start -->
 
-Measured 2026-12-22 13:29 UTC on revision `a1faf0388` with Z3 5.5.0 and Lean 4.34.0.
+Measured 2026-12-23 05:40 UTC on revision `8db903f1e` with Z3 5.5.0 and Lean 4.34.0.
 
 [![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](doc/lean-arena/progress.html)
 
@@ -136,8 +136,8 @@ Each rule's unit tests are directories of their own, `lean/python/data/arena/rul
 
 | Status | Scripts | Verified checker |
 |---|---:|---:|
-| ACCEPT | 31 | 16 |
-| PARTIAL | 8 | 1 |
+| ACCEPT | 32 | 17 |
+| PARTIAL | 7 | 0 |
 | FAIL | 1 | 1 |
 | UNSUPPORTED | 17 | 6 |
 | NO CASE | 21 | 10 |
@@ -146,7 +146,7 @@ Each rule's unit tests are directories of their own, `lean/python/data/arena/rul
 
 Status: **ACCEPT**: every unit test of the rule checks and every mutant is rejected. **PARTIAL**: some unit tests check. **FAIL**: the route rejects them. **UNSUPPORTED**: the route does not handle the formulas or the rule yet (for example quantifiers, or bit-vectors and constant arrays in the verified checker). **NO CASE**: no test makes Z3 use the rule yet, a gap of the catalog. **UNSOUND**: a mutant was accepted. The verified checker reads clause logs only, so it does not apply to the rules of the legacy proof object.
 
-Coverage of the catalog: 57 of 78 inference rules have a unit test (171 tests: 135 aimed at their rule, 36 with an input shared by several rules); the scripts accept 31 of the rules, the verified checker 16 of the 34 clause-log rules.
+Coverage of the catalog: 57 of 78 inference rules have a unit test (173 tests: 137 aimed at their rule, 36 with an input shared by several rules); the scripts accept 32 of the rules, the verified checker 17 of the 34 clause-log rules.
 
 Rules without a unit test (add one to `lean/python/data/arena/rules/SLUG/TEST/`): `goal` (`goal`), `iff-true` (`iff-true`), `iff-false` (`iff-false`), `distributivity` (`distributivity`), `intro-def` (`intro-def`), `apply-def` (`apply-def`), `hyper-res` (`hyper-res`), `rewrite*` (`rewrite-star`), `iff~` (`iff-oeq`), `pull-quant` (`pull-quant`), `push-quant` (`push-quant`), `log tseitin =>` (`log-tseitin-implies`), `log tseitin xor` (`log-tseitin-xor`), `log alldiff` (`log-alldiff`), `log bit2ne` (`log-bit2ne`), `log ne2bit` (`log-ne2bit`), `log bv2int` (`log-bv2int`), `log ff-pac` (`log-ff-pac`), `log smt` (`log-smt`), `log res` (`log-res`), `log cnf` (`log-cnf`).
 
@@ -388,7 +388,7 @@ Unit tests that do not meet their `test.json`: none.
 
 | Rule | What it proves | Classes accepted | Scripts | Verified checker | Unit tests, scripts | Unit tests, verified | Tests |
 |---|---|---:|---|---|---|---|---|
-| `log assume` | an input clause, implied by an assertion | 7/8 | PARTIAL | PARTIAL | 14/15 (mutants rejected 14/14) | 14/15 (mutants rejected 14/14) | bool-or, int-application, int-or, or-of-and, real-application, real-or |
+| `log assume` | an input clause, implied by an assertion | 10/10 | ACCEPT | ACCEPT | 23/23 (mutants rejected 23/23) | 23/23 (mutants rejected 23/23) | application-unit-resolved-disjunct, bool-or, int-application, int-or, or-of-and, real-application, real-or, unit-resolved-disjunct |
 | `log rup` | a clause that follows by unit propagation from earlier clauses | 5/5 | ACCEPT | ACCEPT | 12/12 (mutants rejected 12/12) | 12/12 (mutants rejected 12/12) | application-cases, bool-cases, int-cases, int-cube, real-cases |
 | `log tseitin and` | a Tseitin clause of a conjunction | 2/2 | ACCEPT | ACCEPT | 3/3 (mutants rejected 0/0) | 3/3 (mutants rejected 0/0) | under-predicate |
 | `log tseitin or` | a Tseitin clause of a disjunction | 2/2 | ACCEPT | ACCEPT | 3/3 (mutants rejected 0/0) | 3/3 (mutants rejected 0/0) | under-predicate |
@@ -424,12 +424,14 @@ Unit tests that do not meet their `test.json`: none.
 | `log cnf` | a clause of the input's CNF conversion | - | NO CASE | NO CASE | - | - | - |
 
 <details>
-<summary>57 classes of steps in Clause log (sat.smt)</summary>
+<summary>59 classes of steps in Clause log (sat.smt)</summary>
 
 | Rule | Class | Scripts | Verified checker | Steps | Tests |
 |---|---|---|---|---:|---|
-| `log assume` | Bool, binary | ACCEPT | ACCEPT | 1 | bool-or |
-| `log assume` | Bool, unit | PARTIAL | PARTIAL | 4 | bool-or, or-of-and |
+| `log assume` | Bool, binary | ACCEPT | ACCEPT | 3 | bool-or, unit-resolved-disjunct |
+| `log assume` | Bool, binary, with applications | ACCEPT | ACCEPT | 2 | application-unit-resolved-disjunct |
+| `log assume` | Bool, unit | ACCEPT | ACCEPT | 6 | bool-or, or-of-and, unit-resolved-disjunct |
+| `log assume` | Bool, unit, with applications | ACCEPT | ACCEPT | 2 | application-unit-resolved-disjunct |
 | `log assume` | Int, binary | ACCEPT | ACCEPT | 1 | int-or |
 | `log assume` | Int, unit | ACCEPT | ACCEPT | 2 | int-or |
 | `log assume` | Int, unit, with applications | ACCEPT | ACCEPT | 2 | int-application |
@@ -489,7 +491,7 @@ Unit tests that do not meet their `test.json`: none.
 </details>
 
 <details>
-<summary>171 unit tests</summary>
+<summary>173 unit tests</summary>
 
 One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of the rule's steps in the test's input that reach ACCEPT, of those observed. `test.json`: the classes it expects, and whether the test meets them.
 
@@ -601,12 +603,14 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `elim-unused/bool-body` | `elim-unused` | A universal over one variable with a body not mentioning it. | shared with 1 | 0/1 | - | meets |
 | `elim-unused/bool-body-two-variables` | `elim-unused` | A universal over two variables with a body mentioning neither. | aimed | 0/1 | - | meets |
 | `der/equality-guard` | `der` | A universal guarded by an equality with a constant is refuted at that constant. | aimed | 0/1 | - | meets |
+| `log-assume/application-unit-resolved-disjunct` | `log assume` | the asserted op(a, a) != a removes the diagonal from a column of a quasigroup table: Z3 logs the input clause over the other two elements | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `log-assume/bool-or` | `log assume` | a Boolean disjunction refuted by the negations of its disjuncts | shared with 1 | 2/2 | 2/2 | 4 classes, meets |
 | `log-assume/int-application` | `log assume` | contradictory Int bounds on an application f(x) | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-assume/int-or` | `log assume` | a disjunction of Int bounds refuted by opposite Int bounds | aimed | 2/2 | 2/2 | 4 classes, meets |
-| `log-assume/or-of-and` | `log assume` | an input clause of (or p (and q r)) that no single assertion implies after CNF | aimed | 0/1 | 0/1 | 2 classes, meets |
+| `log-assume/or-of-and` | `log assume` | an input clause of (or p (and q r)) that no single assertion implies after CNF | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-assume/real-application` | `log assume` | contradictory Real bounds on an application f(x) | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-assume/real-or` | `log assume` | a disjunction of Real bounds refuted by opposite Real bounds | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-assume/unit-resolved-disjunct` | `log assume` | the asserted unit p removes (not p) from (or (not p) q r): Z3 logs the input clause (or q r), which no single assertion implies | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `log-rup/application-cases` | `log rup` | all four sign combinations of two equalities on applications of f are excluded | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-rup/bool-cases` | `log rup` | all four sign combinations of two Boolean atoms are excluded | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `log-rup/int-cases` | `log rup` | all four sign combinations of two Int equalities are excluded | aimed | 1/1 | 1/1 | 2 classes, meets |
@@ -692,8 +696,6 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `quant-inst` | scripts | unsupported (forall-instance): quantified formulas: the Lean checker states quantifier-free formulas only |
 | `elim-unused` | scripts | unsupported (bool-body): quantified formulas: the Lean checker states quantifier-free formulas only |
 | `der` | scripts | unsupported (equality-guard): quantified formulas: the Lean checker states quantifier-free formulas only |
-| `log assume` | scripts | unsupported (or-of-and): no single assertion implies the input clause |
-| `log assume` | verified | unsupported (or-of-and): no single assertion implies the input clause |
 | `log nla` | scripts | rejected (prime-product): the refutation uses a lemma of the nonlinear solver, which is not certified: nla |
 | `log nla` | verified | rejected (prime-product): nonlinear product |
 | `log datatype` | scripts | unsupported (cyclic-list): the cut-out step is not valid SMT-LIB: b'(error "line 1 column 19: Invalid function declaration: unknown sort \'L\'")\n(error "line 2 column 30: unknown constant l")\n' |
@@ -734,5 +736,6 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | 179 | 2026-12-22 | `53acdbbd1` | 31 | 8 | 1 | 17 | 21 | 15 | 0 | verified route: array variables and select read as a sort of its own and an uninterpreted function (z3cert.py) |
 | 180 | 2026-12-22 | `8f96e6af6` | 31 | 8 | 1 | 17 | 21 | 16 | 0 | z3check checks the read-over-write axioms of arrays (store read on the verified route) |
 | 181 | 2026-12-22 | `a1faf0388` | 31 | 8 | 1 | 17 | 21 | 16 | 0 | the normalizer reads the input by raw z3 handles (from_z3 over z3core); every outcome is that of round 180 |
+| 182 | 2026-12-23 | `8db903f1e` | 32 | 7 | 1 | 17 | 21 | 17 | 0 | verified route: an input clause that Z3 simplified with a unit is the clause with the left-out literals put back, resolved against the units; the arena cuts such a clause out with the assertions that imply it together |
 
 <!-- lean-rules:end -->
