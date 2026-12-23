@@ -1,0 +1,11 @@
+{
+ "rule": "log array",
+ "description": "extensionality: an array with the value it holds written again is the same array",
+ "expect": {
+  "verified": {
+   "Bool, unit": "ACCEPT",
+   "Int, binary": "ACCEPT",
+   "Int, unit": "ACCEPT"
+  }
+ }
+}
