@@ -419,8 +419,8 @@
  },
  {
   "round": "182",
-  "timestamp": "2026-12-23T05:40:31.135845+00:00",
-  "revision": "8db903f1e6e39343a26102fc84fa1e9a40354064",
+  "timestamp": "2026-12-23T07:04:42.447931+00:00",
+  "revision": "bbf0171ee059ce7ca0adf13a47859a640ef6d4ce",
   "counts": {
    "ACCEPT": 32,
    "PARTIAL": 7,
@@ -437,6 +437,6 @@
    "NO CASE": 10,
    "UNSOUND": 0
   },
-  "note": "verified route: an input clause that Z3 simplified with a unit is the clause with the left-out literals put back, resolved against the units; the arena cuts such a clause out with the assertions that imply it together"
+  "note": "verified route: an input clause that Z3 simplified with a unit is the clause with the left-out literals put back, resolved against the units; the arena cuts such a clause out with assertions that imply it together and have a model"
  }
 ]
