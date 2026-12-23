@@ -3,12 +3,12 @@
   "title": "Read array extensionality on the verified route (normalizer)",
   "pr_url": "https://github.com/levnach/z3/pull/193",
   "page": "https://levnach.github.io/z3/reports/pr-193.html",
-  "merge_sha": "",
-  "date": "2026-12-23T18:56:59Z",
+  "merge_sha": "e03c010469722404d014549d9c4e3dfc42471934",
+  "date": "2026-12-23T19:56:42Z",
   "iteration": 185,
   "summary": "HTML description of the pull request.",
-  "state": "OPEN",
-  "head_sha": "af122d0ed6674fdf6c976e22d97b86b5dc19b23c",
+  "state": "MERGED",
+  "head_sha": "e03c010469722404d014549d9c4e3dfc42471934",
   "base_sha": "5238b92e077dc72373172a17e8353aad7bd21491",
   "repository": "levnach/z3"
 }

@@ -2,9 +2,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
 </head><body><h1>Read array extensionality on the verified route (normalizer)</h1>
-<p>Pull request <a href="https://github.com/levnach/z3/pull/193">#193</a>. Not merged. CI results are not inferred from local verification.</p>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/193">#193</a>, merged as <a href="https://github.com/levnach/z3/commit/e03c010469722404d014549d9c4e3dfc42471934"><code>e03c01046972</code></a> on 2026-12-23T19:56:42Z.</p>
 <p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
-<pre>## Summary
+<pre>&lt;!-- loop-html-report --&gt;
+## HTML description
+
+[Read the HTML report](https://levnach.github.io/z3/reports/pr-193.html) | [View the HTML file](https://github.com/levnach/z3/blob/gh-pages/reports/pr-193.html)
+&lt;!-- /loop-html-report --&gt;
+
+## Summary
 
 The verified route (`lean/checker/z3cert.py`, then the compiled `z3check`) now checks refutations that prove
 two arrays equal. Z3&#x27;s index term `((_ array-ext I) a b)` is read as a builtin function of the array sort, and
