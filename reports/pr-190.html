@@ -1,0 +1,115 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Certify input clauses that Z3 simplified with a unit (verified route)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Certify input clauses that Z3 simplified with a unit (verified route)</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/190">#190</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+- Z3&#x27;s sat.smt core leaves a literal out of an input clause when a unit it already has refutes it, and the clause log has what is left (`p`, then `(or (not p) q r)`, is logged as `(assume p)`, `(assume q r)`). No single assertion implies such a clause, so the verified route (`z3cert.py`, then `z3check`) left it as an obligation and rejected the input.
+- The normalizer (not trusted) now puts the left-out literals back: an `a` step for the clause with them, which one assertion implies, and an `r` step that resolves them away against unit clauses. Nothing trusted changes: no change to z3check, its soundness proof, `refcheck.py`, the certificate format or any limit.
+- Two QF_UF files of the SMT-LIB sample that stopped at nothing else now certify, and the Lean Arena&#x27;s `log assume` goes from PARTIAL to ACCEPT on both routes (verified checker: 16 -&gt; 17 rules ACCEPT, PARTIAL 1 -&gt; 0; scripts 31 -&gt; 32).
+- A second defect on the same inputs is fixed: `refute` summed asserted disequalities as if they were equalities and wrote an `f` step that z3check failed.
+- After review: a log that is not justified with the new step is normalized once more without it (9 of 8,500 random inputs had lost their certificate), the arena&#x27;s cut-out for such a clause states assertions that have a model, and a failed `drop_disjuncts` no longer leaves stale occurrence entries (KeyError).
+
+## Motivation
+
+The first entry of the tier &quot;other observed z3check gaps&quot; was `log assume / Bool, unit`: PARTIAL on the verified route because the arena could not even cut the step out (&quot;no single assertion implies the input clause&quot;). Behind that message was a gap of the whole route. Measured on the base cd65a0993:
+
+- 15 of 15 small inputs with a dropped disjunct ended with an obligation (`o ... ; input clause not structurally implied`): Boolean units, Int and Real equalities, an application, a disequality over a sort.
+- 4 of 4 inputs with two asserted disequalities over one term failed differently: `refute` handed `y != 1` and `y != 2` to the Farkas search as equalities, they &quot;sum&quot; to `1 = 0`, and z3check failed the `f` step (nothing unsound was accepted; the input was not certified).
+- QF_UF QG-classification qg5 `gensys_icl1228` and `gensys_icl1079` had five such obligations each and no other defect (4,320 and 10,810 steps checked).
+
+The checker needs nothing new for these: the certificate of the example is `a` for `p`, `a` for `(or (not p) q r)`, `r` for `(or q r)`.
+
+## Changes
+
+**Normalizer, `lean/checker/z3cert.py` (not trusted)**
+
+- `Normalizer.unit_resolved_assumption` (new), tried when no single assertion implies an assumed clause and it is no tautology, before `simplified_assumption` and the case searches. It walks the keys of each candidate assertion as `refcheck.Keys.implies` reads an `a` step (a conjunction: one conjunct; a disjunction: every member); a member is a key of the clause or the complement of a unit, which is put back; the fewest are taken. A unit is a unit clause the certificate already has (`unit_clauses`) or a conjunct of an assertion (`_fact_of`, assumed by an `a` step of its own, since a trimmed log or a cut-out step need not have the unit). Because the walk goes through conjunctions it also covers `(or p (and q r))`, `(not p)`, `(not r)`, logged as `(assume q)`.
+- `refute` sums bounds and equalities only; `farkas` forces the multiplier of a disequality premise to 0.
+- After review, `certificate`: when a log is not justified and the new step was used on it, it is normalized once more without the step (`normalized`), and the second certificate is taken when every step of it is justified. The second run is paid only by an input that is rejected either way.
+- After review, `drop_disjuncts` / `take_back`: giving up after `refute` had emitted steps, it took the steps back but left their ids in the occurrence lists (on the base too); a later unit propagation over all clauses raised `KeyError`. The occurrences are taken back with the steps, and the clause table is no longer copied for every attempt.
+
+**Lean Arena harness, `lean/python/lean_arena.py`**
+
+- `isolate_log`: an `assume` step is still cut out with the one assertion that implies it when there is one (same text as before). Otherwise it is stated with assertions that imply it together, none of which can be left out, chosen for the logged clause so that a mutant keeps its teeth.
+- After review: the stated assertions have a model. The deletion could end in a contradiction among the assertions that has nothing to do with the clause; then it starts again from assertions that are satisfiable together (input order, then the reverse order), and a clause for which neither gives a set that implies it is `Unsupported`.
+
+**Tests**
+
+- Pinned, all failing before the change (driver&#x27;s logs `state/iter-182/pinned-base/`, and reproduced by the implementer and the reviewer on cd65a0993):
+  - `test_proof_to_lean_arena.TestLeanArena.test_log_assume__or_of_and`
+  - `test_proof_to_lean_arena.TestLeanArena.test_log_assume__unit_resolved_disjunct` (new directory)
+  - `test_proof_to_lean_arena.TestLeanArena.test_log_assume__application_unit_resolved_disjunct` (new directory)
+  - `test_proof_to_lean_checker_simplified_input_clauses.SimplifiedInputClauseTests.test_a_clause_without_the_disjuncts_that_asserted_units_refute_is_checked` (15 inputs)
+  - `...test_disequalities_among_the_asserted_facts_are_not_summed_as_equalities` (4 inputs)
+  - `...test_the_quasigroup_files_with_a_dropped_diagonal_certify` (slow tier, 5.6 s)
+- No pinned test was renamed, deleted, skipped or loosened; the pinned files only gained lines since the pinning commit 9c1df0c3d (`git diff --numstat`: 184/0 and 54/0 for the two modules; `record` raised the `scripts` expectation of `or-of-and` from PARTIAL to ACCEPT and added those of the two new tests).
+- Added with the fix (each fails on the base normalizer): a unit that the log does not assume is taken from its assertion; a disjunct that only a sum of bounds refutes, beside disequalities; `farkas` gives a disequality no multiplier.
+- Added after review (each fails on the reviewed commit dc4f64c18): `test_a_step_that_rested_on_the_case_search_of_an_input_clause_is_still_justified` (three of the review&#x27;s lost inputs), `test_a_failed_refutation_of_left_out_disjuncts_takes_back_its_occurrences`, and `test_proof_to_lean_arena.InputClauseCutOutTests.test_the_assertions_stated_for_an_input_clause_have_a_model` (six inputs with a contradiction beside the clause; one needs the reverse order, checked by removing it).
+
+**Documentation and recorded results**
+
+- `doc/lean-proof-plan.md` (dated note with the measurements below and what is left open), `LeanArena.md` (how an `assume` step is cut out; the generated report), `lean/arena/results.json`, `rounds.json`, `doc/lean-arena/` (round 182, recorded again at the review fixes), three `test.json` files.
+
+## Verification
+
+All on this machine on 2026-12-22 at the final commit 5222f57ed with a clean tree, one Lean user at a time (`state/iter-182/scratch/integrate/verify_all.py`, logs in `scratch/integrate/verify/`).
+
+| Command | Result |
+| --- | --- |
+| each of the six pinned ids, `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v ID` in `lean/python` | all `OK` (0.8, 0.9, 0.9, 0.5, 0.3, 5.6 s) |
+| `lake build z3check Z3Checker Z3Checker.Proof` in `lean` | `Build completed successfully (54 jobs).` |
+| `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest discover -v -s . -p &#x27;test_proof_to_lean_checker_*.py&#x27;` in `lean/python` (the 15 checker modules) | `Ran 120 tests in 86.5s`, `OK`; slowest test 20.0 s |
+| `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_arena` | `Ran 177 tests in 25.9s`, `OK` |
+| `python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean*.py&#x27;` | `Ran 1111 tests in 1306.0s`, `OK (skipped=60)`; slowest test 87.5 s |
+| `python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;` | `Ran 130 tests in 28.3s`, `OK` |
+| `./scripts/check_lean.sh` | `Build completed successfully (102 jobs).`, `Lean checks passed.` |
+| `python3 -m unittest discover -s z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;` | `OK` (18 s) |
+| `python3 lean_arena.py run --jobs 4 --round 182` and `record` on bbf0171ee | scripts `ACCEPT 32, PARTIAL 7, FAIL 1, UNSUPPORTED 17, NO CASE 21, UNSOUND 0`; verified `ACCEPT 17, PARTIAL 0, FAIL 1, UNSUPPORTED 6, NO CASE 10, UNSOUND 0` |
+
+No test is near the 10 minute limit. The 60 skips of the suite are the slow tier; those of the checker modules and the arena module ran in the rows above, the others belong to modules that do not import the changed files and were not run.
+
+Coverage, before (cd65a0993) and after (5222f57ed), same inputs, commands and limits (`scratch/integrate/route3.py base|tree FILE`: Z3&#x27;s clause log and its trimming at 60 s and 4096 MB per run, the normalizer, z3check at 120 s; one process per side):
+
+| Input (QF_UF qg5) | Input, trimmed log | Stage | Before | After |
+| --- | --- | --- | --- | --- |
+| gensys_icl1228 | 40,963 B, 642,428 B (log 0.6 s) | normalizer | 0.93 s, 333,968 B, peak 108 MB | 0.29 s, 334,075 B, peak 90 MB |
+| | | z3check | &quot;steps checked 4320, failed 0, obligations 5&quot;: rejected | &quot;steps checked 4325, failed 0, obligations 0&quot;: certified |
+| gensys_icl1079 | 54,904 B, 1,917,428 B (log 2.9 s) | normalizer | 2.63 s, 1,193,588 B, peak 249 MB | 1.51 s, 1,194,276 B, peak 231 MB |
+| | | z3check | &quot;steps checked 10810, failed 0, obligations 5&quot;: rejected | &quot;steps checked 10816, failed 0, obligations 0&quot;: certified |
+
+Differential runs against the base and against the reviewed commit, all at the review fixes (`scratch/integrate`):
+
+- 74 sample files with a saved trimmed log, one process per file and side (`sweep3.py 120`): 49 certify on the base, 51 on the reviewed commit and on the tree, none lost; every certificate is the same bytes as on the reviewed commit; normalizer 47.1 s (base), 44.8 s (reviewed), 44.9 s (tree); on the 23 files the tree rejects 22.9 against 23.0 s, so the second run costs nothing measurable there.
+- The reviewer&#x27;s fuzz on its seeds 12 to 15 and on two new seeds 21, 22 (`fuzz_tree.py`; 12,000 unsatisfiable inputs, 16,463 logs counting those with unit lines removed): 0 inputs that the base certifies are rejected (the reviewed commit lost 9 of 8,500), 3,230 more logs certify, 0 exceptions, 0 of 19,179 satisfiable weakenings certified. Of 35,642 normalizer calls 35,549 give the text of the reviewed commit; 22 differ because only the second run is justified, 66 because the reviewed commit raised `KeyError`, 5 differ with neither justified.
+- The reviewer&#x27;s 12 saved lost cases and its `KeyError` case (`cases.py`): all 12 certify again; the `KeyError` case is rejected with the base&#x27;s message.
+- The implementer&#x27;s fuzz (`fuzz_units.py` seeds 1, 2, 3; 2,800 inputs, 1,000 on trimmed logs): 2,434 certify against 2,175 on the base, none lost, 0 of 2,237 satisfiable weakenings certified.
+- Arena cut-outs on 14 hand-written inputs (`cutout2.py`): on the reviewed commit 12 of 24 cut-outs with several assertions were unsatisfiable alone and their 12 mutants skipped; now 0 and 0, every step ACCEPTED and every mutant REJECTED on the verified route.
+- Arena round 182 recorded again at bbf0171ee: every leaf of `results.json` is that of the round on 8db903f1e apart from timings, revision and timestamp, so every earlier cut-out is the same text. Against round 181 (implementer&#x27;s comparison): all 287 earlier steps and mutants keep their outcome on both routes except or-of-and&#x27;s `(assume r)` (UNSUPPORTED -&gt; ACCEPTED, mutant REJECTED); 8 new steps accepted with their mutants rejected.
+
+Not run: the two `proof_matrix.py --lean` commands and `scripts/tests` (scripts route and `scripts/`, not touched), `test-z3` and the z3test regressions (no C++ change).
+
+CI: the new and pinned tests are in `test_proof_to_lean*.py`, run by the workflow &quot;Lean proofs&quot; (`.github/workflows/lean-proofs.yml`, on demand), job &quot;Lean proof checks (shard N)&quot;, step &quot;Check native proofs in Lean&quot; (`scripts/ci_lean_proofs.sh`: &quot;Lean reconstruction tests&quot;; the arena directories also through `lean_arena_tests.py` on shard 1). `ci.yml` runs `test_proof_to_lean.py` alone. No workflow sets `Z3_LEAN_SLOW_TESTS`, so the pinned quasigroup test runs in no CI step.
+
+## Review
+
+Verdict: APPROVE, no blocker, no major.
+
+1. **minor** — the new step loses inputs that the base certified (9 of 8,500 random inputs; the summary said none). Confirmed: the 9 saved cases and 3 copies with edited logs are rejected on the reviewed commit and certify with the step disabled. A later step that the normalizer cannot justify by itself had followed from clauses that the case search for an input clause left in the certificate. **Fixed** in `certificate` by the second run without the step; the review&#x27;s other suggestion (closing the Tseitin gap) would have removed 8 of the 9 and is a feature of its own. Test and fuzz results above; the plan note no longer says &quot;none fewer&quot; without the condition.
+2. **minor** — the arena&#x27;s cut-out can state an unsatisfiable set of assertions unrelated to the clause (the step REJECTED, the mutant skipped). Confirmed and **fixed** as suggested, with one difference: the deletion over all assertions runs first and the satisfiable start is used only when its result refutes itself, so that every recorded cut-out keeps its text; a second, reverse order covers a unit stated after the clause.
+3. **nit** — a clause with two or more literals to put back is looked for in every candidate assertion, with no early exit and no pin. **Not changed**: re-measured 0.20, 0.76, 3.1, 12.0 s of normalizer at n = 200, 400, 800, 1600 (all certified; the base certifies none), the order of `find_assertion` just before it, which is 3.0 of 7.9 s at n = 800 in the review&#x27;s profile. An early exit would give up &quot;the fewest literals&quot; for less than a factor of two, and a pin would only record the square; the fix is an index for both, listed under follow-ups and in the plan note.
+4. **nit** — stale `occurrences` after a failed `drop_disjuncts` (present on the base, `KeyError` on an edited log). **Fixed** (`take_back`), with a test of the state after a failed attempt.
+5. **nit** — a sentence of the plan note did not parse. **Fixed**, with the counts from a rerun (366 rejected: 364 with a Tseitin lemma, 5 with an obligation, 3 with both).
+
+## Risks and follow-ups
+
+- Soundness does not rest on the normalizer or on the arena&#x27;s harness: z3check checks every `a` and `r` step as before, and no satisfiable weakening was certified in 21,416 tries.
+- The second run doubles the normalizer&#x27;s time for an input that is rejected either way and on which the new step was used. Not measurable on the sample (23 rejected files); a large rejected input pays it in full.
+- Certificates are not byte-identical to the base where a clause that the case search derived is now three steps: four sample files that certified have fewer steps (QF_UFLIA plan-21 27,400 -&gt; 12,064, qlock-4-10-9 35,842 -&gt; 34,417, QF_LIA RF-09 41 -&gt; 30, RF-14 58 -&gt; 47); every cost pin holds.
+- The arena&#x27;s satisfiable start tries two orders only; a clause that neither covers is reported UNSUPPORTED, not accepted. It costs one more solver call per assertion (10 s limit), only when the first result refutes itself.
+- Follow-ups (BACKLOG): a Tseitin lemma that Z3 logged without a literal a unit refutes (what is left on the random inputs: 364 of 2,800, and what the second run works around); an input clause that Z3 both rewrote and simplified with a unit; an index for `find_assertion` and the new walk (review finding 3); `drop_disjuncts` does not combine a member that a unit refutes with one that a sum refutes (seen on the inputs of the new rollback test, which end with an obligation); the 15 sample files whose one obligation is an input equality that Z3 rewrote.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+</pre></body></html>
