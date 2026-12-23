@@ -683,11 +683,13 @@ def check(text):
         raise ValueError("not a z3cert 1 certificate")
     nodes, assertions, clauses, functions = [], [], {}, {}
     keys = Keys(nodes)
-    stats, empty = {}, False
+    stats, empty, steps = {}, False, {}
     for line in lines[1:]:
         if not line:
             continue
         head, rest = line.split(" ", 1) if " " in line else (line, "")
+        if head not in ("n", "A"):
+            steps[head] = steps.get(head, 0) + 1
         if empty and head != "n":
             continue  # the empty clause is derived: only the nodes are still read (a product)
         if head == "n":
@@ -802,16 +804,23 @@ def check(text):
             if not lits:
                 empty = True
     keys.extend()
-    # a product with a factor that is not integer-valued: nothing of the certificate is accepted
-    return empty and not keys.real_products, stats
+    if keys.real_products:
+        # a product with a factor that is not integer-valued: nothing of the certificate is
+        # accepted. As Z3Checker.check counts: no step is looked at, all of them failed
+        refused = {(head, False): count for head, count in steps.items()}
+        refused["refused"] = "a product with a factor that is not integer-valued"
+        return False, refused
+    return empty, stats
 
 
 def main():
     import time
     t = time.time()
     empty, stats = check(open(sys.argv[1]).read())
-    print("checked in %.1fs: empty clause %s; steps %s" % (time.time() - t, "derived" if empty else "NOT derived",
-                                                             dict(sorted(stats.items()))))
+    refused = stats.pop("refused", None)  # why no step counts (the one key of `stats` that is no step kind)
+    print("checked in %.1fs: empty clause %s; steps %s%s" % (time.time() - t, "derived" if empty else "NOT derived",
+                                                               dict(sorted(stats.items())),
+                                                               "; refused: " + refused if refused else ""))
     return empty
 
 

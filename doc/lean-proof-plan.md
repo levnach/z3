@@ -6955,7 +6955,12 @@ refutation is not read) and its congruence of `*` (hint `euf`). The statement
 of `check_unsat` is unchanged. Products of Real terms stay outside, in the
 normalizer (`unsupported product of Real terms`) and in `check`
 (`productsInt`): the theorem is about rational values of the Real terms, and
-`u * u = 2` has a real solution and no rational one. Not done: the other
+`u * u = 2` has a real solution and no rational one. The normalizer goes by
+the sort of the product itself (Z3's sort in the input, the declared sort in
+the log), since an Int and a Real term of one form (`(ite p 1 2)`, `(ite p 1.0
+2.0)`) share a node and its recorded sort; the checker goes by the linear
+forms of the factors and says `refused: a product with a factor that is not
+integer-valued`. Not done: the other
 lemmas of the nonlinear solver (`nla` with premises, `nla-unsupported`,
 `nlsat-assumed`, the `cut` lemmas over a product of two bounds), so `(= (* x
 y) 7)` with both factors between 1 and 7 still ends at `cut lemma not

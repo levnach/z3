@@ -413,7 +413,7 @@ def numeral_of(graph, n):
     return None
 
 
-def mul_node(graph, args, sort):
+def mul_node(graph, args, sort, of=None):
     """Node of a product of the nodes args, of the sort `sort`. The numeral factors are
     multiplied into one scale, and a product with at most one other factor is linear: the
     numeral, or the node `* Q A`. A product of two or more terms is a node of its own, `prod
@@ -426,7 +426,12 @@ def mul_node(graph, args, sort):
     Only a product of Int terms is read. The checker's theorem is about rational values of
     the Real terms, which loses nothing for linear constraints and is not enough for a product
     of two Real terms: u * u = 2 has a real solution and no rational one. (The checker
-    refuses a product node with a factor that is not integer-valued as well.)"""
+    refuses a product node with a factor that is not integer-valued as well.)
+
+    Which of the two a product is, its own sort says: `sort` for a term of the input (z3's sort
+    of the term, and the factors of an Int product are Int terms), `of` for a term of the log
+    (`Log.term`). The sorts that the graph keeps for the factors do not: a node has the sort of
+    the first term that made it, and (ite p 1 2) and (ite p 1.0 2.0) are one node."""
     scale, rest = Fraction(1), []
     for a in args:
         value = numeral_of(graph, a)
@@ -435,7 +440,7 @@ def mul_node(graph, args, sort):
         else:
             scale *= value
     if len(rest) > 1:
-        if sort != "Int" or any(graph.sorts[a] != "Int" for a in rest):
+        if (of or sort) != "Int":
             raise ValueError("unsupported product of Real terms")
         parts = []
         for a in rest:
@@ -551,7 +556,12 @@ class Log:
         if head == "-":
             return g.node("-", args, sort)
         if head == "*":
-            return mul_node(g, args, sort)
+            # Whether it is a product of Int terms: by the sort the log declares for it (Z3
+            # defines every product as a constant of its sort), or else by its factors as the
+            # log writes them (`sort`: a name by its declaration, a numeral by its spelling).
+            # `sort` above is from the nodes of the factors, and a node an Int and a Real term
+            # share has the sort of whichever came first
+            return mul_node(g, args, sort, declared if declared in ("Int", "Real") else self.sort(s, None))
         if head == "/":
             return div_node(g, args)
         if head in refcheck.DIVISIONS:
@@ -1284,6 +1294,18 @@ class Normalizer:
             self.occurrences.setdefault(-l, []).append(cid)
 
     def infer(self, lits, hint, deps, dep_ids):
+        """The step of an inferred clause `lits` with the hint `hint`; its id. A clause with no
+        hint or the hint `rup` is derived by unit propagation. A theory lemma is tried by the
+        step of its hint (euf: congruence, arith: a quotient's definition, array:
+        read-over-write, nla: a product), then as a linear lemma: the logged clause, then the
+        literals the hint lists when they are another clause, from which the logged one is to
+        follow by unit propagation.
+
+        The hint `nla` is the one whose literals are not read (`hint_literals` is not called for
+        it): it carries a polynomial refutation, which says what Z3 did and is not checked, and
+        no step here uses the premises of the other lemmas of the nonlinear solver (a product
+        of two bounds, a sign). Only the logged clause is tried, as a product step and as a
+        linear lemma, so such a lemma ends at `nla lemma not justified`."""
         preferred = [dep_ids[d] for d in (deps[1:] if deps else []) if d in dep_ids]
         name = hint[0] if isinstance(hint, list) else hint
         if name in (None, "rup"):

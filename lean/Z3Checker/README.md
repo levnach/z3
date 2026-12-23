@@ -241,7 +241,14 @@ and no rational one, so "no rational assignment" would say less than SMT-LIB's `
 Products of Real terms are therefore outside the checker, on both sides: `z3cert.py` refuses
 an input or a log with one (`unsupported product of Real terms`), and `check` derives nothing
 from a certificate with a `prod` node that has a factor without an integer-valued linear form
-(`productsInt`: every step counts as failed), whatever its steps are.
+(`productsInt`: every step counts as failed), whatever its steps are. `z3check` and
+`refcheck.py` end their summary of such a certificate with `refused: a product with a factor
+that is not integer-valued`. The two tests are not the same one. `z3cert.py` goes by the sort
+of the product (Z3's sort of the term in the input, the sort the log declares for it), not by
+the sorts of the factors' nodes: an Int and a Real term of one form, `(ite p 1 2)` and `(ite p
+1.0 2.0)`, are one node. The checker goes by the linear forms of the factors, and its test is
+the one that the theorem rests on: a log that declares a product of Real variables as an Int
+term gets a `prod` node from `z3cert.py` and a refusal from `check`.
 
 An element of an uninterpreted sort is an integer in the certificate (an `iv` node, an `fi`
 application). For a refutation this loses nothing. A quantifier-free input uses a sort only

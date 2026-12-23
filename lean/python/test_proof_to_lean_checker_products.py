@@ -401,6 +401,43 @@ NO_STEP = [
     ("the factor is a Real variable", "n 0 iv x", "n 0 rv x"),
 ]
 
+REFUSED = "refused: a product with a factor that is not integer-valued"
+
+# An Int product with a factor that a Real term of the input has the form of: (ite p 1 2) and
+# (ite p 1.0 2.0) are one node of the graph, which keeps for it the sort of whichever is read
+# first. Whether a product is one of Int terms is not a matter of the order of the assertions:
+# each row is tried as written, the Real term first, and with its first assertion last.
+SHARED = {
+    "an ite of numerals as a factor": ["(= u (ite p 1.0 2.0))", "(> (* (ite p 1 2) x) 3)", "(< (* x (ite p 1 2)) 2)"],
+    "two such factors": ["(= u (+ (ite p 1.0 2.0) (ite p 3.0 4.0)))", "(> (* (ite p 1 2) (ite p 3 4) x) 3)",
+                         "(< (* x (ite p 3 4) (ite p 1 2)) 2)"],
+    "the other factor has a value": ["(= u (ite p 1.0 2.0))", "(= x 2)",
+                                     "(not (= (* x (ite p 1 2)) (* 2 (ite p 1 2))))"],
+}
+# And the other way round, an unsatisfiable input with a product of two Real terms, one of
+# them of the form of an Int term read before: refused as every product of Real terms is, with
+# the message that says so (the Lean Arena files the input as outside the fragment by it).
+SHARED_REALS = {
+    "a Real product with a factor an Int term has the form of":
+        ["(> (* (ite p 1 2) x) 3)", "(< (* x (ite p 1 2)) 2)", "(> (* (ite p 1.0 2.0) u) 1.0)"],
+}
+# A log is not trusted with the sort of a product either: one line more in Z3's own log of an
+# input without a product, a product of two Real variables declared as an Int term.
+NO_PRODUCT = ["(> u 1.0)", "(< u 0.0)"]
+DECLARED_INT = "(declare-fun v () Real)\n(define-const $900 Int (* u v))\n"
+
+
+def shortened_log(clause, hint):
+    """A clause log written by hand as `lemma_log` writes it, with the lemma logged without its
+    first literal: the input asserts the negation of that literal, so the literal is false, and
+    the hint still lists what it negates."""
+    lines = [LOG_DECLARATIONS.strip()]
+    lines += ["(assume %s)" % negated(literal) for literal in clause]
+    lines += hint
+    lines.append("(infer %s $1)" % " ".join(clause[1:]))
+    lines += ["(declare-fun rup () Proof)", "(infer rup)"]
+    return "\n".join(lines) + "\n"
+
 
 class CheckerProductTests(unittest.TestCase):
     @classmethod
@@ -527,6 +564,96 @@ class CheckerProductTests(unittest.TestCase):
                 self.assertEqual(STEP.count(line + "\n"), 1)
                 self.assertFalse(both(STEP.replace(line + "\n", replacement + "\n")),
                                  "accepted with a step that is no product step, or a satisfiable problem")
+
+    def test_the_refusal_of_a_product_is_said(self):
+        """A certificate with a product that is not integer-valued is refused whole. Both
+        checkers say why, and count alike: no step is looked at, all of them failed."""
+        import refcheck
+        for what, nodes in NO_INTEGER:
+            with self.subTest(factor=what):
+                certificate = beside_a_refutation(nodes)
+                accepted, summary = z3check(certificate)
+                self.assertFalse(accepted)
+                self.assertEqual(summary, "empty clause NOT derived; steps checked 0, failed 3, obligations 0; "
+                                 + REFUSED)
+                empty, steps = refcheck.check(certificate)
+                self.assertFalse(empty)
+                self.assertEqual(steps, {("a", False): 2, ("r", False): 1, "refused": REFUSED[len("refused: "):]})
+        with self.subTest("products of integer-valued terms"):
+            accepted, summary = z3check(beside_a_refutation(INTEGER))
+            self.assertTrue(accepted, summary)
+            self.assertNotIn("refused", summary)
+            self.assertEqual(refcheck.check(beside_a_refutation(INTEGER)), (True, {("a", True): 2, ("r", True): 1}))
+        with self.subTest("a step that fails for another reason"):
+            what, line, replacement = NO_STEP[0]
+            certificate = STEP.replace(line + "\n", replacement + "\n")
+            accepted, summary = z3check(certificate)
+            self.assertFalse(accepted)
+            self.assertRegex(summary, r"^empty clause NOT derived; steps checked \d+, failed [12], obligations 0$")
+            self.assertNotIn("refused", refcheck.check(certificate)[1])
+
+    def test_an_int_product_beside_a_real_term_of_the_same_form(self):
+        """Whether a product is one of Int terms is read from the product: z3's sort of the
+        term in the input, the sort the log declares for it. The graph's sorts of the factors
+        do not say it: an Int and a Real term of one form are one node."""
+        for name, assertions in SHARED.items():
+            for order, ordered in (("the Real term first", assertions),
+                                   ("the Real term last", assertions[1:] + assertions[:1])):
+                source = source_of(ordered, DECLARATIONS)
+                log = clause_log(source)
+                with self.subTest(name, order=order):
+                    self.assertFalse(satisfiable(source), "the row is to be an unsatisfiable input")
+                    self.assertIn(" prod ", self.certified(source, log))
+                for index, left_out in enumerate(ordered):
+                    weaker = source_of(ordered[:index] + ordered[index + 1:], DECLARATIONS)
+                    if satisfiable(weaker):
+                        with self.subTest(name, order=order, without=left_out):
+                            self.not_accepted(weaker, log, "one assertion left out")
+        for name, assertions in SHARED_REALS.items():
+            for order, ordered in (("the Int terms first", assertions),
+                                   ("the Int terms last", assertions[-1:] + assertions[:-1])):
+                with self.subTest(reals=name, order=order):
+                    source = source_of(ordered, DECLARATIONS)
+                    self.assertFalse(satisfiable(source), "the row is to be an unsatisfiable input")
+                    result = verified(source, clause_log(source))
+                    self.assertFalse(result["accepted"], "an input with a product of two Real terms is accepted")
+                    self.assertIn("unsupported product of Real terms", result["detail"])
+        with self.subTest("a log that declares a product of Real terms as an Int term"):
+            source = source_of(NO_PRODUCT, DECLARATIONS)
+            log = clause_log(source)
+            declaration = "(declare-fun u () Real)\n"
+            self.assertEqual(log.count(declaration), 1, log)
+            self.certified(source, log)
+            result = verified(source, log.replace(declaration, declaration + DECLARED_INT))
+            self.assertFalse(result["accepted"], "accepted with a product of Real terms among the nodes:\n%s"
+                             % result["certificate"])
+            # the normalizer takes the log's word and writes the node; the checker does not
+            self.assertRegex(result["certificate"], r"(?m)^n \d+ prod \d+ \d+$")
+            self.assertTrue(result["detail"].endswith(REFUSED), result["detail"])
+            self.assertFalse(reference(result["certificate"]))
+
+    def test_a_product_lemma_logged_without_its_premise(self):
+        """The congruence of `*` logged without the premise that the input asserts: the clause
+        is the conclusion alone, and the hint lists the premise. The normalizer finds the
+        product step for the literals of the hint and derives the logged clause from it by unit
+        propagation (its second attempt for a lemma with the hint `euf`); a forged conclusion
+        is not accepted that way either."""
+        clause = ["(not (= x 2))", "(= (* x y) (* 2 y))"]
+        with self.subTest("the lemma"):
+            source = lemma_source([], clause)
+            self.assertFalse(satisfiable(source))
+            certificate = self.certified(source, shortened_log(clause, congruence_hint(clause)))
+            steps = [line.split(" ; ")[0].split() for line in certificate.splitlines() if line[:2] in ("m ", "r ")]
+            self.assertEqual([(step[0], len(step) - 2) for step in steps], [("m", 2), ("r", 1), ("r", 0)],
+                             "not a product step for the hint's literals, then the logged clause:\n" + certificate)
+        tried = 0
+        for premises, forged, model in FORGED:
+            if premises or len(forged) != 2 or not forged[-1].startswith("(= "):
+                continue
+            tried += 1
+            with self.subTest(forged=model):
+                self.not_accepted(lemma_source([], forged), shortened_log(forged, congruence_hint(forged)), model)
+        self.assertGreaterEqual(tried, 8)
 
 
 if __name__ == "__main__":
