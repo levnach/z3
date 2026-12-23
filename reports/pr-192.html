@@ -2,9 +2,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
 </head><body><h1>Find an input clause&#x27;s assertion by marking keys upward (normalizer)</h1>
-<p>Pull request <a href="https://github.com/levnach/z3/pull/192">#192</a>. Not merged. CI results are not inferred from local verification.</p>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/192">#192</a>, merged as <a href="https://github.com/levnach/z3/commit/3e7636faa72828b3b7d3a53035d27eb19a0328b3"><code>3e7636faa728</code></a> on 2026-12-23T16:16:59Z.</p>
 <p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
-<pre>## Summary
+<pre>&lt;!-- loop-html-report --&gt;
+## HTML description
+
+[Read the HTML report](https://levnach.github.io/z3/reports/pr-192.html) | [View the HTML file](https://github.com/levnach/z3/blob/gh-pages/reports/pr-192.html)
+&lt;!-- /loop-html-report --&gt;
+
+## Summary
 
 Scale of the verified route (Z3&#x27;s sat.smt clause log, the untrusted normalizer `lean/checker/z3cert.py`, the compiled Lean checker `z3check`).
 For every clause the log assumes, the normalizer must name an assertion of the input that implies it. It asked the assertions one after the other and walked each one that does not imply the clause whole; now it marks keys upward from the clause through one table of parents built once, and walks no assertion.

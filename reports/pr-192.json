@@ -3,12 +3,12 @@
   "title": "Find an input clause's assertion by marking keys upward (normalizer)",
   "pr_url": "https://github.com/levnach/z3/pull/192",
   "page": "https://levnach.github.io/z3/reports/pr-192.html",
-  "merge_sha": "",
-  "date": "2026-12-23T15:16:01Z",
+  "merge_sha": "3e7636faa72828b3b7d3a53035d27eb19a0328b3",
+  "date": "2026-12-23T16:16:59Z",
   "iteration": 184,
   "summary": "HTML description of the pull request.",
-  "state": "OPEN",
-  "head_sha": "22312926fdf7f9163612829febd92e2474b93516",
+  "state": "MERGED",
+  "head_sha": "3e7636faa72828b3b7d3a53035d27eb19a0328b3",
   "base_sha": "000a618a3199d57ee257ea8659694c0403a51b56",
   "repository": "levnach/z3"
 }
