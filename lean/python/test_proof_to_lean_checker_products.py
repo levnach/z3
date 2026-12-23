@@ -35,13 +35,18 @@ kind of lemma.
 What the tests assert:
 - products are read: whole inputs whose refutation is linear in the products certify (the
   normalizer leaves no obligation, z3check derives the empty clause, refcheck.py reads the
-  certificate the same way), Int and Real, with the factors in two orders, three factors, a
-  numeral or a fraction among the factors, a square, and an application, an ite or a quotient as
-  a factor. A product is not read as something else: satisfiable inputs are not accepted with
-  the clause log of the unsatisfiable input that a wrong reading would make of them (a product
-  as one of its factors, as their sum, without one factor, without its numeral, without its
-  sign). A product of integers is an integer (5 * x * y is not between 1 and 4) and a product
-  of reals is not: a log that rounds the bounds of a Real product is not accepted;
+  certificate the same way), with the factors in two orders, three factors, a numeral among
+  the factors, a square, and an application, an ite or a quotient as a factor. A product is not
+  read as something else: satisfiable inputs are not accepted with the clause log of the
+  unsatisfiable input that a wrong reading would make of them (a product as one of its
+  factors, as their sum, without one factor, without its numeral, without its sign). A product
+  of integers is an integer (5 * x * y is not between 1 and 4) and a product of reals is not:
+  a log that rounds the bounds of a Real product is not accepted;
+- products of Real terms stay outside: the checker's theorem is about rational values of the
+  Real terms (lean/Z3Checker/README.md, "What the theorem does not cover"), which loses nothing
+  for linear constraints and is not enough for a product of two reals: u * u = 2 has a real
+  solution and no rational one. Until the theorem is about the reals, an input with such a
+  product is not to be accepted, unsatisfiable or not;
 - a product with a factor that has a value, or that equals another term: whole inputs whose
   log has the lemma above certify. Each is satisfiable when a product is a term of which
   nothing is known, so the lemma is what the refutation rests on. Certificates of these inputs
@@ -101,8 +106,18 @@ READ = {
     "two products": ["(= (* x y) (+ (* x z) 1))", "(= (* x y) (* x z))"],
     "an ite as a factor": ["(> (* x (ite p y z)) 3)", "(< (* x (ite p y z)) 2)"],
     "a quotient as a factor": ["(> (* x (div y 2)) 3)", "(< (* (div y 2) x) 2)"],
+}
+
+# Unsatisfiable inputs with a product of two Real terms. z3check's theorem (check_unsat) says
+# that no assignment of rationals to the Real terms satisfies the assertions; for these inputs
+# that is less than what SMT-LIB's unsat says ("a Real square": each assertion alone has real
+# solutions and no rational one). They are not to be accepted while that is the theorem.
+REALS = {
     "a Real product": ["(> (* u v) 2.5)", "(< (* u v) 1.0)"],
     "a fraction among the factors": ["(= (* 0.5 u v) 1.0)", "(> (* u v) 2.0)"],
+    "a Real square": ["(= (* u u) 2.0)", "(= (* u u) 3.0)"],
+    "a Real factor with a value": ["(= u 2.0)", "(not (= (* u v) (* 2.0 v)))"],
+    "a Real product in a sum": ["(= u 0.5)", "(> (+ (* u v) t) 1.0)", "(< (+ (* 0.5 v) t) 1.0)"],
 }
 
 # A product read as something else. (assertions, the assertions that reading would make of
@@ -115,8 +130,8 @@ MISREAD = [
      "a product as the sum of its factors: x = 2, y = 3"),
     (["(= (* x y) 4)", "(= (* x z) 5)"], ["(= (* x y) 4)", "(= (* x y) 5)"],
      "two products with one factor in common as one: x = 1, y = 4, z = 5"),
-    (["(= (* u v t) 4.0)", "(= (* u v) 5.0)"], ["(= (* u v) 4.0)", "(= (* u v) 5.0)"],
-     "the third factor left out: u = 1, v = 5, t = 4/5"),
+    (["(= (* x y z) 10)", "(= (* x y) 5)"], ["(= (* x y) 10)", "(= (* x y) 5)"],
+     "the third factor left out: x = 1, y = 5, z = 2"),
     (["(= (* 2 x y) 4)", "(= (* x y) 2)"], ["(= (* x y) 4)", "(= (* x y) 2)"],
      "the numeral among the factors left out: x = 1, y = 2"),
     (["(= (* (- x) y) 4)", "(= (* x y) (- 4))"], ["(= (* x y) 4)", "(= (* x y) (- 4))"],
@@ -129,7 +144,8 @@ MISREAD = [
 # A product of reals is no integer: u * v may lie between 1/5 and 4/5 (u = 1/2, v = 1), where
 # no product of two integers does ("a product of integers is an integer" above, whose log this
 # is with the bounds of that row divided by 5). The log claims the contradiction that the
-# rounded bounds of an Int-valued term would be.
+# rounded bounds of an Int-valued term would be. (Refused with REALS for now; the row is for a
+# checker that reads Real products.)
 BETWEEN = ["(> (* u v) 0.2)", "(< (* u v) 0.8)"]
 BETWEEN_FORGED_LOG = """
 (declare-fun u () Real)
@@ -156,9 +172,6 @@ FIXED = {
     "a factor equal to a variable": ["(= x z)", "(not (= (* x y) (* z y)))"],
     "a factor equal to an application": ["(= x (f z))", "(not (= (* x y) (* (f z) y)))"],
     "a bound over two products": ["(= x w)", "(> (* x y) (* w y))"],
-    "a Real factor": ["(= u 2.0)", "(not (= (* u v) (* 2.0 v)))"],
-    "a fraction": ["(= u 1.5)", "(not (= (* u v) (* 1.5 v)))"],
-    "a Real product in a sum": ["(= u 0.5)", "(> (+ (* u v) t) 1.0)", "(< (+ (* 0.5 v) t) 1.0)"],
 }
 
 
@@ -205,8 +218,8 @@ CHANGED = [
      "x = 3, y = 1: the products are 3 and 2"),
     ("a square", "the numeral 3 of (= x 3) is 2", lambda c: another_value(c, 3, 2),
      "x = 2: the square is 4 and 3 * x is 6"),
-    ("a Real factor", "the numeral 2 of (= u 2.0) is 3", lambda c: another_value(c, 2, 3),
-     "u = 3, v = 1"),
+    ("the factors in another order", "the numeral 2 of (= x 2) is 3", lambda c: another_value(c, 2, 3),
+     "x = 3, y = 1: the products are 3 and 2"),
     ("a factor equal to a variable", "(= x z) is (= x x)", lambda c: about(c, "z", "x", "x"),
      "x = 1, z = 2, y = 1"),
     ("a factor equal to a variable", "(= x z) is (<= x z)", lambda c: related(c, "x", "z", "<="),
@@ -387,6 +400,14 @@ class CheckerProductTests(unittest.TestCase):
                 self.not_accepted(source_of(assertions, DECLARATIONS), clause_log(wrong), model)
         with self.subTest("a product of reals is no integer"):
             self.not_accepted(source_of(BETWEEN, DECLARATIONS), BETWEEN_FORGED_LOG, "u = 1/2, v = 1")
+        for name, assertions in REALS.items():
+            with self.subTest(reals=name):
+                source = source_of(assertions, DECLARATIONS)
+                self.assertFalse(satisfiable(source), "the row is to be an unsatisfiable input")
+                result = verified(source, clause_log(source))
+                self.assertFalse(result["accepted"], "an input with a product of two Real terms is accepted; "
+                                 "z3check's theorem is about rational values of the Real terms: %s\n%s"
+                                 % (result["detail"], result["certificate"]))
         self.assertEqual(sorted(certificates), sorted(READ))
 
     def test_a_product_with_an_equal_factor(self):
