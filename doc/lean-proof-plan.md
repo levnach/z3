@@ -6965,6 +6965,10 @@ that does. It finds what the old search found and, in 1% of the random
 clauses, an assertion that shares no variable with the clause and was not
 asked before (its key is a constant: `false` asserted); where several
 assertions imply a clause another one may be named.
+So with `false` among the assertions every assumed clause is an `a` step
+that names it, and none goes on to `valid` or the case searches (on 3,000
+random inputs through Z3's log, 109 certificates got shorter this way, for
+example 233 -> 12 steps; none was lost or gained).
 z3check checks the named assertion as before.
 Before -> after, the whole route repeated on the same inputs with the same
 limits (2026-12-23, each stage in a process of its own): sokoban normalizer
@@ -6974,9 +6978,10 @@ name another assertion), z3check accepts it in 0.07 s, peak 179 MB as
 before; the same file reduced to the 1,391 assertions its refutation uses
 3.14 -> 0.51 s. On the 183 SMT-LIB sample files whose logs the test
 generator's sweep had saved the outcome of z3check is the same on each, the
-steps by kind are the same, four certificates differ and only in the
-assertion that an `a` step names, and no file is slower (109 s of normalizer
-in all, 113 s before).
+steps by kind are the same, three certificates differ and only in the
+assertion that an `a` step names (7 steps: sokoban 2, two QF_AUFLIA Rodin
+files 2 and 3), and no file is more than 0.02 s slower (111 s of normalizer
+in all, 113 s before; the sweep repeated on the committed code).
 Left: an atom that is a member of n conjunctions which are themselves members
 of disjunctions (`(or (and p q_i) r_i)`, the clauses `(or p r_i)`) marks all
 n for each clause, where the old search walked half of the n assertions
@@ -6991,7 +6996,15 @@ an element with every other, 6 times the calls for 4 times the clauses (10.6
 before, 3.98 now). The marking is loops in one function, which a count of
 calls does not see, so two tests count executed lines: n clauses with one
 literal in common, and n assertions over one conjunction of n members, at
-most 6 times the lines for 4 times n (14.2 and 15.0 before, 4.0 now). With
+most 6 times the lines for 4 times n (14.2 and 15.0 before, 4.0 now). Two
+more of the same kind pin what keeps the marking linear where it would stay
+exact without it (review): the clauses with one literal in common behind an
+assertion that names every other literal first, so that the common one has
+the largest key (followed in the order of the keys instead of by the number
+of parents: 12.0 times the lines for 4 times n, 14.1 before the change,
+3.98 now), and 8 clauses of n literals that a unit simplified, each of 8
+disjunctions lacking one member (a disjunction read from its first member
+each time it is reached: 15.0 times; 3.97 now and before the change). With
 no count: the random comparison with `Keys.implies`, and the generator's
 hand-written logs (a clause implied through a disjunction of conjunctions,
 under nested conjunctions, behind assertions over the same variables).

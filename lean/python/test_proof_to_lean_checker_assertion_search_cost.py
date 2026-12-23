@@ -67,7 +67,12 @@ The marking is loops inside one function, which a count of calls does not see, s
 AssertionSearchLineTests count the lines that the modules of lean/checker execute (the
 `normalized` helper of test_proof_to_lean_checker_case_search_cost.py) on inputs written by
 hand where a key is shared by every assertion: a literal of every input clause, and a wide
-conjunction under every assertion.
+conjunction under every assertion. Two more pin what keeps the marking from the square where
+the search stays exact without it (with either removed every other test of this module
+passes): the order in which the clause's keys are followed (the shared literal named after
+every other one, so that the order of the keys alone would follow it first), and the
+position kept for a disjunction that waits for a member (wide clauses that a unit
+simplified, which no assertion implies).
 """
 
 import random
@@ -118,8 +123,18 @@ SHARED_GROWTH = 6
 # conjunction of n members under each of n assertions, 300 / 1,200 (both wider than the
 # bound to which a nested conjunction is spliced): 3,325,355 / 50,022,555 (15.0 times) ->
 # 272,226 / 1,090,126 (4.00 times).
+# The two inputs that pin a device of the marking (measured 2026-12-23, after the change and
+# with the device removed): the literal of every clause named last, 250 / 1,000 clauses:
+# 143,267 / 570,017 lines (3.98 times); the clause's keys followed in the order of the keys
+# 420,638 / 5,054,513 (12.0 times; the review: 0.60 s instead of 0.01 s in the search at
+# 4,000); before the change 1,078,303 / 15,184,678 (14.1 times). 8 disjunctions of n + 1
+# members that each lack one, n = 250 / 1,000: 734,416 / 2,916,916 lines (3.97 times); a
+# disjunction read from its first member each time it is reached 8,702,416 / 130,788,916
+# (15.0 times; the review: 22.8 s instead of 0.05 s in the search at 4,000). Before the
+# change the last one was linear (860,715 / 3,415,965): the marking must not make it worse.
 HUB_SIZES = (250, 1000)
 ROOTED_SIZES = (300, 1200)
+LACKING = 8
 LINE_GROWTH = 6
 
 
@@ -268,6 +283,32 @@ def hub_input(n):
     source, log = bool_names(names + ["h"])
     source += "".join("(assert (or %s h))\n" % a for a in names) + "(assert (not h))\n(assert (not a0))\n"
     log += "".join("(assume %s h)\n" % a for a in names) + "(assume (not h))\n(assume (not a0))\n" + RUP
+    return source, log
+
+
+def late_hub_input(n):
+    """hub_input behind one assertion (or a_0 ... a_(n-1) z) that names every a_i before h is
+    named: the key of h is then the largest, where in hub_input it comes before the key of
+    every a_i but the first. Each a_i is a member of two keys, h of n."""
+    names = ["a%d" % i for i in range(n)]
+    source, log = bool_names(names + ["h", "z"])
+    source += "(assert (or %s z))\n" % " ".join(names)
+    source += "".join("(assert (or %s h))\n" % a for a in names) + "(assert (not h))\n(assert (not a0))\n"
+    log += "".join("(assume %s h)\n" % a for a in names) + "(assume (not h))\n(assume (not a0))\n" + RUP
+    return source, log
+
+
+def lacking_input(n):
+    """LACKING assertions (or x_0 ... x_(n-1) y_i) with the units (not y_i) and (not x_j). The
+    log assumes each wide clause without its y_i, as Z3 logs a clause that a unit simplified:
+    no assertion implies (or x_0 ... x_(n-1)), every x_j is a member of the LACKING
+    disjunctions, and each of them has every member marked but its last."""
+    xs, ys = ["x%d" % i for i in range(n)], ["y%d" % i for i in range(LACKING)]
+    source, log = bool_names(xs + ys)
+    source += "".join("(assert (or %s %s))\n" % (" ".join(xs), y) for y in ys)
+    source += "".join("(assert (not %s))\n" % name for name in ys + xs)
+    log += "".join("(assume (not %s))\n" % y for y in ys) + ("(assume %s)\n" % " ".join(xs)) * LACKING
+    log += "".join("(assume (not %s))\n" % x for x in xs) + RUP
     return source, log
 
 
@@ -469,8 +510,27 @@ class AssertionSearchLineTests(unittest.TestCase):
         """n clauses (or a_i h): the key of h is a member of every assertion's key. The key of
         a_i, which one assertion has, is followed first, so a clause is found without a look
         at the other assertions (before the change each assertion before the clause's own
-        was walked)."""
+        was walked). Here the key of a_i also comes after the key of h, so this input does
+        not tell the order by the number of parents from the order of the keys: the next
+        test does."""
         self.lines_grow_with_the_assertions(hub_input, HUB_SIZES, "one literal in every clause")
+
+    def test_lines_grow_with_the_clauses_that_share_a_literal_named_last_not_their_square(self):
+        """The same clauses behind an assertion that names every a_i first, so the key of h is
+        the largest of a clause: the keys of a clause are followed by the number of keys
+        they are members of, the fewest first, not in the order of the keys (which follows
+        h first here and reads the n assertions over it for each clause: 12 times the lines
+        for 4 times the clauses)."""
+        self.lines_grow_with_the_assertions(late_hub_input, HUB_SIZES, "one literal in every clause, named last")
+
+    def test_lines_grow_with_the_width_of_disjunctions_that_lack_a_member_not_its_square(self):
+        """8 clauses of n literals that a unit simplified: no assertion implies one, and each
+        of its n keys reaches the 8 disjunctions that have the clause's literals and one
+        more. A disjunction that waits for a member is read on from the member it stopped
+        at, not from its first each time (15 times the lines for 4 times the width, where
+        the search before the change was linear). Each clause is then an `a` step with the
+        unit's literal added, resolved with the unit."""
+        self.lines_grow_with_the_assertions(lacking_input, HUB_SIZES, "%d disjunctions over them all that lack one member" % LACKING)
 
     def test_lines_grow_with_the_assertions_over_one_conjunction_not_their_product(self):
         """n assertions (and C a_i) over one conjunction C of n members: the table of the
