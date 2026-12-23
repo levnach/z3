@@ -82,8 +82,11 @@ which the arrays A and B differ if they are not equal, is the application of a f
 that array sort and place (fi or fr), and for two array terms of the input the certificate may
 assert the instance (or (= A B) (not (= (select A K..) (select B K..)))), K.. the terms of A
 and B in this order: extensionality, of which the checker has no rule. It is true of the
-arrays of a model with the terms K as Z3 means them, so it is part of the reading too, and an
-`a` step derives the lemma Z3 logs from it. Only for terms of the input: a clause log is not
+arrays of a model with the terms K as Z3 documents them (Z3_OP_ARRAY_EXT) and as the core
+that writes the clause log takes them, so it is part of the reading too, and an `a` step
+derives the lemma Z3 logs from it. (Z3's default solver leaves a term K that an input states
+free until it decides whether A and B differ, and may answer sat where this reading has no
+model: lean/Z3Checker/README.md.) Only for terms of the input: a clause log is not
 trusted and its terms are not sort-checked, and an instance over (store A 1/2 5), A an array
 over Int, contradicts read-over-write. No other array operator is read: an input with a
 constant array, map or a lambda is refused, and so is one over arrays with Bool elements.
@@ -129,7 +132,9 @@ class Graph:
         self.read = {}  # the array sorts of the input by z3's id: (the z3 sort, its tuple)
         self.declared = {}  # the functions of the input by z3's id: (the z3 one, (name, parameter sorts, sort))
         self.axioms = {}  # the array sorts with a store: (select number, store number, the `arr` node)
-        self.indices = {}  # the functions `(_ array-ext I)` of the array sorts, by number: I
+        # the numbers of the functions `(_ array-ext I)` of the array sorts (the place I of an index
+        # term is never asked for: an instance has its own terms, each made at its place)
+        self.indices = set()
         # the nodes asserted after the input's assertions, in the order they were made, each with
         # its place: the `arr` nodes (store) and the instances of extensionality (extensionality)
         self.added = {}
@@ -251,7 +256,7 @@ class Graph:
         if not isinstance(array, tuple) or self.sorts[args[1]] != array or not 0 <= place < len(array) - 2:
             raise ValueError("unsupported array-ext %d of %d arguments" % (place, len(args)))
         node = self.application("(_ array-ext %d)" % place, (array, array), array[1 + place], args, builtin=True)
-        self.indices[self.nodes[node][1][0]] = place
+        self.indices.add(self.nodes[node][1][0])
         return node
 
     def extensionality(self, a, b):
@@ -264,18 +269,25 @@ class Graph:
 
         with the index terms of this pair in this order, one for each place. It is true of the
         arrays of a model: two functions that are not equal differ at an index tuple, and that
-        tuple is what Z3 means by the terms K (an input that states them is read with that
-        meaning; for any other input a model is extended by such a function). So asserting it
-        is part of the reading, as `arr SEL STO` is, and loses no model of the input
-        (lean/Z3Checker/README.md); what follows from it is the checker's to decide (an `a`
-        step). Which pairs to take is the normalizer's choice, from a log that is not trusted,
-        so what is true of every pair it may ask for has to be seen here:
+        tuple is what the terms K are by Z3's documentation (Z3_OP_ARRAY_EXT) and to the core
+        that writes the clause log. An input that states them is read with that meaning, which
+        is not always the default solver's: it leaves a stated term free until it decides
+        whether A and B differ, and answers sat on (= (select A 0) 1), (= (select B 0) 2),
+        (= (select A K) (select B K)), which has no model as read here. For any other input a
+        model is extended by such a function. So asserting it is part of the reading, as `arr
+        SEL STO` is, and loses no model of the input (lean/Z3Checker/README.md); what follows
+        from it is the checker's to decide (an `a` step). Which pairs to take is the
+        normalizer's choice, from a log that is not trusted, so what is true of every pair it
+        may ask for has to be seen here:
 
         - only terms of the input (`input`). Z3 has checked their sorts, so each is an array of
           a model. A term of the log may be (store A 1/2 5) with A an array over Int (the graph
           compares no sorts: 1 and 1.0 are one node): read-over-write, which the checker has at
           every index, makes it another element than A that reads as A does at every integer,
-          and the instance for the two is false;
+          and the instance for the two is false. (Z3 does parse (store A 0.5 5) in an input, as
+          (store A (to_int 0.5) 5). `from_z3` refuses `to_int`, and this rests on its never
+          reading a coercion as its argument: that would make the store at 1/2 a term of the
+          input);
         - only instances, never an axiom for all arrays of a sort: that two elements with the
           same reads at every index tuple are one contradicts read-over-write in the same way,
           at index lists of another length."""
@@ -287,6 +299,13 @@ class Graph:
         reads = self.node("=", [self.select([a] + indices), self.select([b] + indices)], "Bool")
         instance = self.node("|", [equal, self.node("!", [reads], "Bool")], "Bool")
         return instance, self.added.setdefault(instance, len(self.added)), equal, reads
+
+    def unused(self, instance):
+        """Take back the instance that `extensionality` has just added and that no step names:
+        it is the node added last, so the places of the others stay. A certificate then asserts
+        an instance only where a step rests on it, whatever pairs a log asks for."""
+        if self.added.pop(instance) != len(self.added):
+            raise ValueError("an instance that is not the node added last is taken back")
 
     def function(self, name, params, sort, builtin=False):
         """The number of the function `name` from the sorts params to `sort`: one for each name
@@ -1547,9 +1566,15 @@ class Normalizer:
             kind, args = g.nodes[sides[0][1][2]]
             if kind not in refcheck.APPLICATIONS or args[0] not in g.indices:
                 continue
+            asserted = len(g.added)
             made = g.extensionality(*args[1:])
-            if made is None or sorted(g.nodes[made[3]][1]) != sorted(g.nodes[l - 1][1]):
-                continue  # (an instance that is not the lemma's stays asserted: it is true)
+            if made is None:
+                continue
+            fresh = made[1] == asserted  # added for this lemma: no earlier step names it
+            if sorted(g.nodes[made[3]][1]) != sorted(g.nodes[l - 1][1]):
+                if fresh:
+                    g.unused(made[0])  # an instance that is not the lemma's is not asserted
+                continue
             place, equal = made[1:3]
             # the equality of the arrays as the lemma writes it, which is the instance's by its key
             equal = next((abs(s) - 1 for s in stated if s < 0 and g.nodes[abs(s) - 1][0] == "="
@@ -1562,6 +1587,8 @@ class Normalizer:
             h = self.rup_hint(lits, [cid] + preferred)
             if h is None:
                 self.retract(len(self.out) - 1, {cid})
+                if fresh:
+                    g.unused(made[0])
                 return None
             return self.emit("r", lits, " ; " + " ".join(map(str, h)))
         return None

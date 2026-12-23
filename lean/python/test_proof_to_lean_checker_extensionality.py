@@ -57,7 +57,20 @@ What the tests assert:
   the same for `(store A 0.5 6)`, and `A` would hold 5 and 6 at 1/2: with the two instances
   asserted, a log refutes any input. The lemmas over such terms are not justified (added with
   the fix, iteration 185: a normalizer that asserted an instance for any two array nodes
-  accepted these logs).
+  accepted these logs). The logs name the index of the store and `A` in either order, so that
+  each of the two arrays has to be a term of the input, and the same logs are not accepted for
+  an input that has `(store A 0.5 5)` itself: Z3 parses it as `(store A (to_int 0.5) 5)`, a
+  store at an integer, which is not the store at 1/2 of the log;
+- an index that the input states is read as an index where its two arrays differ if they do,
+  which is Z3's documentation of the term and what the core that writes the clause log does.
+  `(= (select A 0) 1)`, `(= (select B 0) 2)` and equal reads at the index of `A` and `B` have no
+  model then, and the input certifies on Z3's own clause log. (Z3's default solver answers
+  `sat` on it, Z3 5.5.0: it leaves the term free until it decides whether the arrays differ.
+  That answer is not asserted here.) So `satisfiable`, the default solver, is no oracle for a
+  row that states an index: `satisfiable_as_read` adds the instance of each stated pair, and
+  every row that is to be satisfiable is satisfiable with them;
+- only an instance that a step names is asserted: a lemma that asks for an instance and is not
+  justified by it leaves no assertion, and takes none away that an earlier step names.
 
 Before the fix every test fails at its first input ("unsupported log operator: _ array-ext 0",
 or "unsupported operator: Ext" where the input states the index). The refusals pass before the
@@ -73,10 +86,13 @@ stop at something else once the lemma is read (an input clause Z3 rewrote, `euf`
 not justified).
 """
 
+import itertools
 import re
 import sys
 import unittest
 from pathlib import Path
+
+import z3
 
 import lean_arena
 import proof_certificate
@@ -229,6 +245,33 @@ FORGED = [
      "the array below the store, at the index of the store and B: B is the store, A is 0 at x, v = 1"),
 ]
 
+# An input that states the index of two arrays and does not say that they differ: they differ at
+# 0, and the reads at the index are equal. No model as the index is read (and Z3's default
+# solver answers sat: the term is free to it until it decides whether A and B differ).
+STATED = ["(= (select A 0) 1)", "(= (select B 0) 2)", same("A", "B", AB)]
+
+# Lemmas that ask for an instance and are not justified by it, around one that is: the first
+# names the index of A and C (its reads are those of A and B), the last the index of A and B
+# (with a read of C). The input has the three arrays, so that an instance may be made for any two.
+UNUSED_INPUT = ["(not (= A B))", same("A", "B", AB), "(= (select C 0) 0)"]
+UNUSED_FIRST = """(define-const $1 Proof (array (not (= A B)) %s))
+(infer (= A B) (not %s) $1)""" % (same("A", "B", AC), same("A", "B", AC))
+UNUSED_LAST = """(define-const $3 Proof (array (not (= A B)) (= (select A %s) (select C %s))))
+(infer (= A B) (not (= (select A %s) (select C %s))) $3)""" % (AB, AB, AB, AB)
+
+
+def unused_log(first, last):
+    """The clause log of (not (= A B)) and equal reads at the index of A and B, with the lemma of
+    extensionality for A and B; before it and after it a lemma that is none, if asked for."""
+    lines = [LOG_DECLARATIONS.strip(), "(assume (not (= A B)))", "(assume %s)" % same("A", "B", AB),
+             "(declare-fun array (Bool Bool) Proof)", "(declare-fun rup () Proof)"]
+    lines += [UNUSED_FIRST] if first else []
+    lines += ["(define-const $2 Proof (array (not (= A B)) %s))" % same("A", "B", AB),
+              "(infer (not %s) $2)" % same("A", "B", AB)]
+    lines += [UNUSED_LAST] if last else []
+    return "\n".join(lines + ["(infer rup)"]) + "\n"
+
+
 # A function of the input's own with the name of Z3's index, as the log prints it: nothing is
 # known of it. (Z3 lets no input declare `array-ext` itself.)
 OWN = [
@@ -277,12 +320,22 @@ BENCHMARKS = [
 # extensionality asserted for arrays that only the log has: S = (store A I 5) and T = (store A I 6)
 # with an index I that is no integer. For each of the two: the lemma, read-over-write at the index
 # K where it differs from A (K is an integer and I is not, so the reads are equal and the store
-# is A), the value at I, and the congruence of the reads at I.
+# is A), the value at I, and the congruence of the reads at I. K is the index of the store and A
+# or that of A and the store (PAIR): the instance is refused for either.
 ANY_INPUT = "(declare-const A (Array Int Int))\n(assert (= (select A 0) 0))\n(check-sat)\n"
 NOT_AN_INDEX = ["0.5", "(/ 1 2)"]
+PAIRS = ["NAME A", "A NAME"]
+# The same with the two stores written in the input. Z3 makes (store A (to_int INDEX) 5) of
+# (store A INDEX 5), a store at 0, which is another array than the one the log writes.
+COERCED = """(declare-const A (Array Int Int))
+(assert (= (select A 0) 0))
+(assert (= (select (store A INDEX 5) 7) (select A 7)))
+(assert (= (select (store A INDEX 6) 7) (select A 7)))
+(check-sat)
+"""
 WRITE_LOG = """
 (define-const NAME (Array Int Int) (store A INDEX VALUE))
-(define-const $kNAME Int ((_ array-ext 0) NAME A))
+(define-const $kNAME Int ((_ array-ext 0) PAIR))
 (define-const $eNAME Proof (array (not (= NAME A)) (= (select NAME $kNAME) (select A $kNAME))))
 (infer (= NAME A) (not (= (select NAME $kNAME) (select A $kNAME))) $eNAME)
 (define-const $wNAME Proof (array (not (= INDEX $kNAME)) (not (= (select NAME $kNAME) (select A $kNAME)))))
@@ -298,19 +351,49 @@ WRITE_LOG = """
 """
 
 
-def forged_log(index):
-    """The clause log above for the index term `index`."""
+def forged_log(index, pair=PAIRS[0]):
+    """The clause log above for the index term `index`, with the index where a store and A differ
+    that of `pair`."""
     lines = ["(declare-fun A () (Array Int Int))", "(assume (= (select A 0) 0))",
              "(declare-fun array (Bool Bool) Proof)", "(declare-fun farkas (Real Bool) Proof)",
              "(declare-fun euf (Bool Bool Proof) Proof)", "(declare-fun cc (Bool) Proof)",
              "(declare-fun rup () Proof)"]
-    lines += [WRITE_LOG.strip().replace("NAME", name).replace("VALUE", value) for name, value in (("$s", "5"), ("$t", "6"))]
+    lines += [WRITE_LOG.strip().replace("PAIR", pair).replace("NAME", name).replace("VALUE", value)
+              for name, value in (("$s", "5"), ("$t", "6"))]
     held = ["(= (select $s INDEX) 5)", "(= (select $s INDEX) (select A INDEX))", "(= (select $t INDEX) 6)",
             "(= (select $t INDEX) (select A INDEX))"]
     lines.append("(define-const $z Proof (farkas %s))" % " ".join("1 " + literal for literal in held))
     lines.append("(infer %s $z)" % " ".join("(not %s)" % literal for literal in held))
     lines.append("(infer rup)")
     return "\n".join(lines).replace("INDEX", index) + "\n"
+
+
+def satisfiable_as_read(source):
+    """Whether the input has a model in which every index it states, ((_ array-ext I) a b), is the
+    component number I of an index tuple where a and b differ if they do: the input with the
+    instance of extensionality for each pair of arrays whose index it states (a place that is
+    not stated is a constant of its own). An input that states no index is not changed."""
+    context = z3.Context()
+    assertions = z3.parse_smt2_string(source, ctx=context)
+    stated, seen, pending = {}, set(), list(assertions)
+    while pending:
+        term = pending.pop()
+        if term.get_id() in seen or not z3.is_app(term):
+            continue
+        seen.add(term.get_id())
+        if term.decl().kind() == z3.Z3_OP_ARRAY_EXT:
+            pair = (term.arg(0).get_id(), term.arg(1).get_id())
+            stated.setdefault(pair, (term.arg(0), term.arg(1), {}))[2][term.decl().params()[0]] = term
+        pending.extend(term.children())
+    solver = z3.Solver(ctx=context)
+    solver.add(assertions)
+    for left, right, terms in stated.values():
+        places = z3.Z3_get_array_arity(context.ref(), left.sort().ast)
+        indices = [terms.get(place, z3.FreshConst(left.sort().domain_n(place), "index")) for place in range(places)]
+        solver.add(z3.Or(left == right, z3.Select(left, *indices) != z3.Select(right, *indices)))
+    answer = solver.check()
+    assert answer != z3.unknown, source
+    return answer == z3.sat
 
 
 def hints(premises, clause):
@@ -361,6 +444,8 @@ class CheckerExtensionalityTests(unittest.TestCase):
 
     def not_accepted(self, source, log, model):
         self.assertTrue(satisfiable(source), "the row is to be a satisfiable input (%s):\n%s" % (model, source))
+        self.assertTrue(satisfiable_as_read(source), "the row is to be satisfiable with each index it states "
+                        "where the two arrays differ (%s):\n%s" % (model, source))
         result = verified(source, log)
         self.assertFalse(result["accepted"], "a satisfiable input is accepted (%s): %s\n%s\nclause log:\n%s"
                          % (model, result["detail"], result["certificate"], log))
@@ -438,9 +523,10 @@ class CheckerExtensionalityTests(unittest.TestCase):
                 self.not_accepted(source_of(assertions, DECLARATIONS), log, model)
 
     def test_an_instance_is_over_arrays_of_the_input(self):
-        for index in NOT_AN_INDEX:
-            with self.subTest(index=index):
-                log = forged_log(index)
+        for index, pair in itertools.product(NOT_AN_INDEX, PAIRS):
+            with self.subTest(index=index, pair=pair):
+                log = forged_log(index, pair)
+                self.assertIn("((_ array-ext 0) %s)" % pair.replace("NAME", "$s"), log)
                 self.not_accepted(ANY_INPUT, log, "A is 0 everywhere")
                 # every other step of the log is justified: what stops it is the two lemmas
                 result = verified(ANY_INPUT, log)
@@ -450,6 +536,39 @@ class CheckerExtensionalityTests(unittest.TestCase):
                 added = [int(line.split()[1]) for line in lines if line.startswith("A ")][1:]
                 self.assertEqual({node_lines(result["certificate"])[node][0] for node in added}, {"arr"},
                                  "an instance over a term of the log is asserted:\n" + result["certificate"])
+                self.not_accepted(COERCED.replace("INDEX", index), log, "A is 0 everywhere: the stores are at 0")
+
+    def test_an_index_stated_by_the_input_is_where_its_arrays_differ(self):
+        source = source_of(STATED, DECLARATIONS)
+        self.assertFalse(satisfiable_as_read(source), "the row is to have no model with the index where A and B "
+                         "differ")
+        log = clause_log(source)  # Z3's own: the core that writes it reads the index that way
+        self.assertIn("array-ext", log)
+        self.certified(source, log)
+        for position, left_out in enumerate(STATED):
+            with self.subTest(without=left_out):
+                self.not_accepted(source_of(STATED[:position] + STATED[position + 1:], DECLARATIONS), log,
+                                  "A and B are equal, or differ at 0 only and the index is 0")
+
+    def test_only_an_instance_that_a_step_names_is_asserted(self):
+        source = source_of(UNUSED_INPUT, DECLARATIONS)
+
+        def asserted_and_named(certificate):
+            """(the kinds of the nodes asserted after the input's, the assertions that the `a` steps name)."""
+            lines = certificate.splitlines()
+            asserted = [int(line.split()[1]) for line in lines if line.startswith("A ")]
+            return ([node_lines(certificate)[node][0] for node in asserted[len(UNUSED_INPUT):]],
+                    sorted(int(line.split()[2]) for line in lines if line.startswith("a ")))
+
+        alone = asserted_and_named(self.certified(source, unused_log(False, False)))
+        self.assertEqual(alone, (["|"], [0, 1, 3]), "one instance, named by the step of the lemma")
+        for first, last in ((True, False), (False, True), (True, True)):
+            with self.subTest(first=first, last=last):
+                result = verified(source, unused_log(first, last))
+                self.assertFalse(result["accepted"], result["detail"])
+                self.assertIn("'array lemma not justified': %d" % (first + last), result["detail"])
+                # what is asserted and what the steps name is as without the lemmas that failed
+                self.assertEqual(asserted_and_named(result["certificate"]), alone, result["certificate"])
 
     def test_benchmarks_over_equal_arrays_certify(self):
         for name, changed_text, model in BENCHMARKS:

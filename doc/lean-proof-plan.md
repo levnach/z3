@@ -6963,7 +6963,13 @@ store node, and with the instances for that node and for `(store A 0.5 6)`
 asserted a log refutes any input (the test generator's prototype, which took
 any two array nodes, accepted a satisfiable input with such a log;
 `test_an_instance_is_over_arrays_of_the_input`). The two orders of a pair are
-two index terms, and no symmetry is assumed (to Z3 they are one index).
+two index terms, and no symmetry is assumed (to Z3 they are one index). An
+input that states an index itself (the arena's unit tests; no SMT-LIB input)
+is read with the term's documented meaning, which is the `sat.smt` core's and
+not always the default solver's: it answers `sat` on `(= (select A 0) 1)`,
+`(= (select B 0) 2)` and equal reads at the index of `A` and `B`, which the
+route certifies `unsat` on Z3's own log (pinned, with the README saying so).
+An instance that does not justify the lemma that asked for it is not asserted.
 On the trimmed logs saved by the last sweep of the sample (same files, same
 limits): QF_AX 0 -> 22 of 25 certified, QF_AUFLIA 17 -> 19 of 25
 (storecomm_t1_np_sf_ni_00020_006, storecomm_t2_np_sf_ni_00030_007), the

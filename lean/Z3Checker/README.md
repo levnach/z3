@@ -337,10 +337,18 @@ terms `((_ array-ext I) a b)`, applications of a function of the array sort and 
 declare `array-ext`). Like `arr SEL STO` the assertion is part of the reading, and the
 checker's proof says only what follows from it. It is the right thing to assert because a
 model of the input gives a model of the graph in which it holds: the arrays of the model are
-functions, two that are not equal differ at an index tuple, and such a tuple is what Z3 means
-by the terms `k..`. An input may state them (the unit tests of the Lean Arena do), and is
-then read with that meaning; for any other input, give the function such a tuple's
-component at every two arrays that differ. In the model of the graph described above the
+functions, two that are not equal differ at an index tuple, and such a tuple is what the
+terms `k..` are by Z3's documentation (`Z3_OP_ARRAY_EXT`: "an index, such that the arrays are
+different if they are different on the index") and to the core that writes the clause log
+(`sat.smt`). An input may state them (the unit tests of the Lean Arena do; no SMT-LIB input
+does), and is then read with that meaning: the theorem for such an input is about the models
+in which the function is that. Z3's default solver does not always take a stated term so. It
+leaves it a free function until it decides whether the two arrays differ, and answers `sat`
+on `(= (select A 0) 1)`, `(= (select B 0) 2)`, `(= (select A k) (select B k))` with `k` the
+index of `A` and `B`, which has no model as read here and which this route certifies
+`unsat` on Z3's own clause log
+(`test_an_index_stated_by_the_input_is_where_its_arrays_differ`). For any other input, give
+the function such a tuple's component at every two arrays that differ. In the model of the graph described above the
 terms `a` and `b` have the numbers of their arrays, `(= a b)` its truth value, the reads the
 values at the tuple, and the function its values on the arguments that occur, so the
 instance holds. (An index of a Real sort is a Real-sorted application as any other in the
@@ -363,9 +371,13 @@ Int is a store node. With the instance for that node and `A` asserted, the index
 two differ is an integer, read-over-write gives equal reads there, so the two are equal and
 `A` holds 5 at 1/2; the same with 6 refutes any input. A term of the input has the sorts Z3
 checked, and its value in the model above is the number of an array of the input's model,
-for which the instance is true. What this costs is completeness: a lemma about an array
-that Z3 built while simplifying the input, and that the input does not have, is not
-justified.
+for which the instance is true. (Z3's parser takes `(store A 0.5 5)` in an input, as `(store
+A (to_int 0.5) 5)`. `z3cert.py` refuses `to_int`; were it read one day, it has to be read as
+a function, never as its argument, or the store at 1/2 is a term of the input.) What this
+costs is completeness: a lemma about an array that Z3 built while simplifying the input, and
+that the input does not have, is not justified. An instance that a lemma asks for and that
+does not justify it is taken back, so a certificate asserts an instance only where a step
+names it.
 
 An application's function is a number in the certificate, and the congruence step identifies
 applications by it; the name after ` ; ` on its node line is for the reader. `z3check` refuses
