@@ -1,0 +1,111 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Check products of Int terms in the verified Lean checker z3check</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Check products of Int terms in the verified Lean checker z3check</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/191">#191</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+- The verified route (`lean/checker/z3cert.py`, then the compiled `z3check` from `lean/Z3Checker`) reads a product of two or more Int terms: a node `prod A B..` valued by the product of its factors&#x27; values, and one checked step `m` for an equality multiplied by a term, proved sound in `Proof/Prod.lean`.
+- Before, any input with `(* x y)` was refused whole (`nonlinear product`). `log nla / Int, binary` was the one class of the Lean Arena that was `z3check FAIL`; it is ACCEPT now (verified rules ACCEPT 17 -&gt; 18, FAIL 1 -&gt; 0, UNSOUND 0).
+- The statement of `check_unsat` is unchanged, with no `sorry` and no new axiom. Products of Real terms stay refused, by the normalizer and by `check` itself.
+- No C++ change, no limit changed, the scripts route (`proof_to_lean.py`) untouched.
+- Not covered: the other lemmas of Z3&#x27;s nonlinear solver, so `(= (* x y) 7)` with both factors between 1 and 7 still ends at `cut lemma not justified`.
+
+## Motivation
+
+`z3cert.py` read a product only when all factors but one were numerals and raised `nonlinear product` at any other, before any step of the log was looked at. So nothing of such an input was checked, whatever its refutation needs: all 87 unsatisfiable inputs of a probe of 88 small inputs with a product were refused, including those whose refutation is linear in the products (`(= (* x y) 4)` against `(= (* x y) 5)`). Two things were missing: products as terms of their own, and a step for the lemma Z3 logs when a factor has a value or equals another term (`(not (= x 2))` or `(= (* x y) (* 2 y))`, hint `nla` or a congruence of `*` with hint `euf`).
+
+Products of Real terms are deliberately not part of this. `check_unsat` is about rational values of the Real terms, which loses nothing for linear constraints; `u * u = 2` has a real solution and no rational one.
+
+## Changes
+
+**Checker (`lean/Z3Checker`)**
+- `Basic.lean`, `Keys.lean`, `Parse.lean`: `Node.prod xs`, certificate line `n ID prod A B..` (two or more factors, a parse error otherwise). Its value is the product of the factors&#x27; values. In the linear forms it is an integer variable of its own when every factor has an integer-valued linear form, and has no linear form otherwise.
+- `Check.lean`: step `m ID LIT... ; T W...` (`Step.prod`, `factors`, `prodLin`, `prodOk`). For a premise `P = 0` and the term node `T`, each term `c * v` of `P` names the node `W` of `v * T`, tested by factors; the step is accepted when a literal of the clause has the key of `Σ c * W + const(P) * T = 0`. The step names its nodes, so the check is a fold with no search.
+- `Check.lean`, `productsInt`: `check` derives nothing from a certificate in which some `prod` node has a factor that is not integer-valued.
+- `Proof/Prod.lean` (new), `Proof/Node.lean`, `Proof/Sound.lean`: the soundness of the node and the step.
+- `Main.lean` (after the review): the summary line of such a refused certificate ends with `refused: a product with a factor that is not integer-valued`. `check` is not changed by this.
+
+**Normalizer and mirror (`lean/checker`)**
+- `z3cert.py`, `mul_node`: one node for the ways Z3 writes one product (numeral factors and scales into a `* Q` around it, products of products spliced, factors sorted).
+- `z3cert.py`, `Normalizer.product`: looks for the `m` step for hint `nla` (the hint&#x27;s polynomial refutation is not read) and for an `euf` lemma that neither congruence nor a linear step justifies.
+- `refcheck.py`: node `prod`, `factors`, `product_ok`, step `m`, the same refusal; two alignments with the Lean parser and `farkasGo`.
+- After the review: whether a product is one of Int terms is decided by the product&#x27;s own sort (see Review 1); `refcheck.py` reports the refusal as `z3check` does (see Review 3).
+
+**Tests (`lean/python`)**
+- Pinned, all six failed before the change (`nonlinear product`) and pass now:
+  - `test_proof_to_lean_arena.TestLeanArena.test_log_nla__prime_product`
+  - `test_proof_to_lean_arena.TestLeanArena.test_log_nla__square_seven`
+  - `test_proof_to_lean_arena.TestLeanArena.test_log_nla__application_factor`
+  - `test_proof_to_lean_checker_products.CheckerProductTests.test_products_are_terms_of_their_own`
+  - `test_proof_to_lean_checker_products.CheckerProductTests.test_a_product_with_an_equal_factor`
+  - `test_proof_to_lean_checker_products.CheckerProductTests.test_product_lemmas_are_checked`
+- Not pinned, same module: `test_the_checkers_on_certificates_written_by_hand`, and after the review `test_an_int_product_beside_a_real_term_of_the_same_form`, `test_a_product_lemma_logged_without_its_premise`, `test_the_refusal_of_a_product_is_said`.
+- `test_proof_to_lean_checker_input_reading_cost.py`: the row that recorded the `nonlinear product` refusal is replaced by two rows that are still refused (products of Real terms).
+
+**Docs and arena**
+- `lean/Z3Checker/README.md`, the header of `z3cert.py`, `doc/lean-proof-plan.md`.
+- Arena round 183 (`LeanArena.md`, `lean/arena/results.json`, `rounds.json`, `doc/lean-arena/`), recorded again after the review fixes: the same results apart from timings.
+
+## Verification
+
+All on the final commit `bf03796e5`, working tree clean, one Lean user at a time, 2026-12-23. Logs are in `state/iter-183/scratch/integrate/` (`verify/` for the list below).
+
+| command | result |
+| --- | --- |
+| each pinned id alone, `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v &lt;id&gt;` in `lean/python` | 6 of 6 `OK`, 0.29 to 0.87 s each |
+| `lake build z3check Z3Checker Z3Checker.Proof` in `lean/` | `Build completed successfully (57 jobs)` |
+| `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest discover -s . -p &#x27;test_proof_to_lean_checker_*.py&#x27;` | `Ran 127 tests in 88.7s OK` |
+| `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_arena` | `Ran 179 tests in 26.3s OK` |
+| `python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean*.py&#x27;` | `Ran 1120 tests in 1297.2s OK (skipped=60)`; slowest test 87 s |
+| `python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;` | `Ran 130 tests in 28.3s OK` |
+| `./scripts/check_lean.sh` | `Build completed successfully (102 jobs). Lean checks passed.` |
+| `python3 -m unittest discover -s z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;` | `Ran 50 tests in 17.5s OK` |
+| `python3 lean_arena.py run --jobs 4 --round 183`, then `record` | scripts ACCEPT 32, PARTIAL 7, FAIL 1, UNSUPPORTED 17, NO CASE 21, UNSOUND 0 (unchanged); verified ACCEPT 18, PARTIAL 0, FAIL 0, UNSUPPORTED 6, NO CASE 10, UNSOUND 0 |
+
+Two notes on that list:
+- The full suite was the last step of a list that started at the previous commit (`dfb754ecf`). `bf03796e5` was committed at 00:55:52 and the suite step started at 00:55:58, so the suite ran on the final commit; the driver&#x27;s log header still names `dfb754ecf`. Every other row was run again afterwards, in a list whose header names `bf03796e5`.
+- Both `lake` builds replayed from the build cache: after the review only `Main.lean` changed under `lean/Z3Checker`, and `lake build z3check` rebuilt it. The reviewer&#x27;s from-scratch proof build and axiom check (`check_unsat` depends on `propext`, `Classical.choice`, `Quot.sound` only) are in `state/iter-183/scratch/review/`.
+
+Coverage, measured on the final tree:
+
+| what | before (`a2c7de564`) | after |
+| --- | --- | --- |
+| 88 small inputs with a product (87 unsatisfiable, one satisfiable control) | 0 certify | 24 certify; the control is not accepted |
+| arena, verified route | 17 ACCEPT, 1 FAIL | 18 ACCEPT, 0 FAIL |
+| 74 sample files without products, base normalizer against the tree | 51 certify | 51 certify, 0 lost, 71 certificates the same bytes, 3 the same refusal |
+
+Fuzzing on the final tree (no Lean process; the compiled `z3check`):
+- Implementer&#x27;s product fuzz, a new seed (500 inputs): 84 certify, `z3check` and `refcheck.py` agree on all and on 418 mutants; 126 mutants accepted, none satisfiable for Z3.
+- Reviewer&#x27;s reading fuzz (3,000 inputs, 225,600 evaluations of an assertion against its graph node): 0 misread, identical tallies before and after the review fix.
+- Reviewer&#x27;s forged-claim fuzz (1,600 claims), weakening fuzz (587 satisfiable variants) and lax-normalizer check (57 certificates, 35 with an untested `m` step): nothing false accepted.
+- A fuzz written for Review 1 (2,600 inputs where Int products share factor nodes with Real terms): see Review 1.
+
+CI: the new module and the arena tests run in `.github/workflows/lean-proofs.yml` (nightly and on demand), job &quot;Lean proof checks&quot;, step &quot;Check native proofs in Lean&quot; (`scripts/ci_lean_proofs.sh`, by discovery over `test_proof_to_lean*.py`). They elaborate no Lean, are in the fast tier and take under 3 s. `ci.yml` does not reach them.
+
+Not run: the two `proof_matrix.py --lean` cells of the releaseClang job (they exercise the scripts route, which is untouched), `test-z3` and `test_benchmarks.py` (no C++ change).
+
+## Review
+
+Verdict: APPROVE, no blocker, no major. One minor and four nits.
+
+1. **minor, fixed** — An Int product was refused as `unsupported product of Real terms` when a Real term of the same form as one of its factors was read first (`(ite p 1 2)` and `(ite p 1.0 2.0)` share a node, which keeps the sort of whichever came first), and certified in the other assertion order. Confirmed. The same defect was in the log reading, which the review did not name. Fix: the product&#x27;s own sort decides (Z3&#x27;s sort of the term in the input; in the log the sort its `define-const` declares, else the factors&#x27; sorts as the log writes them). Soundness does not rest on this test: `productsInt` in the checker is unchanged, and a new test shows a log that lies about the sort being refused by `check`.
+   Evidence, 2,600 generated inputs, reviewed code against the fix: 593 wrong refusals before, 0 after; 42 inputs gained, 0 lost; 0 of 982 satisfiable variants accepted; every input with a Real product still refused. The new test fails on the reviewed code and on two mutants of the fix.
+2. **nit, fixed by a test** — The second product attempt of an `euf` lemma (on the hint&#x27;s literals) was reached by no test. `test_a_product_lemma_logged_without_its_premise` reaches it with a hand-written log and fails when the branch is removed; 16 forged conclusions are not accepted that way, also with a normalizer that does not test the step itself. I kept the branch rather than deleting it; whether Z3 ever logs this shape is not known.
+3. **nit, fixed** — A certificate refused for a product that is not integer-valued gave no reason, and the two checkers counted its steps differently. Both now end their summary with the reason, and `refcheck.py` counts as `z3check` does. My first version put the reason into the dictionary of step counts and broke a fuzz script that reads it; it is an attribute now (`Steps.refused`, commit `bf03796e5`).
+4. **nit, not fixed** — The certificate is quadratic in the depth of a right-nested product. Confirmed: depth 1,600 gives a 5.7 MB certificate from a 70 kB input (0.4 s to normalize, 0.18 s to check). Splicing the inner factors is what makes Z3&#x27;s rewritings one node, and the pinned row &quot;a product of a product&quot; needs it, so avoiding this means writing only reachable nodes, which is a change of its own. See follow-ups.
+5. **nit, fixed** — `Normalizer.infer` did not say that the literals of an `nla` hint are never read. It has a docstring now.
+
+Reviewer&#x27;s suggestions not taken: a reading test in the module that evaluates assertions against graph nodes at points (it needs two evaluators, about 100 lines; the reviewer&#x27;s script was rerun instead), and the `m` step for bounds (a new feature, see follow-ups).
+
+## Risks and follow-ups
+
+- **The reading is the trust boundary.** `mul_node`&#x27;s normal form must mean the product Z3 parsed. This is tested (9 misreading rows, the fuzz above), not proved.
+- **A stricter checker than normalizer.** `(* 1/2 (* 2 x))` as a factor is integer-valued and refused by the checker; such a certificate is refused, never wrongly accepted.
+- **Certificate size for deeply nested products** (Review 4): quadratic in the depth; about 200 MB at depth 10,000 by extrapolation, not measured. The base refused such inputs at once.
+- **Cost of `Normalizer.product` on a wide `euf` lemma over many products** was not measured.
+- Follow-ups, largest first by refused fuzz inputs: `nla-unsupported` lemmas that are a bound (the `m` step for the keys `normLe total` and `normLe (-total)`); `cut` lemmas over products; `nla` lemmas with premises; products of Real terms (needs `check_unsat` over the reals); input clauses Z3 simplified using products (left as obligations).
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+</pre></body></html>
