@@ -53,8 +53,17 @@ step for (or q r) from the two.
 that hold before and after: that every input of the tables makes Z3 log a clause that no single
 assertion implies (so the tables stay about this), and that a clause is not justified from a
 unit the input does not assert.
+
+Since iteration 182 the normalizer puts the left-out literals back (`unit_resolved_assumption`:
+an `a` step for the clause with the complements of the units, which one assertion implies, and
+an `r` step that resolves them away; a unit is a unit clause of the certificate or a conjunct
+of an assertion), and `refute` and `farkas` give a disequality no multiplier. Three tests added
+with that fix are at the end of the class: a unit that the log does not assume (a trimmed log,
+a step cut out by the Lean Arena), a disjunct that only a sum of bounds refutes, and `farkas`
+itself.
 """
 
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -124,6 +133,15 @@ DISEQUALITY_FACTS = {
 UNITS = {"a positive unit": "p", "two units": "s", "a clause used later": "s", "under an implication": "s",
          "a conjunction beside the unit": "s", "a Boolean unit before Int equalities": "s",
          "equalities over a sort beside the unit": "s"}
+
+# Inputs for a log that lacks a disjunct which no unit refutes by itself and a sum of the
+# asserted bounds does (x >= 5 against x <= 0), beside two asserted disequalities over one
+# term. Z3's sat.smt core leaves out only what a unit makes false, so the test edits Z3's log.
+REFUTED_BY_A_SUM = {
+    "an Int bound": (["(>= x 5)", "(or (<= x 0) (= y 1) (= y 2))", "(not (= y 1))", "(not (= y 2))"], "(<= x 0)"),
+    "a Real bound": (["(>= u 1.0)", "(or (<= u 0.0) (= v 1.0) (= v 2.0))", "(not (= v 1.0))", "(not (= v 2.0))"],
+                     "(<= u 0.0)"),
+}
 
 # QF_UF QG-classification qg5 files of the SMT-LIB sample (copied to data/ in earlier
 # iterations). Measured 2026-12-22: Z3's log and its trimming 0.6 and 2.9 s, the normalizer 1.0
@@ -253,6 +271,67 @@ class SimplifiedInputClauseTests(unittest.TestCase):
                 self.assertEqual(answer(source), "sat")
                 result = verified(source, log.replace(line, ""))
                 self.assertFalse(result["accepted"], "a satisfiable input is certified: %s" % result["detail"])
+
+    # ------------------------------------------------------------ added with the fix
+
+    def test_a_unit_that_the_log_does_not_assume_is_taken_from_its_assertion(self):
+        """The log of the whole input less the line that assumes the unit, with the input as it
+        is: a trimmed log need not keep the unit, and a step that the Lean Arena cuts out comes
+        without the clauses before it. The unit is an assertion, so the normalizer assumes it
+        (an `a` step) and the input is certified. (The test above takes the unit away from the
+        input too, and nothing certifies that.)"""
+        for name, unit in UNITS.items():
+            with self.subTest(input=name):
+                assertions = UNIT_SIMPLIFIED[name]
+                source = source_of(assertions)
+                log = clause_log(source)
+                line = "(assume %s)\n" % unit
+                self.assertEqual(log.count(line), 1, log)
+                result = verified(source, log.replace(line, ""))
+                self.assertTrue(result["accepted"],
+                                "the verified route does not certify %s without the unit's line in the log: %s"
+                                % (" ".join(assertions), result["detail"]))
+
+    def test_a_disjunct_that_a_sum_of_bounds_refutes_is_dropped_beside_disequalities(self):
+        """A clause logged without a disjunct that no unit refutes by its key and a Farkas sum
+        of the asserted bounds does: `refute` writes that sum as an `f` step. With y != 1 and
+        y != 2 among the asserted facts it used to hand them to the sum as equalities and
+        write a step that z3check fails. Without the bound the input is satisfiable and is
+        not certified."""
+        for name, (assertions, dropped) in REFUTED_BY_A_SUM.items():
+            with self.subTest(input=name):
+                source = source_of(assertions)
+                log = clause_log(source)
+                clause = re.search(r"(?m)^\(assume (\$\d+) (\$\d+ \$\d+)\)$", log)
+                self.assertIsNotNone(clause, log)
+                self.assertIn("(define-const %s Bool %s)" % (clause.group(1), dropped), log)
+                edited = log.replace(clause.group(0), "(assume %s)" % clause.group(2))
+                result = verified(source, edited)
+                self.assertTrue(result["accepted"], "%s: %s" % (" ".join(assertions), result["detail"]))
+                self.assertRegex(result["certificate"], r"(?m)^f \d+ ", "no Farkas step refutes the disjunct")
+                weaker = source_of(assertions[1:])
+                self.assertEqual(answer(weaker), "sat")
+                result = verified(weaker, edited)
+                self.assertFalse(result["accepted"], "a satisfiable input is certified: %s" % result["detail"])
+
+    def test_a_farkas_sum_gives_a_disequality_no_multiplier(self):
+        """`farkas` on premises with disequalities: y != 1 and y != 2 do not sum to 1 = 0 (as
+        the equalities y = 1 and y = 2 do), and a contradiction of the bounds beside them is
+        found with multiplier 0 on each disequality."""
+        if str(lean_arena.CHECKER_DIR) not in sys.path:
+            sys.path.insert(0, str(lean_arena.CHECKER_DIR))
+        import z3cert
+        x, y = 2, 4
+        apart = [("eq", (((y, 1),), -1), False), ("eq", (((y, 1),), -2), False)]
+        equal = [("eq", (((y, 1),), -1), True), ("eq", (((y, 1),), -2), True)]
+        bounds = [("le", (((x, 1),), 1)), ("le", (((x, -1),), 0))]  # x + 1 <= 0 and -x <= 0
+        self.assertIsNotNone(z3cert.farkas(equal))
+        self.assertIsNone(z3cert.farkas(apart))
+        self.assertIsNone(z3cert.farkas(apart + bounds[:1]))
+        answer = z3cert.farkas([apart[0]] + bounds + [apart[1]])
+        self.assertIsNotNone(answer)
+        self.assertEqual((answer[0], answer[3]), (0, 0), answer)
+        self.assertTrue(answer[1] > 0 and answer[1] == answer[2], answer)
 
 
 if __name__ == "__main__":

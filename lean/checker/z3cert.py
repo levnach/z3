@@ -665,6 +665,7 @@ class Normalizer:
         self.unrefuted = 0  # atoms of `rounded` spent on lemmas it did not refute
         self._arguments, self._scanned = {}, 0  # quotient_argument
         self._quotient_bounds = {}
+        self._unit_ids, self._units_seen = {}, 0  # unit_clauses
         log.argument = self.quotient_argument
 
     def graph_view(self):
@@ -706,10 +707,12 @@ class Normalizer:
 
     # assumptions Z3 simplified in context: a disjunct of an input disjunction dropped as false
     def input_literals(self):
-        """Key -> (signed literal, assertion) for every input node, and the top-level facts."""
+        """Key -> (signed literal, assertion) for every input node, the top-level facts that are
+        atoms (`_facts`: what `refute` sums), and key -> (signed literal, assertion) for every
+        conjunct of an assertion that is no conjunction (`_fact_of`)."""
         if hasattr(self, "_lit_of"):
             return
-        self._lit_of, self._facts = {}, []
+        self._lit_of, self._facts, self._fact_of = {}, [], {}
         for i, a in enumerate(self.assertions):
             stack, seen = [a], set()
             while stack:
@@ -731,6 +734,103 @@ class Normalizer:
             for member in (kn[root][1] if kn[root][0] == "and" else (root,)):
                 if kn[member][0] in ("le", "lt", "eq", "b") and member in self._lit_of:
                     self._facts.append((member, self._lit_of[member][0], i))
+            stack, seen = [root], set()
+            while stack:  # the conjuncts of the assertion, through nested conjunctions
+                member = stack.pop()
+                if member in seen:
+                    continue
+                seen.add(member)
+                if kn[member][0] == "and":
+                    stack.extend(kn[member][1])
+                elif member in self._lit_of:
+                    self._fact_of.setdefault(member, (self._lit_of[member][0], i))
+
+    def unit_clauses(self):
+        """Key -> the id of a unit clause of the certificate with that key. Called between the
+        steps of the log only: every clause emitted by then stays (a search takes back only
+        what it emitted itself), so the table is brought up to date from the clauses added
+        since the last call."""
+        for cid in range(self._units_seen, self.next_id):
+            clause = self.clauses[cid]
+            if len(clause) == 1:
+                self._unit_ids.setdefault(self.k.lit_key(clause[0]), cid)
+        self._units_seen = self.next_id
+        return self._unit_ids
+
+    def unit_resolved_assumption(self, lits):
+        """An input clause that Z3 added without the literals that were false by then: its
+        sat.smt core leaves a literal out of a clause when a unit it already has refutes it,
+        and the log has what is left (p, then (or (not p) q r), is logged as p and (or q r)).
+        No single assertion implies such a clause. One implies the clause with the left-out
+        literals put back (an `a` step), and each of those is the complement of a unit clause
+        that the certificate has, or of a conjunct of an assertion (an `a` step of its own: a
+        trimmed log, or one cut out of a log, need not have the unit); resolving them away is
+        an `r` step. The literals to put back are looked for by key, as the checker reads an
+        `a` step: through the conjunctions and disjunctions of a candidate assertion, a member
+        of the clause as it is, a member that a unit refutes to be put back, the fewest of
+        them. Nothing is taken on trust: a unit that is not there gives no step, and the
+        checker checks the three kinds of step as it does any other.
+        Returns the id of the clause's step, or None with nothing emitted."""
+        units = self.unit_clauses()
+        self.input_literals()
+        kn, neg, facts = self.k.kn, self.k.neg, self._fact_of
+        keys = self.k.target([self.k.lit_key(l) for l in lits])
+        memo = {}
+
+        def refuted(x):
+            """The keys to put back for key x to imply the clause (a tuple), or None."""
+            if x in memo:
+                return memo[x]
+            t = kn[x]
+            found = None
+            if x in keys or t == ("const", False):
+                found = ()
+            elif neg(x) in units or neg(x) in facts:
+                found = (x,)
+            elif t[0] == "and":
+                for m in t[1]:
+                    got = refuted(m)
+                    if got is not None and (found is None or len(got) < len(found)):
+                        found = got
+                        if not found:
+                            break
+            elif t[0] == "or":
+                found = {}
+                for m in t[1]:
+                    got = refuted(m)
+                    if got is None:
+                        found = None
+                        break
+                    found.update(dict.fromkeys(got))
+                found = None if found is None else tuple(found)
+            memo[x] = found
+            return found
+
+        best = None
+        for i in self.candidates(lits):
+            got = refuted(self.k.key(self.assertions[i], True))
+            if got is not None and (best is None or len(got) < len(best[1])):
+                best = (i, got)
+                if len(got) <= 1:
+                    break
+        if best is None:
+            return None
+        assertion, back = best
+        ids = []
+        for x in back:
+            cid = units.get(neg(x))
+            if cid is None:
+                lit, i = facts[neg(x)]
+                cid = self.emit("a", [lit], prefix="%d " % i)
+                self.index(cid)
+            ids.append(cid)
+        whole = list(dict.fromkeys(lits + [-self.clauses[cid][0] for cid in ids]))
+        wid = self.emit("a", whole, prefix="%d " % assertion)
+        if not ids:
+            return wid
+        self.index(wid)
+        hint = propagate(self.clauses, lits, ids + [wid], self.occurrences)
+        return self.emit("r", lits, " ; " + " ".join(map(str, hint)))
 
     def simplified_assumption(self, lits):
         self.input_literals()
@@ -778,10 +878,12 @@ class Normalizer:
         kn = self.k.kn
         lit = self._lit_of[key][0]
         members = kn[key][1] if kn[key][0] == "and" else (key,)
+        # a Farkas sum is over bounds and equalities: a disequality is no premise of one
+        summed = lambda k: kn[k][0] in ("le", "lt") or (kn[k][0] == "eq" and kn[k][2])
         for m in members:
-            if kn[m][0] not in ("le", "lt", "eq") or m not in self._lit_of:
+            if not summed(m) or m not in self._lit_of:
                 continue
-            facts = [f for f in self._facts if kn[f[0]][0] in ("le", "lt", "eq")]
+            facts = [f for f in self._facts if summed(f[0])]
             premises = [kn[m]] + [kn[f[0]] for f in facts]
             coeffs = farkas(premises)
             if coeffs is None:
@@ -1080,7 +1182,9 @@ class Normalizer:
                     # true by its keys, whatever is asserted: `2x != 2y + 1` over the integers
                     cid = self.emit("t", lits)
                 else:
-                    cid = self.simplified_assumption(lits)
+                    cid = self.unit_resolved_assumption(lits)
+                    if cid is None:
+                        cid = self.simplified_assumption(lits)
                     for i in (self.candidates(lits) if cid is None else ()):
                         for radius in (1, 2, 4, None):  # widen only when the derivation fails
                             cid = self.by_cases(lits, conflict_limit=2000, assertion=i, radius=radius)
@@ -1940,7 +2044,8 @@ def farkas(premises):
     t_i < 0 and t_i = 0 to a contradiction (no variable left, and a positive constant, or zero with
     a strict premise used), or None. Equalities and at most one bound are solved by elimination
     (`Equalities`); anything else is an exact rational LP through z3, one equation per variable
-    over the premises that mention it."""
+    over the premises that mention it. A disequality t_i != 0 among the premises is no part of
+    a sum: its multiplier is 0."""
     for i, p in enumerate(premises):  # a false constant premise alone suffices
         if p[0] == "const" and not p[1]:
             return [1 if j == i else 0 for j in range(len(premises))]
@@ -1950,7 +2055,8 @@ def farkas(premises):
     columns, constants = lp_columns(premises)
     strict = [i for i, p in enumerate(premises) if p[0] == "lt"]
     rows = ["(>= y%d 0.0)" % i for i, p in enumerate(premises) if p[0] in ("le", "lt")]
-    rows += ["(= y%d 0.0)" % i for i, p in enumerate(premises) if p[0] == "const"]
+    # no multiplier on a true constant, nor on a disequality (the sum of two is no equality)
+    rows += ["(= y%d 0.0)" % i for i, p in enumerate(premises) if p[0] == "const" or (p[0] == "eq" and not p[2])]
     rows += ["(= %s 0.0)" % lp_sum(columns[v]) for v in sorted(columns)]
     const = lp_sum(constants)
     for use_strict in ([False, True] if strict else [False]):

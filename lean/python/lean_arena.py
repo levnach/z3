@@ -854,24 +854,35 @@ def isolate_log(source, entries, definitions, index, mutant=False):
 
     if kind == "assume":
         # The one assertion of the case that implies the clause justifies it; all of them
-        # together would be unsatisfiable and justify anything.
+        # together would be unsatisfiable and justify anything. Z3 leaves a literal out of an
+        # input clause when a unit it already has refutes it (p, then (or (not p) q r), is
+        # logged as p and (or q r)): no single assertion implies such a clause, and the test
+        # states assertions that imply it together, none of which can be left out. They are
+        # chosen for the clause of the log, so a mutant is stated with the same ones, which do
+        # not imply it (a mutant they imply is skipped: `_follows`).
         context = z3.Context()
-        assertions = z3.parse_smt2_string(source, ctx=context)
+        assertions = list(z3.parse_smt2_string(source, ctx=context))
         declarations = _declarations_of(source)
         negation = z3.parse_smt2_string(declarations + "".join(
             "(assert %s)" % _sexpr_text(expand(claim)) for claim in [_negate(l) for l in entries[index][1:]]),
             ctx=context)
-        justifying = None
-        for assertion in assertions:
+
+        def implied(given):
             solver = z3.Solver(ctx=context)
             solver.set("timeout", 10000)
-            solver.add(assertion, *negation)
-            if solver.check() == z3.unsat:
-                justifying = assertion
-                break
+            solver.add(*given, *negation)
+            return solver.check() == z3.unsat
+
+        justifying = next(([assertion] for assertion in assertions if implied([assertion])), None)
         if justifying is None:
-            raise Unsupported("no single assertion implies the input clause")
-        stated = [declarations, "(assert %s)" % justifying.sexpr()]
+            if not implied(assertions):
+                raise Unsupported("the assertions do not imply the input clause")
+            justifying = assertions
+            for assertion in assertions:
+                rest = [other for other in justifying if other is not assertion]
+                if implied(rest):
+                    justifying = rest
+        stated = [declarations] + ["(assert %s)" % assertion.sexpr() for assertion in justifying]
     else:
         stated = [_sexpr_text(entry) for entry in header if entry[0] in ("declare-sort", "define-sort")
                   or (entry[0] in ("declare-fun", "declare-const") and entry[-1] != "Proof")]
@@ -892,8 +903,11 @@ def isolate_log(source, entries, definitions, index, mutant=False):
     claim = _readable_smt([clause[0] if len(clause) == 1 else "(or %s)" % " ".join(clause)], declarations)[0] \
         if clause else "false"
     if kind == "assume":
-        why = "an input clause of Z3's CNF; the test derives it from one assertion of the case"
-        given = [_readable(justifying)]
+        why = "an input clause of Z3's CNF; the test derives it from %s" % (
+            "one assertion of the case" if len(justifying) == 1 else
+            "the %d assertions of the case that imply it together (Z3 left out the literals that "
+            "its units refute)" % len(justifying))
+        given = [_readable(assertion) for assertion in justifying]
     elif step[-1] == "rup":
         why = "rup: the clause follows by unit propagation from earlier clauses of the log"
         given = _readable_smt([_sexpr_text(formula(clause)) for clause in premises], declarations)

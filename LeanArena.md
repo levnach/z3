@@ -89,8 +89,10 @@ keeps the step with its own justification, and ends with the empty clause. A
 theory lemma also assumes the literals of its hint that the log leaves out of
 the clause (they are true before the search starts); a `rup` step assumes the
 fewest earlier clauses from which it still follows by unit propagation; an
-input clause (`assume`) keeps the one assertion that implies it. Both routes
-read the same small input and clause log.
+input clause (`assume`) keeps the one assertion that implies it, or, where Z3
+left out the literals that its units refute and no single assertion implies
+what is left, assertions that imply it together, none of which can be left
+out. Both routes read the same small input and clause log.
 
 Within a rule, steps are split into classes by their shape. Each test checks
 up to two steps per class of its own input, so that it stands alone. The steps
