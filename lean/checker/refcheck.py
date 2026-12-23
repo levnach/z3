@@ -677,13 +677,20 @@ def farkas_ok(premises, coeffs):
 SECTIONS = {"a": 1, "d": 1, "t": 1, "c": 1, "w": 1, "f": 2, "r": 2, "m": 2, "s": 3}
 
 
+class Steps(dict):
+    """The steps of a certificate counted by (kind, accepted). refused: why none of them is
+    accepted whatever it is, or None."""
+    refused = None
+
+
 def check(text):
+    """(whether the empty clause is derived, the steps: a Steps) of a certificate text."""
     lines = text.splitlines()
     if lines[0] != "z3cert 1":
         raise ValueError("not a z3cert 1 certificate")
     nodes, assertions, clauses, functions = [], [], {}, {}
     keys = Keys(nodes)
-    stats, empty, steps = {}, False, {}
+    stats, empty, steps = Steps(), False, {}
     for line in lines[1:]:
         if not line:
             continue
@@ -807,9 +814,9 @@ def check(text):
     if keys.real_products:
         # a product with a factor that is not integer-valued: nothing of the certificate is
         # accepted. As Z3Checker.check counts: no step is looked at, all of them failed
-        refused = {(head, False): count for head, count in steps.items()}
-        refused["refused"] = "a product with a factor that is not integer-valued"
-        return False, refused
+        stats = Steps({(head, False): count for head, count in steps.items()})
+        stats.refused = "a product with a factor that is not integer-valued"
+        return False, stats
     return empty, stats
 
 
@@ -817,10 +824,9 @@ def main():
     import time
     t = time.time()
     empty, stats = check(open(sys.argv[1]).read())
-    refused = stats.pop("refused", None)  # why no step counts (the one key of `stats` that is no step kind)
     print("checked in %.1fs: empty clause %s; steps %s%s" % (time.time() - t, "derived" if empty else "NOT derived",
                                                                dict(sorted(stats.items())),
-                                                               "; refused: " + refused if refused else ""))
+                                                               "; refused: " + stats.refused if stats.refused else ""))
     return empty
 
 

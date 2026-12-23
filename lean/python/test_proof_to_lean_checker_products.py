@@ -578,19 +578,21 @@ class CheckerProductTests(unittest.TestCase):
                                  + REFUSED)
                 empty, steps = refcheck.check(certificate)
                 self.assertFalse(empty)
-                self.assertEqual(steps, {("a", False): 2, ("r", False): 1, "refused": REFUSED[len("refused: "):]})
+                self.assertEqual(steps, {("a", False): 2, ("r", False): 1})
+                self.assertEqual("refused: %s" % steps.refused, REFUSED)
         with self.subTest("products of integer-valued terms"):
             accepted, summary = z3check(beside_a_refutation(INTEGER))
             self.assertTrue(accepted, summary)
             self.assertNotIn("refused", summary)
-            self.assertEqual(refcheck.check(beside_a_refutation(INTEGER)), (True, {("a", True): 2, ("r", True): 1}))
+            empty, steps = refcheck.check(beside_a_refutation(INTEGER))
+            self.assertEqual((empty, steps, steps.refused), (True, {("a", True): 2, ("r", True): 1}, None))
         with self.subTest("a step that fails for another reason"):
             what, line, replacement = NO_STEP[0]
             certificate = STEP.replace(line + "\n", replacement + "\n")
             accepted, summary = z3check(certificate)
             self.assertFalse(accepted)
             self.assertRegex(summary, r"^empty clause NOT derived; steps checked \d+, failed [12], obligations 0$")
-            self.assertNotIn("refused", refcheck.check(certificate)[1])
+            self.assertIsNone(refcheck.check(certificate)[1].refused)
 
     def test_an_int_product_beside_a_real_term_of_the_same_form(self):
         """Whether a product is one of Int terms is read from the product: z3's sort of the
