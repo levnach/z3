@@ -1,10 +1,12 @@
 """The verified checker z3check on inputs with a product of two terms (nonlinear arithmetic).
 
 The verified route is lean/checker/z3cert.py (the normalizer, not trusted), then the executable
-z3check built from lean/Z3Checker. The normalizer reads a product only when all its factors but
-one are numerals and stops at any other with "nonlinear product", so nothing of such an input is
-checked. In the Lean Arena that is FAIL for `log nla / Int, binary` (log-nla/prime-product), the
-one class of the verified route that fails.
+z3check built from lean/Z3Checker. Until iteration 183 the normalizer read a product only when
+all its factors but one were numerals and stopped at any other with "nonlinear product", so
+nothing of such an input was checked. In the Lean Arena that was FAIL for `log nla / Int, binary`
+(log-nla/prime-product), the one class of the verified route that failed. Now a product of Int
+terms is a node of the graph (`prod`), and the checker has a step for an equality multiplied by
+a term (`m`).
 
 What Z3 logs over a product (* x y):
 
@@ -62,8 +64,8 @@ What the tests assert:
 - every input with one assertion left out is satisfiable and is not accepted with the whole
   input's clause log.
 
-Before the fix every test fails at its first input ("nonlinear product"). The refusals pass
-before the fix for the wrong reason (nothing over a product is read); they are here for what
+Before the fix every test failed at its first input ("nonlinear product"). The refusals passed
+before the fix for the wrong reason (nothing over a product was read); they are here for what
 the fix adds.
 
 Out of this module's reach, and not asserted: the other lemmas of Z3's nonlinear solver listed
@@ -341,6 +343,65 @@ def without_products(source):
     return solver.check() == z3.sat
 
 
+# Certificates written by hand, for the two checkers alone. A refutation that needs no product
+# (p and not p) with one product node more: (what the factor is, the nodes after `bv p`, `! 0`).
+# A product with a factor that is not integer-valued is no node of the checker's graph, and no
+# step of a certificate that has one is accepted.
+NO_INTEGER = [
+    ("a Real variable", ["rv u", "prod 2 2"]),
+    ("a Real variable and an Int one", ["rv u", "iv x", "prod 2 3"]),
+    ("a Real-valued application", ["iv x", "fr 0 2 ; g", "prod 2 3"]),
+    ("a fraction", ["iv x", "k 1/2", "prod 2 3"]),
+    ("the half of a variable", ["iv x", "* 1/2 2", "prod 2 3"]),
+    ("a formula", ["iv x", "prod 0 2"]),
+    ("a product that has such a factor", ["iv x", "rv u", "prod 2 3", "prod 2 4"]),
+]
+INTEGER = ["iv x", "iv y", "prod 2 3", "fi 0 2 ; g", "prod 3 5", "prod 2 4"]
+
+
+def beside_a_refutation(nodes):
+    lines = ["n %d %s" % (number, node) for number, node in enumerate(["bv p", "! 0"] + nodes)]
+    return "\n".join(["z3cert 1"] + lines + ["A 0", "A 1", "a 0 0 1", "a 1 1 -1", "r 2  ; 0 1"]) + "\n"
+
+
+# x = 2 and x * y != 2 * y with the product step written by hand: `m ID LITS ; T W`, T the node
+# of y and W the node of x * y.
+STEP = """z3cert 1
+n 0 iv x
+n 1 iv y
+n 2 k 2
+n 3 = 0 2
+n 4 prod 0 1
+n 5 * 2 1
+n 6 = 4 5
+n 7 ! 6
+n 8 iv z
+n 9 prod 1 8
+A 3
+A 7
+a 0 0 4
+a 1 1 -7
+m 2 -4 7 ; 1 4
+r 3  ; 0 1 2
+"""
+# (what is wrong, the line, its replacement): no product step, and a satisfiable problem where
+# a node line changes (the step's own line changes nothing of the problem).
+NO_STEP = [
+    ("the term is the other factor", "m 2 -4 7 ; 1 4", "m 2 -4 7 ; 0 4"),
+    ("the term is a third variable", "m 2 -4 7 ; 1 4", "m 2 -4 7 ; 8 4"),
+    ("the node named is another product", "m 2 -4 7 ; 1 4", "m 2 -4 7 ; 1 9"),
+    ("the node named is no product", "m 2 -4 7 ; 1 4", "m 2 -4 7 ; 1 1"),
+    ("no product node is named", "m 2 -4 7 ; 1 4", "m 2 -4 7 ; 1"),
+    ("a product node too many", "m 2 -4 7 ; 1 4", "m 2 -4 7 ; 1 4 4"),
+    ("the premise is not in the clause", "m 2 -4 7 ; 1 4", "m 2 7 ; 1 4"),
+    ("the product is a square: x = 2, y = 0", "n 4 prod 0 1", "n 4 prod 0 0"),
+    ("the product is of y and z: x = 2, y = 1, z = 0", "n 4 prod 0 1", "n 4 prod 1 8"),
+    ("the value is 3: x = 3, y = 1", "n 2 k 2", "n 2 k 3"),
+    ("the premise is a bound: x = 1, y = 1", "n 3 = 0 2", "n 3 <= 0 2"),
+    ("the factor is a Real variable", "n 0 iv x", "n 0 rv x"),
+]
+
+
 class CheckerProductTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -438,6 +499,34 @@ class CheckerProductTests(unittest.TestCase):
             for kind, lines in hints:
                 with self.subTest(forged=model, hint=kind):
                     self.not_accepted(lemma_source(premises, clause), lemma_log(premises, clause, lines), model)
+
+    def test_the_checkers_on_certificates_written_by_hand(self):
+        """z3check and refcheck.py alone, with no normalizer before them: the product step as
+        the certificate format states it, and the refusal of a certificate with a product
+        that has a factor which is not integer-valued."""
+        def both(certificate):
+            accepted, summary = z3check(certificate)
+            self.assertEqual(accepted, reference(certificate), "z3check and refcheck.py differ (%s):\n%s"
+                             % (summary, certificate))
+            return accepted
+
+        self.assertTrue(both(beside_a_refutation(INTEGER)), "products of integer-valued terms are refused")
+        for what, nodes in NO_INTEGER:
+            with self.subTest(factor=what):
+                self.assertFalse(both(beside_a_refutation(nodes)),
+                                 "a certificate with a product of a factor that is no integer is accepted")
+        with self.subTest("a product of one factor"):
+            accepted, summary = z3check(beside_a_refutation(["iv x", "prod 2"]))
+            self.assertFalse(accepted)
+            self.assertIn("prod: two or more factors", summary)
+            with self.assertRaisesRegex(ValueError, "prod: two or more factors"):
+                reference(beside_a_refutation(["iv x", "prod 2"]))
+        self.assertTrue(both(STEP), "the product step written by hand is refused")
+        for what, line, replacement in NO_STEP:
+            with self.subTest(step=what):
+                self.assertEqual(STEP.count(line + "\n"), 1)
+                self.assertFalse(both(STEP.replace(line + "\n", replacement + "\n")),
+                                 "accepted with a step that is no product step, or a satisfiable problem")
 
 
 if __name__ == "__main__":
