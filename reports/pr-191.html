@@ -2,9 +2,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
 </head><body><h1>Check products of Int terms in the verified Lean checker z3check</h1>
-<p>Pull request <a href="https://github.com/levnach/z3/pull/191">#191</a>. Not merged. CI results are not inferred from local verification.</p>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/191">#191</a>, merged as <a href="https://github.com/levnach/z3/commit/000a618a3199d57ee257ea8659694c0403a51b56"><code>000a618a3199</code></a> on 2026-12-23T12:20:30Z.</p>
 <p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
-<pre>## Summary
+<pre>&lt;!-- loop-html-report --&gt;
+## HTML description
+
+[Read the HTML report](https://levnach.github.io/z3/reports/pr-191.html) | [View the HTML file](https://github.com/levnach/z3/blob/gh-pages/reports/pr-191.html)
+&lt;!-- /loop-html-report --&gt;
+
+## Summary
 
 - The verified route (`lean/checker/z3cert.py`, then the compiled `z3check` from `lean/Z3Checker`) reads a product of two or more Int terms: a node `prod A B..` valued by the product of its factors&#x27; values, and one checked step `m` for an equality multiplied by a term, proved sound in `Proof/Prod.lean`.
 - Before, any input with `(* x y)` was refused whole (`nonlinear product`). `log nla / Int, binary` was the one class of the Lean Arena that was `z3check FAIL`; it is ACCEPT now (verified rules ACCEPT 17 -&gt; 18, FAIL 1 -&gt; 0, UNSOUND 0).

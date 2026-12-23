@@ -3,12 +3,12 @@
   "title": "Check products of Int terms in the verified Lean checker z3check",
   "pr_url": "https://github.com/levnach/z3/pull/191",
   "page": "https://levnach.github.io/z3/reports/pr-191.html",
-  "merge_sha": "",
-  "date": "2026-12-23T11:24:29Z",
+  "merge_sha": "000a618a3199d57ee257ea8659694c0403a51b56",
+  "date": "2026-12-23T12:20:30Z",
   "iteration": 183,
   "summary": "HTML description of the pull request.",
-  "state": "OPEN",
-  "head_sha": "bf03796e5de39a24b9acf242bd41b6a92506d5c4",
+  "state": "MERGED",
+  "head_sha": "000a618a3199d57ee257ea8659694c0403a51b56",
   "base_sha": "a2c7de564e27954e02f405574830c0db444baf58",
   "repository": "levnach/z3"
 }
