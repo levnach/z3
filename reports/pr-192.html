@@ -1,0 +1,103 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Find an input clause&#x27;s assertion by marking keys upward (normalizer)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Find an input clause&#x27;s assertion by marking keys upward (normalizer)</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/192">#192</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+Scale of the verified route (Z3&#x27;s sat.smt clause log, the untrusted normalizer `lean/checker/z3cert.py`, the compiled Lean checker `z3check`).
+For every clause the log assumes, the normalizer must name an assertion of the input that implies it. It asked the assertions one after the other and walked each one that does not imply the clause whole; now it marks keys upward from the clause through one table of parents built once, and walks no assertion.
+On QF_UF `2018-Goel-hwbench/QF_UF_sokoban.3.prop1_ab_br_max` the normalizer goes from 3.46 s to 0.73 s (the route 5.3 -&gt; 2.6 s) under the same limits, with the same steps and the same verdict of z3check.
+Only `z3cert.py` changes: no Lean file, no `refcheck.py`, no certificate format, no limit, no C++. z3check checks every named assertion as before.
+
+## Motivation
+
+The clause log does not say which assertion an assumed clause comes from. `Normalizer.find_assertion` took every assertion that shares a variable or an application with the clause, in input order, and asked `Keys.implies` of each; an assertion that does not imply the clause was walked whole, with a fresh memo, and again for the next clause. A clause cost the size of every assertion over its variables that stands before its own.
+
+The sokoban benchmark (1,391,629 B, 7,643 assertions) asserts `distinct` over 209 elements twice: 21,736 disequalities each by their key, and a candidate for most clauses. Of the normalizer&#x27;s 3.4 s, 2.7 s were `find_assertion` for 1,463 assumed clauses (59,422 assertions asked, 27.2 million keys walked), which made the normalizer the longest stage of the route.
+
+## Changes
+
+`lean/checker/z3cert.py` (normalizer, not trusted)
+- `Normalizer.assertion_keys()`: one table over the keys under all assertions, built on first use: key -&gt; the conjunctions and disjunctions it is a member of, and the key of an assertion -&gt; the first assertion with that key. A key is entered once, however many assertions share it.
+- `Normalizer.find_assertion(lits)`: marks the keys that imply the clause upward from the clause&#x27;s own keys: a conjunction once one member is marked, a disjunction once all are, `false` asserted from the start. The keys with the fewest parents are followed first, and a disjunction that waits for a member keeps the position it stopped at. The first assertion key marked is the answer, `None` when the marking ends. This is `Keys.implies` asked of every assertion at once.
+- Behaviour against the base: where several assertions imply a clause another one may be named; and an asserted `false` is now named for every assumed clause (the base asked only assertions sharing a variable with the clause), so such inputs skip the later searches.
+
+Tests, `lean/python/test_proof_to_lean_checker_assertion_search_cost.py`
+- Pinned, all four failed before the change (more than 8,000,000 calls where 53.5 million were made, and so on) and pass now:
+  - `AssertionSearchCostTests.test_a_reduced_hardware_benchmark_finds_its_assertions_within_its_calls`
+  - `AssertionSearchCostTests.test_a_wide_distinct_is_read_once_not_for_every_clause`
+  - `AssertionSearchCostTests.test_calls_grow_with_the_clauses_over_shared_elements_not_their_square`
+  - `AssertionSearchCostTests.test_2000_cells_beside_a_wide_distinct_cost_what_they_cost_beside_a_narrow_one` (slow tier)
+- Added with the change: a random comparison of `find_assertion` with `Keys.implies` asked of every assertion (600 hand-made graphs, 7,200 clauses), and line-count tests (n and 4 n, at most 6 times the executed lines) for a literal shared by every clause and for n assertions over one wide conjunction. The pinned tests count Python-level calls, which do not see the loops of the marking; the line counts do.
+- Added after the review: two more line-count tests, one for each device that keeps the marking linear (see Review).
+- New data file `lean/python/data/QF_UF_hwbench_sokoban.3.prop1_reduced.smt2` (203,970 B): the benchmark reduced to the 1,391 assertions its refutation uses.
+
+Docs and generated files
+- `doc/lean-proof-plan.md`: a dated section. Two docstrings of `test_proof_to_lean_checker_wide_conjunction.py` no longer say that the normalizer builds `refcheck.py`&#x27;s conjunct index through `find_assertion`.
+- Lean Arena round 184 (`lean/arena/results.json`, `rounds.json`, `LeanArena.md`, `doc/lean-arena/progress.*`): generated; no outcome changes.
+
+## Verification
+
+All on 2026-12-23 on this machine, at 22312926f (tree clean).
+
+Before / after. Route: verified (Z3 solve with the clause log and trim, limits 600 s and 8192 MB; `z3cert.py`; `z3check`), each stage in a process group of its own, 300 s a stage. Base is `git show 000a618a3:lean/checker/z3cert.py`, everything else the same build. Command: `python3 state/iter-184/scratch/integrate/stage_all.py 3` (it runs `stage.py base|tree INPUT...` alternately, three runs a side, nothing else running), then `table.py`. Medians of three runs; the largest spread of a normalizer time is 0.08 s.
+
+| | full benchmark: `smtlib-sample/QF_UF/.../2018-Goel-hwbench/QF_UF_sokoban.3.prop1_ab_br_max.smt2` | reduced: `lean/python/data/QF_UF_hwbench_sokoban.3.prop1_reduced.smt2` |
+| --- | --- | --- |
+| input | 1,391,629 B, 7,643 assertions | 203,970 B, 1,391 assertions |
+| clause log, trimmed (identical on both sides) | 5,286,508 B, 733,924 B, 1,463 assumed clauses | 3,286,906 B, 809,446 B, 1,458 assumed clauses |
+| Z3 solve + trim (not changed) | 1.82 -&gt; 1.78 s, 171 MB | 1.15 -&gt; 1.18 s, 140 MB |
+| **normalizer process, wall** | **3.46 -&gt; 0.73 s** | **3.12 -&gt; 0.51 s** |
+| of it `find_assertion` | 2.71 -&gt; 0.016 s | 2.57 -&gt; 0.014 s |
+| normalizer peak resident size | 154 -&gt; 136 MB | 143 -&gt; 108 MB |
+| z3check | 0.08 s, 39 MB, both | 0.05 s, 26 MB, both |
+| **route, wall** | **5.34 -&gt; 2.59 s** | **4.31 -&gt; 1.74 s** |
+| route, largest process | 171 MB both (Z3&#x27;s log stage) | 143 -&gt; 140 MB |
+| certificate | 688,030 -&gt; 688,032 B; 20,831 nodes, 4,243 steps (a 1,463, d 1,240, r 793, s 633, t 78, c 36) on both | 358,394 -&gt; 358,398 B; 7,330 nodes, 4,239 steps (a 1,458, d 1,238, r 810, s 629, t 77, c 27) on both |
+| certificate lines that differ | 2 of 32,718, each an `a` step naming another assertion | 2 of 12,961, each an `a` step naming another assertion |
+| verification (every run, both sides) | z3check exit 0: &quot;empty clause derived; steps checked 4243, failed 0, obligations 0&quot; | z3check exit 0: &quot;empty clause derived; steps checked 4239, failed 0, obligations 0&quot; |
+
+There is no Lean text on this route; the certificate is its counterpart. Verification is unchanged: the same steps by kind, no obligation, the same verdict.
+
+Machine-independent counts (`python3 state/iter-184/scratch/review/counts.py [--base]`), Python-level calls of the normalizer, base -&gt; tree: the reduced benchmark 53,455,181 -&gt; 2,013,004 (pinned bound 8,000,000); 300 cells beside a `distinct` over 209 values 26,968,786 -&gt; 838,208; 1,000 cells over two shared values 8,398,041 -&gt; 1,312,950 (10.6 -&gt; 3.98 times the 250-cell count).
+
+Tests (`state/iter-184/scratch/integrate/verify_all.py`, one step after the other; logs in `scratch/integrate/verify/`):
+- The four pinned tests, each `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v &lt;id&gt;` in `lean/python`: OK in 2.3, 1.5, 2.8 and 10.8 s. On the base normalizer all four fail (`on_side.py base`: 8 of the module&#x27;s 11 tests fail, the 4 pinned among them).
+- The whole module with the slow tier: Ran 11 tests in 19.7 s, OK; the slowest test takes 10.8 s.
+- `lake build z3check Z3Checker Z3Checker.Proof` in `lean`: Build completed successfully (57 jobs).
+- `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest discover -v -s . -p &#x27;test_proof_to_lean_checker_*.py&#x27;` in `lean/python`: Ran 138 tests in 109.3 s, OK.
+- `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_arena`: Ran 179 tests in 26.2 s, OK.
+- `python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;`: Ran 130 tests in 28.6 s, OK.
+- `./scripts/check_lean.sh`: Build completed successfully (102 jobs). Lean checks passed.
+- `python3 -m unittest discover -s z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;`: Ran 50 tests in 17.8 s, OK.
+- `python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean*.py&#x27;`: Ran 1131 tests in 1298.8 s, OK (skipped=61); the slowest test takes 87 s (it is not of this change).
+
+Beyond the tests, re-run by me on the committed normalizer:
+- Sample sweep (`scratch/integrate/resweep.py 60`, twice): the tree&#x27;s normalizer and z3check on the 183 trimmed logs saved from the base: 109 certified, 62 refused by the reading, 12 rejected by z3check, as on the base; the steps by kind are equal on every file; 110.8 s of normalizer against 112.6 s, no file more than 0.02 s slower; three certificates differ, only in the assertion an `a` step names (7 steps). One row is not a comparison: two sample files share the stem RC-14 and the sweep keeps one log for both.
+- End to end against the base (`scratch/integrate/e2e.py 2 1500`, `e2e.py 3 1500 --full`, the reviewer&#x27;s generator): 3,000 random unsatisfiable inputs through Z3&#x27;s real log, both normalizers on the same log, z3check on both: 0 lost, 0 gained, 0 exceptions; 2,171 certified by both, 829 by neither; 109 certificates differ in more than the assertion named, all 109 with `false` asserted (shorter now, for example 233 -&gt; 12 steps).
+- Not re-run after the review, because `z3cert.py` is byte for byte the reviewed file: the implementer&#x27;s and the reviewer&#x27;s exactness fuzz (120,000 and 180,000 random clauses, 0 mismatches against `Keys.implies`) and the arena round (round 184 equals round 183: scripts ACCEPT 32, verified ACCEPT 18, UNSOUND 0).
+- Not run: `proof_matrix.py --lean`, `scripts/tests`, `test-z3`, the z3test regressions. Nothing they exercise imports `z3cert.py`.
+
+CI: the module runs in `.github/workflows/lean-proofs.yml` (on demand), job &quot;Lean proof checks (shard N)&quot;, step &quot;Check native proofs in Lean&quot; (`scripts/ci_lean_proofs.sh`, discovery over `test_proof_to_lean*.py`). That workflow does not set `Z3_LEAN_SLOW_TESTS`, so it runs ten of the eleven tests and skips the pinned 2,000-cell one. `ci.yml` does not reach the module.
+
+## Review
+
+Verdict: APPROVE. No blocker, no major, no nit.
+
+- Minor 1, two devices that keep the marking linear were pinned by no test (the kept position of a waiting disjunction, the order by parent count): **fixed**. Two line-count tests added, `AssertionSearchLineTests.test_lines_grow_with_the_width_of_disjunctions_that_lack_a_member_not_its_square` and `...test_lines_grow_with_the_clauses_that_share_a_literal_named_last_not_their_square`. Against the reviewer&#x27;s two mutants each mutant now fails exactly its test (15.0 and 12.0 times the lines for 4 times n; 3.97 and 3.98 as committed), and both pass on the tree. The docstring of the existing hub test claimed a dependence on the order that its input does not have; it now says so.
+- Minor 2, the doc said four certificates differ on the sample sweep, measured on a version of the search older than the commit: **fixed**. I repeated the sweep on the committed code twice: three certificates, 7 `a` steps. `doc/lean-proof-plan.md` is corrected.
+- Suggestion, say that `false` asserted is named for every assumed clause: **done**, one sentence in the doc.
+
+## Risks and follow-ups
+
+- The assertion named for a clause can differ from the base&#x27;s where several imply it. z3check checks whichever is named; on the sample this changes 7 `a` steps in three certificates and no outcome.
+- Not linear in every shape: an atom that is a member of n conjunctions which are members of disjunctions (`(or (and p q_i) r_i)`, clauses `(or p r_i)`) marks all n for each clause: 0.5 s in the search at n = 2,000 and 0.03 s at 500 (2.6 s and 0.16 s on the base, so faster, but quadratic; `scratch/review/shapes.py [--base] nested 500 2000`). Not seen on a sample file; in the backlog.
+- A clause that no single assertion implies still goes through the later searches (`unit_resolved_assumption`, `by_cases`), which walk the candidates. Out of scope here; in the backlog.
+- The table is built for every input whose log assumes a clause: one pass over the keys under the assertions. On the benchmark the normalizer&#x27;s peak went down, since `refcheck.py`&#x27;s conjunct index of the two `distinct` assertions is no longer built.
+- The pinned tests count Python-level calls and see little of the new search; the four line-count tests and the wall times above are what guards its cost.
+- After this change Z3&#x27;s trim (1.1 s) is the longest stage of the route on the benchmark.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+</pre></body></html>
