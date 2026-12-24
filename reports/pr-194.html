@@ -2,9 +2,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
 </head><body><h1>Derive Z3&#x27;s congruence of two equality atoms on the verified route</h1>
-<p>Pull request <a href="https://github.com/levnach/z3/pull/194">#194</a>. Not merged. CI results are not inferred from local verification.</p>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/194">#194</a>, merged as <a href="https://github.com/levnach/z3/commit/f37df29fccbf7c34ec6a2103c1a27b849f5ab331"><code>f37df29fccbf</code></a> on 2026-12-24T00:19:19Z.</p>
 <p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
-<pre>## Summary
+<pre>&lt;!-- loop-html-report --&gt;
+## HTML description
+
+[Read the HTML report](https://levnach.github.io/z3/reports/pr-194.html) | [View the HTML file](https://github.com/levnach/z3/blob/gh-pages/reports/pr-194.html)
+&lt;!-- /loop-html-report --&gt;
+
+## Summary
 
 - The verified route (`lean/checker/z3cert.py`, then the compiled, proved checker z3check) now derives Z3&#x27;s congruence of two equality atoms, `(not (= a b)) or (= (= c a) (= c b))`, which Z3 states as a clause of its own after using it ten times (dynamic Ackermannization) and which was left as `euf lemma not justified`.
 - Normalizer only: the lemma is derived from two linear lemmas, two tautologies and two unit propagations, step kinds z3check already checks. No change to `lean/Z3Checker`, its soundness proof, `refcheck.py`, the certificate format, any limit, C++ or the frozen scripts route; nothing is asserted.
