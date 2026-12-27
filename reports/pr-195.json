@@ -1,0 +1,14 @@
+{
+  "number": 195,
+  "title": "Justify difference-logic lemmas by a negative cycle (normalizer)",
+  "pr_url": "https://github.com/levnach/z3/pull/195",
+  "page": "https://levnach.github.io/z3/reports/pr-195.html",
+  "merge_sha": "",
+  "date": "2026-12-27T18:46:44Z",
+  "iteration": 187,
+  "summary": "HTML description of the pull request.",
+  "state": "OPEN",
+  "head_sha": "079bd5d489dcb3b45dfd78c4d06304e3c85458ec",
+  "base_sha": "60f2c79a579f38d70ef6fb463a659da32857721f",
+  "repository": "levnach/z3"
+}

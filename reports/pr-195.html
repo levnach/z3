@@ -1,0 +1,136 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Justify difference-logic lemmas by a negative cycle (normalizer)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Justify difference-logic lemmas by a negative cycle (normalizer)</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/195">#195</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+Scale of the verified route (Z3&#x27;s sat.smt clause log, the untrusted normalizer `lean/checker/z3cert.py`, the compiled Lean checker `z3check`).
+The normalizer finds the multipliers of a linear step with `farkas`. A lemma of difference logic went to a z3 solver of its own as an LP, about 0.5 ms a lemma; it is now read off a cycle of negative weight in the graph of its bounds, with no solver.
+On QF_IDL `DTP_k2_n35_c245_s9` the normalizer goes from 3.84 s to 1.00 s (the route 5.65 -&gt; 2.82 s, solver checks 5,064 -&gt; 0) and on `plan-21.cvc` from 2.90 s to 1.61 s (1,421 -&gt; 2 checks), under the same limits, with certificates that are the same bytes and the same verdict of z3check.
+Only `z3cert.py` changes: no Lean file, no `refcheck.py`, no certificate format, no limit, no C++. The multipliers go into the same `f` / `s` steps and z3check checks them as before; a wrong cycle would be a failed step, not an accepted one.
+After the review: a look for the cycle walks the hubs of the graph only (a suggestion of the review, with a guard test), and the doc and docstring nits are fixed.
+
+## Motivation
+
+Since 2026-12-21 (iteration 178) `farkas` answers a query of equalities and at most one bound by elimination. Every other query was written as an LP in SMT-LIB text, given to a new z3 solver, checked, and its model read back one unknown at a time.
+
+A lemma of difference logic is such a query and no linear program. Every premise is `x - y + c &lt;= 0` (or `&lt; 0`, `= 0`; one variable in place of two): an edge of a graph over the variables. The premises have no solution exactly when a cycle has negative weight (zero, with a strict bound on it), and the multipliers are 1 on the bounds of that cycle.
+
+On `DTP_k2_n35_c245_s9` (13,953 B, certifies) all 5,064 `f` steps were one solver each: 2.85 of the normalizer&#x27;s 3.77 s, which made it the longest stage of the route. On `plan-21.cvc` 1,419 of 1,421 solver queries were of this kind, 1.35 of 2.84 s.
+
+## Changes
+
+**Normalizer (`lean/checker/z3cert.py`, not trusted)**
+
+- `farkas(premises)`: when every premise is a bound, a true equality or a true constant, there are two bounds or more, and every form is a difference (`difference_form`: `x - y`, `x` or `-x` alone, or no variable), the query goes to `negative_cycle`. Everything else is as before: at most one bound to `Equalities`, another coefficient or a disequality among the premises to the LP.
+- `negative_cycle(premises, bounds)`:
+  - the equalities are eliminated from each bound by the existing `Equalities` (a bound stays a difference bound); a bound left with no variable is a contradiction by itself or holds;
+  - every other bound is an edge over the variables and one node for zero, with a weight that is a pair (the constant, minus one for a strict bound), so &quot;below `(0, 0)`&quot; is &quot;negative, or zero with a strict bound&quot;;
+  - nodes with no edge in or no edge out are left out, again and again; nodes left with one edge in and one out are passed through, so the edges between two other nodes (&quot;hubs&quot;) are one link. A lemma is one cycle and ends here;
+  - over the hubs and links, Bellman-Ford from distance `(0, 0)` everywhere, each round over the links out of the nodes the round before lowered. It ends when a round lowers nothing (a solution) or when the links that last lowered each node have a cycle among them (`parent_cycle`), which is looked for once the rounds since the last look have passed as many links as there are hubs, and after every round from round number `hubs` on;
+  - the answer is `Equalities.multipliers` over the cycle&#x27;s bounds (it now takes a list of positions).
+- After review: `parent_cycle` takes the hubs and walks only those; before, each look walked every node of the query.
+
+**Tests (`lean/python/test_proof_to_lean_checker_difference_lemma_cost.py`)**
+
+Pinned tests, committed at f3c29f7f9 before the change. All five failed on the base (driver record `PINNED_base.md`: 120 and 240 solver checks where 30 are allowed, more than 250 and more than 100 on the two benchmarks, 1 check where none is allowed) and pass now:
+
+- `DifferenceLemmaCostTests.test_difference_lemmas_over_integers_are_justified_without_a_solver_query_each`
+- `DifferenceLemmaCostTests.test_difference_lemmas_with_strict_bounds_are_justified_without_a_solver_query_each`
+- `DifferenceLemmaCostTests.test_a_disjunctive_temporal_benchmark_normalizes_within_its_solver_queries`
+- `DifferenceLemmaCostTests.test_a_planning_benchmark_normalizes_within_its_solver_queries` (slow tier, 31 s)
+- `DifferenceQueryTests.test_difference_bounds_are_answered_without_a_solver`
+
+They count the checks asked of z3 solvers, a number that does not depend on the machine; each also requires every step justified and z3check&#x27;s acceptance. No pinned test was renamed, deleted, skipped or loosened: the module only adds lines to the pinning commit (`git diff --numstat f3c29f7f9 HEAD`: 110 added, 0 removed).
+
+Guards in the same module (not pins of the gap; they pass on the base&#x27;s LP too):
+
+- From the test generator: 600 random queries against Z3, and executed lines at 100 against 800 bounds on four shapes.
+- Added with the change: `test_a_cycle_among_bounds_that_cross_it_costs_about_the_query`, four more shapes of `long_query`; 8 times the bounds take at most 16 times the lines. It fails with any one device of the search taken out (the implementer&#x27;s four mutants; the failures re-run here, the ratios 55.6, 27.7, 24.3 and 46.3 are from the implementer&#x27;s logs).
+- Added after the review: `test_chains_between_crossing_cycles_cost_their_length_once` and `spans_query`. 3,781 bounds passed through between 200 hubs that need 200 rounds add at most 3 times the lines of one cycle of 3,781 bounds: 1.18 and 1.29 times now, 6.24 and 6.34 on the reviewed commit (where the test fails), 0.87 and 1.00 on the base.
+
+**Docs and generated files**
+
+- `doc/lean-proof-plan.md`: a dated note. The docstrings of `farkas`, `negative_cycle`, `parent_cycle`.
+- Lean Arena round 187 (`lean/arena/results.json`, `rounds.json`, `LeanArena.md`, `doc/lean-arena/progress.*`): generated, recorded again at the commit with the review fix. No outcome of a step or mutant changes.
+
+## Verification
+
+All on this machine (Apple M-series), 2026-12-27. `z3cert.py` is the file of commit 942e6d77b in every run below; the test runs are at 079bd5d48 with a clean tree.
+
+### Before / after
+
+Route: verified (Z3 solve with the clause log and trim, the route&#x27;s own limits 600 s and 8192 MB; `z3cert.py`; `z3check`), each stage in a process group of its own, 300 s a stage. &quot;Before&quot; is `git show 60f2c79a5:lean/checker/z3cert.py`, everything else the same build and the same limits. Command: `python3 state/iter-187/scratch/integrate/stage_all.py 3 base tree DTP_k2_n35_c245_s9 plan-21.cvc mode_cntrl.base` (it runs `stage.py base|tree INPUT...` alternately, three runs a side, nothing else running), then `table.py`. Medians of three runs; the largest spread of a normalizer time is 0.07 s.
+
+| | `smtlib-sample/QF_IDL/.../DTP/DTP_k2_n35_c245_s9.smt2` | `smtlib-sample/QF_IDL/.../planning/plan-21.cvc.smt2` |
+| --- | --- | --- |
+| input | 13,953 B | 109,744 B |
+| clause log, trimmed (identical on both sides) | 3,207,965 B, 2,150,117 B | 10,136,215 B, 4,367,220 B |
+| Z3 solve + trim (not changed) | 1.76 s both, 86 MB | 29.04 -&gt; 29.05 s, 388 -&gt; 389 MB |
+| **normalizer process, wall** | **3.84 -&gt; 1.00 s** | **2.90 -&gt; 1.61 s** |
+| inside `certificate()` | 3.77 -&gt; 0.95 s | 2.84 -&gt; 1.55 s |
+| of it `farkas` | 2.845 -&gt; 0.047 s (5,064 calls) | 1.354 -&gt; 0.077 s (3,366 calls) |
+| **solver checks** | **5,064 -&gt; 0** | **1,421 -&gt; 2** |
+| queries answered by `negative_cycle` | 5,064 | 1,419 |
+| normalizer peak resident size | 126 -&gt; 106 MB | 172 -&gt; 171 MB |
+| z3check | 0.06 s, 11 MB, both | 0.11 s, 19 MB, both |
+| **route, wall** | **5.65 -&gt; 2.82 s** | **32.05 -&gt; 30.77 s** |
+| route, largest process | 126 -&gt; 106 MB | 388 -&gt; 389 MB (Z3&#x27;s log stage) |
+| certificate | 1,034,001 B, 2,899 nodes, 9,329 steps (f 5,064, r 4,026, a 239): the same bytes on both sides | 2,192,293 B, 10,636 nodes, 12,064 steps (r 6,337, f 2,678, t 2,642, s 344, a 63): the same bytes on both sides |
+| verification (every run, both sides) | z3check exit 0: &quot;empty clause derived; steps checked 9329, failed 0, obligations 0&quot; | z3check exit 0: &quot;empty clause derived; steps checked 12064, failed 0, obligations 0&quot; |
+
+There is no Lean text on this route; the certificate is its counterpart. Verification is unchanged: the same bytes go to z3check, with the same verdict.
+
+The third input of the command is the one sample file that gets slower (review finding 1): QF_LRA `spider_benchmarks/mode_cntrl.base.smt2` (9,039 B), normalizer process 1.19 -&gt; 1.49 s, solver checks 622 -&gt; 787, certificate 51,251 -&gt; 51,270 B, z3check &quot;steps checked 1565, failed 0, obligations 1&quot; on both sides (it certifies on neither). See Review and Risks.
+
+Sample sweep, base against tree (`python3 state/iter-187/scratch/integrate/sweep_base.py 300`: the 182 sample files whose trimmed log iteration 184 saved, one process a file and side, the compiled z3check on every certificate): 148 files read by the normalizer (34 refused alike by both); **125 certified before and after, none lost, none gained**; solver checks 20,657 -&gt; 10,118 (41 files with fewer, 1 with more); 145 of 148 certificates the same bytes; the three that differ are under Risks. Normalizer over all files 104.6 -&gt; 98.4 s (this run was beside the test suite; a quiet run of the reviewed code against the tree: 95.6 and 95.0 s).
+
+One `farkas` call on generated queries against the base LP, re-run on the committed code for the quadratic shapes (`impl/shapes_all.py 120 ... 400,1600,6400 ladder ladder_unsat`, `scratch/review/worst.py 400,1600,6400 back back_neg`, log `scratch/integrate/shapes.log`): two long cycles joined at every node 0.0015 / 0.021 / 0.35 s against the LP&#x27;s 0.008 / 0.11 / 1.9 s; a chain with a bound from every node back to the first 0.0027 / 0.046 / 0.70 s against 0.011 / 0.083 / 1.42 s. The same answers. The implementer&#x27;s 15 shapes (5 to 330 times faster than the LP, the same answer on 49 pairs; at 6,400 random sparse bounds the LP did not end in 120 s and the search took 0.008 s) were not repeated.
+
+### Tests
+
+`python3 state/iter-187/scratch/integrate/verify_all.py`, one step after the other, each in a process group of its own (logs in `scratch/integrate/verify/`):
+
+- The five pinned tests, each `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v &lt;id&gt;` in `lean/python`: OK in 0.4, 0.4, 2.9, 30.7 and 0.0 s.
+- The module with the slow tier: Ran 9 tests in 36.3 s, OK; the slowest test takes 32 s, the new guard 0.5 s.
+- `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest discover -v -s . -p &#x27;test_proof_to_lean_checker_*.py&#x27;` in `lean/python` (every module that reaches `z3cert.py`, slow tier on): Ran 162 tests in 152.7 s, OK; the slowest test takes 32 s.
+- `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_arena`: Ran 184 tests in 27.3 s, OK.
+- `python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;`: Ran 130 tests in 28.3 s, OK.
+- `./scripts/check_lean.sh`: Build completed successfully (102 jobs). Lean checks passed.
+- `python3 -m unittest discover -s z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;`: Ran 50 tests in 17.7 s, OK.
+- `python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean*.py&#x27;`: Ran 1160 tests in 1315.5 s, OK (skipped=62: the slow tier); the slowest test takes 87 s (it is not of this change).
+- The whole list: 0 steps failed, 27 minutes; no `lean` or `z3` process was killed by the watchdog.
+
+Beyond the tests, on the committed normalizer:
+
+- The module against other normalizers, no lake (`scratch/integrate/on_variant.py`): on the base 4 of the 8 fast tests fail (the four fast pins); on the reviewed commit only the new guard fails; on each of the implementer&#x27;s four mutants `test_a_cycle_among_bounds_that_cross_it_costs_about_the_query` fails.
+- Fuzz (`scratch/integrate/fuzz_all.py`: the implementer&#x27;s `fuzz_cycles.py` for seeds 1 to 3 and the reviewer&#x27;s `rfuzz.py` in its four modes, each query also given to the reviewed code; log `fuzz_all.log`): 27,000 random queries generated, 26,321 compared (the implementer&#x27;s script passes over the 679 with fewer than two bounds), 25,742 of them on the cycle route. The tree refutes exactly those the base LP refutes (and, in the reviewer&#x27;s 12,000, exactly those z3 itself finds without a solution), with integer multipliers that `refcheck.farkas_ok` accepts, asks no solver on the cycle route, and returns the reviewed code&#x27;s multipliers on every query.
+- Reviewed code against the tree on the 182 saved logs (`scratch/integrate/sweep.py 300`): all 148 certificates the same bytes.
+- Arena round 187 recorded again (`scratch/integrate/arena_round.py`, 36 s): scripts 31 ACCEPT / 8 PARTIAL / 1 FAIL / 17 UNSUPPORTED / 21 NO CASE, verified 18 ACCEPT / 6 UNSUPPORTED / 10 NO CASE, UNSOUND 0 on both, the counts of round 186; 311 steps before and after, no mutant accepted; against the first record only the revision and the timings differ.
+- Not run: the two `proof_matrix.py --lean` commands, `scripts/tests`, `test-z3`, the z3test regressions. They use the scripts route or C++, and nothing they exercise imports `z3cert.py` (`grep -l z3cert` over `lean/python`, `scripts` and `z3test/scripts` finds the checker test modules and `lean_arena.py` only).
+
+CI: the module runs in `.github/workflows/lean-proofs.yml` (on demand), job &quot;Lean proof checks (shard N)&quot;, step &quot;Check native proofs in Lean&quot; (`scripts/ci_lean_proofs.sh`, check &quot;Lean reconstruction tests&quot;, discovery over `test_proof_to_lean*.py`). That workflow does not set `Z3_LEAN_SLOW_TESTS`, so it runs eight of the nine tests and skips the pinned planning benchmark. `ci.yml` does not reach the module.
+
+## Review
+
+Verdict: APPROVE. No blocker, no major.
+
+1. **Minor**, one sample file gets slower (QF_LRA `mode_cntrl.base`: 622 -&gt; 787 solver checks, 1.1 -&gt; 1.4 s): **not fixed, not a defect of the search; disclosed**. Reproduced here (table above). I re-ran the implementer&#x27;s attribution (`impl/support.py mode_cntrl.base`): with the base LP also asked for each of the 15 queries a cycle answers, and its answer dropped, the certificate is the base&#x27;s byte for byte; the cycles have the LP&#x27;s support (11) or one of the same size (4). So the cycle answers are not the cause: the LPs that remain, over other coefficients, return other solutions once the earlier solvers are not made, and the case search follows them. That dependence of z3&#x27;s LP answers on the solvers made before was there on the base (cut_lemma_03_012&#x27;s base certificate is 141,933 B from a process of its own and, by the implementer&#x27;s run, 141,972 B after other files in one process). Removing it means making the LP&#x27;s answer canonical, a change of its own; it is in the backlog. It is the only file of 182 with more checks; 41 have fewer.
+2. **Nit**, the plan&#x27;s note gave one of the two conditions under which the cycle is looked for: **fixed**. The note now states both, and why the search ends.
+3. **Nit**, the test module&#x27;s docstrings describe the base in the present tense: **fixed** by a paragraph at the head of the module that says so; the pinned text itself stays. The description of the four shapes the implementer added to `long_query` moved from its docstring to a comment, so that the module only adds lines to the pinning commit.
+4. **Suggestion**, `parent_cycle` walks every node of the query while the looks are budgeted by the hubs: **done**. It walks the hubs only. The cycle found is the same (only hubs have a parent link, and they are walked in the same order): the reviewed code&#x27;s multipliers on 26,321 random queries, the same bytes on 148 certificates. Measured on the shape that shows it (200 hubs on crossing cycles, 20 bounds between two hubs, 4,179 bounds): 1,558,086 -&gt; 487,979 executed lines, 10.7 -&gt; 7.3 ms. A new guard test pins it.
+5. **Suggestion**, name the `back` shape next to `ladder` in the note: **done**, with times measured on the committed code.
+
+## Risks and follow-ups
+
+- Another cycle than the LP&#x27;s vertex. Where a query has several refutations the search returns the first cycle its rounds close. Both are checked the same way, but a case search that learns from a theory conflict may then take another path. On the sweep: QF_UF `ckt_PROP1_tf_20`, certificate 1,008,726 -&gt; 1,042,581 B (30,745 -&gt; 30,768 steps), certified both ways, 1.5 s both, solver checks 5 -&gt; 0.
+- z3&#x27;s LP answers depend on the solvers made before (finding 1): `mode_cntrl.base` 0.3 s slower, `cut_lemma_03_012` 777 -&gt; 762 checks with a certificate of 141,933 -&gt; 141,952 B, accepted both ways. The noise was there before; the change moves it.
+- Worst case. Bellman-Ford over the hubs is quadratic where every node is on several cycles (the two shapes above). It stayed under the LP at every size tried (1.8 times at the least, at 1,598 bounds of the second shape), and the largest query a cycle answers on the 148 sample logs has 88 premises (the implementer&#x27;s count). Termination rests on the usual argument (a distance lowered in round n, n the number of hubs, means the parent links have a cycle); there is no round limit beside it.
+- The cost guards count executed lines, which do not see time inside one line (a comprehension); the wall times above are the check on that.
+- Not done: bounds with a common factor (`2x - 2y + 1 &lt;= 0`) and queries with a disequality among the premises stay with the LP (2 and 0 such queries on the 148 logs, by the implementer&#x27;s count). The real LPs left (RC-14 3,222 checks, cut_lemma_03_012 762, hard17 604) and `propagate`, most of what is left of DTP&#x27;s 0.95 s, are backlog entries.
+- The 182 saved logs are those of iteration 184&#x27;s Z3; only DTP, plan-21 and mode_cntrl.base were logged again by today&#x27;s build (the table above), and the pinned tests make their own logs.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+</pre></body></html>
