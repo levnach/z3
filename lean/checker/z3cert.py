@@ -610,6 +610,8 @@ class Log:
         self.graph, self.names, self.sorts, self.proofs, self.functions = graph, {}, {}, {}, {}
         # the node to take for the argument of a quotient by the node `divisor`
         self.argument = lambda node, divisor: node
+        # the node to take for an application that the log spells (Normalizer.representative)
+        self.spelled = lambda node: node
         self.commands = sexpressions(text)
 
     def term(self, s, declared=None):
@@ -631,15 +633,15 @@ class Log:
             # (a function that an input names `(_ array-ext 0)` is a head between bars, a string)
             if len(head) == 3 and head[:2] == ["_", "array-ext"] and isinstance(head[2], str) \
                     and head[2].isascii() and head[2].isdigit():
-                return g.ext(int(head[2]), args)
+                return self.spelled(g.ext(int(head[2]), args))
             raise ValueError("unsupported log operator: %s" % " ".join(map(str, head)))
         if head == "select" and self.selects(s[1:], args):
-            return g.select(args)
+            return self.spelled(g.select(args))
         if head == "store" and self.stores(s[1:], args):
-            return g.store(args)
+            return self.spelled(g.store(args))
         signature = self.signature(head, s[1:], args, declared)
         if signature is not None:
-            return g.application(head, *signature, args)
+            return self.spelled(g.application(head, *signature, args))
         sort = "Real" if any(g.sorts[a] == "Real" for a in args) else "Int"
         if head == "-" and len(args) == 1:
             value = numeral_of(g, args[0])
@@ -812,7 +814,14 @@ class Normalizer:
         self._unit_ids, self._units_seen = {}, 0  # unit_clauses
         # unit_resolved_assumption: whether it is tried, and the clauses it justified
         self.unit_resolution, self.unit_resolved = True, 0
+        # representative: the first application of each (function, argument forms), the
+        # applications that are not the first of theirs, the nodes read so far
+        self._spellings, self._respelled, self._spelled = {}, {}, 0
+        # respelled_assumption: the respelled applications under an assertion, and for a
+        # respelled application the clauses that make it equal to its representative
+        self._respelled_under, self._equal_steps = {}, {}
         log.argument = self.quotient_argument
+        log.spelled = self.representative
 
     def graph_view(self):
         return self.g.nodes
@@ -1092,6 +1101,126 @@ class Normalizer:
         del self.out[start:]
         self.next_id = first
 
+    # applications that the log, or the input itself, spells in more than one way
+    def representative(self, node):
+        """The node to take for the application `node` that the log spells: the first
+        application of the same function whose arguments have the same linear forms. Z3
+        rewrites the terms of the input before its sat.smt core sees them ((f (+ y 1)) of the
+        input is (f (+ 1 y)) in the log, (- x y) is (+ x (* (- 1) y))), and to the checker an
+        application is a node, known by its function number and its argument nodes: a variable
+        of the linear forms, and another one for another spelling. Read as the node that the
+        input has, the log's clause is the assertion by its key. The input's nodes come first,
+        so an input spelling wins. What is compared of the arguments is `spelling_form`.
+
+        The log is not trusted and neither is this reading of it: the checker checks every
+        step over the nodes that the step names. The assertions are read before there is a
+        normalizer (from_z3) and stay as the input spells them: two spellings of one
+        application in the input are two nodes, equal by a congruence step where a step needs
+        it (`respelled_assumption`)."""
+        self.k.extend()
+        nodes, first, respelled = self.g.nodes, self._spellings, self._respelled
+        while self._spelled < len(nodes):
+            n = self._spelled
+            self._spelled += 1
+            kind, args = nodes[n]
+            if kind in refcheck.APPLICATIONS:
+                # a function number is one name and signature, so one kind
+                found = first.setdefault((args[0],) + tuple(map(self.spelling_form, args[1:])), n)
+                if found != n:
+                    respelled[n] = found
+        return respelled.get(node, node)
+
+    def spelling_form(self, x):
+        """What two spellings of an application have in common at the argument node x, as a
+        congruence step of the checker compares arguments (refcheck.arguments_equal): the
+        linear form of a term, constant included, over the representatives of the applications
+        in it (nested applications are read bottom-up: an argument is below its application);
+        the key of a formula; of anything else the node."""
+        lin = self.k.lins[x]
+        if lin is None:
+            return self.k.pos[x] if self.g.nodes[x][0] in refcheck.PROPOSITIONS else -1 - x
+        (pairs, constant), den = lin
+        respelled = self._respelled
+        if den == 1 and not (respelled and any(v >> 1 in respelled for v, _ in pairs)):
+            return lin[0]
+        total = {}
+        for v, c in pairs:
+            v = 2 * respelled.get(v >> 1, v >> 1) + (v & 1)
+            total[v] = total.get(v, 0) + Fraction(c, den)
+        return tuple(sorted((v, c) for v, c in total.items() if c)), Fraction(constant, den)
+
+    def respelled_assumption(self, lits):
+        """An input clause over an application that the input itself spells in two ways, in
+        two assertions ((f (- x y)) and (f (+ (- y) x))). The log has one spelling for both,
+        read as the first of the two (`representative`): the clause is over the first, and the
+        assertion it comes from is over the second. For each application under a candidate
+        assertion that is not the first of its spelling, the clauses that make it equal to the
+        first are emitted (`equal_to_representative`: congruence steps), and with those among
+        its clauses the case search with linear lemmas, as `run` tried it before, derives the
+        clause from the assertion. Returns the id of the clause's step, or None with nothing
+        emitted."""
+        self.representative(0)
+        for i in self.candidates(lits):
+            respelled = self._respelled_under.get(i)
+            if respelled is None:  # nodes of the input: read once, whatever the log adds
+                respelled = self._respelled_under[i] = sorted(
+                    m for m in self.k.leaves(self.assertions[i]) if m in self._respelled)
+            if not respelled:
+                continue
+            start, first, known, given = len(self.out), self.next_id, dict(self._equal_steps), []
+            for m in respelled:
+                ids = self.equal_to_representative(m, known)
+                if ids is None:
+                    break
+                given.extend(ids)
+            else:
+                cid = self.by_cases(lits, conflict_limit=500, assertion=i, theory=50,
+                                    given=list(dict.fromkeys(given)))
+                if cid is not None:
+                    self._equal_steps = known
+                    return cid
+            self.take_back(start, first)
+        return None
+
+    def equal_to_representative(self, m, known):
+        """The ids of clauses from which (= M R) follows by unit propagation, R the
+        representative of the respelled application M; emitted and indexed unless `known` has
+        them (application -> ids, extended here). None when a step fails (the caller takes
+        back what was emitted). The last is a congruence step for (= M R). It needs no premise
+        for two arguments with one linear form as they stand ((- x y) and (+ (- y) x)). Two
+        arguments that have one form only over the representatives of the applications in
+        them ((+ 2 (f (- x y))) and (+ (f (+ (- y) x)) 2)) are equal by a linear step from the
+        equalities of those applications, derived first, and that equality is the premise."""
+        if m in known:
+            return known[m]
+        g = self.g
+        r = self._respelled[m]
+        guard, ids = [], []
+        for x, y in zip(g.nodes[m][1][1:], g.nodes[r][1][1:]):
+            lx, ly = self.k.lin(x), self.k.lin(y)
+            if x == y or lx is None or ly is None \
+                    or refcheck.norm_eq(refcheck.frac_diff(lx, ly), True) == ("const", True):
+                continue  # one node, one key (`spelling_form`) or one linear form
+            premises = []
+            for n in dict.fromkeys(v >> 1 for form in (lx, ly) for v, _ in form[0][0]):
+                if n in self._respelled:
+                    below = self.equal_to_representative(n, known)
+                    if below is None:
+                        return None
+                    ids.extend(below)
+                    premises.append(-(g.node("=", [n, self._respelled[n]], "Bool") + 1))
+            stated = g.node("=", [x, y], "Bool") + 1
+            cid = self.theory(premises + [stated], trim=True)
+            if cid is None:
+                return None
+            self.index(cid)
+            ids.append(cid)
+            guard.append(-stated)
+        cid = self.emit("c", list(dict.fromkeys(guard)) + [g.node("=", [m, r], "Bool") + 1])
+        self.index(cid)
+        known[m] = list(dict.fromkeys(ids + [cid]))
+        return known[m]
+
     def refute(self, key):
         """Emit steps deriving the unit clause [not key] from input facts; its id, or None."""
         kn = self.k.kn
@@ -1286,11 +1415,12 @@ class Normalizer:
         self.next_id, self.clauses, self.occurrences = mark[1:]
         return None
 
-    def by_cases(self, lits, conflict_limit=5000, assertion=None, radius=None, theory=0):
+    def by_cases(self, lits, conflict_limit=5000, assertion=None, radius=None, theory=0, given=()):
         """Derive the propositional consequence `lits` from the gate clauses of its subformulas
         (tautology steps) and leaf equivalences, and, with `assertion`, from that input
         assertion as a unit clause: CDCL under the complement of `lits`, each learned clause
-        (with `lits` added) a RUP step. Returns the id of the step for `lits`, or None."""
+        (with `lits` added) a RUP step. given: ids of clauses of the certificate to search
+        with as well. Returns the id of the step for `lits`, or None."""
         if not hasattr(self, "_gate_ids"):
             self._gate_ids, self._leaf_of_key, self._leaf_ids, self._ite_ids = {}, {}, {}, {}
         if any(-l in lits for l in lits):
@@ -1304,7 +1434,7 @@ class Normalizer:
              self._ite_ids) = mark[1:]
             return None
 
-        local = []
+        local = list(given)
         cone, order, stack = set(), [], [abs(l) - 1 for l in lits]
         for a in ([] if assertion is None else assertion if isinstance(assertion, list) else [assertion]):
             for c in self.assertion_parts(a, lits, radius):
@@ -1422,6 +1552,9 @@ class Normalizer:
                         cid = self.by_cases(lits, conflict_limit=500, assertion=i, theory=50)
                         if cid is not None:
                             break
+                    if cid is None:
+                        # over an application that another assertion spells another way
+                        cid = self.respelled_assumption(lits)
                     if cid is None:
                         # Simplified by Z3 in a context the log does not record: an obligation,
                         # proved outside the checker (the hybrid route).

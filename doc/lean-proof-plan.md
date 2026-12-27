@@ -6936,6 +6936,58 @@ of 20 lemmas), five arena tests (`log-cut/sum-of-equalities`,
 `sum-of-strict-bounds`, `even-term-equals-odd-application`,
 `equality-and-loose-bounds`, `log-euf/equality-without-integer-root`).
 
+### The verified route reads an application the log spells another way as the input's (2026-12-27)
+
+Coverage of the verified route, in the normalizer only (`lean/checker/z3cert.py`,
+not trusted): no change to the checker, its proof, `refcheck.py`, the
+certificate format or a limit, and nothing asserted. Z3 rewrites the terms of
+the input before its sat.smt core sees them (`(f (+ y 1))` is `(f (+ 1 y))` in
+the log, `(- x y)` is `(+ x (* (- 1) y))`). For the checker a linear term is
+its linear form, but an application is a node, a term of its own for each
+spelling of its arguments: the log's clause had another key than the
+assertion, no search related the two applications, and the clause stayed an
+obligation (`input clause not structurally implied`). Ten QF_UFLIA files of
+the SMT-LIB sample (wisas `xs_*`, mathsat/Wisa `xs-*`) stopped at one such
+obligation and at nothing else; the scripts route accepts these steps.
+
+Now (1) an application of the log is read as the first application of the
+same function whose arguments have the same linear forms, constants included,
+over the applications inside them read the same way; a formula argument by
+its key (`Normalizer.representative`, as `quotient_argument` reads the
+argument of a quotient). The input's nodes come first, so the log's clause is
+over the input's application and is the assertion by its key. (2) The
+assertions are read as they are spelled (`from_z3` is untouched: the reading
+of the input is what a certificate's `A` lines state), so an input that
+spells one application in two ways in two assertions has two nodes, and the
+log's clause over the first does not follow by keys from the assertion over
+the second. Where such a clause would become an obligation
+(`Normalizer.respelled_assumption`), a `c` step gives the equality of the
+two, with no premise when the arguments have one linear form; for arguments
+that have one form only over applications spelled two ways, the equality of
+the arguments is a linear step from those applications' equalities. With
+these clauses the case search with linear lemmas that `run` already had
+(unchanged limits) derives the clause from the assertion; what a candidate
+assertion that does not give the clause emitted is taken back. Every step is
+checked by `z3check` over the nodes it names: a wrong reading is a failed
+step or an obligation, not an accepted certificate.
+
+Measured 2026-12-27 (`state/iter-188/impl/sweep.py`, one process a file):
+the ten `xs` files certify, with the same steps and one `a` step in place of
+the obligation (xs-11-18-3-3-4-1: 2,484 steps checked, certificate 229,946 ->
+229,878 B, normalizer 0.30 -> 0.13 s since the searches that failed are not
+run). Over the 182 sample files with a saved trimmed log: certified 125 ->
+135, none lost, 172 certificates of the same size, normalizer 95.6 -> 94.7 s
+in total. Not covered: Bool arguments in another order (`(k (or p q))`
+against `(k (or q p))`), arguments that differ by an `ite` with a flipped
+condition (QF_UFLIA hard5/16/17/20), stores that Z3 rebuilds.
+
+Tests: `lean/python/test_proof_to_lean_checker_respelled_arguments.py`
+(inputs whose log respells an application, inputs that spell one application
+in two ways, three `xs` files, satisfiable inputs with the log of an
+unsatisfiable sibling, the input read as spelled), three arena tests of `log
+assume` (`respelled-argument`, `argument-spelled-two-ways`,
+`respelled-real-argument`).
+
 ### The normalizer reads a lemma of difference logic off a negative cycle (2026-12-27)
 
 Scale of the verified route, in the normalizer only (`lean/checker/z3cert.py`,

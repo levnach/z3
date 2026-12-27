@@ -55,6 +55,14 @@ before and after:
 - applications with other arguments stay apart: a satisfiable input, run with the log of an
   unsatisfiable one that differs from it in one argument (another constant, another multiple,
   the arguments in other places, another function), is not certified.
+
+Since iteration 188 the normalizer reads an application of the log as the first application of
+that function whose arguments have the same linear forms (`Normalizer.representative`), and
+where an input clause would become an obligation it makes the applications that an assertion
+spells another way equal to the first by congruence steps and searches with those
+(`respelled_assumption`). Added with that: more inputs with several spellings, a formula
+argument compared by its key (and a Bool `ite` argument, which is not), and a search that fails
+and leaves no step behind.
 """
 
 import re
@@ -142,6 +150,35 @@ APART = {
                               ["(= z (f (f (+ x 1))))", "(> z (f (f (+ 1 x))))"]),
     "another index": (["(= z (select M (- x y)))", "(> z (select M (- y x)))"],
                       ["(= z (select M (- x y)))", "(> z (select M (+ (- y) x)))"]),
+}
+
+# Added with the fix (iteration 188): more unsatisfiable inputs that spell one application in
+# several ways, for what the fix does beyond the tables above.
+MORE_SPELLINGS = {
+    # each later spelling is equal to the first by a congruence step of its own
+    "three spellings in three assertions": ["(>= z (+ 1 (f (- x y))))", "(or p (<= z (f (+ (- y) x))))",
+                                            "(or (not p) (<= z (f (+ x (- y)))))"],
+    "two applications respelled in one assertion": ["(>= z (+ 1 (f (- x y)) (f2 (+ x 1))))",
+                                                    "(<= z (+ (f (+ (- y) x)) (f2 (+ 1 x))))"],
+    "both spellings in one assertion": ["(> (f (- x y)) (f (+ (- y) x)))"],
+    "both spellings in each member of a clause": ["(or (> (f (- x y)) (f (+ (- y) x)))"
+                                                  " (< (f (- x y)) (f (+ (- y) x))))"],
+    # the forms of the two arguments have the denominators 2 and 8 as the checker adds them up
+    "reals with other denominators": ["(>= m (+ 1.0 (fr (/ (+ u v) 2.0))))",
+                                      "(<= m (fr (+ (* 0.5 u) (* 0.25 (* 2.0 v)))))"],
+    # the equality of each pair is the premise of the congruence of the pair around it
+    "four applications deep": ["(>= z (+ 1 (f (f (f (f (- x y)))))))", "(<= z (f (f (f (f (+ (- y) x))))))"],
+}
+
+# (a satisfiable input that spells one application in two ways, an unsatisfiable one that
+# differs from it in a constant outside the applications). The log of the second is run with the
+# first: its clause over the application is no consequence of the first input, with the two
+# spellings equal or without.
+SPELLED_TWICE_APART = {
+    "a bound": (["(>= z (+ 1 (f (- x y))))", "(<= z (+ 2 (f (+ (- y) x))))"],
+                ["(>= z (+ 1 (f (- x y))))", "(<= z (f (+ (- y) x)))"]),
+    "one inside the other": (["(>= z (+ 1 (f (+ 2 (f (- x y))))))", "(<= z (+ 3 (f (+ (f (+ (- y) x)) 2))))"],
+                             ["(>= z (+ 1 (f (+ 2 (f (- x y))))))", "(<= z (f (+ (f (+ (- y) x)) 2)))"]),
 }
 
 # QF_UFLIA files of the SMT-LIB sample (z3test, regressions/smtlib-sample: wisas/xs_5_5,
@@ -343,6 +380,70 @@ class RespelledArgumentTests(unittest.TestCase):
                 self.assertEqual(answer(other), "unsat")
                 result = verified(source, clause_log(other))
                 self.assertFalse(result["accepted"], "a satisfiable input is certified: %s" % result["detail"])
+
+    # ------------------------------------------------------------ added with the fix
+
+    def test_more_spellings_certify(self):
+        """More inputs that spell one application in several ways (MORE_SPELLINGS): three
+        spellings, two applications in one assertion, both spellings in one assertion,
+        arguments whose forms have other denominators, four applications deep, an index of a
+        store. Each is certified with a congruence step, and every spelling stays a node."""
+        for name, assertions in MORE_SPELLINGS.items():
+            with self.subTest(input=name):
+                self.assertTrue(equal_spellings(assertions), "no application is spelled in two ways")
+                certificate = self.certified(name, assertions)
+                self.assertGreaterEqual(len(application_nodes(certificate)), len(spelled_by_the_input(assertions)),
+                                        "an application of the input is no node of the certificate of %s" % name)
+                self.assertRegex(certificate, r"(?m)^c \d+ ", "%s: certified without a congruence step" % name)
+
+    def test_a_formula_argument_is_compared_by_its_key(self):
+        """A function with a Bool argument (declared here: the tables above have none). (= x y)
+        and (= y x) have one key, and the congruence step takes two formula arguments with one
+        key: the two spellings (k (= x y) (- x y)) and (k (= y x) (+ (- y) x)) are equal by one
+        step. A Bool `ite` is no formula to the checker (it has the value of a branch), so two
+        applications over two `ite` nodes with one key are not made equal: the input clause
+        stays an obligation, and no step is written that z3check would refuse."""
+        declarations = "(declare-const q Bool) (declare-const r Bool) (declare-fun k (Bool Int) Int)\n"
+        source = declarations + source_of(["(>= z (+ 1 (k (= x y) (- x y))))", "(<= z (k (= y x) (+ (- y) x)))"])
+        self.assertEqual(answer(source), "unsat")
+        result = verified(source, clause_log(source))
+        self.assertTrue(result["accepted"], result["detail"])
+        self.assertTrue(reference(result["certificate"]))
+        self.assertRegex(result["certificate"], r"(?m)^c \d+ ")
+        source = declarations + source_of(["(>= z (+ 1 (k (ite p q r) (- x y))))",
+                                           "(<= z (k (ite p q (not (not r))) (+ (- y) x)))"])
+        self.assertEqual(answer(source), "unsat")
+        result = verified(source, clause_log(source))
+        self.assertFalse(result["accepted"])
+        self.assertRegex(result["detail"], r"normalizer: empty clause derived, steps .*'o': 1")
+        derived, failed, obligations, summary = z3check(result["certificate"])
+        self.assertTrue(derived and failed == 0 and obligations == 1, summary)
+
+    def test_a_search_that_fails_leaves_no_step(self):
+        """A satisfiable input that spells one application in two ways, with the log of an
+        unsatisfiable sibling (SPELLED_TWICE_APART): the congruence of the two spellings does
+        not give the log's clause. The clause stays an obligation, the input is not certified,
+        and the steps written for the search are taken back: no step of the certificate names
+        an equality of two different applications."""
+        for name, (satisfiable, unsatisfiable) in SPELLED_TWICE_APART.items():
+            with self.subTest(input=name):
+                source = source_of(satisfiable)
+                self.assertEqual(answer(source), "sat")
+                self.assertTrue(equal_spellings(satisfiable), "no application is spelled in two ways")
+                other = source_of(unsatisfiable)
+                self.assertEqual(answer(other), "unsat")
+                result = verified(source, clause_log(other))
+                self.assertFalse(result["accepted"], "a satisfiable input is certified: %s" % result["detail"])
+                self.assertRegex(result["detail"], r"normalizer: empty clause derived, steps .*'o': 1")
+                certificate = result["certificate"]
+                applications = set(re.findall(r"(?m)^n (\d+) (?:fi|fr) ", certificate))
+                equalities = {int(node) + 1 for node, a, b in re.findall(r"(?m)^n (\d+) = (\d+) (\d+)$", certificate)
+                              if a != b and a in applications and b in applications}
+                for line in re.findall(r"(?m)^[a-zA-Z] \d+ [^;\n]*", certificate):
+                    if line[0] not in "nA":
+                        # after the id, an `a`, `d` or `w` step names an assertion or a node
+                        named = {abs(int(word)) for word in line.split()[3 if line[0] in "adw" else 2:]}
+                        self.assertFalse(named & equalities, "a step of a search that failed is left: %s" % line)
 
 
 if __name__ == "__main__":
