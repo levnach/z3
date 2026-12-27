@@ -526,5 +526,27 @@
    "UNSOUND": 0
   },
   "note": "The verified route derives Z3's congruence of two equality atoms, (not (= a b)) or (= (= c a) (= c b)), from two linear lemmas, two tautologies and unit propagation, also when Z3 logged it without a premise that is true at level 0 (log euf cc: three new tests)"
+ },
+ {
+  "round": "187",
+  "timestamp": "2026-12-27T17:18:01.646971+00:00",
+  "revision": "00b0f695b6a01ca847d5b0795b021a91a164d533",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 18,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 6,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Lemmas of difference logic are justified by a negative cycle of their bounds, without a z3 solver each (the normalizer of the verified route; no change to z3check)"
  }
 ]
