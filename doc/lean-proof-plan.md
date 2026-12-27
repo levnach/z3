@@ -6960,8 +6960,13 @@ bound). Nodes with no edge in or out are left out until none is left;
 nodes with one edge in and one out are passed through, so that a lemma,
 which is one cycle, is summed directly; over what is left Bellman-Ford
 lowers distances from the nodes the last round lowered, and stops at the
-first cycle among the links that last lowered a node (looked for once the
-rounds since the last look have passed as many links as there are nodes).
+first cycle among the links that last lowered a node. That cycle is looked
+for once the rounds since the last look have passed as many links as there
+are nodes left (those not passed through), and after every round from the
+round with that number on: a distance lowered in such a round means the
+cycle is there, which is why the search ends on a negative cycle whose
+rounds pass one link each. A look walks the nodes left only, so the looks
+cost no more than the rounds between them.
 The step emitted and its check by `z3check` are unchanged: a wrong cycle
 would be a failed step, not an accepted one.
 
@@ -6978,15 +6983,19 @@ on generated queries of 100 to 6,400 bounds (15 shapes: cycles with bounds
 across, ladders, grids, random sparse and dense graphs, start times with a
 horizon, trees of equalities) is 5 to 330 times faster than the LP it
 replaces and gives the same answer (on 6,400 random sparse bounds the LP did
-not end in 120 s; the search took 0.008 s); the slowest shape, two long
-cycles joined at every node, is quadratic like the LP (0.32 s against 1.9 s
-at 6,400 bounds).
+not end in 120 s; the search took 0.008 s). Two shapes are quadratic for
+the search as for the LP, both with every node on several cycles: two long
+cycles joined at every node (0.35 s against 1.9 s at 6,400 bounds), and a
+chain with a bound from every node back to the first (0.70 s against 1.4 s
+at 6,398 bounds).
 
 Tests: `lean/python/test_proof_to_lean_checker_difference_lemma_cost.py`
 (solver checks on generated cells over Int and Real and on the two
 benchmarks; `farkas` on 20 hand-written queries; 600 random queries against
 Z3; executed lines at 100 against 800 bounds on eight shapes, four of them
-with crossing cycles, each failing with one device of the search removed).
+with crossing cycles, each failing with one device of the search removed;
+and 3,781 bounds passed through between 200 nodes that need 200 rounds are
+paid once, which fails when a look for the cycle walks every node).
 
 ### The verified route derives Z3's congruence of two equality atoms (2026-12-23)
 

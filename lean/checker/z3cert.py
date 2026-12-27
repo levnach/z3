@@ -2443,16 +2443,17 @@ def difference_form(pairs):
     return not pairs or (len(pairs) == 1 and pairs[0][1] in (1, -1))
 
 
-def parent_cycle(parent):
+def parent_cycle(parent, nodes):
     """The links of a cycle among `parent` (node -> the link (tail, ...) that last lowered the
-    node's distance, or None), or None when there is no cycle."""
-    walk = [0] * len(parent)
-    for start in range(len(parent)):
+    node's distance, or None), or None when there is no cycle. `nodes` has every node with a
+    link in `parent`, and the search costs their number."""
+    walk = {}
+    for start in nodes:
         v = start
-        while parent[v] is not None and not walk[v]:
-            walk[v] = start + 1
+        while parent[v] is not None and v not in walk:
+            walk[v] = start
             v = parent[v][0]
-        if parent[v] is not None and walk[v] == start + 1:  # this walk came back to v
+        if parent[v] is not None and walk[v] == start:  # this walk came back to v
             cycle, u = [parent[v]], parent[v][0]
             while u != v:
                 cycle.append(parent[u])
@@ -2490,7 +2491,9 @@ def negative_cycle(premises, bounds):
       links that last lowered each node (`parent`) have a cycle among them, which then has a
       negative weight. The cycle is looked for when a round has passed as many links as there
       are hubs since the last look, and after every round from the round with the number of
-      the hubs on: a distance lowered in that round means there is such a cycle then."""
+      the hubs on: a distance lowered in that round means there is such a cycle then. A look
+      walks the hubs only (`parent_cycle`), so the looks cost no more than the rounds between
+      them, whatever the number of nodes passed through."""
     solved = Equalities(premises)
     if solved.contradiction is not None:
         return solved.contradiction
@@ -2552,7 +2555,7 @@ def negative_cycle(premises, bounds):
             elif weight < (0, 0):
                 return answer(chain)
     active = [v for v in live if links[v]]
-    hubs = sum(hub)
+    hubs = [v for v in live if hub[v]]  # the nodes a link ends at are among them
     distance, parent, listed = [(0, 0)] * count, [None] * count, [False] * count
     rounds = scanned = 0
     while active:
@@ -2571,9 +2574,9 @@ def negative_cycle(premises, bounds):
         for v in lowered:
             listed[v] = False
         active = lowered
-        if active and (scanned >= hubs or rounds >= hubs):
+        if active and (scanned >= len(hubs) or rounds >= len(hubs)):
             scanned = 0
-            cycle = parent_cycle(parent)
+            cycle = parent_cycle(parent, hubs)
             if cycle is not None:
                 return answer([e for link in cycle for e in link[3]])
     return None

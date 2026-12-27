@@ -1,5 +1,11 @@
 """The normalizer of the verified route on lemmas of difference logic.
 
+Since iteration 187 `farkas` answers a query of difference bounds by a cycle of negative weight
+(`negative_cycle` in z3cert.py), and the tests of this module pass. The rest of this text, the
+comments on the bounds, the descriptions of the tests and their failure messages were written
+against the normalizer before that change (60f2c79a5): "still", "today" and "prototype" in
+them describe that state, the gap these tests pinned, and not the present one.
+
 The verified route is Z3's sat.smt clause log, the normalizer lean/checker/z3cert.py (not
 trusted) and the compiled checker z3check. The normalizer finds the multipliers of a linear
 step with `farkas` in z3cert.py. Since iteration 178 a query of equalities and at most one
@@ -285,17 +291,18 @@ def long_query(n, shape, seed=187):
     - `links`: the same cycle with every second bound an equality x_i = x_{i+1};
     - `chain`: x_i - x_{i+1} + 1 <= 0 for i < n, bounds that no cycle passes (a solution);
     - `beside`: the chain, and a cycle of three bounds over variables of its own, the first
-      of them also below x_0;
-    - `chords`: the cycle, and n / 20 bounds x_i - x_j <= 5 between random variables of it:
-      every other cycle they close has a positive weight;
-    - `slack`: x_{i+1} <= x_i - 1 for i < n - 1, closed by x_0 <= x_{n-1} + 2n, and one more
-      bound x_{n/2} <= x_0 + n across: two cycles of positive weight (a solution), with
-      distances from x_0 that go down by one a bound;
-    - `jobs`: n / 3 start times with 0 <= s_i <= 8, in n / 30 rows of ten or so, each one at
-      least 1 after the one before it in its row: every row is a cycle through zero, of
-      weight -1 or less from nine steps on;
-    - `comb`: x_{i+1} <= x_i - 1 for i < n / 2, and beside each x_i a variable of its own
-      below it, y_i <= x_i - 1: bounds that branch, on no cycle (a solution)."""
+      of them also below x_0."""
+    # Shapes with more than one cycle and a chain (added with the cycle search of iteration 187):
+    # - `chords`: the cycle, and n / 20 bounds x_i - x_j <= 5 between random variables of it:
+    #   every other cycle they close has a positive weight;
+    # - `slack`: x_{i+1} <= x_i - 1 for i < n - 1, closed by x_0 <= x_{n-1} + 2n, and one more
+    #   bound x_{n/2} <= x_0 + n across: two cycles of positive weight (a solution), with
+    #   distances from x_0 that go down by one a bound;
+    # - `jobs`: n / 3 start times with 0 <= s_i <= 8, in n / 30 rows of ten or so, each one at
+    #   least 1 after the one before it in its row: every row is a cycle through zero, of
+    #   weight -1 or less from nine steps on;
+    # - `comb`: x_{i+1} <= x_i - 1 for i < n / 2, and beside each x_i a variable of its own
+    #   below it, y_i <= x_i - 1: bounds that branch, on no cycle (a solution).
     x = lambda i: 2 * (i + 1)
     if shape == "cycle":
         premises = [bound(x(i), x(i + 1), 0) for i in range(n - 1)] + [bound(x(n - 1), x(0), 1)]
@@ -318,6 +325,23 @@ def long_query(n, shape, seed=187):
         if shape == "beside":
             u, v, w = x(n + 1), x(n + 2), x(n + 3)
             premises += [bound(u, v, -2), bound(v, w, -3), bound(w, u, 6), bound(u, x(0), 0)]
+    random.Random(seed).shuffle(premises)
+    return premises
+
+
+def spans_query(hubs, chain, tight, seed=187):
+    """Premises of `farkas` in a seeded random order: x_{i+1} <= x_i - 1 for i < hubs - 1, each
+    through chain - 1 variables of its own (`chain` bounds in a row), and from every x_i but
+    the first a bound back to it, x_0 <= x_i + i: hubs - 1 cycles of weight zero that all
+    cross at x_0 (a solution), which a search over distances needs about `hubs` rounds for.
+    `tight`: the last bound back is x_0 <= x_i + i - 1, and the longest cycle is negative."""
+    x = lambda i: 2 * (i + 1)
+    y = lambda i, j: 2 * (hubs + 1 + i * chain + j)
+    premises = []
+    for i in range(hubs - 1):
+        nodes = [x(i)] + [y(i, j) for j in range(chain - 1)] + [x(i + 1)]
+        premises += [bound(b, a, 1 if k == 0 else 0) for k, (a, b) in enumerate(zip(nodes, nodes[1:]))]
+    premises += [bound(x(0), x(i), -i + (1 if tight and i == hubs - 1 else 0)) for i in range(1, hubs)]
     random.Random(seed).shuffle(premises)
     return premises
 
@@ -415,6 +439,39 @@ class DifferenceQueryGuards(unittest.TestCase):
             self.assertLessEqual(lines[large], 16 * lines[small],
                                  "%s: %d lines for %d bounds, %d for %d: not linear in the query"
                                  % (shape, lines[small], small, lines[large], large))
+
+    def test_chains_between_crossing_cycles_cost_their_length_once(self):
+        """200 variables in a chain with a bound from each back to the first (199 cycles that
+        cross at one variable: the search over distances takes about 200 rounds, the shape on
+        which it is quadratic), with a solution and with the longest cycle negative; then the
+        same with 20 bounds in a row in the place of every bound of the chain. The 3,781 bounds
+        added are passed through once: they add at most 3 times the lines of lean/checker that
+        one cycle of 3,781 bounds takes (1.2 and 1.3 times measured 2026-12-27; 6.2 and 6.3
+        times when every look for a cycle among the parent links walks all the variables of
+        the query instead of the 200 the links end at, as the search of iteration 187 first
+        did; 0.9 and 1.0 on the base's LP text). The answers are checked, and the negative
+        cycle is all 3,980 bounds of the chain and the last bound back."""
+        z3cert, refcheck = checker_modules()
+        hubs, chain = 200, 20
+        for tight in (False, True):
+            alone, spread = spans_query(hubs, 1, tight), spans_query(hubs, chain, tight)
+            added = len(spread) - len(alone)
+            lines = {}
+            for name, premises in (("alone", alone), ("spread", spread), ("cycle", long_query(added, "cycle"))):
+                answer, lines[name] = lines_of(z3cert.farkas, premises)
+                if name == "cycle":
+                    continue
+                self.assertEqual(answer is not None, tight, "%s, tight %s" % (name, tight))
+                if tight:
+                    self.assertTrue(refcheck.farkas_ok(premises, answer), name)
+                    self.assertEqual(sum(answer), sum(1 for c in answer if c), name)
+                    self.assertEqual(sum(answer), len(premises) - (hubs - 2), name)
+            self.assertLessEqual(
+                lines["spread"] - lines["alone"], 3 * lines["cycle"],
+                "tight %s: %d lines for the %d bounds between %d variables, %d with %d bounds in the place of each "
+                "bound of the chain, and %d for one cycle of the %d bounds added: the bounds passed through are "
+                "paid more than once" % (tight, lines["alone"], len(alone), hubs, lines["spread"], chain,
+                                         lines["cycle"], added))
 
 
 if __name__ == "__main__":
