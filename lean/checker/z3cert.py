@@ -2465,7 +2465,8 @@ def negative_cycle(premises, bounds):
     """Multipliers as `farkas` returns them, or None, for premises that are all difference
     bounds (`difference_form`): the bounds x - y + c <= 0 or < 0 at the positions `bounds`,
     equalities x - y + c = 0, true constants. No z3 solver is made (a lemma of difference
-    logic is such a query: one a lemma was most of the normalizer's time on QF_IDL files).
+    logic is such a query, and a solver for each was most of the normalizer's time on QF_IDL
+    files).
 
     The equalities are eliminated from each bound (`Equalities`: a difference equality puts a
     variable and a constant in the place of another variable, so a bound stays a difference
