@@ -129,7 +129,7 @@ parallel campaign, run by id it checks only that test's input.
 
 <!-- lean-rules:start -->
 
-Measured 2026-12-27 20:34 UTC on revision `9cfb5edbb` with Z3 5.5.0 and Lean 4.34.0.
+Measured 2026-12-27 22:40 UTC on revision `cea27935b` with Z3 5.5.0 and Lean 4.34.0.
 
 [![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](doc/lean-arena/progress.html)
 
@@ -757,6 +757,6 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | 185 | 2026-12-23 | `eec8fd6ce` | 31 | 8 | 1 | 17 | 21 | 18 | 0 | The verified route reads array extensionality: ((_ array-ext I) a b) is a builtin function of the array sort, and the normalizer asserts the instance of the lemma for two array terms of the input (log array: Bool unit and Bool binary are new classes) |
 | 186 | 2026-12-23 | `f1e831b88` | 31 | 8 | 1 | 17 | 21 | 18 | 0 | The verified route derives Z3's congruence of two equality atoms, (not (= a b)) or (= (= c a) (= c b)), from two linear lemmas, two tautologies and unit propagation, also when Z3 logged it without a premise that is true at level 0 (log euf cc: three new tests) |
 | 187 | 2026-12-27 | `942e6d77b` | 31 | 8 | 1 | 17 | 21 | 18 | 0 | Lemmas of difference logic are justified by a negative cycle of their bounds, without a z3 solver each (the normalizer of the verified route; no change to z3check) |
-| 188 | 2026-12-27 | `9cfb5edbb` | 31 | 8 | 1 | 17 | 21 | 18 | 0 | The verified route reads an application that Z3's log spells another way ((f (+ 1 y)) for (f (+ y 1))) as the input's, and makes two spellings of one application in the input equal by a congruence step (log assume, the classes with applications: three new tests) |
+| 188 | 2026-12-27 | `cea27935b` | 31 | 8 | 1 | 17 | 21 | 18 | 0 | The verified route reads an application that Z3's log spells another way ((f (+ 1 y)) for (f (+ y 1))) as the input's, and makes two spellings of one application in the input equal by a congruence step (log assume, the classes with applications: three new tests) |
 
 <!-- lean-rules:end -->
