@@ -817,8 +817,10 @@ class Normalizer:
         # representative: the first application of each (function, argument forms), the
         # applications that are not the first of theirs, the nodes read so far
         self._spellings, self._respelled, self._spelled = {}, {}, 0
-        # respelled_assumption: the respelled applications under an assertion, and for a
-        # respelled application the clauses that make it equal to its representative
+        # whether the log is read so, and how many of its applications were read as another node
+        self.reading, self.read_as_another = True, 0
+        # respelled_assumption: the respelled applications under a node of the input, and for
+        # a respelled application the clauses that make it equal to its representative
         self._respelled_under, self._equal_steps = {}, {}
         log.argument = self.quotient_argument
         log.spelled = self.representative
@@ -1116,7 +1118,27 @@ class Normalizer:
         step over the nodes that the step names. The assertions are read before there is a
         normalizer (from_z3) and stay as the input spells them: two spellings of one
         application in the input are two nodes, equal by a congruence step where a step needs
-        it (`respelled_assumption`)."""
+        it (`respelled_assumption`).
+
+        Not every log is better read so. Z3 keeps some spellings apart ((f (+ x y)) and
+        (f (+ y x)), (f (mod x 3)) and (f (+ x (* (- 3) (div x 3))))) and relates the two
+        applications by lemmas of its own (`comm` and `cc` hints, the definition of mod). Read
+        as one node, such a lemma is (= A A) and says nothing, and a later congruence, array or
+        input-clause step that rested on it over the input's other spelling is not justified.
+        So the reading can be turned off (`reading`), and `certificate` runs the normalizer
+        once more without it when a run that read an application as another node
+        (`read_as_another`) is not justified."""
+        if not self.reading:
+            return node
+        self.read_spellings()
+        found = self._respelled.get(node, node)
+        if found != node:
+            self.read_as_another += 1
+        return found
+
+    def read_spellings(self):
+        """Bring the table of spellings (`_spellings`, `_respelled`) up to date with the nodes
+        of the graph: the input's when first called, then what the log added since."""
         self.k.extend()
         nodes, first, respelled = self.g.nodes, self._spellings, self._respelled
         while self._spelled < len(nodes):
@@ -1128,7 +1150,6 @@ class Normalizer:
                 found = first.setdefault((args[0],) + tuple(map(self.spelling_form, args[1:])), n)
                 if found != n:
                     respelled[n] = found
-        return respelled.get(node, node)
 
     def spelling_form(self, x):
         """What two spellings of an application have in common at the argument node x, as a
@@ -1157,18 +1178,23 @@ class Normalizer:
         assertion that is not the first of its spelling, the clauses that make it equal to the
         first are emitted (`equal_to_representative`: congruence steps), and with those among
         its clauses the case search with linear lemmas, as `run` tried it before, derives the
-        clause from the assertion. Returns the id of the clause's step, or None with nothing
+        clause from the assertion. Of a wide conjunction the search assumes only the conjuncts
+        connected to the clause (`assertion_parts`), and only the applications under those are
+        made equal: the equalities of a thousand other conjuncts are a thousand clauses that
+        each search would carry. Returns the id of the clause's step, or None with nothing
         emitted."""
-        self.representative(0)
+        self.read_spellings()
+        under = self._respelled_under
         for i in self.candidates(lits):
-            respelled = self._respelled_under.get(i)
-            if respelled is None:  # nodes of the input: read once, whatever the log adds
-                respelled = self._respelled_under[i] = sorted(
-                    m for m in self.k.leaves(self.assertions[i]) if m in self._respelled)
+            respelled = set()
+            for part in self.assertion_parts(i, lits):
+                if part not in under:  # nodes of the input: read once, whatever the log adds
+                    under[part] = [m for m in self.k.leaves(part) if m in self._respelled]
+                respelled.update(under[part])
             if not respelled:
                 continue
-            start, first, known, given = len(self.out), self.next_id, dict(self._equal_steps), []
-            for m in respelled:
+            start, first, known, given = len(self.out), self.next_id, {}, []
+            for m in sorted(respelled):
                 ids = self.equal_to_representative(m, known)
                 if ids is None:
                     break
@@ -1177,20 +1203,24 @@ class Normalizer:
                 cid = self.by_cases(lits, conflict_limit=500, assertion=i, theory=50,
                                     given=list(dict.fromkeys(given)))
                 if cid is not None:
-                    self._equal_steps = known
+                    self._equal_steps.update(known)
                     return cid
             self.take_back(start, first)
         return None
 
     def equal_to_representative(self, m, known):
         """The ids of clauses from which (= M R) follows by unit propagation, R the
-        representative of the respelled application M; emitted and indexed unless `known` has
-        them (application -> ids, extended here). None when a step fails (the caller takes
-        back what was emitted). The last is a congruence step for (= M R). It needs no premise
-        for two arguments with one linear form as they stand ((- x y) and (+ (- y) x)). Two
-        arguments that have one form only over the representatives of the applications in
-        them ((+ 2 (f (- x y))) and (+ (f (+ (- y) x)) 2)) are equal by a linear step from the
-        equalities of those applications, derived first, and that equality is the premise."""
+        representative of the respelled application M; emitted and indexed unless an earlier
+        clause kept them (`_equal_steps`) or `known` has them (application -> ids, extended
+        here: what this search emitted, kept by the caller when the search succeeds). None
+        when a step fails (the caller takes back what was emitted). The last is a congruence
+        step for (= M R). It needs no premise for two arguments with one linear form as they
+        stand ((- x y) and (+ (- y) x)). Two arguments that have one form only over the
+        representatives of the applications in them ((+ 2 (f (- x y))) and (+ (f (+ (- y) x))
+        2)) are equal by a linear step from the equalities of those applications, derived
+        first, and that equality is the premise."""
+        if m in self._equal_steps:
+            return self._equal_steps[m]
         if m in known:
             return known[m]
         g = self.g
@@ -2949,22 +2979,43 @@ def certificate(source, log_text):
     logged without a literal a unit refutes) may have followed from those. So a log that is not
     justified with such clauses in it is normalized once more without that step, and the second
     certificate is taken when every step of it is justified. The cost is a second run for an
-    input that is rejected either way, when the step was used."""
-    text, stats, done, resolved = normalized(source, log_text, True)
-    if resolved and (not done or stats.get("x") or stats.get("o")):
+    input that is rejected either way, when the step was used.
+
+    The same for the reading of the log's applications (`Normalizer.representative`): where
+    Z3's log keeps two spellings of an application apart and relates them by lemmas of its own,
+    a step that rested on such a lemma is not justified once both are read as one node. So a
+    log that is not justified with an application read as another node is normalized without
+    the reading as well (with that step and, when it is used there, without it: the two runs
+    that were all there was before the reading), and the first certificate with every step
+    justified is taken. An input that certified without the reading certifies, with the
+    certificate it had; an input that is rejected either way costs up to four runs."""
+    def justified(run):
+        return run[2] and not run[1].get("x") and not run[1].get("o")
+
+    first = normalized(source, log_text, True)
+    if justified(first):
+        return first[:3]
+    # (unit_resolution, reading) of the runs to try yet
+    pending = ([(False, True)] if first[3] else []) + ([(True, False)] if first[4] else [])
+    while pending:
+        unit_resolution, reading = pending.pop(0)
         try:
-            again = normalized(source, log_text, False)
-        except Exception:  # noqa: BLE001 -- the first run stands, with what it could not justify
-            return text, stats, done
-        if again[2] and not again[1].get("x") and not again[1].get("o"):
-            text, stats, done = again[:3]
-    return text, stats, done
+            again = normalized(source, log_text, unit_resolution, reading)
+        except Exception:  # noqa: BLE001 -- the first run stands, unless a later one is justified
+            continue
+        if justified(again):
+            return again[:3]
+        if unit_resolution and not reading and again[3]:
+            pending.append((False, False))
+    return first[:3]
 
 
-def normalized(source, log_text, unit_resolution):
-    """One run of the normalizer, with `unit_resolved_assumption` or without: the certificate
-    text, its steps by kind, whether the empty clause was derived, and how many input clauses
-    that step justified."""
+def normalized(source, log_text, unit_resolution, reading=True):
+    """One run of the normalizer, with `unit_resolved_assumption` or without, the applications
+    of the log read as the first of their spelling (`Normalizer.representative`) or as the log
+    has them: the certificate text, its steps by kind, whether the empty clause was derived,
+    how many input clauses that step justified, and how many applications of the log were read
+    as another node."""
     graph = Graph()
     context = z3.Context()
     sys.setrecursionlimit(100000)
@@ -2976,7 +3027,7 @@ def normalized(source, log_text, unit_resolution):
     graph.input = len(graph.nodes)  # what the log adds from here on is no term of the input
     log = Log(graph, log_text)
     norm = Normalizer(graph, assertions, log)
-    norm.unit_resolution = unit_resolution
+    norm.unit_resolution, norm.reading = unit_resolution, reading
     done = norm.run()
     lines = ["z3cert 1"]
     for i, (kind, args) in enumerate(graph.nodes):
@@ -2997,7 +3048,7 @@ def normalized(source, log_text, unit_resolution):
         stats[line[0]] = stats.get(line[0], 0) + 1
     if "fail_reasons" in norm.stats:
         stats["fail_reasons"] = norm.stats["fail_reasons"]
-    return "\n".join(lines) + "\n", stats, done, norm.unit_resolved
+    return "\n".join(lines) + "\n", stats, done, norm.unit_resolved, norm.read_as_another
 
 
 def main():

@@ -63,12 +63,25 @@ spells another way equal to the first by congruence steps and searches with thos
 (`respelled_assumption`). Added with that: more inputs with several spellings, a formula
 argument compared by its key (and a Bool `ite` argument, which is not), and a search that fails
 and leaves no step behind.
+
+The reading is not right for every log (found in the review of that change). Z3 keeps some
+spellings apart: a sum of variables in another order, (f (+ x y)) and (f (+ y x)), and (mod x 3)
+against (+ x (* (- 3) (div x 3))). Its log then has both applications and relates them by lemmas
+of its own (`comm` and `cc` hints, the definition of mod), from which the normalizer wrote the
+congruence steps before there was a reading. Read as one node, such a lemma is (= A A), and a
+later congruence, array or input-clause step over the input's other spelling was not justified:
+inputs that certified before the reading did not with it (KEPT_APART below, 7 of 7). So
+`z3cert.certificate` runs the normalizer once more without the reading when a run that read an
+application as another node is not justified, and takes the certificate with every step
+justified. KEPT_APART is certified, with the certificate it had before; a log in which nothing
+was read as another node is not run again.
 """
 
 import re
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import z3
 
@@ -181,6 +194,27 @@ SPELLED_TWICE_APART = {
                              ["(>= z (+ 1 (f (+ 2 (f (- x y))))))", "(<= z (f (+ (f (+ (- y) x)) 2)))"]),
 }
 
+# Unsatisfiable inputs with two spellings of one application that Z3's log keeps apart: the
+# log has both, and lemmas of Z3's own that relate them (the hints say `comm` and `cc` for a sum
+# in another order; for mod against div, its definition). Each certified before the log's
+# applications were read as the first of their spelling, by congruence steps written from those
+# lemmas; with every application of the log read so, the lemma is (= A A) and a later step is
+# not justified (measured 2026-12-27 on 14eee4fd2: "euf lemma not justified" for the first five,
+# an obligation for the sixth, "array lemma not justified" for the last).
+KEPT_DECLARATIONS = "(declare-const w Int) (declare-const q Bool)\n"
+KEPT_APART = {
+    "under another application": ["(= x w)", "(>= z (+ 1 (h x (f (+ x y)))))", "(<= z (h w (f (+ y x))))"],
+    "under another application, first": ["(= x w)", "(>= z (+ 1 (h (f (+ x y)) x)))", "(<= z (h (f (+ y x)) w))"],
+    "inside a sum": ["(= x w)", "(>= z (+ 1 (f (+ x (f (+ x y))))))", "(<= z (f (+ w (f (+ y x)))))"],
+    "the index of a store": ["(= N (store M (f (+ x y)) 1))", "(> (select N (f (+ y x))) 1)"],
+    "the index of a select": ["(= M N)", "(>= z (+ 1 (select M (f (+ x y)))))", "(<= z (select N (f (+ y x))))"],
+    # the clause (= z (h ..)) of the log is over the first spelling and follows from the second
+    # assertion only with the unit q of another one
+    "under an equivalence with a unit": ["(> z (h (+ z x) y))", "q", "(= q (= z (h (+ x z) y)))"],
+    "mod against div": ["(distinct (store M (f (mod x 3)) (f (mod x 3)))"
+                        " (store M (f (+ (* (- 3) (div x 3)) x)) (f (mod x 3))))"],
+}
+
 # QF_UFLIA files of the SMT-LIB sample (z3test, regressions/smtlib-sample: wisas/xs_5_5,
 # mathsat/Wisa/xs-05-11-2-5-3-2 and xs-11-18-3-3-4-1; 3,868, 3,628 and 6,505 bytes). Measured
 # 2026-12-27: Z3's log and its trimming 0.03, 0.02 and 0.83 s (trimmed logs of 3,485, 3,686 and
@@ -255,6 +289,36 @@ def equal_spellings(assertions):
 def application_nodes(certificate):
     """The application nodes of a certificate (`n ID fi|fr F ARG.. ; NAME`), as their lines."""
     return re.findall(r"(?m)^n \d+ (?:fi|fr) .*$", certificate)
+
+
+def kept_apart_by_the_log(log):
+    """The pairs of different applications among those a clause log of an input over
+    DECLARATIONS and KEPT_DECLARATIONS spells that Z3 proves equal with nothing assumed: two
+    spellings of one application that the log keeps apart."""
+    texts = sorted(spelled_by_the_log(log))
+    pairs = []
+    for i, first in enumerate(texts):
+        for second in texts[i + 1:]:
+            if first.split()[0] != second.split()[0]:
+                continue
+            if answer(DECLARATIONS + KEPT_DECLARATIONS + "(assert (not (= %s %s)))\n" % (first, second)) == "unsat":
+                pairs.append((first, second))
+    return pairs
+
+
+def recorded_runs(z3cert, source, log):
+    """`z3cert.certificate` on an input and a log: its result, and for each run of the
+    normalizer that it made (unit_resolution, reading, whether every step was justified)."""
+    runs, normalized = [], z3cert.normalized
+
+    def recording(source, log_text, unit_resolution, reading=True):
+        run = normalized(source, log_text, unit_resolution, reading)
+        runs.append((unit_resolution, reading, bool(run[2]) and not run[1].get("x") and not run[1].get("o")))
+        return run
+
+    with mock.patch.object(z3cert, "normalized", recording):
+        result = z3cert.certificate(source, log)
+    return result, runs
 
 
 class RespelledArgumentTests(unittest.TestCase):
@@ -385,9 +449,10 @@ class RespelledArgumentTests(unittest.TestCase):
 
     def test_more_spellings_certify(self):
         """More inputs that spell one application in several ways (MORE_SPELLINGS): three
-        spellings, two applications in one assertion, both spellings in one assertion,
-        arguments whose forms have other denominators, four applications deep, an index of a
-        store. Each is certified with a congruence step, and every spelling stays a node."""
+        spellings, two applications in one assertion, both spellings in one assertion and in
+        each member of a clause, arguments whose forms have other denominators, four
+        applications deep. Each is certified with a congruence step, and every spelling stays a
+        node."""
         for name, assertions in MORE_SPELLINGS.items():
             with self.subTest(input=name):
                 self.assertTrue(equal_spellings(assertions), "no application is spelled in two ways")
@@ -444,6 +509,110 @@ class RespelledArgumentTests(unittest.TestCase):
                         # after the id, an `a`, `d` or `w` step names an assertion or a node
                         named = {abs(int(word)) for word in line.split()[3 if line[0] in "adw" else 2:]}
                         self.assertFalse(named & equalities, "a step of a search that failed is left: %s" % line)
+
+    # ------------------------------------------------------------ added with the review's fix
+
+    def test_the_log_keeps_two_spellings_apart(self):
+        """KEPT_APART stays about what it is for: each input is unsatisfiable, and Z3's log of
+        it has two applications, spelled differently, that Z3 proves equal with nothing
+        assumed. (If Z3's rewriter comes to unify them, this says so, and the rows are then
+        rows of LOG_RESPELLED or INPUT_RESPELLED.)"""
+        for name, assertions in KEPT_APART.items():
+            with self.subTest(input=name):
+                source = KEPT_DECLARATIONS + source_of(assertions)
+                self.assertEqual(answer(source), "unsat")
+                self.assertTrue(kept_apart_by_the_log(clause_log(source)),
+                                "Z3's log has one spelling of each application")
+
+    def test_spellings_that_the_log_keeps_apart_certify(self):
+        """Inputs that certified before the log's applications were read as the first of their
+        spelling still do (KEPT_APART): the run with the reading is not justified, it read an
+        application as another node, so the log is normalized without the reading, and that
+        certificate, the one such an input had before, is what `certificate` returns. z3check
+        and the reference checker accept it. With the reading alone each of the 7 was refused
+        ("euf lemma not justified", "array lemma not justified", an obligation)."""
+        import z3cert
+        for name, assertions in KEPT_APART.items():
+            with self.subTest(input=name):
+                source = KEPT_DECLARATIONS + source_of(assertions)
+                log = clause_log(source)
+                result = verified(source, log)
+                self.assertTrue(result["accepted"],
+                                "the verified route does not certify %s: %s" % (" ".join(assertions), result["detail"]))
+                self.assertTrue(reference(result["certificate"]),
+                                "refcheck.py does not accept the certificate of %s" % name)
+                (certificate, _, _), runs = recorded_runs(z3cert, source, log)
+                self.assertEqual(runs, [(True, True, False), (True, False, True)],
+                                 "%s: other runs than one with the reading, refused, and one without" % name)
+                self.assertGreater(z3cert.normalized(source, log, True)[4], 0,
+                                   "%s: no application of the log is read as another node" % name)
+                self.assertEqual(certificate, z3cert.normalized(source, log, True, False)[0],
+                                 "%s: not the certificate of a run without the reading" % name)
+
+    def test_a_log_is_normalized_again_only_when_the_reading_was_used(self):
+        """What the second run costs, and whom. An input that certifies with the reading is one
+        run (LOG_RESPELLED, INPUT_RESPELLED). A log that is not justified and in which no
+        application was read as another node is one run too: without the reading the
+        normalizer would do the same again. A log that is not justified after an application
+        was read as another node is run once more without the reading, and stays refused when
+        that run is not justified either (a satisfiable input with the log of an unsatisfiable
+        sibling)."""
+        import z3cert
+        for name, assertions in list(LOG_RESPELLED.items())[:3] + list(INPUT_RESPELLED.items())[:3]:
+            with self.subTest(certified=name):
+                source = source_of(assertions)
+                (_, stats, done), runs = recorded_runs(z3cert, source, clause_log(source))
+                self.assertEqual(runs, [(True, True, True)])
+                self.assertTrue(done and not stats.get("x") and not stats.get("o"), stats)
+        # the same function with the same argument, spelled as Z3 logs it: nothing to read
+        source = source_of(["(= z (f x))", "(> z (f2 x))"])
+        self.assertEqual(answer(source), "sat")
+        other = source_of(["(= z (f x))", "(> z (f x))"])
+        self.assertEqual(answer(other), "unsat")
+        (_, stats, done), runs = recorded_runs(z3cert, source, clause_log(other))
+        self.assertEqual(runs, [(True, True, False)], "a log with nothing read as another node is run again")
+        self.assertTrue(stats.get("o") or stats.get("x") or not done, stats)
+        for name, (satisfiable, unsatisfiable) in list(APART.items()) + list(SPELLED_TWICE_APART.items()):
+            with self.subTest(refused=name):
+                (_, stats, done), runs = recorded_runs(z3cert, source_of(satisfiable),
+                                                       clause_log(source_of(unsatisfiable)))
+                self.assertEqual(runs[0], (True, True, False))
+                self.assertIn((True, False, False), runs, "no run without the reading")
+                self.assertLessEqual(len(runs), 4)
+                self.assertFalse(any(run[2] for run in runs), "a satisfiable input has a justified run")
+                self.assertTrue(stats.get("o") or stats.get("x") or not done, stats)
+
+    def test_a_wide_conjunction_is_searched_with_the_equalities_of_the_conjuncts_it_assumes(self):
+        """Two assertions, each a conjunction of 80 conjuncts (wide: the case search assumes
+        only the conjuncts connected to its clause); conjunct i of the first is over (f (- xi
+        yi)), of the second over (f (+ (- yi) xi)). Each clause of the second assertion is
+        searched with the equality of its own application alone: one clause given, not the 80
+        of the whole assertion (with those, every search carried as many clauses as the
+        assertion has conjuncts: 5.8 s against 4.1 s at 800 conjuncts, 26 s against 18 s at
+        1,600; the base, which leaves every clause an obligation, 2.2 s and 9.8 s). The input
+        is certified."""
+        import z3cert
+        count = 80
+        declarations = "".join("(declare-const x%d Int) (declare-const y%d Int) (declare-const z%d Int)\n" % (i, i, i)
+                               for i in range(count))
+        first = ["(>= z%d (+ %d (f (- x%d y%d))))" % (i, 1 if i == count - 1 else 0, i, i) for i in range(count)]
+        second = ["(<= z%d (f (+ (- y%d) x%d)))" % (i, i, i) for i in range(count)]
+        source = declarations + source_of(["(and %s)" % " ".join(first), "(and %s)" % " ".join(second)])
+        self.assertEqual(answer(source), "unsat")
+        given, by_cases = [], z3cert.Normalizer.by_cases
+
+        def recording(self, lits, *args, **kwargs):
+            if "given" in kwargs:
+                given.append(len(kwargs["given"]))
+            return by_cases(self, lits, *args, **kwargs)
+
+        with mock.patch.object(z3cert.Normalizer, "by_cases", recording):
+            result = verified(source, clause_log(source))
+        self.assertTrue(result["accepted"], result["detail"])
+        self.assertTrue(reference(result["certificate"]))
+        self.assertEqual(len(given), count, "another number of searches with given equalities than conjuncts")
+        self.assertEqual(max(given), 1, "a search is given the equalities of conjuncts that it does not assume")
+        self.assertEqual(len(re.findall(r"(?m)^c \d+ ", result["certificate"])), count + 1)
 
 
 if __name__ == "__main__":

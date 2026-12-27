@@ -6981,10 +6981,43 @@ in total. Not covered: Bool arguments in another order (`(k (or p q))`
 against `(k (or q p))`), arguments that differ by an `ite` with a flipped
 condition (QF_UFLIA hard5/16/17/20), stores that Z3 rebuilds.
 
+The reading by itself loses inputs (found in review; the sample has none, so
+"none lost" above held only there). Z3 keeps some spellings apart: a sum of
+variables in another order, `(f (+ x y))` and `(f (+ y x))`, and `(mod x 3)`
+against `(+ x (* (- 3) (div x 3)))`. Its log has both applications and
+relates them by lemmas of its own (`comm` and `cc` hints, the definition of
+`mod`), from which the normalizer wrote `c` steps before. With both read as
+one node the lemma is `(= A A)`, and a later congruence, array or
+input-clause step over the input's other spelling is not justified: `(= x w)
+(>= z (+ 1 (h x (f (+ x y))))) (<= z (h w (f (+ y x))))` certified with 8
+steps and then ended with `euf lemma not justified`. On random inputs over
+such spellings 22 of 594 that certified were lost (10 of 957 over all
+spellings). So `z3cert.certificate` runs the normalizer again without the
+reading when a run that read an application as another node is not justified
+(as it already did without `unit_resolved_assumption`; the first certificate
+with every step justified is taken, at most four runs). Without the reading
+the normalizer does what it did before, so an input that certified keeps the
+certificate it had: on the same random inputs 0 lost, the gains unchanged
+(765 and 1,914), and on the 182 sample files 125 -> 135 with every
+certificate of the 125 the same bytes and no file run twice (the 13 that
+keep an obligation or a failed step read nothing as another node). The cost
+is the extra run for an input that is refused either way and whose log was
+read so. Not certified: an input that needs both, the reading for one
+application and Z3's own lemma for another.
+
+`respelled_assumption` gives its search the equalities of the applications
+under the conjuncts that the search assumes (`assertion_parts`), not of the
+whole candidate assertion: with two conjunctions of 1,600 conjuncts each,
+spelled two ways, 26.5 -> 17.5 s (the base, which leaves 3,200 obligations,
+9.8 s; what remains quadratic is the table copy of each failed search before
+it, as on the base).
+
 Tests: `lean/python/test_proof_to_lean_checker_respelled_arguments.py`
 (inputs whose log respells an application, inputs that spell one application
 in two ways, three `xs` files, satisfiable inputs with the log of an
-unsatisfiable sibling, the input read as spelled), three arena tests of `log
+unsatisfiable sibling, the input read as spelled; seven inputs whose
+spellings the log keeps apart, which runs `certificate` makes, the clauses
+given to the search of a wide conjunction), three arena tests of `log
 assume` (`respelled-argument`, `argument-spelled-two-ways`,
 `respelled-real-argument`).
 
