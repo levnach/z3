@@ -285,12 +285,34 @@ def long_query(n, shape, seed=187):
     - `links`: the same cycle with every second bound an equality x_i = x_{i+1};
     - `chain`: x_i - x_{i+1} + 1 <= 0 for i < n, bounds that no cycle passes (a solution);
     - `beside`: the chain, and a cycle of three bounds over variables of its own, the first
-      of them also below x_0."""
+      of them also below x_0;
+    - `chords`: the cycle, and n / 20 bounds x_i - x_j <= 5 between random variables of it:
+      every other cycle they close has a positive weight;
+    - `slack`: x_{i+1} <= x_i - 1 for i < n - 1, closed by x_0 <= x_{n-1} + 2n, and one more
+      bound x_{n/2} <= x_0 + n across: two cycles of positive weight (a solution), with
+      distances from x_0 that go down by one a bound;
+    - `jobs`: n / 3 start times with 0 <= s_i <= 8, in n / 30 rows of ten or so, each one at
+      least 1 after the one before it in its row: every row is a cycle through zero, of
+      weight -1 or less from nine steps on;
+    - `comb`: x_{i+1} <= x_i - 1 for i < n / 2, and beside each x_i a variable of its own
+      below it, y_i <= x_i - 1: bounds that branch, on no cycle (a solution)."""
     x = lambda i: 2 * (i + 1)
     if shape == "cycle":
         premises = [bound(x(i), x(i + 1), 0) for i in range(n - 1)] + [bound(x(n - 1), x(0), 1)]
     elif shape == "links":
         premises = [bound(x(i), x(i + 1), 0, "eq" if i % 2 else "le") for i in range(n - 1)] + [bound(x(n - 1), x(0), 1)]
+    elif shape == "chords":
+        rng = random.Random(seed + n)
+        premises = [bound(x(i), x(i + 1), 0) for i in range(n - 1)] + [bound(x(n - 1), x(0), 1)]
+        premises += [bound(x(i), x(j), -5) for i, j in (rng.sample(range(n), 2) for _ in range(n // 20))]
+    elif shape == "slack":
+        premises = [bound(x(i + 1), x(i), 1) for i in range(n - 1)] + [bound(x(0), x(n - 1), -2 * n), bound(x(n // 2), x(0), -n)]
+    elif shape == "comb":
+        premises = [b for i in range(n // 2) for b in (bound(x(2 * i + 2), x(2 * i), 1), bound(x(2 * i + 1), x(2 * i), 1))]
+    elif shape == "jobs":
+        jobs, rows = n // 3, n // 30
+        premises = [b for i in range(jobs) for b in (bound(None, x(i), 0), bound(x(i), None, -8))]
+        premises += [bound(x(i - rows), x(i), 1) for i in range(rows, jobs)]
     else:
         premises = [bound(x(i), x(i + 1), 1) for i in range(n)]
         if shape == "beside":
@@ -359,6 +381,37 @@ class DifferenceQueryGuards(unittest.TestCase):
                 if refuted:
                     self.assertTrue(refcheck.farkas_ok(premises, answer), "%s of %d" % (shape, n))
                     self.assertEqual(sum(1 for c in answer if c), 3 if shape == "beside" else n, "%s of %d" % (shape, n))
+            self.assertLessEqual(lines[large], 16 * lines[small],
+                                 "%s: %d lines for %d bounds, %d for %d: not linear in the query"
+                                 % (shape, lines[small], small, lines[large], large))
+
+    def test_a_cycle_among_bounds_that_cross_it_costs_about_the_query(self):
+        """Queries whose bounds are more than one cycle and a chain, each in a random order: the
+        cycle of n bounds with n / 20 bounds across it, a cycle of positive weight with a bound
+        across it and distances that go down by one a bound (a solution), rows of start times
+        between 0 and 8 (cycles through zero, the short ones of them negative), and a chain
+        with a bound branching off at every variable (no cycle). 8 times the bounds take at
+        most 16 times the lines of lean/checker (7.6 to 8.0 times measured 2026-12-27, on the
+        base's LP text and with the cycle search of iteration 187 alike), the answers are
+        those of the LP, and the first shape's multipliers are on the n bounds of its one
+        negative cycle. What the bound holds the search to, measured with one device of
+        `negative_cycle` taken out at a time: variables with one bound in and one out not
+        passed through, 56 times on the second shape; the cycle looked for only after as many
+        rounds as there are variables, 28 times on the third; every round over all the bounds,
+        24 times on the first; the variables on no cycle not left out, 46 times on the fourth."""
+        z3cert, refcheck = checker_modules()
+        small, large = 100, 800
+        for shape, refuted in (("chords", True), ("slack", False), ("jobs", True), ("comb", False)):
+            lines = {}
+            for n in (small, large):
+                premises = long_query(n, shape)
+                answer, lines[n] = lines_of(z3cert.farkas, premises)
+                self.assertEqual(answer is not None, refuted, "%s of %d" % (shape, n))
+                if refuted:
+                    self.assertTrue(refcheck.farkas_ok(premises, answer), "%s of %d" % (shape, n))
+                    if shape == "chords":
+                        self.assertEqual([c for c, p in zip(answer, premises) if p[1][1] != -5], [1] * n, n)
+                        self.assertFalse(any(c for c, p in zip(answer, premises) if p[1][1] == -5), n)
             self.assertLessEqual(lines[large], 16 * lines[small],
                                  "%s: %d lines for %d bounds, %d for %d: not linear in the query"
                                  % (shape, lines[small], small, lines[large], large))
