@@ -103,13 +103,11 @@ variables in another order (`(f (+ x y))` and `(f (+ y x))`) and `(mod x 3)` aga
 (- 3) (div x 3)))`: its log has both applications and relates them by lemmas of its own (`comm`
 and `cc` hints, the definition of `mod`), from which the normalizer writes congruence steps.
 With both read as one node such a lemma is `(= A A)`, and a later congruence, array or
-input-clause step over the input's other spelling is not justified. So when a run that read an
-application of the log as another node is not justified, `z3cert.certificate` normalizes the
-log once more without the reading and takes the first certificate with every step justified:
-an input that certified without the reading keeps the certificate it had, and an input that is
-refused either way pays for the extra run (up to four runs, with the second run that
-`certificate` already made for input clauses justified by unit resolution). An input that
-needs both, the reading for one application and Z3's own lemma for another, is not certified.
+input-clause step over the input's other spelling is not justified. If neither run with
+respelling is justified and either used it, `z3cert.certificate` retries with both the log
+reading and `respelled_assumption` disabled. It takes the first justified result. This can
+cost up to four runs, including retries without `unit_resolved_assumption`. The fallback
+does not combine respelling for one application with Z3's own lemma for another.
 Not covered either: Bool arguments spelled in another order (`(k (or p q))` against `(k (or q
 p))`: two keys), arguments that differ by an `ite` with a flipped condition, and stores that Z3
 rebuilds.

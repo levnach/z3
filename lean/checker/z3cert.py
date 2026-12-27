@@ -819,6 +819,7 @@ class Normalizer:
         self._spellings, self._respelled, self._spelled = {}, {}, 0
         # whether the log is read so, and how many of its applications were read as another node
         self.reading, self.read_as_another = True, 0
+        self.respelled_assumptions = 0
         # respelled_assumption: the respelled applications under a node of the input, and for
         # a respelled application the clauses that make it equal to its representative
         self._respelled_under, self._equal_steps = {}, {}
@@ -1582,9 +1583,11 @@ class Normalizer:
                         cid = self.by_cases(lits, conflict_limit=500, assertion=i, theory=50)
                         if cid is not None:
                             break
-                    if cid is None:
+                    if cid is None and self.reading:
                         # over an application that another assertion spells another way
                         cid = self.respelled_assumption(lits)
+                        if cid is not None:
+                            self.respelled_assumptions += 1
                     if cid is None:
                         # Simplified by Z3 in a context the log does not record: an obligation,
                         # proved outside the checker (the hybrid route).
@@ -2984,11 +2987,10 @@ def certificate(source, log_text):
     The same for the reading of the log's applications (`Normalizer.representative`): where
     Z3's log keeps two spellings of an application apart and relates them by lemmas of its own,
     a step that rested on such a lemma is not justified once both are read as one node. So a
-    log that is not justified with an application read as another node is normalized without
-    the reading as well (with that step and, when it is used there, without it: the two runs
-    that were all there was before the reading), and the first certificate with every step
-    justified is taken. An input that certified without the reading certifies, with the
-    certificate it had; an input that is rejected either way costs up to four runs."""
+    log that is not justified after using either respelling mechanism is normalized without
+    both (first with unit resolution and, when used there, without it). This is the normalization
+    that ran before respelling. The first certificate with every step justified is taken;
+    an input that is rejected either way costs up to four runs."""
     def justified(run):
         return run[2] and not run[1].get("x") and not run[1].get("o")
 
@@ -2996,7 +2998,9 @@ def certificate(source, log_text):
     if justified(first):
         return first[:3]
     # (unit_resolution, reading) of the runs to try yet
-    pending = ([(False, True)] if first[3] else []) + ([(True, False)] if first[4] else [])
+    pending = [(False, True)] if first[3] else []
+    if first[4] or first[5]:
+        pending.append((True, False))
     while pending:
         unit_resolution, reading = pending.pop(0)
         try:
@@ -3005,6 +3009,8 @@ def certificate(source, log_text):
             continue
         if justified(again):
             return again[:3]
+        if reading and (again[4] or again[5]) and (True, False) not in pending:
+            pending.append((True, False))
         if unit_resolution and not reading and again[3]:
             pending.append((False, False))
     return first[:3]
@@ -3014,8 +3020,9 @@ def normalized(source, log_text, unit_resolution, reading=True):
     """One run of the normalizer, with `unit_resolved_assumption` or without, the applications
     of the log read as the first of their spelling (`Normalizer.representative`) or as the log
     has them: the certificate text, its steps by kind, whether the empty clause was derived,
-    how many input clauses that step justified, and how many applications of the log were read
-    as another node."""
+    how many input clauses that step justified, how many applications of the log were read
+    as another node, and how many clauses the respelled-assumption search justified. A run
+    without the log reading also skips that search."""
     graph = Graph()
     context = z3.Context()
     sys.setrecursionlimit(100000)
@@ -3048,7 +3055,8 @@ def normalized(source, log_text, unit_resolution, reading=True):
         stats[line[0]] = stats.get(line[0], 0) + 1
     if "fail_reasons" in norm.stats:
         stats["fail_reasons"] = norm.stats["fail_reasons"]
-    return "\n".join(lines) + "\n", stats, done, norm.unit_resolved, norm.read_as_another
+    return ("\n".join(lines) + "\n", stats, done, norm.unit_resolved,
+            norm.read_as_another, norm.respelled_assumptions)
 
 
 def main():

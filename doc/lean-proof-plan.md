@@ -6992,18 +6992,14 @@ input-clause step over the input's other spelling is not justified: `(= x w)
 (>= z (+ 1 (h x (f (+ x y))))) (<= z (h w (f (+ y x))))` certified with 8
 steps and then ended with `euf lemma not justified`. On random inputs over
 such spellings 22 of 594 that certified were lost (10 of 957 over all
-spellings). So `z3cert.certificate` runs the normalizer again without the
-reading when a run that read an application as another node is not justified
-(as it already did without `unit_resolved_assumption`; the first certificate
-with every step justified is taken, at most four runs). Without the reading
-the normalizer does what it did before, so an input that certified keeps the
-certificate it had: on the same random inputs 0 lost, the gains unchanged
-(765 and 1,914), and on the 182 sample files 125 -> 135 with every
-certificate of the 125 the same bytes and no file run twice (the 13 that
-keep an obligation or a failed step read nothing as another node). The cost
-is the extra run for an input that is refused either way and whose log was
-read so. Not certified: an input that needs both, the reading for one
-application and Z3's own lemma for another.
+spellings). If neither run with respelling is justified and either used it,
+`z3cert.certificate` retries with both the log reading and
+`respelled_assumption` disabled. Each mode can retry without
+`unit_resolved_assumption`, so there are at most four runs. The first
+justified result is taken. The initial review fix recovered the lost random
+inputs with unchanged gains (765 and 1,914), and on the 182 sample files the
+125 shared successes had byte-identical certificates. The fallback does not
+combine respelling for one application with Z3's own lemma for another.
 
 `respelled_assumption` gives its search the equalities of the applications
 under the conjuncts that the search assumes (`assertion_parts`), not of the

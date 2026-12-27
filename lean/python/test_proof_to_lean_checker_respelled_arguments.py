@@ -614,6 +614,21 @@ class RespelledArgumentTests(unittest.TestCase):
         self.assertEqual(max(given), 1, "a search is given the equalities of conjuncts that it does not assume")
         self.assertEqual(len(re.findall(r"(?m)^c \d+ ", result["certificate"])), count + 1)
 
+    def test_a_retry_can_trigger_the_fallback_without_respellings(self):
+        import z3cert
+
+        with mock.patch.object(z3cert, "normalized", side_effect=[
+            ("first", {"o": 1}, True, 1, 0, 0),
+            ("without units", {"x": 1}, False, 0, 1, 0),
+            ("without respellings", {}, True, 0, 0, 0),
+        ]) as run:
+            self.assertEqual(z3cert.certificate("input", "log"), ("without respellings", {}, True))
+        self.assertEqual(run.call_args_list, [
+            mock.call("input", "log", True),
+            mock.call("input", "log", False, True),
+            mock.call("input", "log", True, False),
+        ])
+
 
 if __name__ == "__main__":
     unittest.main()
