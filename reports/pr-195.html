@@ -2,9 +2,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
 </head><body><h1>Justify difference-logic lemmas by a negative cycle (normalizer)</h1>
-<p>Pull request <a href="https://github.com/levnach/z3/pull/195">#195</a>. Not merged. CI results are not inferred from local verification.</p>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/195">#195</a>, merged as <a href="https://github.com/levnach/z3/commit/2faa93faea6337afa79c55ff3160afbb86db00da"><code>2faa93faea63</code></a> on 2026-12-27T19:43:37Z.</p>
 <p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
-<pre>## Summary
+<pre>&lt;!-- loop-html-report --&gt;
+## HTML description
+
+[Read the HTML report](https://levnach.github.io/z3/reports/pr-195.html) | [View the HTML file](https://github.com/levnach/z3/blob/gh-pages/reports/pr-195.html)
+&lt;!-- /loop-html-report --&gt;
+
+## Summary
 
 Scale of the verified route (Z3&#x27;s sat.smt clause log, the untrusted normalizer `lean/checker/z3cert.py`, the compiled Lean checker `z3check`).
 The normalizer finds the multipliers of a linear step with `farkas`. A lemma of difference logic went to a z3 solver of its own as an LP, about 0.5 ms a lemma; it is now read off a cycle of negative weight in the graph of its bounds, with no solver.
