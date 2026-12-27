@@ -1,0 +1,66 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Certify clauses over respelled application arguments</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Certify clauses over respelled application arguments</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/196">#196</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+- Match logged applications to input applications with equivalent linear argument forms.
+- Derive congruence when two distinct input nodes spell an application differently.
+- Retry without respelling when it obscures equalities that Z3 logged explicitly.
+- Certify 10 more of 182 saved sample logs, with no previously certified case lost.
+
+## Motivation
+
+Z3 can log `(f (+ 1 y))` for an input written `(f (+ y 1))`. The arithmetic checker recognizes the same linear form, but the applications are distinct graph nodes. Their enclosing clauses could therefore remain obligations even though the input already implied them.
+
+## Changes
+
+- **Normalizer:** Index application spellings bottom-up. When a clause still needs justification, derive explicit congruence steps for the applications under the selected assertion conjuncts, and give those steps to the existing case search. `from_z3`, the asserted input, `refcheck.py`, the compiled checker and its Lean soundness proof are unchanged.
+- **Pinned tests:** All six failed on the base and pass after the change. Their test bodies, inputs and original expectations were preserved:
+  - `test_proof_to_lean_arena.TestLeanArena.test_log_assume__respelled_argument`
+  - `test_proof_to_lean_arena.TestLeanArena.test_log_assume__argument_spelled_two_ways`
+  - `test_proof_to_lean_arena.TestLeanArena.test_log_assume__respelled_real_argument`
+  - `test_proof_to_lean_checker_respelled_arguments.RespelledArgumentTests.test_a_clause_over_an_application_that_the_log_respells_is_checked`
+  - `test_proof_to_lean_checker_respelled_arguments.RespelledArgumentTests.test_two_spellings_of_one_application_in_the_input_are_equal_by_congruence`
+  - `test_proof_to_lean_checker_respelled_arguments.RespelledArgumentTests.test_the_wisa_files_certify`
+- **Regression tests:** Check spellings Z3 keeps apart, whether a failed retry triggers the baseline fallback, and whether a wide conjunction receives only the relevant equality steps. The existing congruence-search test accepts both the checker’s success wording and the previous normalizer wording without weakening its proof-step checks.
+
+## Verification
+
+Local results on macOS, with the fork-built Z3 and Python bindings. Commands ran serially for Lean; the longest individual test was 88.015 s.
+
+| Command | Result |
+| --- | --- |
+| In `lean/python`: `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v ID`, separately for each of the six IDs above | 6/6 passed |
+| In `lean/python`: `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v --durations 0 test_proof_to_lean_checker_respelled_arguments` | 15 passed |
+| In `lean/python`: `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest discover -v --durations 0 -s . -p &#x27;test_proof_to_lean_checker_*.py&#x27;` | 177 passed |
+| In `lean/python`: `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v --durations 0 test_proof_to_lean_arena` | 187 passed |
+| `python3 -m unittest discover -v --durations 0 -s lean/python -p &#x27;test_proof_to_lean*.py&#x27;` | 1,178 run, 62 slow-tier skips, no failures |
+| `python3 -m unittest discover -v --durations 0 -s lean/python -p &#x27;test_proof_certificate.py&#x27;` | 130 passed |
+| `python3 -m unittest discover -v --durations 0 -s ../z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;` | 50 passed |
+| `./scripts/check_lean.sh`; in `lean/`: `lake build z3check Z3Checker Z3Checker.Proof` | Passed (102 and 57 jobs) |
+| `cmake --build build --parallel 12`; `cmake --build build --target test-z3 --parallel 12`; in `build`: `./test-z3 /a` | Passed |
+| In `build`: `./z3 -in` with `(declare-const x Int)(assert (&gt; x 0))(check-sat)(get-model)`; the same query with Python bindings; `./z3 --help` | Both returned a satisfiable model; help exited 0 |
+
+On the same 182 saved trimmed logs, fresh normalizer runs followed by `z3check` certified **125 → 135** with no losses. For example, Wisa `xs-11-18-3-3-4-1` had 2,484 steps and zero failed steps on both sides, but its remaining obligation dropped from one to zero. The 32 saved cases lost by the reviewed revision all certify again with the base certificate bytes and agreement from the reference checker.
+
+The CI job **Lean proof checks (shard …)** in `.github/workflows/lean-proofs.yml`, step **Check native proofs in Lean**, runs the pins via the **Lean Arena inference rule tests** and **Lean reconstruction tests** in `scripts/ci_lean_proofs.sh`. The results here are local, not CI results.
+
+## Review
+
+1. **Major — collapse of distinct logged spellings:** If a run used respelling but left a failure or obligation, retry with both respelling mechanisms disabled. The retry can be triggered by either run with respelling, including the one without unit resolution. The seven explicit log-shape regressions and all 32 saved regressions certify.
+2. **Minor — documentation and retry cost:** The checker README and proof plan explain why `comm`/`cc` hints can require distinct spellings and when up to four runs are possible. The no-loss result above is scoped to the measured sample.
+3. **Minor — wide-conjunction search:** Reuse the selection from `assertion_parts` to avoid passing equalities from unrelated conjuncts. With two 1,600-conjunct assertions and the untrimmed 639,792-byte log, the reviewed normalizer took 27.69 s wall time and the final normalizer took 19.80 s. Peak RSS for the timed commands was 137,691,136 B and 137,805,824 B. Both certificates were 788,075 B with 8,003 checked steps, zero failures and zero obligations. The base ran in 10.33 s at 134,168,576 B peak RSS but left 3,200 obligations. Reproduced on the verified route with `/usr/bin/time -l python3 state/iter-188/scratch/integrate/scale.py wide SIDE 1600` for `SIDE=base`, `reviewed` and `tree`, with the same build and deadline.
+4. **Nit — test docstring:** `test_more_spellings_certify` now describes the rows it actually runs.
+5. **Nit — table refresh:** `read_spellings()` replaces the dummy `representative(0)` call.
+
+## Risks and follow-ups
+
+- The fallback does not combine respelling for one application with Z3’s original spelling for another. A log that requires both may still not certify.
+- Wide assertions still pay for failed searches that precede the respelling search. No search or resource limit was increased.
+- Boolean argument reorderings, flipped `ite` conditions and stores rebuilt by Z3 are outside this change.
+
+Recovered integration and local verification by GitHub Copilot.
+</pre></body></html>

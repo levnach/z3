@@ -1,0 +1,14 @@
+{
+  "number": 196,
+  "title": "Certify clauses over respelled application arguments",
+  "pr_url": "https://github.com/levnach/z3/pull/196",
+  "page": "https://levnach.github.io/z3/reports/pr-196.html",
+  "merge_sha": "",
+  "date": "2026-12-27T23:47:46Z",
+  "iteration": 188,
+  "summary": "HTML description of the pull request.",
+  "state": "OPEN",
+  "head_sha": "f6fdd0eb0c9db776ffbc9b686dc9cb91caa2fbe5",
+  "base_sha": "2faa93faea6337afa79c55ff3160afbb86db00da",
+  "repository": "levnach/z3"
+}
