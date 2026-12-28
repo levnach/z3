@@ -4,7 +4,7 @@ import unittest
 
 import lean_arena
 from test_proof_to_lean_checker_case_search_cost import normalized
-from test_proof_to_lean_checker_farkas_cost import z3check
+from test_proof_to_lean_checker_farkas_cost import checker_modules, z3check
 
 
 def chain_with_dependencies(length):
@@ -50,3 +50,21 @@ class RupDependencyCostTests(unittest.TestCase):
             derived, failed, obligations, summary = z3check(result["certificate"])
             self.assertTrue(derived and failed == 0 and obligations == 0, summary)
             baseline = result["lines"]
+
+
+class RupDependencyPropagationTests(unittest.TestCase):
+    def test_replaced_watches_propagate_without_using_clauses_outside_the_pool(self):
+        z3cert, _ = checker_modules()
+        clauses = {1: [1, 2, 3, 4], 2: [1, -2], 3: [2, -3], 4: [-1], 5: [-4]}
+        values = {}
+        self.assertIsNone(z3cert.propagate(clauses, [], [1, 2, 3, 4], {}, values))
+        self.assertEqual(values, {-1: True, -2: True, -3: True, 4: True})
+        hint = z3cert.propagate(clauses, [], [1, 2, 3, 4, 5], {})
+        self.assertCountEqual(hint or [], list(clauses))
+
+    def test_true_replacement_blocks_the_other_pending_watch(self):
+        z3cert, _ = checker_modules()
+        clauses = {1: [1, 2, 3], 2: [3], 3: [-1], 4: [-2]}
+        values = {}
+        self.assertIsNone(z3cert.propagate(clauses, [], clauses, {}, values))
+        self.assertEqual(values, {3: True, -1: True, -2: True})
