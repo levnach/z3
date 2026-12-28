@@ -1,0 +1,9 @@
+{
+ "rule": "log assume",
+ "description": "Z3 removes a double negation from an ite branch inside a function argument",
+ "expect": {
+  "verified": {
+   "Int, unit, with applications": "ACCEPT"
+  }
+ }
+}
