@@ -1,6 +1,7 @@
 """Scale regression for normalizing RUP steps with native dependency pools."""
 
 import unittest
+from unittest import mock
 
 import lean_arena
 from test_proof_to_lean_checker_case_search_cost import normalized
@@ -35,18 +36,33 @@ class RupDependencyCostTests(unittest.TestCase):
         lean_arena.build_z3check()
 
     def test_dependency_pool_propagation_scales_with_chain_length(self):
+        z3cert, _ = checker_modules()
+        propagate = z3cert.propagate
+        restricted_conflict = False
+
+        def restricted_only(clauses, lits, pool, occurrences, values=None):
+            nonlocal restricted_conflict
+            self.assertTrue(pool, "the chain must use its logged dependency pool")
+            hint = propagate(clauses, lits, pool, occurrences, values)
+            if not lits and hint is not None:
+                restricted_conflict = True
+            return hint
+
         small, large = 96, 768
         growth = 16  # Eight times the links; allow twice the growth of linear work.
         baseline = None
         for length in (small, large):
             source, log = chain_with_dependencies(length)
             limit = None if baseline is None else growth * baseline
-            result = normalized(source, log, limit)
+            restricted_conflict = False
+            with mock.patch.object(z3cert, "propagate", restricted_only):
+                result = normalized(source, log, limit)
             if result["over"]:
                 self.fail(f"{small} links took {baseline:,} checker Python lines; "
                           f"{large} links exceeded {limit:,} "
                           f"({growth}x the work for {large // small}x the links)")
             self.assertTrue(result["done"], result["stats"])
+            self.assertTrue(restricted_conflict, "the restricted pool must derive a conflict")
             derived, failed, obligations, summary = z3check(result["certificate"])
             self.assertTrue(derived and failed == 0 and obligations == 0, summary)
             baseline = result["lines"]
