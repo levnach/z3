@@ -68,17 +68,18 @@ theorem iteSpelling_sound {g : Array Node} {n c a b : Nat}
     · rename_i hb
       simp only [Bool.and_eq_true, decide_eq_true_eq] at hb
       obtain ⟨⟨hc, ha⟩, hb⟩ := hb
-      rw [value_ite hn, if_pos hc, if_pos ha, if_pos hb]
+      rw [value_ite hn]
+      simp only [hc, ha, hb, ↓reduceIte]
       split at h
       · rename_i p hp
         split at h
         · rename_i hpc
           cases h
-          have hnot : (value g ρ σ β φ guard).2 = !(value g ρ σ β φ p).2 := by
+          have hnot : (value g ρ σ β φ guard).2 = !(value g ρ σ β φ c).2 := by
             rw [value]
             simp [hp, hpc]
           rw [hnot]
-          cases (value g ρ σ β φ p).2 <;> rfl
+          cases (value g ρ σ β φ c).2 <;> rfl
         · simp at h
       · cases h
         rfl
