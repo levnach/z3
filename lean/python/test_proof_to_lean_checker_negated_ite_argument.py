@@ -17,7 +17,11 @@ class NegatedIteArgumentTests(unittest.TestCase):
             encoding="utf-8")
         entries, definitions, rows, _ = lean_arena._log_steps(source)
         candidates = [i for kind, i in rows.get("log assume", ()) if kind == "Bool, unit, with applications"]
-        self.assertTrue(candidates, "Z3 did not log a unit assumption over an application")
+        self.assertIn(
+            ["=", ["k", ["ite", "p", "r", "q"]], "0"],
+            [lean_arena._expand(entries[i][1], definitions) for i in candidates],
+            "Z3 did not log the assumption with the guard negation removed and branches swapped",
+        )
         for index in candidates:
             with self.subTest(entry=entries[index]):
                 mutant, log, _ = lean_arena.isolate_log(source, entries, definitions, index, mutant=True)

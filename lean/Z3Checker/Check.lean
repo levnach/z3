@@ -177,7 +177,8 @@ premise, or formulas with one truth value. The path is found by a search in the 
 (`linksEq`). -/
 
 /-- Whether the nodes `x` and `y` have one value when the premises `ps` hold, whose key ids are
-`ts`: the test `argsEq` makes on one pair of arguments. -/
+`ts`: the single-pair test from `argsEq`, without application bounds or the `iteArgsEq`
+alternative. -/
 def nodesEq (g : Array Node) (inf : Array Info) (tab : Tab) (ps : List KNode) (ts : List Nat)
     (x y : Nat) : Bool :=
   x == y ||
