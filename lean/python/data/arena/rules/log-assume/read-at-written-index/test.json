@@ -1,0 +1,9 @@
+{
+ "rule": "log assume",
+ "description": "Z3 replaces a function argument that reads the written index with the stored value",
+ "expect": {
+  "verified": {
+   "Int, unit, with applications": "ACCEPT"
+  }
+ }
+}
