@@ -78,8 +78,8 @@ for what the fix adds.
 Out of this module's reach, and not asserted: arrays with Real indices or elements, with two
 indices, arrays of arrays (the prototype of the step certified them, state/iter-180); constant
 arrays, `map` and lambdas (extensionality, Z3's `(_ array-ext 0)`, is read since iteration 185:
-test_proof_to_lean_checker_extensionality); arrays with Bool elements. An index or a value Z3 rewrites is read as the input's since iteration
-188: test_proof_to_lean_checker_respelled_arguments.
+test_proof_to_lean_checker_extensionality); arrays with Bool elements. An index or a value Z3
+rewrites is read as the input's since iteration 188: test_proof_to_lean_checker_respelled_arguments.
 """
 
 import re
@@ -596,6 +596,15 @@ class CheckerStoreTests(unittest.TestCase):
         self.assertFalse(result["accepted"], result["detail"])
         self.assertIsNotNone(result["certificate"], result["detail"])
         self.assertNotRegex(result["certificate"], r"(?m)^w ")
+
+    def test_a_read_simplified_without_shared_leaves(self):
+        declarations = "(declare-const A (Array Int Int))\n(declare-const x Int)\n(declare-fun f (Int) Int)\n"
+        source = source_of(["(>= (f (select (store A x 3) x)) 1)", "(<= (f 3) 0)"], declarations)
+        log = clause_log(source)
+        self.assertNotIn("Proof (array ", log)
+        certificate = self.certified(source, log)
+        self.assertRegex(certificate, r"(?m)^w ")
+        self.assertRegex(certificate, r"(?m)^c ")
 
     def test_benchmarks_over_stores_certify(self):
         for name, axioms, changed_text, model in BENCHMARKS:

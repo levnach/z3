@@ -1254,8 +1254,8 @@ class Normalizer:
         known[m] = list(dict.fromkeys(ids + [cid]))
         return known[m]
 
-    def read_replacement(self, m):
-        """A checked unit read-over-write instance, if the index relationship needs no premises."""
+    def store_read(self, m):
+        """The array axiom and read-over-write operands of m, if any."""
         g = self.g
         kind, args = g.nodes[m]
         if kind not in refcheck.APPLICATIONS or len(args) < 2:
@@ -1263,10 +1263,17 @@ class Normalizer:
         axiom = g.axioms.get(g.sorts[args[1]])
         if axiom is None:
             return None
-        select, store, node = axiom
+        select, store, _ = axiom
         parts = refcheck.read_of_store(g.nodes, select, store, m)
-        if parts is None:
+        return (axiom, parts) if parts is not None else None
+
+    def read_replacement(self, m):
+        """A checked unit read-over-write instance, if the index relationship needs no premises."""
+        read = self.store_read(m)
+        if read is None:
             return None
+        g = self.g
+        (select, store, node), parts = read
         _, s, js, a, indices, value = parts
         if refcheck.arguments_differ(self.k, (), s, m, indices, js):
             value = g.select([a, *js])
@@ -1281,6 +1288,20 @@ class Normalizer:
         cid = self.emit("w", [lit], prefix="%d " % (len(self.assertions) + g.added[node]))
         self.index(cid)
         return value, cid
+
+    def read_over_write_candidates(self, lits):
+        candidates = self.candidates(lits)
+        yield from candidates
+        if len(candidates) == len(self.assertions):
+            return
+        # A rewrite can erase every shared leaf, even when another assertion still matches.
+        if not hasattr(self, "_store_read_assertions"):
+            self._store_read_assertions = sorted({
+                i for leaf, indices in self._occ.items() if self.store_read(leaf) is not None
+                for i in indices
+            })
+        tried = set(candidates)
+        yield from (i for i in self._store_read_assertions if i not in tried)
 
     def read_over_write_assumption(self, lits):
         """Recover a logged clause whose source contains a read simplified before logging.
@@ -1322,7 +1343,7 @@ class Normalizer:
             for m in sorted(self.k.leaves(abs(l) - 1)):
                 if g.nodes[m][0] in refcheck.APPLICATIONS:
                     targets.setdefault(application_key(m, {}), m)
-        for i in self.candidates(lits):
+        for i in self.read_over_write_candidates(lits):
             start, first = len(self.out), self.next_id
             replacements, known = {}, {}
             leaves = set().union(*(self.k.leaves(p) for p in self.assertion_parts(i, lits)))
