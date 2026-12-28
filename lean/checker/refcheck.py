@@ -168,19 +168,32 @@ PROPOSITIONS = ("bv", "T", "F", "!", "&", "|", "=>", "<=>", "xor", "<=", "<", ">
 
 
 def ite_spelling(nodes, n):
-    """Canonical spelling for an ite with at most one leading guard negation (Lean: iteSpelling).
-    The branches must be the same nodes, not just have the same formula keys."""
+    """Canonical spelling up to a guard swap and one double negation of a formula per branch
+    (Lean: iteSpelling). Matching truth keys alone would not preserve a branch's full value."""
     kind, args = nodes[n]
     if kind != "ite":
         return None
     c, a, b = args
     if not (c < n and a < n and b < n):
         return None
+
+    def branch(i):
+        kind, args = nodes[i]
+        if kind == "!":
+            j, = args
+            if j < i and nodes[j][0] == "!":
+                p, = nodes[j][1]
+                if p < j and nodes[p][0] in PROPOSITIONS:
+                    return p
+        return i
+
     guard, operands = nodes[c]
     if guard == "!":
         p, = operands
-        return (p, b, a) if p < c else None
-    return c, a, b
+        if p >= c:
+            return None
+        c, a, b = p, b, a
+    return c, branch(a), branch(b)
 
 
 def propositions_equal(nodes, keys, truths, x, y):
