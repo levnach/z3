@@ -2,7 +2,7 @@
  "version": 2,
  "timestamp": "2026-12-28T17:14:51.060196+00:00",
  "round": "192",
- "revision": "1ba98d1b37d588a6676adfbfb28c0dc5f714c7f1",
+ "revision": "ce27fb28a554ccc23f1615577978885715978e1e",
  "z3_version": "Z3 5.5.0",
  "lean_version": "Lean 4.34.0",
  "test_dir": "lean/python/data/arena/rules",

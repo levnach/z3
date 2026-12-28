@@ -129,7 +129,7 @@ parallel campaign, run by id it checks only that test's input.
 
 <!-- lean-rules:start -->
 
-Measured 2026-12-28 17:14 UTC on revision `1ba98d1b3` with Z3 5.5.0 and Lean 4.34.0.
+Measured 2026-12-28 17:14 UTC on revision `ce27fb28a` with Z3 5.5.0 and Lean 4.34.0.
 
 [![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](doc/lean-arena/progress.html)
 
@@ -764,6 +764,6 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | 188 | 2026-12-27 | `cea27935b` | 31 | 8 | 1 | 17 | 21 | 18 | 0 | The verified route reads an application that Z3's log spells another way ((f (+ 1 y)) for (f (+ y 1))) as the input's, and makes two spellings of one application in the input equal by a congruence step (log assume, the classes with applications: three new tests) |
 | 189 | 2026-12-28 | `a03ef3a65` | 31 | 8 | 1 | 17 | 21 | 18 | 0 | Recover logged assumptions simplified by read-over-write with checked array and congruence steps |
 | 191 | 2026-12-28 | `5b35967a8` | 31 | 8 | 1 | 17 | 21 | 18 | 0 | Verify assumptions with swapped Boolean ite arguments |
-| 192 | 2026-12-28 | `1ba98d1b3` | 31 | 8 | 1 | 17 | 21 | 18 | 0 | Verify double-negated formula branches in logged ite arguments |
+| 192 | 2026-12-28 | `ce27fb28a` | 31 | 8 | 1 | 17 | 21 | 18 | 0 | Verify double-negated formula branches in logged ite arguments |
 
 <!-- lean-rules:end -->
