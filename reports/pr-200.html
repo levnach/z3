@@ -1,0 +1,99 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Verify double-negated ite branches in logged assumptions</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Verify double-negated ite branches in logged assumptions</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/200">#200</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+Verify logged assumptions when Z3 removes a double negation from an `ite` branch inside a function argument.
+Lean proves that the rewrite preserves the full branch value, not just its truth key.
+The Python reference checker rejects signed node operands before they can become list indices.
+The scripts route, certificate format, and verification budgets are unchanged.
+
+## Motivation
+
+Z3 can log `k(ite p q r)` for an assertion that contains `k(ite p q (not (not r)))`. The scripts route already checked the isolated assumption, but the verified route left an obligation on the rewritten clause.
+
+## Changes
+
+- **Checker and normalizer:** Compare each `ite` branch up to one double negation of a formula with zero numeric component, with both references strictly backward. Use the same spelling in the normalizer and preserve the existing guard-swap check.
+- **Coverage:** `test_proof_to_lean_arena.TestLeanArena.test_log_assume__double_negated_ite_branch` failed before the implementation (`PARTIAL` instead of `ACCEPT`, with one obligation on the rewritten assumption; recorded by the driver&#x27;s pinned-base run). The input and verified expectation are unchanged; the fixture also pins the scripts route&#x27;s existing `ACCEPT`. Checker tests cover accepted double negation and rejection of a different Boolean branch, a numeric branch, a forward reference, and negative node operands.
+- **Documentation and Arena:** Document the branch spelling and attribute the round 192 measurements to the implementation revision `ce27fb28a`, not the pinned-test precursor.
+
+## Verification
+
+Run from the repository root unless noted:
+
+```sh
+./scripts/check_lean.sh
+(cd lean &amp;&amp; lake build z3check Z3Checker.Proof)
+(cd lean &amp;&amp; printf &#x27;%s\n&#x27; &#x27;import Z3Checker.Proof&#x27; \
+  &#x27;#print axioms Z3Checker.iteBranch_sound&#x27; \
+  &#x27;#print axioms Z3Checker.iteSpelling_sound&#x27; \
+  &#x27;#print axioms Z3Checker.check_sound&#x27; |
+  lake env lean --stdin --trust=0 --memory=8192 -DwarningAsError=true)
+```
+
+Both builds passed (102 and 56 jobs). All three theorems depend only on `propext`, `Classical.choice`, and `Quot.sound`.
+
+```sh
+(cd lean/python &amp;&amp; Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v \
+  test_proof_to_lean_arena.TestLeanArena.test_log_assume__double_negated_ite_branch)
+```
+
+The exact pinned invocation stopped before replay: sandbox policy denies `_multiprocessing.SemLock` named-semaphore creation. The sandbox policy must allow named semaphore creation to run that command and the full process-pool Arena campaign. Neither the test nor the runner was modified to bypass this restriction. The following direct diagnostic passed in **1.124 s**: both authentic cut-outs were accepted, and both satisfiable mutants were rejected on both routes.
+
+```sh
+cd lean/python
+python3 - &lt;&lt;&#x27;PY&#x27;
+from pathlib import Path
+from time import perf_counter
+import lean_arena as a
+source = Path(&#x27;data/arena/rules/log-assume/double-negated-ite-branch/input.smt2&#x27;).read_text()
+start = perf_counter()
+entries, definitions, by_rule, _ = a._log_steps(source)
+assert len(by_rule[&#x27;log assume&#x27;]) == 2
+for kind, i in by_rule[&#x27;log assume&#x27;]:
+    assert kind == &#x27;Int, unit, with applications&#x27;, kind
+    for mutant in (False, True):
+        unit, log, _ = a.isolate_log(source, entries, definitions, i, mutant)
+        assert a._follows(unit) == (not mutant), unit
+        for route in (&#x27;log-scripts&#x27;, &#x27;log-verified&#x27;):
+            result = a.check((route, unit, log, mutant))
+            print(i, route, mutant, result)
+            assert result[&#x27;outcome&#x27;] == (&#x27;REJECTED&#x27; if mutant else &#x27;ACCEPTED&#x27;), result
+print(f&#x27;total cut-out time: {perf_counter() - start:.3f}s&#x27;)
+PY
+```
+
+From the repository root, non-campaign replay (including the two Arena helper test classes) passed: **1,002 tests, 62 default skips, no failures**, in 1,345.454 s. The slowest test took 87.121 s. The suite emitted an untrimmed-log fallback warning for `nla-unsupported`. The exporter passed **130 tests** and the external proof suite passed **50 tests**.
+
+```sh
+PYTHONPATH=&quot;$PWD/lean/python:$PYTHONPATH&quot; python3 -u - &lt;&lt;&#x27;PY&#x27;
+from pathlib import Path
+import unittest
+names = sorted(p.stem for p in Path(&#x27;lean/python&#x27;).glob(&#x27;test_proof_to_lean*.py&#x27;) if p.stem != &#x27;test_proof_to_lean_arena&#x27;)
+names.extend([&#x27;test_proof_to_lean_arena.BuildZ3checkTests&#x27;, &#x27;test_proof_to_lean_arena.InputClauseCutOutTests&#x27;])
+result = unittest.TextTestRunner(durations=5).run(unittest.defaultTestLoader.loadTestsFromNames(names))
+raise SystemExit(not result.wasSuccessful())
+PY
+python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;
+Z3_SOURCE=&quot;$PWD&quot; python3 -m unittest discover \
+  -s /Users/levnach/dev/lean-loop/z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;
+```
+
+CI: the `Lean proof checks (shard …)` job in `.github/workflows/lean-proofs.yml` runs **Check native proofs in Lean**. Its **Lean Arena inference rule tests** gate runs the pin on shard 1; **Lean reconstruction tests** runs the checker unit tests across the shards.
+
+## Review
+
+- **Major — negative Python node references:** Reproduced the malformed-certificate regression before the fix. Python now validates node operands as naturals while retaining signed arithmetic values in their existing positions. The new regression confirms that both checkers reject `! -1` at parse time; no Lean proof changes were needed.
+- **Minor — Arena provenance:** Corrected the revision in results and round history and regenerated the public report with `python3 lean/python/lean_arena.py report`. The stored verdicts were not remeasured.
+- **Nit — checker README:** Documented the shallow branch rewrite, the backward-reference requirement, and why matching truth keys alone is insufficient.
+
+## Risks and follow-ups
+
+The rule is deliberately shallow and does not normalize arbitrary branches or double negation of nested `ite` values. Such spellings can still leave an obligation. This is a coverage change, not a performance claim.
+
+Generated with GitHub Copilot.
+</pre></body></html>

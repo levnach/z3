@@ -1,0 +1,14 @@
+{
+  "number": 200,
+  "title": "Verify double-negated ite branches in logged assumptions",
+  "pr_url": "https://github.com/levnach/z3/pull/200",
+  "page": "https://levnach.github.io/z3/reports/pr-200.html",
+  "merge_sha": "",
+  "date": "2026-12-28T18:16:07Z",
+  "iteration": 192,
+  "summary": "HTML description of the pull request.",
+  "state": "OPEN",
+  "head_sha": "e1b443d6cb7f20f36c055e545c40ac7177af8953",
+  "base_sha": "45fb41210a79e9195f3c442cfc946d8aac2d22c3",
+  "repository": "levnach/z3"
+}
