@@ -1,0 +1,107 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Certify logged assumptions simplified by read-over-write</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Certify logged assumptions simplified by read-over-write</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/197">#197</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+Recover `log assume` clauses whose function arguments Z3 simplified by reading a store.
+Reconstruct the read equality with the existing array axiom and derive the clause from the original assertion.
+Keep exact leaf matches first, but still find the source assertion when simplification erases all shared leaves.
+Leave the Lean checker, soundness theorem, scripts route, and resource limits unchanged.
+
+## Motivation
+
+Z3 can simplify a read over a store before logging an input clause, without logging an array lemma. The verified route previously left an obligation when it could not connect the rewritten clause to the original assertion. Both pinned cases were `PARTIAL` on the verified route while the scripts route accepted them.
+
+## Changes
+
+- **Normalizer:** Use checked `w` steps for reads at the written index or at a provably distinct index. Use checked congruence and arithmetic to recover the clause; discard speculative steps when recovery fails. If exact leaf candidates fail, try omitted assertions that contain a read over a store, indexed lazily from the input.
+- **Tests:** `test_log_assume__read_at_written_index` and `test_log_assume__read_at_unwritten_index` both failed before the change with one obligation on the rewritten bound. Their inputs and verified expectations are unchanged. Whole-input store regressions cover nested applications, rejection of the unknown-index variant, and a competing assertion that shares all the logged application&#x27;s leaves while the actual source shares none.
+- **Arena and documentation:** Record the new cases on both routes and document the reconstruction. The committed Arena report preserves all 932 prior outcomes, adds eight accepted originals and eight rejected mutants, and has no accepted mutant.
+
+## Verification
+
+From the repository root with `PYTHONDONTWRITEBYTECODE=1`:
+
+| Command | Result |
+| --- | --- |
+| `./scripts/check_lean.sh` | Passed, 102 jobs. |
+| `python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean_checker_store.py&#x27; -v` | 10 passed; the new no-shared-leaf regression failed before the review fix with one obligation. |
+| `python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;` | 130 passed. |
+| `python3 -m unittest discover -s /Users/levnach/dev/lean-loop/z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;` | 50 passed. |
+| `git --no-pager diff --check ae4698c36...HEAD` | Clean. |
+
+The native pinned invocation `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_arena.TestLeanArena.test_log_assume__read_at_written_index` from `lean/python` hit the sandbox&#x27;s `SemLock` restriction. The native process-pool invocation requires sandbox policy allowing semaphore creation. The following ran both pinned unittest IDs and the entire slow-tier Arena sequentially with the documented, invocation-only executor substitution; no test code, checker, or expectation was changed:
+
+```sh
+cd lean/python
+PYTHONDONTWRITEBYTECODE=1 Z3_LEAN_ARENA_JOBS=1 Z3_LEAN_SLOW_TESTS=1 python3 -u - &lt;&lt;&#x27;PY&#x27;
+import time
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from unittest.mock import patch
+import lean_arena
+
+with patch.object(lean_arena, &#x27;ProcessPoolExecutor&#x27;, ThreadPoolExecutor):
+    for case in (&#x27;read_at_written_index&#x27;, &#x27;read_at_unwritten_index&#x27;):
+        test = &#x27;test_proof_to_lean_arena.TestLeanArena.test_log_assume__&#x27; + case
+        start = time.monotonic()
+        result = unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.loadTestsFromName(test))
+        if not result.wasSuccessful() or time.monotonic() - start &gt; 600:
+            raise SystemExit(1)
+    result = unittest.TextTestRunner().run(unittest.defaultTestLoader.loadTestsFromName(&#x27;test_proof_to_lean_arena&#x27;))
+    if not result.wasSuccessful():
+        raise SystemExit(1)
+PY
+```
+
+Both pins passed individually in 1.169 s and 1.140 s, respectively; all 189 Arena tests passed in 121.222 s.
+
+From the repository root, with the slow tier unset, the full Python proof suite ran with the same executor substitution and a per-test timer:
+
+```sh
+PYTHONDONTWRITEBYTECODE=1 Z3_LEAN_ARENA_JOBS=1 python3 -u - &lt;&lt;&#x27;PY&#x27;
+import sys
+import time
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from unittest.mock import patch
+sys.path.insert(0, &#x27;lean/python&#x27;)
+import lean_arena
+
+class TimedResult(unittest.TextTestResult):
+    slowest = (0, &#x27;&#x27;)
+    def startTest(self, test):
+        self.started = time.monotonic()
+        super().startTest(test)
+    def stopTest(self, test):
+        elapsed = time.monotonic() - self.started
+        self.slowest = max(self.slowest, (elapsed, test.id()))
+        if elapsed &gt; 600:
+            self.addFailure(test, (AssertionError, AssertionError(f&#x27;test took {elapsed:.3f}s (&gt;600s)&#x27;), None))
+        super().stopTest(test)
+
+with patch.object(lean_arena, &#x27;ProcessPoolExecutor&#x27;, ThreadPoolExecutor):
+    result = unittest.TextTestRunner(resultclass=TimedResult).run(
+        unittest.defaultTestLoader.discover(&#x27;lean/python&#x27;, pattern=&#x27;test_proof_to_lean*.py&#x27;))
+print(&#x27;Slowest individual test: %.3fs %s&#x27; % result.slowest)
+raise SystemExit(not result.wasSuccessful())
+PY
+```
+
+Result: 1,182 tests in 1,455.125 s, 62 skipped, no failures. The slowest individual test took 87.591 s. The `nla-unsupported` case replayed the untrimmed log after a native-trimmer warning.
+
+CI runs the pinned fixtures in **Lean Arena inference rule tests** on shard 1 and the store regressions in **Lean reconstruction tests** across shards, both under **Check native proofs in Lean** in the **Lean proof checks (shard ${{ matrix.shard }})** job. No C++ changed; the separate proof-matrix canaries were not run.
+
+## Review
+
+- **Major — Exact leaf overlap can omit the source assertion.** Reproduced the reviewer’s example: the logged `(&gt;= (f 3) 1)` matched the competing upper bound, but not the assertion containing the read. The new fallback tries omitted assertions containing a read over a store after exact matches fail. The regression now checks with both the compiled and reference checkers and requires `w` and `c` steps.
+
+## Risks and follow-ups
+
+The fallback can try more assertions on unresolved clauses in array-heavy inputs. It does not add a proof rule or let candidate matching justify a clause. Recovery still relies on an index relationship that needs no assertion premises; general chains of store rewrites and unrelated argument rewrites are out of scope.
+
+Generated with GitHub Copilot.
+</pre></body></html>

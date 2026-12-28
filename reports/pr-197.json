@@ -1,0 +1,14 @@
+{
+  "number": 197,
+  "title": "Certify logged assumptions simplified by read-over-write",
+  "pr_url": "https://github.com/levnach/z3/pull/197",
+  "page": "https://levnach.github.io/z3/reports/pr-197.html",
+  "merge_sha": "",
+  "date": "2026-12-28T02:56:41Z",
+  "iteration": 189,
+  "summary": "HTML description of the pull request.",
+  "state": "OPEN",
+  "head_sha": "3eee82cf59c4e469175752f0c055d76778d37882",
+  "base_sha": "ae4698c369b7fb52dc4287e1393aee495ea89660",
+  "repository": "levnach/z3"
+}
