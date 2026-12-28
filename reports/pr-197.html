@@ -2,9 +2,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
 </head><body><h1>Certify logged assumptions simplified by read-over-write</h1>
-<p>Pull request <a href="https://github.com/levnach/z3/pull/197">#197</a>. Not merged. CI results are not inferred from local verification.</p>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/197">#197</a>, merged as <a href="https://github.com/levnach/z3/commit/4b2eb3d3bfdb565f436e8b720a0f379ab6d0dce7"><code>4b2eb3d3bfdb</code></a> on 2026-12-28T03:54:28Z.</p>
 <p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
-<pre>## Summary
+<pre>&lt;!-- loop-html-report --&gt;
+## HTML description
+
+[Read the HTML report](https://levnach.github.io/z3/reports/pr-197.html) | [View the HTML file](https://github.com/levnach/z3/blob/gh-pages/reports/pr-197.html)
+&lt;!-- /loop-html-report --&gt;
+
+## Summary
 
 Recover `log assume` clauses whose function arguments Z3 simplified by reading a store.
 Reconstruct the read equality with the existing array axiom and derive the clause from the original assertion.
