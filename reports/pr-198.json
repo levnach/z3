@@ -1,0 +1,14 @@
+{
+  "number": 198,
+  "title": "Scale restricted RUP propagation with watched literals",
+  "pr_url": "https://github.com/levnach/z3/pull/198",
+  "page": "https://levnach.github.io/z3/reports/pr-198.html",
+  "merge_sha": "",
+  "date": "2026-12-28T05:19:58Z",
+  "iteration": 190,
+  "summary": "HTML description of the pull request.",
+  "state": "OPEN",
+  "head_sha": "615c7fc7029b0b2c9b29855075f3d7008bf67281",
+  "base_sha": "4b2eb3d3bfdb565f436e8b720a0f379ab6d0dce7",
+  "repository": "levnach/z3"
+}

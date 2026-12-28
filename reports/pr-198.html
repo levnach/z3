@@ -1,0 +1,94 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Scale restricted RUP propagation with watched literals</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Scale restricted RUP propagation with watched literals</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/198">#198</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+Replace repeated scans of logged RUP dependency pools with invocation-local watched literals.
+Seed clauses in log order, then revisit only clauses whose watched literal became false.
+The benchmark normalizes in 2.16 s instead of 3.91 s; the unchanged Lean checker accepts both certificates.
+
+## Motivation
+
+When log order differs from propagation order, the old normalizer repeatedly scans the whole dependency pool. An 8× longer alternating-link chain took 22.70× as many Python lines, exceeding the regression test&#x27;s 16× bound.
+
+## Changes
+
+- **Normalizer:** Resume watch replacement scans at the previous cursor, preserving conflict reasons in propagation order and the distinction between conflict and saturation. Leave the unrestricted fallback and verified checker in place.
+- **Tests:** `test_proof_to_lean_checker_rup_cost.RupDependencyCostTests.test_dependency_pool_propagation_scales_with_chain_length` failed before the change at its existing line budget (768 links exceeded 1,895,344 lines). It now also requires a conflict through the logged dependency pool and still checks both generated certificates. `RupDependencyPropagationTests` covers replacement, saturation, conflict, and a satisfied clause with two pending watch wakeups.
+- **Docs:** Describe the restricted propagation algorithm in the Lean proof plan.
+
+## Verification
+
+Commands ran from the repository root unless shown otherwise, with `PYTHONPATH=&quot;$PWD/lean/python:$PWD/lean/checker:$PWD/build/python&quot;`, `Z3_EXE=&quot;$PWD/build/z3&quot;`, `Z3_SOURCE=&quot;$PWD&quot;`, and `PYTHONDONTWRITEBYTECODE=1`.
+
+| Command | Result |
+| --- | --- |
+| `cd lean/python &amp;&amp; Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_checker_rup_cost.RupDependencyCostTests.test_dependency_pool_propagation_scales_with_chain_length` | Passed in 0.303 s. Loading base `z3cert.py` with the same test still failed at the 16× budget. Redirecting `rup_hint` to unrestricted propagation failed the new pool assertion. |
+| `cd lean/python &amp;&amp; python3 -m unittest -v test_proof_to_lean_checker_rup_cost.RupDependencyPropagationTests` | 2 passed. |
+| `./scripts/check_lean.sh` | Passed; 102 build jobs. |
+| `python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;` | 130 passed. |
+| `python3 -m unittest discover -s /Users/levnach/dev/lean-loop/z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;` | 50 passed. |
+| `cd lean/python &amp;&amp; Z3_LEAN_ARENA_JOBS=1 python3 -m unittest test_proof_to_lean_arena` | 2 passed; the campaign could not start because the sandbox denied `multiprocessing.SemLock` semaphore creation. Native Arena verification requires sandbox policy to allow that operation. |
+| `python3 /Users/levnach/dev/lean-loop/state/iter-190/scratch/review_experiments.py` | 50,000 restricted pools matched baseline conflict/saturation results and saturation assignments; 19,819 conflict hints replayed. The compiled checker rejected both a dropped reason and a reversed hint. |
+| `git --no-pager diff --check 4b2eb3d3bfdb565f436e8b720a0f379ab6d0dce7...HEAD` | Passed. |
+
+Reconstruction discovery ran in four serial shards: 998 tests, 936 passed and 62 normal skips. The longest test took 86.730 s. Only the sandbox-blocked `TestLeanArena` campaign was excluded; the existing `nla-unsupported` trim warning fell back to the untrimmed log without failing a test.
+
+```sh
+for shard in 0 1 2 3; do
+  python3 -c &#x27;import sys, unittest; suite = unittest.defaultTestLoader.discover(&quot;lean/python&quot;, pattern=&quot;test_proof_to_lean*.py&quot;); tests = [test for module in suite for case in module for test in case if not test.id().startswith(&quot;test_proof_to_lean_arena.TestLeanArena.&quot;)]; result = unittest.TextTestRunner(durations=5).run(unittest.TestSuite(tests[int(sys.argv[1])::4])); sys.exit(not result.wasSuccessful())&#x27; &quot;$shard&quot; || exit
+done
+```
+
+Lean matrix canaries verified 6/6 legacy and 8/8 clause-log inputs. The commands below ran serially with `scratch` a fresh temporary directory and a 540 s process-group deadline per command.
+
+```sh
+zt=/Users/levnach/dev/lean-loop/z3test
+python3 &quot;$zt/scripts/proofs/proof_matrix.py&quot; --z3 &quot;$Z3_EXE&quot; --z3-source &quot;$Z3_SOURCE&quot; --lean --cells legacy-proof-object --timeout 30 --lean-artifacts &quot;$scratch/artifacts&quot; --out &quot;$scratch/legacy-proof-object.jsonl&quot; &quot;$zt&quot;/regressions/proofs/lean/boolean_*.smt2 &quot;$zt/regressions/proofs/lean/unit_resolution.smt2&quot;
+python3 &quot;$zt/scripts/proofs/proof_matrix.py&quot; --z3 &quot;$Z3_EXE&quot; --z3-source &quot;$Z3_SOURCE&quot; --lean --cells smt-clause-log-nopp --timeout 30 --lean-artifacts &quot;$scratch/artifacts&quot; --out &quot;$scratch/smt-clause-log-nopp.jsonl&quot; &quot;$zt&quot;/regressions/proofs/lean/lra_*.smt2
+```
+
+CI discovers the new tests in **Lean proof checks (shard …)**, step **Check native proofs in Lean**, under the **Lean reconstruction tests** gate in `scripts/ci_lean_proofs.sh`.
+
+### Scale benchmark
+
+Input: z3test&#x27;s `regressions/smtlib-sample/QF_UF/non-incremental/QF_UF/QG-classification/qg5/gensys_brn805.smt2` (45,839 bytes). Route: native `sat.smt` clause log → native trim → Python normalization → compiled `z3check`. Both normalizers consumed the same trimmed log and used the same checker binary. Every stage was run serially under a 120 s process-group deadline; Z3 solve and trim used 110 s and 4,096 MB native limits. Wall time and peak RSS are from `/usr/bin/time -lp` on macOS.
+
+```sh
+# INPUT is the z3test file named above. Outputs and the baseline copy are in scratch.
+RAW=&quot;$scratch/raw&quot;
+TRIM=&quot;$scratch/trim&quot;
+git show 4b2eb3d3bfdb565f436e8b720a0f379ab6d0dce7:lean/checker/z3cert.py &gt; &quot;$scratch/z3cert.py&quot;
+/usr/bin/time -lp python3 -c &#x27;import sys, pathlib, proof_certificate as pc, proof_clause_log as pcl; src, out = map(pathlib.Path, sys.argv[1:]); commands, _, _ = pc.query_snapshot(src.read_text(), None); out.write_text(pcl.run_clause_log(pc.default_z3_executable(), commands, 110, 4096))&#x27; &quot;$INPUT&quot; &quot;$RAW&quot;
+/usr/bin/time -lp python3 -c &#x27;import sys, pathlib, proof_certificate as pc, proof_clause_log as pcl; src, out = map(pathlib.Path, sys.argv[1:]); out.write_text(pcl.trim_clause_log(pc.default_z3_executable(), src.read_text(), 110, 4096))&#x27; &quot;$RAW&quot; &quot;$TRIM&quot;
+/usr/bin/time -lp python3 &quot;$scratch/z3cert.py&quot; &quot;$INPUT&quot; &quot;$TRIM&quot; &quot;$scratch/before.cert&quot;
+/usr/bin/time -lp lean/.lake/build/bin/z3check &quot;$scratch/before.cert&quot;
+/usr/bin/time -lp python3 &quot;$PWD/lean/checker/z3cert.py&quot; &quot;$INPUT&quot; &quot;$TRIM&quot; &quot;$scratch/after.cert&quot;
+/usr/bin/time -lp lean/.lake/build/bin/z3check &quot;$scratch/after.cert&quot;
+```
+
+| Stage | Wall s, before → after | Peak RSS bytes, before → after | Output |
+| --- | ---: | ---: | --- |
+| Solve (shared) | 3.20 | 108,806,144 | 35,803,357-byte raw log |
+| Trim (shared) | 14.40 | 1,539,506,176 | 8,049,095-byte trimmed log |
+| Normalize | 3.91 → 2.16 | 238,829,568 → 240,599,040 | 5,691,127-byte certificate each |
+| Compiled check | 0.29 → 0.29 | 50,429,952 → 50,397,184 | 47,120 checked; 0 failed; 0 obligations each |
+
+Normalization wall time fell 45%, with peak RSS up less than 1%. Both certificates derive the empty clause, although their antecedent order differs. No Lean source was generated or elaborated on this route, and the Lean verifier and its trust boundary are unchanged.
+
+`python3 /Users/levnach/dev/lean-loop/state/iter-190/measure.py chains` also measured the generated pin inputs on the compiled route. Checker Python lines fell from 118,459 to 87,439 at 96 links and from 2,688,835 to 698,935 at 768 links (22.70× growth before, 7.99× after). Both revisions checked 99 and 771 steps respectively, with zero failed steps or obligations.
+
+## Review
+
+- **Minor — the pin could pass using unrestricted propagation:** Fixed in `615c7fc70`. Each chain must observe a conflict from a nonempty restricted pool, and unrestricted propagation now fails the pin. The unrestricted-only control previously finished under the budget (86,397 and 690,501 lines); the new assertion rejects it without weakening the scaling bound or the compiled checks.
+- No blockers, majors, or nits were reported.
+
+## Risks and follow-ups
+
+Watch order can change which valid conflict and antecedents the normalizer emits; the unchanged checker still replays the emitted sequence. Watches use temporary storage local to each restricted call. Native trimming remains the largest measured stage and is outside this change.
+
+Generated with GitHub Copilot.
+</pre></body></html>
