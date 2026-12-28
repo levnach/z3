@@ -2,9 +2,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
 </head><body><h1>Batch bare-token scanning in the Lean certificate normalizer</h1>
-<p>Pull request <a href="https://github.com/levnach/z3/pull/201">#201</a>. Not merged. CI results are not inferred from local verification.</p>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/201">#201</a>, merged as <a href="https://github.com/levnach/z3/commit/357cd9a3ee042f50ba7bbe3451e8767f473a2cf9"><code>357cd9a3ee04</code></a> on 2026-12-28T21:59:08Z.</p>
 <p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
-<pre>## Summary
+<pre>&lt;!-- loop-html-report --&gt;
+## HTML description
+
+[Read the HTML report](https://levnach.github.io/z3/reports/pr-201.html) | [View the HTML file](https://github.com/levnach/z3/blob/gh-pages/reports/pr-201.html)
+&lt;!-- /loop-html-report --&gt;
+
+## Summary
 
 Scan each bare token in a compiled-route clause log with one anchored regex match instead of a Python loop over its characters.
 On `gensys_brn805.smt2`, isolated tokenizer wall time fell from 0.48 s to 0.41 s and normalization from 2.22 s to 2.17 s.
