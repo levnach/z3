@@ -1,0 +1,107 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Verify logged assumptions with swapped Boolean ite branches</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Verify logged assumptions with swapped Boolean ite branches</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/199">#199</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+The verified route now reconnects a logged `k(ite p r q)` to an input assertion over `k(ite (not p) q r)`.
+The Lean checker proves that negating the guard and swapping the same branch nodes preserves the full argument value.
+The original assertions, certificate format, scripts route, and checker limits are unchanged.
+
+## Motivation
+
+Z3 can simplify a Boolean `ite` inside a logged application before emitting the assumption. The scripts route already verified the simplified assumption, but the verified route derived the empty clause with one input obligation. The normalizer now supplies a checked application congruence step rather than trusting the rewrite in the log.
+
+## Changes
+
+- **Normalizer and reference checker:** Recognize the guard-swap spelling and reuse existing application respelling and congruence steps.
+- **Lean checker:** Check that the guard, branches, and negation operand are backward references; prove equality of the full branch values. Equality-chain matching is unchanged.
+- **Coverage:** The pinned `NegatedIteArgumentTests.test_assumption_with_swapped_ite_branches` in `test_proof_to_lean_checker_negated_ite_argument` failed before the change with one obligation on the positive case. It now verifies the actual guard-swapped log and still rejects the satisfiable mutant. Both routes accept the positive case of the `log-assume/negated-ite-argument` Arena fixture and reject its mutant. Direct certificate tests also reject a missing branch swap and a negated forward reference.
+
+## Verification
+
+| Command | Result |
+|---|---|
+| `cd lean/python &amp;&amp; Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_checker_negated_ite_argument.NegatedIteArgumentTests.test_assumption_with_swapped_ite_branches` | Driver baseline at `3360f1962`: one failure, with one input obligation. Integrated branch: passed in 2.270 s. |
+| `./scripts/check_lean.sh` | Passed; 102 build jobs. |
+| `python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;` | 130 passed. |
+| `python3 -m unittest discover -s /Users/levnach/dev/lean-loop/z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;` | 50 passed. |
+| `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean_checker*.py&#x27; --durations 10` | All 184 passed, including the slow tier; slowest test 29.803 s. |
+| `git --no-pager diff --check 922704c8f...HEAD` | Passed. |
+
+Kernel axiom check:
+
+```sh
+cd lean &amp;&amp; printf &#x27;%s\n&#x27; &#x27;import Z3Checker.Proof&#x27; &#x27;#print axioms Z3Checker.iteSpelling_sound&#x27; &#x27;#print axioms Z3Checker.iteArgsEq_sound&#x27; &#x27;#print axioms Z3Checker.check_unsat&#x27; | lake env lean --memory=8192 --stdin
+```
+
+All three declarations depend only on `propext`, `Classical.choice`, and `Quot.sound`.
+
+The full reconstruction suite ran 1,188 tests (62 expected skips, no failures or errors) in 1,441.612 s; the slowest test was 87.371 s. Its Arena campaign matched all 932 recorded outcomes. All 928 pre-existing outcomes were unchanged, and the four added outcomes were acceptance of the new case and rejection of its mutant on both routes.
+
+&lt;details&gt;
+&lt;summary&gt;Exact serial reconstruction and Arena comparison command&lt;/summary&gt;
+
+The single-worker thread executor avoids the local sandbox&#x27;s named-semaphore restriction without changing test inputs or verdicts.
+
+```sh
+Z3_LEAN_ARENA_JOBS=1 PYTHONPATH=&quot;$PWD/lean/python:$PYTHONPATH&quot; python3 -u - &lt;&lt;&#x27;PY&#x27;
+from concurrent.futures import ThreadPoolExecutor
+import json
+from pathlib import Path
+import subprocess
+import unittest
+from unittest.mock import patch
+import lean_arena
+
+campaign = lean_arena.campaign
+actual_rows = []
+def capture_campaign(*args, **kwargs):
+    report = campaign(*args, **kwargs)
+    if kwargs.get(&#x27;selected&#x27;) is None:
+        actual_rows[:] = report[0]
+    return report
+
+with patch.object(lean_arena, &#x27;ProcessPoolExecutor&#x27;, ThreadPoolExecutor), patch.object(lean_arena, &#x27;campaign&#x27;, capture_campaign):
+    suite = unittest.defaultTestLoader.discover(&#x27;lean/python&#x27;, pattern=&#x27;test_proof_to_lean*.py&#x27;)
+    result = unittest.TextTestRunner(durations=10).run(suite)
+assert result.wasSuccessful()
+assert max(t for _, t in result.collectedDurations) &lt; 600
+
+def outcomes(rows):
+    return {(r[&#x27;key&#x27;], i[&#x27;test&#x27;], i[&#x27;kind&#x27;], i[&#x27;conclusion&#x27;], route, mutant):
+            (j[&#x27;mutant&#x27;] if mutant else j)[&#x27;outcome&#x27;]
+            for r in rows for i in r[&#x27;instances&#x27;] for route in lean_arena.ROUTES
+            if (j := lean_arena._route(i, route)) is not None
+            for mutant in ((False, True) if &#x27;mutant&#x27; in j else (False,))}
+
+base = &#x27;922704c8f0fdfc4ef4674552f26283a93ecbc18e&#x27;
+before = outcomes(json.loads(subprocess.check_output([&#x27;git&#x27;, &#x27;show&#x27;, base + &#x27;:lean/arena/results.json&#x27;]))[&#x27;rows&#x27;])
+recorded = outcomes(json.loads(Path(&#x27;lean/arena/results.json&#x27;).read_text())[&#x27;rows&#x27;])
+actual = outcomes(actual_rows)
+assert actual == recorded, [(k, actual.get(k), recorded.get(k)) for k in actual.keys() | recorded.keys() if actual.get(k) != recorded.get(k)][:20]
+assert {k: actual.get(k) for k in before} == before
+new = actual.keys() - before.keys()
+assert len(new) == 4 and all(k[1] == &#x27;negated-ite-argument&#x27; and actual[k] == (&#x27;REJECTED&#x27; if k[-1] else &#x27;ACCEPTED&#x27;) for k in new)
+assert not any(k[-1] and value == &#x27;ACCEPTED&#x27; for k, value in actual.items())
+print(f&#x27;{len(actual)} Arena route outcomes match the tracked report; no regressions or accepted mutants.&#x27;)
+PY
+```
+
+&lt;/details&gt;
+
+CI: The `Lean proof checks (shard ${{ matrix.shard }})` job (`lean-proofs` in `.github/workflows/lean-proofs.yml`) runs **Check native proofs in Lean**. That step executes `scripts/ci_lean_proofs.sh`: **Lean reconstruction tests** discovers the pinned unittest and direct checker tests, and **Lean Arena inference rule tests** runs the fixture on shard 1.
+
+## Review
+
+- **Minor — the pin could pass without exercising the guard swap.** Require the expanded logged literal to contain `k(ite p r q)` before testing acceptance. The fixture, verified expectation, and satisfiable-mutant checks are unchanged.
+- **Nit — `nodesEq` documentation overstated parity with `argsEq`.** Document that equality chains do not use the application bounds or the `iteArgsEq` alternative.
+
+## Risks and follow-ups
+
+The match is syntactic: it recognizes one guard negation and requires the same branch nodes in swapped order. Other equivalent `ite` spellings, including rewrites inside the branches, can still leave obligations.
+
+Generated with GitHub Copilot.
+</pre></body></html>

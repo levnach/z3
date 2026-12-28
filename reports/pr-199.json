@@ -1,0 +1,14 @@
+{
+  "number": 199,
+  "title": "Verify logged assumptions with swapped Boolean ite branches",
+  "pr_url": "https://github.com/levnach/z3/pull/199",
+  "page": "https://levnach.github.io/z3/reports/pr-199.html",
+  "merge_sha": "",
+  "date": "2026-12-28T07:33:31Z",
+  "iteration": 191,
+  "summary": "HTML description of the pull request.",
+  "state": "OPEN",
+  "head_sha": "1ff7ded7dcd6e7ec7a7be6328c9c479cb4e39dbe",
+  "base_sha": "922704c8f0fdfc4ef4674552f26283a93ecbc18e",
+  "repository": "levnach/z3"
+}
