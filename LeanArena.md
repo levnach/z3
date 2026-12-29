@@ -131,7 +131,7 @@ parallel campaign, run by id it checks only that test's input.
 
 <!-- lean-rules:start -->
 
-Measured 2026-12-29 20:26 UTC on revision `453816324` with Z3 5.5.0 and Lean 4.34.0.
+Measured 2026-12-29 21:15 UTC on revision `f3b4c5536` with Z3 5.5.0 and Lean 4.34.0.
 
 [![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](https://z3prover.github.io/coz3/lean-arena.html)
 
@@ -352,7 +352,7 @@ Unit tests that do not meet their `test.json`: none.
 
 | Rule | What it proves | Classes accepted | Scripts | Verified checker | Unit tests, scripts | Unit tests, verified | Tests |
 |---|---|---:|---|---|---|---|---|
-| `nnf-pos` | negation normal form of a formula | 0/4 | UNSUPPORTED | N/A | 0/16 (mutants rejected 0/0) | - | drop-negative-label, forall-after-outer-witness, forall-binds-dependent-witness, forall-bool-binder, forall-explicit-pattern, forall-filtered-pattern, forall-instance, forall-mixed-binders, forall-with-inner-universal, iff-quantified-operands, ite-quantified-condition |
+| `nnf-pos` | negation normal form of a formula | 0/4 | UNSUPPORTED | N/A | 0/18 (mutants rejected 0/0) | - | drop-negative-label, forall-after-outer-witness, forall-binds-dependent-witness, forall-bool-binder, forall-explicit-pattern, forall-filtered-pattern, forall-instance, forall-mixed-binders, forall-with-inner-universal, iff-quantified-operands, ite-quantified-condition |
 | `nnf-neg` | negation normal form of a negated formula | 0/8 | UNSUPPORTED | N/A | 0/24 (mutants rejected 0/0) | - | binary-and, binary-or-in-ite, double-negation-in-iff, drop-positive-label, exists-binds-dependent-witness, exists-explicit-pattern, exists-mixed-binders, flip-negative-label, iff-quantified-operands, ite-quantified-branch, negated-exists, ternary-and, ternary-or-with-ground-child |
 | `sk` | Skolemization: an existential becomes a fresh function | 0/4 | UNSUPPORTED | N/A | 0/13 (mutants rejected 0/0) | - | exists-bool-witness, exists-conjunct, exists-in-boolean-equality, exists-in-ite-condition, exists-mixed-witnesses, exists-patterned, forall-leaves-negative-exists, forall-two-counterexamples, negated-forall, successive-negative-witnesses, successive-positive-witnesses |
 | `mp~` | modus ponens over equisatisfiability (~) | 0/4 | UNSUPPORTED | N/A | 0/4 (mutants rejected 0/0) | - | exists-conjunct, exists-nested-forall, forall-instance, quantified-disjunct |
@@ -370,7 +370,7 @@ Unit tests that do not meet their `test.json`: none.
 
 | Rule | Class | Scripts | Verified checker | Steps | Tests |
 |---|---|---|---|---:|---|
-| `nnf-pos` | forall | UNSUPPORTED | N/A | 13 | forall-after-outer-witness, forall-binds-dependent-witness, forall-bool-binder, forall-explicit-pattern, forall-filtered-pattern, forall-instance, forall-mixed-binders, forall-with-inner-universal, iff-quantified-operands, ite-quantified-condition |
+| `nnf-pos` | forall | UNSUPPORTED | N/A | 15 | forall-after-outer-witness, forall-binds-dependent-witness, forall-bool-binder, forall-explicit-pattern, forall-filtered-pattern, forall-instance, forall-mixed-binders, forall-with-inner-universal, iff-quantified-operands, ite-quantified-condition |
 | `nnf-pos` | iff | UNSUPPORTED | N/A | 1 | iff-quantified-operands |
 | `nnf-pos` | ite over Bool | UNSUPPORTED | N/A | 1 | ite-quantified-condition |
 | `nnf-pos` | lblneg | UNSUPPORTED | N/A | 1 | drop-negative-label |
@@ -382,10 +382,10 @@ Unit tests that do not meet their `test.json`: none.
 | `nnf-neg` | lblpos | UNSUPPORTED | N/A | 1 | drop-positive-label |
 | `nnf-neg` | not | UNSUPPORTED | N/A | 1 | double-negation-in-iff |
 | `nnf-neg` | or | UNSUPPORTED | N/A | 3 | binary-or-in-ite, double-negation-in-iff, ternary-or-with-ground-child |
-| `sk` | exists, 1 variable | UNSUPPORTED | N/A | 7 | exists-bool-witness, exists-conjunct, exists-in-boolean-equality, exists-in-ite-condition, exists-patterned, successive-positive-witnesses |
+| `sk` | exists, 1 variable | UNSUPPORTED | N/A | 6 | exists-bool-witness, exists-conjunct, exists-in-boolean-equality, exists-patterned, successive-positive-witnesses |
 | `sk` | exists, 2 variables | UNSUPPORTED | N/A | 1 | exists-mixed-witnesses |
 | `sk` | forall, 1 variable | UNSUPPORTED | N/A | 4 | forall-leaves-negative-exists, negated-forall, successive-negative-witnesses |
-| `sk` | forall, 2 variables | UNSUPPORTED | N/A | 1 | forall-two-counterexamples |
+| `sk` | forall, 2 variables | UNSUPPORTED | N/A | 2 | exists-in-ite-condition, forall-two-counterexamples |
 | `mp~` | via monotonicity | UNSUPPORTED | N/A | 1 | quantified-disjunct |
 | `mp~` | via nnf-pos | UNSUPPORTED | N/A | 1 | forall-instance |
 | `mp~` | via sk | UNSUPPORTED | N/A | 1 | exists-conjunct |
@@ -612,11 +612,11 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `nnf-pos/drop-negative-label` | `nnf-pos` | Positive traversal drops a negative label from a ground disjunction using one premise. | aimed | 0/1 | - | meets |
 | `nnf-pos/forall-after-outer-witness` | `nnf-pos` | The inner universal is normalized after its outer existential variable becomes a fresh constant. | aimed | 0/1 | - | meets |
 | `nnf-pos/forall-binds-dependent-witness` | `nnf-pos` | The universal's proof-bind premise rewrites its existential body to a witness function of the retained variable. | aimed | 0/1 | - | meets |
-| `nnf-pos/forall-bool-binder` | `nnf-pos` | The proof binder abstracts a Boolean controlling an if-then-else in the preserved body. | aimed | 0/1 | - | meets |
+| `nnf-pos/forall-bool-binder` | `nnf-pos` | Under a Boolean proof binder, the ITE emitter visits both polarities of the bound selector and Skolemizes both branches. | aimed | 0/1 | - | meets |
 | `nnf-pos/forall-explicit-pattern` | `nnf-pos` | A positive universal with a disjunctive body retains its explicit trigger. | aimed | 0/1 | - | meets |
 | `nnf-pos/forall-filtered-pattern` | `nnf-pos` | The preserved universal loses its special sk_hack trigger even though its body stays unchanged. | aimed | 0/1 | - | meets |
 | `nnf-pos/forall-instance` | `nnf-pos` | A universal predicate contradicted by one ground instance. | shared with 4 | 0/1 | - | meets |
-| `nnf-pos/forall-mixed-binders` | `nnf-pos` | A proof-bind premise preserves both binders of a universal over Int and an uninterpreted sort. | aimed | 0/1 | - | meets |
+| `nnf-pos/forall-mixed-binders` | `nnf-pos` | The proof binder captures both an Int and an uninterpreted argument of the inner Skolem function. | aimed | 0/1 | - | meets |
 | `nnf-pos/forall-with-inner-universal` | `nnf-pos` | An inner positive universal survives inside a disjunct of a preserved universal body. | aimed | 0/1 | - | meets |
 | `nnf-pos/iff-quantified-operands` | `nnf-pos` | A positive Boolean equality uses four premises for both polarities of both quantified operands. | aimed | 0/2 | - | meets |
 | `nnf-pos/ite-quantified-condition` | `nnf-pos` | A positive Boolean ITE visits its quantified condition in both polarities and keeps both branch premises positive. | aimed | 0/2 | - | meets |
@@ -626,7 +626,7 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `nnf-neg/drop-positive-label` | `nnf-neg` | A negative visit to a mismatched positive label drops it and uses the dualized quantifier as its premise. | aimed | 0/2 | - | meets |
 | `nnf-neg/exists-binds-dependent-witness` | `nnf-neg` | The dualized existential binds the argument of a witness function for the inner negative universal. | aimed | 0/1 | - | meets |
 | `nnf-neg/exists-explicit-pattern` | `nnf-neg` | Dualizing a patterned existential preserves the trigger and negates its conjunctive body. | aimed | 0/1 | - | meets |
-| `nnf-neg/exists-mixed-binders` | `nnf-neg` | A negated existential becomes a universal binding both an Int and an uninterpreted term. | aimed | 0/1 | - | meets |
+| `nnf-neg/exists-mixed-binders` | `nnf-neg` | Negative existential dualization discards a sk_hack trigger that mentions both mixed-sort binders. | aimed | 0/1 | - | meets |
 | `nnf-neg/flip-negative-label` | `nnf-neg` | A negative visit to a matching negative label converts it to a positive label before the label-literal rewrite. | aimed | 0/2 | - | meets |
 | `nnf-neg/iff-quantified-operands` | `nnf-neg` | A negative Boolean equality uses four premises to build the exclusive-or clauses for two universals. | aimed | 0/1 | - | meets |
 | `nnf-neg/ite-quantified-branch` | `nnf-neg` | A negative Boolean ITE visits its ground condition in both polarities and both universal branches negatively. | aimed | 0/1 | - | meets |
@@ -636,7 +636,7 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `sk/exists-bool-witness` | `sk` | The same fresh Boolean witness replaces both uses of the bound ITE selector. | aimed | 0/1 | - | meets |
 | `sk/exists-conjunct` | `sk` | An existential whose conjunction contains a refuted ground conjunct. | shared with 1 | 0/1 | - | meets |
 | `sk/exists-in-boolean-equality` | `sk` | An existential operand of Boolean equality supplies a Skolemized positive premise to the four-premise iff expansion. | aimed | 0/1 | - | meets |
-| `sk/exists-in-ite-condition` | `sk` | A quantified ITE condition introduces a witness in its positive visit and is dualized in its negative visit. | aimed | 0/1 | - | meets |
+| `sk/exists-in-ite-condition` | `sk` | The positive visit of the ITE condition gives the inner existential a witness depending on x but not u, under the retained binder. The negative visit Skolemizes the outer universal. | aimed | 0/1 | - | meets |
 | `sk/exists-mixed-witnesses` | `sk` | A positive existential introduces two fresh constants of different sorts in their respective argument positions. | aimed | 0/1 | - | meets |
 | `sk/exists-patterned` | `sk` | Skolemization substitutes in the body of a patterned existential without carrying its trigger into the ground result. | aimed | 0/1 | - | meets |
 | `sk/forall-leaves-negative-exists` | `sk` | Substituting the outer universal's counterexample leaves a negative existential for subsequent dualization, not a second witness. | aimed | 0/1 | - | meets |
@@ -814,6 +814,6 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | 194 | 2026-12-29 | `5ba718b6d` | 31 | 8 | 1 | 17 | 21 | 19 | 0 | Verify one-bit equality by lowering to Boolean equivalence |
 | 195 | 2026-12-29 | `991e01c92` | 31 | 8 | 1 | 17 | 21 | 20 | 0 | Verify native two-bit bit2eq clauses |
 | 197 | 2026-12-29 | `e18258c7f` | 31 | 8 | 1 | 17 | 21 | 21 | 0 | Verify propositional legacy asserted cut-outs from the proof DAG |
-| 198 | 2026-12-29 | `453816324` | 31 | 8 | 1 | 17 | 21 | 21 | 0 | Expand legacy nnf-pos, nnf-neg, and sk fixtures without changing checker coverage |
+| 198 | 2026-12-29 | `f3b4c5536` | 31 | 8 | 1 | 17 | 21 | 21 | 0 | Expand legacy nnf-pos, nnf-neg, and sk fixtures; pin native proof shapes without changing checker coverage |
 
 <!-- lean-rules:end -->
