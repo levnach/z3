@@ -1,0 +1,14 @@
+{
+  "number": 204,
+  "title": "Index native proof commands by span during dependency extraction",
+  "pr_url": "https://github.com/levnach/z3/pull/204",
+  "page": "https://levnach.github.io/z3/reports/pr-204.html",
+  "merge_sha": "",
+  "date": "2026-12-29T07:14:07Z",
+  "iteration": 196,
+  "summary": "HTML description of the pull request.",
+  "state": "OPEN",
+  "head_sha": "7772163862a4aaa5e3728cedc8200f2aed8984f0",
+  "base_sha": "e2facb78e39c5073da4826e75784d24a93583370",
+  "repository": "levnach/z3"
+}

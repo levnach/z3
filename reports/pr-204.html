@@ -1,0 +1,81 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Index native proof commands by span during dependency extraction</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Index native proof commands by span during dependency extraction</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/204">#204</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+Index native proof commands by span instead of retaining every parsed command.
+Reparse only the commands needed to emit the ordered core and its definitions.
+On `gensys_brn805.smt2`, extraction used 50% less peak RSS and took 24% less wall time.
+Both versions emitted byte-identical cores and certificates and checked all 47,120 steps.
+
+## Motivation
+
+The dependency extractor read the whole annotated log into nested Python lists before walking the final clause&#x27;s dependency graph. On this input only 23,636 of 333,259 clause commands reach the core, so keeping the discarded literal trees substantially increased extraction memory.
+
+**Benchmark:** `gensys_brn805.smt2` (QF_UF, 45,839 bytes), using the compiled `z3log.py` → `z3cert.py` → `z3check` route. The driver times the route&#x27;s stages separately, runs solve and native trim once, and feeds the same annotated log to the base (`e2facb78e3`) and branch extractors. All stages have a 120 s process-group deadline; solve and trim also use `-T:110 -memory:4096` on both sides. Wall time and process peak RSS are from macOS `/usr/bin/time -lp`.
+
+```sh
+python3 ../state/iter-196/integrator-benchmark.py /Users/levnach/dev/lean-loop/z3test/regressions/smtlib-sample/QF_UF/non-incremental/QF_UF/QG-classification/qg5/gensys_brn805.smt2
+```
+
+| Stage | Wall s (base → branch) | Peak RSS bytes (base → branch) | Output (both) |
+| --- | ---: | ---: | --- |
+| Clause-log solve (shared) | 2.96 | 109,297,664 | 35,803,357 bytes raw |
+| Native trim (shared) | 10.44 | 1,539,342,336 | 37,914,939 bytes annotated; 333,259 clauses |
+| Dependency extraction | 3.94 → 3.01 | 733,396,992 → 368,164,864 | 8,049,095 bytes core; 23,636 clauses |
+| Normalize | 2.13 → 2.13 | 241,172,480 → 239,353,856 | 5,691,127 bytes certificate |
+| Compiled check | 0.29 → 0.29 | 50,397,184 → 50,413,568 | Empty clause derived; 47,120 steps checked, 0 failed, 0 obligations |
+
+No Lean source is generated on this route. The core and certificate matched byte for byte; native trimming remains the largest time and memory cost on this input.
+
+## Changes
+
+- **Extractor:** Scan the annotated stream for command spans and dependency IDs without retaining discarded literal trees. Preserve dependency order, referenced definitions, and proof hints; reject lexically malformed discarded commands. Native trimming, certificate format, and verification rules are unchanged.
+- **Tests:** Cover nested quoted aliases and malformed discarded commands in `test_proof_certificate.py`. The pinned `test_proof_to_lean_checker_dependency_extraction_cost.DependencyExtractionCostTests.test_discarded_clause_width_does_not_inflate_extraction_memory` failed before the change: widening only discarded clauses increased traced peak memory by 11,780,912 bytes against a 2 MiB bound. Both widths still emit the same core and pass compiled checking; the bound is unchanged.
+
+## Verification
+
+Commands ran locally from the repository root unless noted. The proof suites and matrices used the local `build/z3` and `build/python`.
+
+| Command | Result |
+| --- | --- |
+| `cd lean/python &amp;&amp; Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_checker_dependency_extraction_cost.DependencyExtractionCostTests.test_discarded_clause_width_does_not_inflate_extraction_memory` | Passed in 0.428 s. |
+| `cd lean/python &amp;&amp; Z3_LEAN_SLOW_TESTS=1 PYTHONTRACEMALLOC=1 python3 -m unittest -v test_proof_to_lean_checker_dependency_extraction_cost.DependencyExtractionCostTests.test_discarded_clause_width_does_not_inflate_extraction_memory` | Passed in 0.476 s with startup tracing. |
+| `Z3_LEAN_SLOW_TESTS=1 python3 ../state/iter-196/integrator-base-pin.py` and `Z3_LEAN_SLOW_TESTS=1 PYTHONTRACEMALLOC=1 python3 ../state/iter-196/integrator-base-pin.py` | In both modes, the baseline passed the compiled-check assertions and failed the memory bound as expected (growth of 11,780,912 and 11,677,256 bytes, respectively). |
+| `python3 -m unittest discover -s lean/python -p test_proof_certificate.py` | 132 passed. |
+| `Z3_LEAN_ARENA_JOBS=1 python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean*.py&#x27;` | 1,200 run: 1,138 passed, 62 skipped. |
+| `./scripts/check_lean.sh` | Passed, 102 jobs. |
+| `python3 -m unittest discover -s /Users/levnach/dev/lean-loop/z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;` | 50 passed. |
+| `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest discover -s lean/python -p test_proof_trim_memory.py -v` | All three passed in 317.688 s total, including Lean checking of the 28,000-atom case. |
+| `python3 ../state/iter-196/compare-extraction.py` | 20,000 generated logs emitted identical cores or were rejected by both extractors. |
+
+The two CI matrix commands also ran serially and Lean-verified 6/6 Boolean and 8/8 QF_LRA cases, respectively. Paths below are factored out; `$scratch` is a temporary directory under `$TMPDIR`.
+
+```sh
+repo=/Users/levnach/dev/lean-loop/repo
+z3test=/Users/levnach/dev/lean-loop/z3test
+python3 &quot;$z3test/scripts/proofs/proof_matrix.py&quot; --z3 &quot;$repo/build/z3&quot; --z3-source &quot;$repo&quot; \
+  --benchmark-root &quot;$z3test&quot; --lean --timeout 30 --cells legacy-proof-object \
+  --lean-artifacts &quot;$scratch/boolean-artifacts&quot; --out &quot;$scratch/boolean.jsonl&quot; \
+  &quot;$z3test&quot;/regressions/proofs/lean/boolean_*.smt2 &quot;$z3test/regressions/proofs/lean/unit_resolution.smt2&quot;
+python3 &quot;$z3test/scripts/proofs/proof_matrix.py&quot; --z3 &quot;$repo/build/z3&quot; --z3-source &quot;$repo&quot; \
+  --benchmark-root &quot;$z3test&quot; --lean --timeout 30 --cells smt-clause-log-nopp \
+  --lean-artifacts &quot;$scratch/lra-artifacts&quot; --out &quot;$scratch/lra.jsonl&quot; \
+  &quot;$z3test&quot;/regressions/proofs/lean/lra_*.smt2
+```
+
+CI discovers the pin in `.github/workflows/lean-proofs.yml`, job **Lean proof checks (shard …)** (`lean-proofs`), step **Check native proofs in Lean**, via the **Lean reconstruction tests** gate. The new certificate cases also run in `.github/workflows/ci.yml`, job **Python bindings (manylinux Centos AMD64) build**, step **Test Python wheel**.
+
+## Review
+
+- **Minor — active allocation tracing could mask the pinned regression.** Reset the peak for each extraction, subtract the live bytes already traced, and stop tracing only if the helper started it. Confirmed the same baseline failure and branch pass with and without startup tracing.
+
+## Risks and follow-ups
+
+The scanner has fast paths for ordinary text and canonical dependency definitions; all retained commands still go through the full parser. Dependency annotations select steps, but never justify them. The benchmark improvement is local to extraction, not the route&#x27;s overall memory peak, which remains dominated by native trimming.
+
+Generated with GitHub Copilot.
+</pre></body></html>
