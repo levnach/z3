@@ -1,0 +1,5 @@
+{
+ "rule": "nnf-pos",
+ "description": "A positive Boolean ITE visits its quantified condition in both polarities and keeps both branch premises positive.",
+ "expect": {}
+}

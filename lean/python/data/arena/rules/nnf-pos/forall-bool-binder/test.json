@@ -1,0 +1,5 @@
+{
+ "rule": "nnf-pos",
+ "description": "The proof binder abstracts a Boolean controlling an if-then-else in the preserved body.",
+ "expect": {}
+}

@@ -1,0 +1,5 @@
+{
+ "rule": "sk",
+ "description": "A quantified ITE condition introduces a witness in its positive visit and is dualized in its negative visit.",
+ "expect": {}
+}

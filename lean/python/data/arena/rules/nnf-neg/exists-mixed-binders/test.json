@@ -1,0 +1,5 @@
+{
+ "rule": "nnf-neg",
+ "description": "A negated existential becomes a universal binding both an Int and an uninterpreted term.",
+ "expect": {}
+}

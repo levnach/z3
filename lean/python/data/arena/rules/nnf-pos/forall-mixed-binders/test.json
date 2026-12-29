@@ -1,0 +1,5 @@
+{
+ "rule": "nnf-pos",
+ "description": "A proof-bind premise preserves both binders of a universal over Int and an uninterpreted sort.",
+ "expect": {}
+}

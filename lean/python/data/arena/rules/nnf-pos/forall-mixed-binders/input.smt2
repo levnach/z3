@@ -1,0 +1,6 @@
+(declare-sort U 0)
+(declare-const u U)
+(declare-fun P (Int U) Bool)
+(assert (forall ((x Int) (y U)) (P x y)))
+(assert (not (P 0 u)))
+(check-sat)
