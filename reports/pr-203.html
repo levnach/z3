@@ -1,0 +1,63 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Verify native two-bit bit2eq clauses in Lean</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Verify native two-bit bit2eq clauses in Lean</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/203">#203</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+Lower one- and two-bit vector constants, projections, and equality to Boolean formulas in the compiled certificate route.
+Prove native `bit2eq` clauses with existing Boolean tautology and RUP steps, without treating hint literals as premises.
+The two sampled `Bool, wide` cut-outs now verify; isolated satisfiable mutants that flip either bit are rejected.
+
+## Motivation
+
+The verified route stopped at `unsupported sort: BitVec(2)` on the `bitwise-equal-pair` cut-outs. Each cut-out needs only two-bit constants, projections, and equality, so it can be checked without implementing general bit-vector reasoning. The Arena&#x27;s default mutants for this fixture are skipped because the cut-out premises are already contradictory; isolated cut-outs are needed to test rejection on satisfiable inputs.
+
+## Changes
+
+- **Normalizer:** Share an independent Boolean node for each bit across the typed input and log readers. Read projections by index and lower equality to the conjunction of corresponding bit equivalences. Prove the clause itself rather than relying on its hint.
+- **Pinned regressions:** `test_proof_to_lean_arena.TestLeanArena.test_log_bit2eq__bitwise_equal_pair` and `test_proof_to_lean_checker_bit2eq.CheckerBit2eqTests.test_two_bit_equality_and_its_single_bit_mutant` both failed before the change at the unsupported two-bit sort gate. Preserve the Arena expectation and the isolated genuine/high-bit mutant checks.
+- **Additional tests:** Add `test_two_bit_equality_rejects_low_bit_mutant`, which independently checks the satisfiability and rejection of a low-bit flip. Cover mixed widths, mistyped aliases and out-of-range projections, while retaining rejection of unsupported bit-vector function signatures.
+- **Arena reporting:** Record the transition of the verified `log bit2eq / Bool, wide` class from `UNSUPPORTED` to `ACCEPT` (2/2 cut-outs). No other class status changes.
+
+## Verification
+
+Local runs used `PYTHONDONTWRITEBYTECODE=1` and `Z3_LEAN_ARENA_JOBS=1`. From `lean/python`:
+
+```sh
+Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_arena.TestLeanArena.test_log_bit2eq__bitwise_equal_pair
+Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_checker_bit2eq.CheckerBit2eqTests.test_two_bit_equality_and_its_single_bit_mutant
+python3 -m unittest -v test_proof_to_lean_checker_bit2eq.CheckerBit2eqTests.test_two_bit_equality_rejects_low_bit_mutant test_proof_to_lean_checker_bv1 test_proof_to_lean_checker_sorts.CheckerSortTests.test_what_is_read_and_what_is_refused
+python3 -m unittest test_proof_to_lean_arena --durations 5
+python3 lean_arena.py probe data/arena/rules/log-bit2eq/bitwise-equal-pair/input.smt2
+```
+
+The pins passed in 0.284 s and 0.224 s. All five focused tests and 192 Arena tests passed. The probe found 87 clause-log entries, including four native `bit2eq / Bool, wide` clauses.
+
+Two `python3 -` checks used inline harnesses without changing tracked files. The first loaded `4591d2b:lean/checker/z3cert.py` (`git show`) and reproduced both pin failures with the current expectations; it then ran the high- and low-bit tests with `Graph.bit_vector_equality` patched to compare only `left[-1:]` and `right[-1:]`. Only the low-bit mutant subtest failed, because `z3check` accepted it. The second redirected fixtures and output to scratch and called `lean_arena.main` with `run --jobs 1 --round 195 --note &#x27;Verify native two-bit bit2eq clauses&#x27;`, then with `record`. The replay matched all committed class statuses, with no accepted mutants, unmet expectations, or expectation edits.
+
+From the repository root:
+
+```sh
+PYTHONDONTWRITEBYTECODE=1 Z3_LEAN_ARENA_JOBS=1 Z3_LEAN_SLOW_TESTS=0 python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean*.py&#x27; --durations 10
+python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27; --durations 3
+python3 -m unittest discover -s /Users/levnach/dev/lean-loop/z3test/scripts/proofs -p &#x27;test_proof*.py&#x27; --durations 3
+./scripts/check_lean.sh
+git diff --check 4591d2bb787b054ae6b2cd537aebb7b7a2fc221a...HEAD
+```
+
+Reconstruction: 1,199 tests in 1,546.980 s (1,137 passed, 62 slow-tier skips; slowest reported test 89.285 s). Proof certificate: 130 passed. z3test proof scripts: 50 passed. Lean: build and checks passed (102 jobs). No whitespace errors. No C++ rebuild was needed.
+
+CI selection: the `lean-proofs` job (**Lean proof checks (shard …)**) in `.github/workflows/lean-proofs.yml` runs **Check native proofs in Lean**, whose **Lean reconstruction tests** gate discovers `test_proof_to_lean*.py`, including the isolated mutants. The Arena fixture also runs in shard 1&#x27;s **Lean Arena inference rule tests** gate.
+
+## Review
+
+- **Major — high-bit mutant alone missed dropped low-bit equality:** Added a separate satisfiable low-bit mutant and kept the original high-bit pin. The high-bit-only negative control reproduced the gap: the old pin passed while the new test caught acceptance of the satisfiable input. Both mutants are rejected by the actual implementation.
+
+## Risks and follow-ups
+
+The source/log translation remains outside the checker theorem. Its Boolean representation is exact for the supported fragment: each vector value corresponds to one tuple of bits. The Lean checker, certificate format and trust boundary are unchanged. Wider vectors, extracts, general bit-vector operators and bit-vector function signatures remain out of scope.
+
+Generated with GitHub Copilot.
+</pre></body></html>

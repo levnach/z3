@@ -1,0 +1,14 @@
+{
+  "number": 203,
+  "title": "Verify native two-bit bit2eq clauses in Lean",
+  "pr_url": "https://github.com/levnach/z3/pull/203",
+  "page": "https://levnach.github.io/z3/reports/pr-203.html",
+  "merge_sha": "",
+  "date": "2026-12-29T04:33:16Z",
+  "iteration": 195,
+  "summary": "HTML description of the pull request.",
+  "state": "OPEN",
+  "head_sha": "53aae182fa50a5a97575905b999c3a5e54067da6",
+  "base_sha": "4591d2bb787b054ae6b2cd537aebb7b7a2fc221a",
+  "repository": "levnach/z3"
+}
