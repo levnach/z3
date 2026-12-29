@@ -1,0 +1,42 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Verify one-bit vector equality in compiled certificates</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Verify one-bit vector equality in compiled certificates</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/202">#202</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+Lower one-bit vector constants and equality to Boolean variables and equivalence in the certificate normalizer. The existing compiled Lean checker verifies the resulting clauses.
+Lean Arena now accepts `log bv` on the verified route, raising coverage from 18 to 19 of the 34 clause-log rules.
+Run one-worker Arena campaigns without starting a process pool.
+
+## Motivation
+
+The `one-bit-slices` fixture reached two `log bv` lemmas but the normalizer rejected both at `unsupported sort: BitVec(1)`. The ordinary Boolean certificate rules already suffice to check these lemmas.
+
+## Changes
+
+- In `lean/checker/z3cert.py`, read one-bit constants, index-zero projections, and one-bit equality. Keep same-named Bool and bit-vector constants distinct. Resolve sort-qualified log constants such as `(as e Real)` without treating the quoted function `|as|` as a qualifier.
+- In `lean_arena.py`, use the existing check routine directly for `--jobs 1`. Keep the process pool for parallel campaigns.
+- Pin `test_proof_to_lean_arena.TestLeanArena.test_log_bv__one_bit_slices`; it failed on the base revision and passes unchanged after the fix. Add regressions for ill-sorted definitions, qualified constants, and serial campaign results, and regenerate the Arena report.
+
+## Verification
+
+- `Z3_LEAN_SLOW_TESTS=1 Z3_LEAN_ARENA_JOBS=1 python3 -m unittest -v test_proof_to_lean_arena.TestLeanArena.test_log_bv__one_bit_slices` passed in the sandbox. The driver also reran the pin independently.
+- `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_checker_bv1 test_proof_to_lean_checker_sorts test_proof_to_lean_arena.SerialCampaignTests test_proof_to_lean_arena.TestLeanArena.test_log_bv__one_bit_slices test_proof_to_lean_checker_input_reading_cost`: 18 passed.
+- `python3 lean_arena.py run --jobs 1 --round 194 --note &#x27;Verify one-bit equality by lowering to Boolean equivalence&#x27;`, then `python3 lean_arena.py record`: all 187 cases met their expectations; no mutant was accepted. Both genuine `log bv` instances checked and both mutants were rejected.
+- `./scripts/check_lean.sh` passed (102 jobs). The Release build, `test-z3 /a`, and CLI and Python SAT smoke checks also passed.
+- The Ubuntu job in `.github/workflows/lean-proofs.yml` runs the pin in **Lean Arena inference rule tests** and the Python regressions in **Lean reconstruction tests**, both under **Check native proofs in Lean**.
+
+## Review
+
+- **Minor:** Reject list-form definitions that cross the Boolean/non-Boolean sort boundary, including a misdeclared one-bit equality or a Boolean wrapper around a projection.
+- **Nit:** Update the compiled-checker README to describe one-bit support.
+- Fix the separately reproduced baseline failure reading an overloaded Int/Real constant. The affected sort test now passes.
+
+## Risks and follow-ups
+
+The normalizer remains outside the checker theorem. This change encodes only width-one constants, index-zero projections, and equality; it does not add general bit-vector reasoning. The compiled checker, certificate format, and scripts route are unchanged.
+
+Generated with GitHub Copilot.
+</pre></body></html>
