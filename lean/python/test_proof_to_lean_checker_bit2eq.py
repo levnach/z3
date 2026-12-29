@@ -13,6 +13,12 @@ class CheckerBit2eqTests(unittest.TestCase):
         arena.build_z3check()
 
     def test_two_bit_equality_and_its_single_bit_mutant(self):
+        self._check_two_bit_equality(mutant_bit=1)
+
+    def test_two_bit_equality_rejects_low_bit_mutant(self):
+        self._check_two_bit_equality(mutant_bit=0)
+
+    def _check_two_bit_equality(self, mutant_bit):
         fixture = arena.TEST_DIR / "log-bit2eq" / "bitwise-equal-pair" / "input.smt2"
         source = fixture.read_text(encoding="utf-8")
         entries, definitions, by_rule, _ = arena._log_steps(source)
@@ -27,6 +33,9 @@ class CheckerBit2eqTests(unittest.TestCase):
                 return [expand(part) for part in term]
             return expand(definitions[term]) if term in definitions else term
 
+        projection = ["_", "bit2bool", str(mutant_bit)]
+        mutant_literal = next(i for i, literal in enumerate(literals) if expand(literal)[0] == projection)
+
         # The hint repeats the clause literals, not additional premises. Assume only
         # the complements of the clause under test, including for the mutant.
         for mutant, satisfiability, outcome in [
@@ -36,7 +45,7 @@ class CheckerBit2eqTests(unittest.TestCase):
             with self.subTest(mutant=mutant):
                 clause = list(literals)
                 if mutant:
-                    clause[0] = arena._negate(clause[0])
+                    clause[mutant_literal] = arena._negate(clause[mutant_literal])
                 assumptions = [arena._negate(literal) for literal in clause]
                 unit_source = "\n".join([
                     declarations,
