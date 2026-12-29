@@ -1,0 +1,10 @@
+{
+ "rule": "asserted",
+ "description": "a ternary disjunction refuted by a negated binary prefix and a negative Boolean unit",
+ "expect": {
+  "verified": {
+   "atom over Bool": "ACCEPT",
+   "or": "ACCEPT"
+  }
+ }
+}
