@@ -1,0 +1,14 @@
+{
+  "number": 206,
+  "title": "Verify legacy Boolean asserted cut-outs in the Lean Arena",
+  "pr_url": "https://github.com/levnach/z3/pull/206",
+  "page": "https://levnach.github.io/z3/reports/pr-206.html",
+  "merge_sha": "",
+  "date": "2026-12-29T19:20:47Z",
+  "iteration": 197,
+  "summary": "HTML description of the pull request.",
+  "state": "OPEN",
+  "head_sha": "7b28013bb6a7c41b01262a09a5a8113e67109979",
+  "base_sha": "5d865a89ae53d4ecba86039eeab22b4a7e70d0a5",
+  "repository": "levnach/z3"
+}

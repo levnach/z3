@@ -1,0 +1,73 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Verify legacy Boolean asserted cut-outs in the Lean Arena</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Verify legacy Boolean asserted cut-outs in the Lean Arena</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/206">#206</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+Route propositional legacy `asserted` cut-outs in the Boolean atom and `or` classes to `z3check`.
+Check the proof&#x27;s assertion table against the input and require the closing unit-resolution to eliminate the main clause.
+Lower the validated cut-out to existing checked assumptions and RUP, preserving disjunction polarity.
+The Arena accepted 16 originals on the verified route and rejected all 16 corresponding mutants.
+
+## Motivation
+
+The scripts route already replayed these native proof steps in Lean, but the compiled checker reported the legacy `asserted` rule as not applicable. The Arena can exercise the compiled checker&#x27;s existing assumption and propagation rules on the actual isolated proof DAG without re-solving the source or changing the trusted Lean rules.
+
+## Changes
+
+- **Normalizer:** Match asserted leaves and the ordered assertion table structurally to the independently parsed source. Check that each closing unit complements a main-clause literal and that no literal remains. Keep a negated disjunction, or a disjunction used as a unit, as a whole formula.
+- **Arena:** Schedule only the supported propositional legacy classes on `verified`. Regenerate round 197 and record the new fixture expectations.
+- **Tests:** The pin `test_proof_to_lean_arena.TestLeanArena.test_asserted__or_against_negated_prefix` failed before the change because no verified observations existed for `atom over Bool` or `or` (the local driver log is `pinned-base/1.log`). It now also requires separate verified results for the negative unit and both disjunction polarities, including a rejected mutant for each. Add regressions for tampered resolution, a missing assertion-table entry, and missing or skipped instance checks.
+
+| Rule | Arena fixtures (aimed) before → after | Instances accepted in Lean before → after | Paths not exercised on the verified route |
+| --- | ---: | --- | --- |
+| `asserted` | 10 (4) → 11 (5) | Scripts: 24 → 27; `z3check`: 0 → 16 (13 Boolean atoms, 3 disjunctions) | Other assertion classes, non-propositional inputs, and the direct `asserted false` adapter branch |
+
+## Verification
+
+From `lean/python`:
+
+| Command | Result |
+| --- | --- |
+| `Z3_LEAN_ARENA_JOBS=1 Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_arena.TestLeanArena.test_asserted__or_against_negated_prefix` | Passed in 1.626 s. |
+| `Z3_LEAN_ARENA_JOBS=1 python3 -m unittest -v test_proof_to_lean_arena.LegacyCutOutTests` | Both review regression tests passed. |
+| `python3 lean_arena.py run --jobs 1 --round 197 --note &#x27;Verify propositional legacy asserted cut-outs from the proof DAG&#x27;` then `python3 lean_arena.py record` | All 188 fixtures met their expectations; no mutant was accepted. The verified normalizer rejected all 16 legacy mutants. |
+| `Z3_LEAN_ARENA_JOBS=1 python3 -m unittest test_proof_to_lean_arena` | All 196 tests passed. |
+| `python3 -m unittest test_proof_to_lean_checker_simplified_input_clauses test_proof_to_lean_checker_arrays` | 15 passed, 1 skipped; covers the shared certificate header on the clause-log route. |
+
+From the repository root:
+
+| Command | Result |
+| --- | --- |
+| `python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;` | All 132 passed. |
+| `./scripts/check_lean.sh` | Passed; 102 build jobs. |
+| `python3 -m unittest discover -s /Users/levnach/dev/lean-loop/z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;` | All 50 passed. |
+| `git diff --check 5d865a89...HEAD` | Clean. |
+
+Reconstruction discovery was rerun with `Z3_LEAN_ARENA_JOBS=1 python3 -u -`, using `unittest.defaultTestLoader.discover(&#x27;lean/python&#x27;, &#x27;test_proof_to_lean*.py&#x27;)` and `unittest.TextTestRunner(durations=5)`, excluding the five previously blocked methods:
+
+- `test_a_chain_is_rejected_with_any_module_lean_rejects`
+- `test_a_split_certificate_is_published_with_the_modules_it_imports`
+- `test_certificates_split_into_modules_verify_as_chains`
+- `test_quasigroup_certificate_verifies_as_a_chain_of_modules`
+- `test_resolutions_through_the_helpers_verify_as_a_chain_of_modules`
+
+The rerun finished with 1,139 passes and 62 skips in 1,433.629 s; the slowest executed test took 88.270 s. Unfiltered discovery (`Z3_LEAN_ARENA_JOBS=1 python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean*.py&#x27;`) is not signed off: the recorded run hit the sandbox&#x27;s execution denial for `/Users/levnach/.claude/rm-guard/13404e8d86991e53308c16bde318192d/rm` during unchanged `check_lean.sh --chain` cleanup. The sandbox policy must allow that path to verify those chain tests.
+
+In `.github/workflows/lean-proofs.yml`, the **Lean proof checks (shard 1)** job&#x27;s **Check native proofs in Lean** step runs the pin via **Lean Arena inference rule tests**. The same workflow step runs the new Python regressions via the sharded **Lean reconstruction tests** gate.
+
+## Review
+
+1. **Major — unrelated resolution units accepted.** Fixed: match units against exact complements of the flattened main clause and require an empty residual before emitting RUP. Regressions cover contradicting unrelated units, an extraneous unit in an otherwise valid refutation, and a missing unit.
+2. **Major — native assertion table unchecked.** Fixed: compare the full ordered table against the independent source parse. A valid resolution whose table drops an unused assertion is rejected.
+3. **Major — aggregate expectations could hide missing coverage.** Fixed: the pin requires all three named conclusions to be accepted by `z3check` and each mutant to be rejected on the verified route. Regression checks cover an absent instance, a missing route result, and a skipped mutant. Existing class expectations and the pinned input are unchanged.
+
+## Risks and follow-ups
+
+- Verified coverage is intentionally limited to the two propositional `asserted` classes. Nonempty native `unit-resolution`, native `not-or-elim`, and the other legacy rule rows are not added to this route.
+- The clause-log and scripts replay paths, native Z3 code, and trusted Lean rules are unchanged. No benchmark performance claim is made.
+
+Generated with GitHub Copilot.
+</pre></body></html>
