@@ -1,0 +1,14 @@
+{
+  "number": 208,
+  "title": "Emit only referenced proof IDs from native trimming",
+  "pr_url": "https://github.com/levnach/z3/pull/208",
+  "page": "https://levnach.github.io/z3/reports/pr-208.html",
+  "merge_sha": "",
+  "date": "2026-12-29T23:22:46Z",
+  "iteration": 199,
+  "summary": "HTML description of the pull request.",
+  "state": "OPEN",
+  "head_sha": "1358e52bb114c3b5e8bc96468be724c0a25ee302",
+  "base_sha": "7e42e31b417e0fc83bfebf2e7cc5b4c6404b1e9d",
+  "repository": "levnach/z3"
+}

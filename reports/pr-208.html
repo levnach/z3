@@ -1,0 +1,101 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Emit only referenced proof IDs from native trimming</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Emit only referenced proof IDs from native trimming</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/208">#208</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+Emit only the proof IDs reachable from the final conflict in native proof trimming.
+Keep backward rollback of every logged attachment and deletion, including unused copies.
+On `gensys_brn805`, this drops native trim from 333,259 to 23,626 clause commands
+and cuts peak RSS by 70%; the compiled checker derives the empty clause in both runs.
+
+## Motivation
+
+The trimmer recorded dependencies by proof ID but selected output by literal set. Once a clause was needed, every occurrence was emitted, even if no dependency named it. Downstream dependency extraction removed most of that output, but only after native trimming had paid to probe and print it.
+
+## Changes
+
+- **Native SAT trimmer:** Mark needed IDs as dependencies are recorded and probe only those IDs on the backward pass. Keep referring to the first occurrence of each clause: the emitted log has no deletions, so that occurrence remains available to later users. Reject dependencies that do not precede their inference.
+- **Tests:** The pinned `test_proof_to_lean_checker_native_trim_cost.NativeTrimCostTests.test_duplicate_euf_lemmas_do_not_inflate_native_trim_output` failed on the base at 513 native inferences versus a bound of 8, after the compiled checker accepted the certificate. The pin is unchanged. Native `proof_replay` also covers binary and ternary RUP clauses deleted with their premises and later reintroduced.
+- **Documentation:** Record the retention and rollback invariants. The checker, its trust boundary, and the legacy translation routes are unchanged.
+
+## Verification
+
+### Before/after benchmark
+
+Input: `gensys_brn805.smt2` (45,839 bytes). Route: `sat.smt` clause log → native trim → dependency extraction → `z3cert.py` → compiled Lean `z3check`. This route does not generate or elaborate Lean source.
+
+```sh
+python3 /Users/levnach/dev/lean-loop/state/iter-199/profile_trim.py \
+  /Users/levnach/dev/lean-loop/z3test/regressions/smtlib-sample/QF_UF/non-incremental/QF_UF/QG-classification/qg5/gensys_brn805.smt2
+```
+
+Same command and limits on base `7e42e31b41` and head `1358e52bb1`: serial stages, `/usr/bin/time -lp`, a 120 s process-group deadline per stage, and `-T:110 -memory:4096` for native Z3. The trim stage invokes `build/z3 -T:110 -memory:4096 -smt2 solver.proof.trim=true RAW`; the final stage invokes `lean/.lake/build/bin/z3check CERT`.
+
+| Stage | Wall time (s), base → head | Peak RSS (bytes), base → head | Output, base → head |
+| --- | ---: | ---: | --- |
+| Solve | 3.02 → 3.14 | 109,445,120 → 109,019,136 | 35,803,357 bytes both |
+| Native trim | 10.49 → 8.82 | 1,533,444,096 → 466,534,400 | 37,914,939 → 8,258,617 bytes; 333,259 → 23,626 clause commands |
+| Dependency extraction | 3.01 → 1.82 | 367,656,960 → 130,154,496 | 8,049,095 → 8,039,957 bytes; 23,636 → 23,626 clause commands |
+| Normalize | 2.13 → 2.35 | 239,632,384 → 241,745,920 | 5,691,127 → 5,692,867 certificate bytes |
+| Compiled check | 0.31 → 0.30 | 50,397,184 → 50,397,184 | 47,120 → 47,131 checked steps |
+| Trim raw prefix without final `(infer rup)` | 1.23 → 1.36 | 368,558,080 → 361,824,256 | 0 bytes both |
+
+Both certificates derived the empty clause with zero failures and zero obligations. Native trim took 16% less wall time and emitted 78% fewer bytes; all emitted clause commands now survive dependency extraction. Verification is unchanged, not byte-identical.
+
+### Test runs
+
+Commands run on `1358e52bb1`, from the repository root unless noted:
+
+| Command | Result |
+| --- | --- |
+| `(cd lean/python &amp;&amp; Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_checker_native_trim_cost.NativeTrimCostTests.test_duplicate_euf_lemmas_do_not_inflate_native_trim_output)` | Passed in 0.215 s |
+| `./build/test-z3 proof_replay` | Passed |
+| `./scripts/check_lean.sh` | Passed, 102 jobs |
+| `python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;` | 132 passed |
+| `python3 -m unittest discover -s lean/python -p &#x27;test_proof_trim_memory.py&#x27;` | 2 passed, 1 slow-tier skip |
+| `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean_checker_*.py&#x27;` | 197 passed in 170.485 s |
+| `python3 -m unittest discover -s /Users/levnach/dev/lean-loop/z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;` | 50 passed |
+| `python3 &quot;$z3test/scripts/test_benchmarks.py&quot; &quot;$Z3_EXE&quot; &quot;$scratch/smt2&quot; smt2 4` | 961 passed; temporary fixture copy, 600 s process-group guard not reached |
+
+The following focused cases also passed (4/4):
+
+```sh
+(cd lean/python &amp;&amp; Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v \
+  test_proof_to_lean_arena.LegacyCutOutTests.test_verified_route_checks_the_given_resolution_premises \
+  test_proof_to_lean_uf.TestUninterpretedLeanIntegration.test_trimmed_logs_over_a_declared_sort_verify \
+  test_proof_to_lean_uf.TestUninterpretedLeanIntegration.test_moderate_logs_are_trimmed_by_default \
+  test_proof_to_lean_uf.TestUninterpretedLeanIntegration.test_negated_boolean_arguments_do_not_defeat_trimming)
+```
+
+The baseline Boolean legacy route verified 6/6 cases and the QF_LRA clause-log route verified 8/8:
+
+```sh
+z3test=/Users/levnach/dev/lean-loop/z3test
+fixtures=&quot;$z3test/regressions/proofs/lean&quot;
+# $scratch is an isolated directory under $TMPDIR.
+python3 &quot;$z3test/scripts/proofs/proof_matrix.py&quot; --z3 &quot;$Z3_EXE&quot; --z3-source &quot;$Z3_SOURCE&quot; \
+  --benchmark-root &quot;$z3test&quot; --lean --timeout 30 --cells legacy-proof-object \
+  --lean-artifacts &quot;$scratch/boolean-artifacts&quot; --out &quot;$scratch/boolean-matrix.jsonl&quot; \
+  &quot;$fixtures&quot;/boolean_*.smt2 &quot;$fixtures/unit_resolution.smt2&quot;
+python3 &quot;$z3test/scripts/proofs/proof_matrix.py&quot; --z3 &quot;$Z3_EXE&quot; --z3-source &quot;$Z3_SOURCE&quot; \
+  --benchmark-root &quot;$z3test&quot; --lean --timeout 30 --cells smt-clause-log-nopp \
+  --lean-artifacts &quot;$scratch/lra-artifacts&quot; --out &quot;$scratch/lra-matrix.jsonl&quot; &quot;$fixtures&quot;/lra_*.smt2
+```
+
+Full local reconstruction sign-off is blocked: the earlier same-commit run of `Z3_LEAN_ARENA_JOBS=1 python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean*.py&#x27;` ran 1,239 tests with 62 skips, eight failure reports, and one error. Chained Lean checks reached `Lean checks passed.` but the sandbox denied the cleanup executable, `/Users/levnach/.claude/rm-guard/13404e8d86991e53308c16bde318192d/rm`; the split-publication test also hit that path. The review&#x27;s slow-tier `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest discover -s lean/python -p &#x27;test_proof_trim_memory.py&#x27;` run checked all 20 modules of its large case and hit the same denial. Neither denied path was retried during integration. Completing those runs locally requires allowing that executable in the sandbox policy.
+
+CI discovers the pin in **Lean proof checks (shard …)** (`lean-proofs`), step **Check native proofs in Lean**, through reconstruction-test discovery in `scripts/ci_lean_proofs.sh`. The native regression runs in `test-z3 -a`, including the **Ubuntu build - cmake - releaseClang** job&#x27;s **Run unit tests** step.
+
+## Review
+
+- **Blocker, major, minor, nit:** None reported; review approved. Integration confirmed that the ID filter comes after rollback, emitted dependencies are strictly earlier, and the unchanged pin checks the actual emitted certificate. No post-review code changes were needed.
+
+## Risks and follow-ups
+
+Skipping unused probes can change watch visitation order and thus the selected dependencies; consumers should rely on checker acceptance, not byte-identical certificates. Rollback still scans the assignment trail for each addition; profile it separately before changing that path.
+
+Generated with GitHub Copilot.
+</pre></body></html>
