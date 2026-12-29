@@ -702,5 +702,27 @@
    "UNSOUND": 0
   },
   "note": "Verify propositional legacy asserted cut-outs from the proof DAG"
+ },
+ {
+  "round": "198",
+  "timestamp": "2026-12-29T20:26:45.971715+00:00",
+  "revision": "453816324d344f49a4c7b77ccfcc259ddde73ac6",
+  "counts": {
+   "ACCEPT": 31,
+   "PARTIAL": 8,
+   "FAIL": 1,
+   "UNSUPPORTED": 17,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 21,
+   "PARTIAL": 0,
+   "FAIL": 0,
+   "UNSUPPORTED": 4,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Expand legacy nnf-pos, nnf-neg, and sk fixtures without changing checker coverage"
  }
 ]
