@@ -131,7 +131,7 @@ parallel campaign, run by id it checks only that test's input.
 
 <!-- lean-rules:start -->
 
-Measured 2026-12-29 18:13 UTC on revision `f210864e3` with Z3 5.5.0 and Lean 4.34.0.
+Measured 2026-12-29 18:52 UTC on revision `e18258c7f` with Z3 5.5.0 and Lean 4.34.0.
 
 [![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](https://z3prover.github.io/coz3/lean-arena.html)
 
@@ -770,6 +770,6 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | 192 | 2026-12-28 | `ce27fb28a` | 31 | 8 | 1 | 17 | 21 | 18 | 0 | Verify double-negated formula branches in logged ite arguments |
 | 194 | 2026-12-29 | `5ba718b6d` | 31 | 8 | 1 | 17 | 21 | 19 | 0 | Verify one-bit equality by lowering to Boolean equivalence |
 | 195 | 2026-12-29 | `991e01c92` | 31 | 8 | 1 | 17 | 21 | 20 | 0 | Verify native two-bit bit2eq clauses |
-| 197 | 2026-12-29 | `f210864e3` | 31 | 8 | 1 | 17 | 21 | 21 | 0 | Verify propositional legacy asserted cut-outs from the proof DAG |
+| 197 | 2026-12-29 | `e18258c7f` | 31 | 8 | 1 | 17 | 21 | 21 | 0 | Verify propositional legacy asserted cut-outs from the proof DAG |
 
 <!-- lean-rules:end -->
