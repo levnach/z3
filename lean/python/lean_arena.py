@@ -1123,8 +1123,9 @@ def route_status(row, route):
     pairs = []
     for item in row["instances"]:
         result = _route(item, route)
-        if result is None:
+        if result is None and row["group"] != CLAUSE_GROUP:
             continue
+        result = result or {}
         pairs.append((result.get("outcome"), (result.get("mutant") or {}).get("outcome")))
     if not pairs and route == "verified" and row["group"] != CLAUSE_GROUP:
         return "N/A"
