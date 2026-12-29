@@ -3,12 +3,12 @@
   "title": "Expand Lean Arena coverage of legacy NNF and Skolemization",
   "pr_url": "https://github.com/levnach/z3/pull/207",
   "page": "https://levnach.github.io/z3/reports/pr-207.html",
-  "merge_sha": "",
-  "date": "2026-12-29T21:31:20Z",
+  "merge_sha": "da3119975e231ec4f6708931a276b27dc1799341",
+  "date": "2026-12-29T22:30:18Z",
   "iteration": 198,
   "summary": "HTML description of the pull request.",
-  "state": "OPEN",
-  "head_sha": "b07f2fa1fed291e110be34d69185d59b57bdcd0c",
+  "state": "MERGED",
+  "head_sha": "da3119975e231ec4f6708931a276b27dc1799341",
   "base_sha": "4edb2887677f9ec1d95ad03d9247845122386b40",
   "repository": "levnach/z3"
 }
