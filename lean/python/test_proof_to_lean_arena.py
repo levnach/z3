@@ -29,6 +29,7 @@ import z3
 
 import lean_arena
 import lean_arena_tests
+from proof_certificate import DagBuilder
 
 os.environ.setdefault("Z3_LEAN_ARENA_JOBS", str(max(1, (os.cpu_count() or 2) // 2)))
 
@@ -88,6 +89,30 @@ class SerialCampaignTests(unittest.TestCase):
         outcomes = {(item["verified"]["outcome"], item["verified"]["mutant"]["outcome"])
                     for item in row["instances"] if "verified" in item}
         self.assertEqual(outcomes, {("ACCEPTED", "REJECTED")})
+
+
+class LegacyCutOutTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        lean_arena.build_z3check()
+
+    def test_verified_route_checks_the_given_resolution_premises(self):
+        source = """(declare-const p Bool) (declare-const q Bool)
+(assert p) (assert (not p)) (assert q) (check-sat)
+"""
+        context = z3.Context()
+        builder = DagBuilder()
+        assertions = [builder.expression(a) for a in z3.parse_smt2_string(source, ctx=context)]
+        asserted = builder.rule(z3.Z3_OP_PR_ASSERTED, "asserted", 0)
+        p, not_p, q = [builder.node(asserted, [a]) for a in assertions]
+        resolve = builder.rule(z3.Z3_OP_PR_UNIT_RESOLUTION, "unit-resolution", 2)
+        false = builder.expression(z3.BoolVal(False, ctx=context))
+        for unit, expected in ((p, "ACCEPTED"), (q, "REJECTED")):
+            with self.subTest(premise=unit):
+                root = builder.node(resolve, [not_p, unit, false])
+                proof = builder.certificate(source, "propositional", assertions, root, compact=True)
+                result = lean_arena.check(("proof-verified", source, proof, False))
+                self.assertEqual((result["by"], result["outcome"]), ("z3check", expected), result)
 
 
 class FigureLinkTests(unittest.TestCase):

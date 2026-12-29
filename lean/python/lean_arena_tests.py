@@ -5,8 +5,8 @@ script written to make Z3 use the rule SLUG), and test.json (the rule, what the 
 and "expect": {route: {class: status}}, the status each class of the rule's steps must reach at
 least). This module only runs them: test_SLUG__TEST solves the input, cuts the rule's steps out
 of its proof and clause log, checks them on both routes (the scripts, proof_to_lean.py and Lean's
-kernel; and for clause-log steps the verified checker z3check, built here by `lake build
-z3check`), and fails when the input does not make Z3 use its rule, a mutant is accepted, or a class
+kernel; and for clause-log steps and selected legacy steps the verified checker z3check, built
+here by `lake build z3check`), and fails when the input does not make Z3 use its rule, a mutant is accepted, or a class
 falls below its expectation.
 
 Run as a module (or by explicit discovery), every test is checked in one campaign; run by id
