@@ -601,6 +601,10 @@ def division_node(graph, kind, args):
 _BARE_LOG_TOKEN = re.compile(r"[^\s()]+")
 
 
+class _QuotedLogSymbol(str):
+    pass
+
+
 def sexpressions(text):
     stack = [[]]
     i, n = 0, len(text)
@@ -617,7 +621,7 @@ def sexpressions(text):
             done = stack.pop(); stack[-1].append(done); i += 1
         elif c == "|":
             j = text.index("|", i + 1)
-            stack[-1].append(text[i + 1:j]); i = j + 1
+            stack[-1].append(_QuotedLogSymbol(text[i + 1:j])); i = j + 1
         else:
             token = _BARE_LOG_TOKEN.match(text, i)
             stack[-1].append(token[0]); i = token.end()
@@ -631,6 +635,7 @@ _LOG_KINDS = {"not": "!", "and": "&", "or": "|", "=>": "=>", "xor": "xor", "ite"
 class Log:
     def __init__(self, graph, text):
         self.graph, self.names, self.sorts, self.proofs, self.functions = graph, {}, {}, {}, {}
+        self.constants = {}
         # the node to take for the argument of a quotient by the node `divisor`
         self.argument = lambda node, divisor: node
         # the node to take for an application that the log spells (Normalizer.representative)
@@ -657,6 +662,11 @@ class Log:
                 return g.node("T" if s == "true" else "F", [], "Bool")
             raise ValueError("unknown symbol in the log: %s" % s)
         head, terms = s[0], s[1:]
+        if head == "as" and not isinstance(head, _QuotedLogSymbol) and len(terms) == 2 and isinstance(terms[0], str):
+            name, sort = terms[0], self.sort_of(terms[1])
+            if self.graph.known(sort) and (name, sort) in self.constants:
+                return self.constants[name, sort]
+            raise ValueError("unknown sorted constant in the log: %s" % name)
         if isinstance(head, list) and head[:2] == ["_", "bit2bool"]:
             if head != ["_", "bit2bool", "0"]:
                 raise ValueError("unsupported bit2bool index in the log")
@@ -807,7 +817,9 @@ class Log:
                     # constant before the first step that uses it.)
                     raise ValueError("unsupported: the log declares %s with the sorts %s and %s"
                                      % (name, sort_text(known), sort_text(sort)))
-                self.names[name], self.sorts[name] = self.graph.constant(name, sort), sort
+                node = self.graph.constant(name, sort)
+                self.names[name], self.sorts[name] = node, sort
+                self.constants[name, sort] = node
             elif head == "define-const":
                 name, sort, body = c[1], c[2], c[3]
                 if sort == "Proof":
@@ -820,8 +832,7 @@ class Log:
                         node = self.names[body]
                     else:
                         node = self.term(body, sort)
-                        kind, args = self.graph.nodes[node]
-                        if kind == "bv" and len(args) == 2 and sort != "Bool":
+                        if (self.graph.sorts[node] == "Bool") != (sort == "Bool"):
                             raise ValueError("wrong sort in the log definition of %s" % name)
                     self.names[name], self.sorts[name] = node, sort
             elif head in ("assume", "infer", "del"):

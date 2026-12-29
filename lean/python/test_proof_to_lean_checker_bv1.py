@@ -32,13 +32,16 @@ class CheckerBitVectorTests(unittest.TestCase):
         self.assertEqual(graph.nodes[bit][0], "bv")
 
     def test_log_rejects_ill_sorted_one_bit_terms(self):
-        declarations = "(declare-fun a () (_ BitVec 1)) (declare-fun p () Bool)\n"
+        declarations = "(declare-fun a () (_ BitVec 1)) (declare-fun b () (_ BitVec 1)) (declare-fun p () Bool)\n"
         for command, reason in [
             ("(assume (= a p))", "one-bit equality .* requires two"),
             ("(assume ((_ bit2bool 0) p))", "requires one"),
             ("(assume ((_ bit2bool 1) a))", "unsupported bit2bool index"),
             ("(assume a)", "expected a non-bit-vector term"),
-            ("(define-const b (_ BitVec 1) ((_ bit2bool 0) a))", "expected a .* constant"),
+            ("(define-const bad (_ BitVec 1) ((_ bit2bool 0) a))", "expected a .* constant"),
+            ("(define-const bad Int ((_ bit2bool 0) a))", "wrong sort .* bad"),
+            ("(define-const bad Int (= a b))", "wrong sort .* bad"),
+            ("(define-const bad Int (not ((_ bit2bool 0) a)))", "wrong sort .* bad"),
         ]:
             with self.subTest(command=command), self.assertRaisesRegex(ValueError, reason):
                 list(self.reader.Log(self.reader.Graph(), declarations + command).steps())
