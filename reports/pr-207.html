@@ -1,0 +1,59 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Expand Lean Arena coverage of legacy NNF and Skolemization</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Expand Lean Arena coverage of legacy NNF and Skolemization</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/207">#207</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+Add 31 Lean Arena fixtures for the native `nnf-pos`, `nnf-neg`, and `sk` rules.
+Pin proof shapes for Boolean normalization, trigger filtering, and dependent Skolem witnesses, even where Lean cannot replay those steps.
+Regenerate round 198 without changing the solver, proof exporter, or either checker.
+
+## Motivation
+
+The three suites had only four fixtures between them, including shared inputs. Larger suites make distinct emitter paths reproducible before adding Lean support. This is a suite expansion: all 31 pinned IDs already passed at the pinned baseline `453816324d`; there was no failing baseline pin.
+
+| Rule | Fixtures aimed at the rule, before → after | Fixtures with a step accepted by either Lean checker, before → after | Emitter paths still without a targeted test |
+| --- | ---: | ---: | --- |
+| `nnf-pos` | 0 → 10 | 0 → 0 | Native implication and XOR emission (the default preprocessor rewrites them first); full-mode ground-only traversal. |
+| `nnf-neg` | 1 → 13 | 0 → 0 | Native implication and XOR emission; the Horn `apply-def` path in `hnf.cpp`, outside the Arena&#x27;s ordinary assertion solver; full-mode ground-only traversal. |
+| `sk` | 1 → 10 | 0 → 0 | Several witnesses introduced with nonempty outer dependencies in one substitution; opt-in `nnf.sk_hack` body insertion. |
+
+Including shared fixtures, the respective totals are 1 → 11, 1 → 13, and 2 → 11. The report&#x27;s 55 cut-out instances across these rules all remain `UNSUPPORTED` on scripts replay and unrouted (`N/A`) on `z3check`. Native shape assertions under `proof-bind` do not route those proof bodies to either checker.
+
+## Changes
+
+- **`nnf-pos` fixtures:** `drop-negative-label`, `forall-after-outer-witness`, `forall-binds-dependent-witness`, `forall-bool-binder`, `forall-explicit-pattern`, `forall-filtered-pattern`, `forall-mixed-binders`, `forall-with-inner-universal`, `iff-quantified-operands`, `ite-quantified-condition`.
+- **`nnf-neg` fixtures:** `binary-and`, `binary-or-in-ite`, `double-negation-in-iff`, `drop-positive-label`, `exists-binds-dependent-witness`, `exists-explicit-pattern`, `exists-mixed-binders`, `flip-negative-label`, `iff-quantified-operands`, `ite-quantified-branch`, `ternary-and`, `ternary-or-with-ground-child`.
+- **`sk` fixtures:** `exists-bool-witness`, `exists-in-boolean-equality`, `exists-in-ite-condition`, `exists-mixed-witnesses`, `exists-patterned`, `forall-leaves-negative-exists`, `forall-two-counterexamples`, `successive-negative-witnesses`, `successive-positive-witnesses`.
+- **Arena harness and reports:** Add `required_classes` to distinguish a missing proof class from an unsupported checker route. Add native proof-shape assertions to the four revised pins and a regression for the reviewer&#x27;s fixture substitution. Update `LeanArena.md`, the results and round history, and both progress views.
+
+## Verification
+
+Commands used `PYTHONDONTWRITEBYTECODE=1` and `Z3_LEAN_ARENA_JOBS=1` for Python.
+
+- In each listed directory, `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v &lt;id&gt;` once per ID in `PINNED_TESTS.accepted.txt`: 31/31 passed independently; longest elapsed time 0.355 s.
+- From `lean/python`, `python3 lean_arena.py run --jobs 1 --round 198 --note &#x27;Expand legacy nnf-pos, nnf-neg, and sk fixtures; pin native proof shapes without changing checker coverage&#x27;` and `python3 lean_arena.py record`: all 219 fixture expectations met, zero accepted mutants, and no expectations raised. Both routes&#x27; recorded statuses match the previous report for all 188 pre-existing fixtures.
+- From `lean/python`, `python3 -m unittest test_proof_to_lean_arena`: 228 passed, including the substitution regression. The four original reviewed inputs were also solved against the new native shape assertions; all four lacked the newly required shape.
+- `python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;`: 132 passed.
+- `./scripts/check_lean.sh`: passed (102 build jobs).
+- `python3 -m unittest discover -s /Users/levnach/dev/lean-loop/z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;`: 50 passed.
+- `python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean*.py&#x27; -f`: stopped after 756 tests (24 skips, one failure). In `test_a_chain_is_rejected_with_any_module_lean_rejects`, Lean reported success, then cleanup exited 126 because sandbox policy denied `/Users/levnach/.claude/rm-guard/13404e8d86991e53308c16bde318192d/rm`. Review reproduced the same failure before the integration fixes. Full reconstruction verification remains blocked until sandbox policy permits that helper; no retry or workaround was attempted.
+- `git diff --check 4edb2887677f9ec1d95ad03d9247845122386b40..HEAD` and `git status --short --branch`: clean.
+
+The CI job **Lean proof checks (shard 1)** (`lean-proofs` in `.github/workflows/lean-proofs.yml`) runs the pins in **Check native proofs in Lean**, through the **Lean Arena inference rule tests** gate. The reconstruction gate also discovers the Arena wrapper and its substitution regression.
+
+## Review
+
+1. **Major — duplicate positive universal path.** `forall-bool-binder` now requires the four-premise ITE expansion inside the proof binder. `forall-mixed-binders` now requires a bound `sk` witness function that takes both variables, not a reflexive body proof.
+2. **Major — duplicate negative existential path.** `exists-mixed-binders` now requires a `sk_hack` trigger on the existential and its absence from the dual universal, exercising negative trigger filtering rather than only varying binder sorts.
+3. **Major — identical ITE and equality `sk` steps.** `exists-in-ite-condition` now requires sparse Skolem dependency capture inside its positive visit: its witness uses the outer Int variable but not the intervening uninterpreted variable. The negative visit also emits the outer universal&#x27;s two-variable `sk` step. `exists-in-boolean-equality` remains a zero-dependency context regression, not a distinct Skolem emitter path.
+4. **Minor — rule presence accepted the wrong branch.** `double-negation-in-iff` now requires class `not`. Substitution with `negated-exists` fails that pin even though it still emits `nnf-neg`. Other fixtures with multiple observed classes pin their intended connective or label rather than relying on rule presence alone.
+
+## Risks and follow-ups
+
+These are proof-emission tests, not certificates accepted by either Lean checker. The Arena only isolates top-level proof applications here; the focused shape assertions inspect native binder bodies without certifying them. Adding verified coverage will require binder traversal and checked Skolem substitution and freshness. Some finer distinctions, such as the exact arity of every De Morgan proof, are fixture shapes rather than independent assertions.
+
+Generated with GitHub Copilot.
+</pre></body></html>
