@@ -2,9 +2,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
 </head><body><h1>Verify one-bit vector equality in compiled certificates</h1>
-<p>Pull request <a href="https://github.com/levnach/z3/pull/202">#202</a>. Not merged. CI results are not inferred from local verification.</p>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/202">#202</a>, merged as <a href="https://github.com/levnach/z3/commit/591969c5c451faef2e2e364280ed7b8ea2b1690f"><code>591969c5c451</code></a> on 2026-12-29T02:48:45Z.</p>
 <p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
-<pre>## Summary
+<pre>&lt;!-- loop-html-report --&gt;
+## HTML description
+
+[Read the HTML report](https://levnach.github.io/z3/reports/pr-202.html) | [View the HTML file](https://github.com/levnach/z3/blob/gh-pages/reports/pr-202.html)
+&lt;!-- /loop-html-report --&gt;
+
+## Summary
 
 Lower one-bit vector constants and equality to Boolean variables and equivalence in the certificate normalizer. The existing compiled Lean checker verifies the resulting clauses.
 Lean Arena now accepts `log bv` on the verified route, raising coverage from 18 to 19 of the 34 clause-log rules.

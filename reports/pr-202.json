@@ -3,12 +3,12 @@
   "title": "Verify one-bit vector equality in compiled certificates",
   "pr_url": "https://github.com/levnach/z3/pull/202",
   "page": "https://levnach.github.io/z3/reports/pr-202.html",
-  "merge_sha": "",
-  "date": "2026-12-29T01:47:21Z",
+  "merge_sha": "591969c5c451faef2e2e364280ed7b8ea2b1690f",
+  "date": "2026-12-29T02:48:45Z",
   "iteration": 194,
   "summary": "HTML description of the pull request.",
-  "state": "OPEN",
-  "head_sha": "8f27b8005b9c62958a91c4b785b7b974185dcf75",
+  "state": "MERGED",
+  "head_sha": "591969c5c451faef2e2e364280ed7b8ea2b1690f",
   "base_sha": "9faacd6b98febdd5c39ad25822aa5316c5b0c682",
   "repository": "levnach/z3"
 }
