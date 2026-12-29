@@ -137,7 +137,7 @@ def shared_inputs():
 
 
 def spec(directory):
-    """A unit test's test.json: {"rule", "description", "expect": {route: {class: status}}}."""
+    """Read test.json, including optional `verified_instances` (required checked conclusions)."""
     return json.loads((Path(directory) / SPEC).read_text(encoding="utf-8"))
 
 
@@ -1187,12 +1187,12 @@ def campaign(jobs=4, keys=None, selected=None):
                       missed=missed[row["key"]], instances=instances)
         result["tests"] = [dict(name=name, description=test.get("description", ""),
                                 expect=test.get("expect") or {}, observed=observed(result, name),
+                                problems=problems(result, name, test.get("expect"),
+                                                  test.get("verified_instances", ())),
                                 shared_with=shared.get("%s/%s" % (row["slug"], name), []))
                            for name, path in tests(row).items()
                            if selected is None or "%s/%s" % (row["slug"], name) in selected
                            for test in [spec(path)]]
-        for test in result["tests"]:
-            test["problems"] = problems(result, test["name"], test["expect"])
         result["status"] = route_status(result, "scripts")
         result["verified"] = route_status(result, "verified")
         result["classes"] = classes(result)
@@ -1218,9 +1218,9 @@ def observed(row, name):
 _RANK = {"ACCEPT": 2, "PARTIAL": 1}
 
 
-def problems(row, name, expect):
+def problems(row, name, expect, verified_instances=()):
     """Why a test does not meet its test.json: it misses its rule, a mutant was accepted, or a
-    class it expects is missing or below its expected status. An empty list when it passes."""
+    required class or verified instance did not meet its expectation."""
     if name in (row.get("missed") or {}):
         return ["%s: %s" % (name, row["missed"][name])]
     found, out = observed(row, name), []
@@ -1237,6 +1237,17 @@ def problems(row, name, expect):
                 details = [((_route(item, route) or {}).get("outcome"), ((_route(item, route) or {}).get("detail") or "")[:200])
                            for item in row["instances"] if item["test"] == name and item["kind"] == kind]
                 out.append("%s, %s / %s: expected %s, got %s %s" % (name, route, kind, wanted, got, details))
+    for conclusion in verified_instances:
+        results = [item.get("verified") or {} for item in row["instances"]
+                   if item["test"] == name and item["conclusion"] == conclusion]
+        if not results:
+            out.append("%s, verified instance %s: missing" % (name, conclusion))
+        for result in results:
+            mutant = result.get("mutant") or {}
+            if (result.get("outcome"), result.get("by")) != ("ACCEPTED", "z3check") or \
+                    mutant.get("outcome") != "REJECTED" or mutant.get("by") not in ("normalizer", "z3check"):
+                out.append("%s, verified instance %s: expected acceptance by z3check and a rejected mutant, "
+                           "got %s / %s" % (name, conclusion, result or "not routed", mutant or "not routed"))
     return out
 
 
@@ -1874,8 +1885,10 @@ def main(argv=None):
             print("recorded", name)
         for row in data["rows"]:  # the report shows the tests against their new test.json
             for test in row["tests"]:
-                test["expect"] = spec(TEST_DIR / row["slug"] / test["name"]).get("expect") or {}
-                test["problems"] = problems(row, test["name"], test["expect"])
+                fixture = spec(TEST_DIR / row["slug"] / test["name"])
+                test["expect"] = fixture.get("expect") or {}
+                test["problems"] = problems(row, test["name"], test["expect"],
+                                            fixture.get("verified_instances", ()))
         RESULTS.write_text(json.dumps(data, indent=1) + "\n", encoding="utf-8")
         report()
     else:

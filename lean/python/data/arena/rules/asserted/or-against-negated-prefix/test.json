@@ -10,5 +10,10 @@
    "atom over Bool": "ACCEPT",
    "or": "ACCEPT"
   }
- }
+ },
+ "verified_instances": [
+  "(not r)",
+  "(or p q r)",
+  "(not (or p q))"
+ ]
 }

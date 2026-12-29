@@ -97,22 +97,51 @@ class LegacyCutOutTests(unittest.TestCase):
         lean_arena.build_z3check()
 
     def test_verified_route_checks_the_given_resolution_premises(self):
-        source = """(declare-const p Bool) (declare-const q Bool)
-(assert p) (assert (not p)) (assert q) (check-sat)
+        source = """(declare-const p Bool) (declare-const q Bool) (declare-const r Bool)
+(assert (or p q)) (assert (not p)) (assert (not q)) (assert r) (assert (not r)) (check-sat)
 """
         context = z3.Context()
         builder = DagBuilder()
         assertions = [builder.expression(a) for a in z3.parse_smt2_string(source, ctx=context)]
         asserted = builder.rule(z3.Z3_OP_PR_ASSERTED, "asserted", 0)
-        p, not_p, q = [builder.node(asserted, [a]) for a in assertions]
-        resolve = builder.rule(z3.Z3_OP_PR_UNIT_RESOLUTION, "unit-resolution", 2)
+        clause, not_p, not_q, r, not_r = [builder.node(asserted, [a]) for a in assertions]
         false = builder.expression(z3.BoolVal(False, ctx=context))
-        for unit, expected in ((p, "ACCEPTED"), (q, "REJECTED")):
-            with self.subTest(premise=unit):
-                root = builder.node(resolve, [not_p, unit, false])
+        cases = (
+            ("valid", [not_p, not_q], None),
+            ("contradictory unrelated units", [r, not_r], "does not complement"),
+            ("extra unrelated unit", [not_p, not_q, r], "does not complement"),
+            ("missing unit", [not_p], "nonempty residual"),
+        )
+        for name, units, error in cases:
+            with self.subTest(case=name):
+                resolve = builder.rule(z3.Z3_OP_PR_UNIT_RESOLUTION, "unit-resolution", len(units) + 1)
+                root = builder.node(resolve, [clause, *units, false])
                 proof = builder.certificate(source, "propositional", assertions, root, compact=True)
                 result = lean_arena.check(("proof-verified", source, proof, False))
-                self.assertEqual((result["by"], result["outcome"]), ("z3check", expected), result)
+                if error:
+                    self.assertEqual((result["by"], result["outcome"]), ("normalizer", "REJECTED"), result)
+                    self.assertIn(error, result["detail"])
+                else:
+                    self.assertEqual((result["by"], result["outcome"]), ("z3check", "ACCEPTED"), result)
+                    proof["assertions"].pop()  # The dropped assertion was not used by the proof.
+                    result = lean_arena.check(("proof-verified", source, proof, False))
+                    self.assertEqual((result["by"], result["outcome"]), ("normalizer", "REJECTED"), result)
+                    self.assertIn("assertion table does not match", result["detail"])
+
+    def test_verified_instance_expectations_require_routing_and_a_rejected_mutant(self):
+        name, negative = "test", "(not (or p q))"
+        checked = dict(outcome="ACCEPTED", by="z3check", mutant=dict(outcome="REJECTED", by="normalizer"))
+        positive = dict(test=name, kind="or", conclusion="(or p q r)", verified=checked)
+        negated = dict(positive, conclusion=negative)
+        row = dict(group="Legacy", instances=[positive, negated])
+        expect = {"verified": {"or": "ACCEPT"}}
+        self.assertEqual(lean_arena.problems(row, name, expect, [negative]), [])
+        for instances in ([positive], [positive, dict(negated, verified=None)],
+                          [positive, dict(negated, verified=dict(checked, mutant={"outcome": "SKIPPED"}))]):
+            with self.subTest(instances=instances):
+                row["instances"] = instances
+                self.assertEqual(lean_arena.problems(row, name, expect), [])
+                self.assertIn(negative, lean_arena.problems(row, name, expect, [negative])[0])
 
 
 class FigureLinkTests(unittest.TestCase):

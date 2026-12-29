@@ -3347,6 +3347,8 @@ def legacy_certificate(source, proof):
             d = builder.declaration(decl["kind"], decl["name"], decl["domain"],
                                     decl["range"], decl["parameters"])
             terms[i] = builder.node(d, [terms[arg] for arg in args])
+    if [terms.get(index(i, len(nodes))) for i in proof["assertions"]] != source_terms:
+        raise ValueError("legacy assertion table does not match the source")
 
     def step(i, kind, name, premises):
         decl, args = read(i)
@@ -3383,22 +3385,27 @@ def legacy_certificate(source, proof):
         a = assumed(first)
         # Flatten only positive disjunctions of the main premise. A disjunction
         # supplied as a unit (e.g. to refute its negation) is one signed formula.
-        pending, lits = [assertions[a]], {}
+        pending, lits, expected = [parsed[a]], {}, set()
         while pending:
-            node = pending.pop()
-            kind, children = graph.nodes[node]
-            if kind == "|":
-                pending.extend(reversed(children))
+            formula = pending.pop()
+            if z3.is_or(formula):
+                pending.extend(reversed(formula.children()))
             else:
-                lits[literal(node)] = None
+                lits[literal(memo[formula.get_id()])] = None
+                expected.add(formula.arg(0) if z3.is_not(formula) else z3.Not(formula))
         steps.append("a 0 %d %s" % (a, " ".join(map(str, lits))))
-        seen = set()
+        seen, matched = set(), set()
         for unit in units:
             a = assumed(unit)
+            if parsed[a] not in expected:
+                raise ValueError("legacy unit-resolution unit does not complement a main-clause literal")
+            matched.add(parsed[a])
             lit = literal(assertions[a])
             if lit not in seen:
                 steps.append("a %d %d %d" % (len(steps), a, lit))
                 seen.add(lit)
+        if matched != expected:
+            raise ValueError("legacy unit-resolution leaves a nonempty residual clause")
         hints = list(range(1, len(steps))) + [0]
         steps.append("r %d ; %s" % (len(steps), " ".join(map(str, hints))))
     stats = {"a": len(steps) - 1, "r": 1} if len(steps) > 1 else {"a": 1}

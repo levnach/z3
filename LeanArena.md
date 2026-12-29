@@ -99,6 +99,8 @@ Within a rule, steps are split into classes by their shape. Each test checks
 up to two steps per class of its own input, so that it stands alone. The steps
 are real output of Z3, not hand-written proofs. A rule is only as well tested
 as its tests: one ACCEPT does not mean that every instance of the rule checks.
+For a specific conclusion, `verified_instances` in `test.json` can require
+acceptance by `z3check` and rejection of its mutant on the verified route.
 
 ## Reproduce
 
