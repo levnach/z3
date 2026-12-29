@@ -53,13 +53,18 @@ def annotated_chain(width):
 def extract_measuring_peak(log):
     # The input text is already allocated. Measure additional live Python
     # allocations during extraction, not the allocator's process RSS.
-    tracemalloc.start()
+    already_tracing = tracemalloc.is_tracing()
+    if not already_tracing:
+        tracemalloc.start()
     try:
+        tracemalloc.reset_peak()
+        current, _ = tracemalloc.get_traced_memory()
         core = proof_clause_log._dependency_core(log)
         _, peak = tracemalloc.get_traced_memory()
     finally:
-        tracemalloc.stop()
-    return core, peak
+        if not already_tracing:
+            tracemalloc.stop()
+    return core, peak - current
 
 
 class DependencyExtractionCostTests(unittest.TestCase):
