@@ -9,25 +9,25 @@ summary { cursor: pointer; padding: .25rem 0; } li { margin: .75rem 0; }
 pre { overflow-x: auto; padding: .5rem; border: 1px solid GrayText; border-radius: .25rem; }
 </style></head><body><main>
 <h1>Unit tests by inference rule</h1>
-<p>The catalog has 78 rules: 57 have a test, 35 are accepted in every test by at least one Lean checker,
-21 have no test. There are 187 tests; 34 show a step that no Lean checker fully accepts.
+<p>The catalog has 78 rules: 57 have a test, 36 are accepted in every test by at least one Lean checker,
+21 have no test. There are 188 tests; 34 show a step that no Lean checker fully accepts.
 The goal is 10 tests aimed at each rule, or all its code paths if there are fewer.</p>
 <p>Each rule has a <a href="https://github.com/levnach/z3/tree/master/lean/python/data/arena/rules">directory</a> with one subdirectory per test: a small formula whose proof
 uses the rule. Open a rule to read its formulas; a test's name links to its directory on GitHub.</p>
 <h2>Assertions and lemmas</h2>
-<details id="asserted"><summary><code>asserted</code>: 10 tests, 4 aimed at it (goal 10); Lean scripts PARTIAL, verified checker N/A</summary><p>an assertion of the input</p><p><a href="https://github.com/levnach/z3/tree/master/lean/python/data/arena/rules/asserted">Directory of this rule</a></p><ol><li id="asserted/bool-iff"><a href="https://github.com/levnach/z3/tree/master/lean/python/data/arena/rules/asserted/bool-iff">bool-iff</a> <b>accepted</b><br>a Boolean equivalence asserted with one side true and the other false<br><small>scripts: atom over Bool ACCEPT, iff ACCEPT<br>Not aimed at this rule: same formula as def-axiom/bool-iff, unit-resolution/bool-iff.</small><pre>(declare-const p Bool) (declare-const q Bool)
+<details id="asserted"><summary><code>asserted</code>: 11 tests, 5 aimed at it (goal 10); Lean scripts PARTIAL, verified checker ACCEPT</summary><p>an assertion of the input</p><p><a href="https://github.com/levnach/z3/tree/master/lean/python/data/arena/rules/asserted">Directory of this rule</a></p><ol><li id="asserted/bool-iff"><a href="https://github.com/levnach/z3/tree/master/lean/python/data/arena/rules/asserted/bool-iff">bool-iff</a> <b>accepted</b><br>a Boolean equivalence asserted with one side true and the other false<br><small>scripts: atom over Bool ACCEPT, iff ACCEPT; verified: atom over Bool ACCEPT<br>Not aimed at this rule: same formula as def-axiom/bool-iff, unit-resolution/bool-iff.</small><pre>(declare-const p Bool) (declare-const q Bool)
 (assert (= p q))
 (assert p)
 (assert (not q))
-(check-sat)</pre></li><li id="asserted/bool-ite"><a href="https://github.com/levnach/z3/tree/master/lean/python/data/arena/rules/asserted/bool-ite">bool-ite</a> <b>accepted</b><br>a Boolean ite asserted with both branches false<br><small>scripts: atom over Bool ACCEPT, ite ACCEPT<br>Not aimed at this rule: same formula as def-axiom/bool-ite.</small><pre>(declare-const p Bool) (declare-const q Bool) (declare-const r Bool)
+(check-sat)</pre></li><li id="asserted/bool-ite"><a href="https://github.com/levnach/z3/tree/master/lean/python/data/arena/rules/asserted/bool-ite">bool-ite</a> <b>accepted</b><br>a Boolean ite asserted with both branches false<br><small>scripts: atom over Bool ACCEPT, ite ACCEPT; verified: atom over Bool ACCEPT<br>Not aimed at this rule: same formula as def-axiom/bool-ite.</small><pre>(declare-const p Bool) (declare-const q Bool) (declare-const r Bool)
 (assert (ite p q r))
 (assert (not q))
 (assert (not r))
-(check-sat)</pre></li><li id="asserted/bool-or"><a href="https://github.com/levnach/z3/tree/master/lean/python/data/arena/rules/asserted/bool-or">bool-or</a> <b>accepted</b><br>a binary disjunction asserted with both disjuncts false<br><small>scripts: atom over Bool ACCEPT, or ACCEPT<br>Not aimed at this rule: same formula as log-assume/bool-or.</small><pre>(declare-const p Bool) (declare-const q Bool)
+(check-sat)</pre></li><li id="asserted/bool-or"><a href="https://github.com/levnach/z3/tree/master/lean/python/data/arena/rules/asserted/bool-or">bool-or</a> <b>accepted</b><br>a binary disjunction asserted with both disjuncts false<br><small>scripts: atom over Bool ACCEPT, or ACCEPT; verified: atom over Bool ACCEPT, or ACCEPT<br>Not aimed at this rule: same formula as log-assume/bool-or.</small><pre>(declare-const p Bool) (declare-const q Bool)
 (assert (or p q))
 (assert (not p))
 (assert (not q))
-(check-sat)</pre></li><li id="asserted/bool-xor"><a href="https://github.com/levnach/z3/tree/master/lean/python/data/arena/rules/asserted/bool-xor">bool-xor</a> <b>accepted</b><br>an exclusive or asserted with both sides true<br><small>scripts: atom over Bool ACCEPT, xor ACCEPT<br>Not aimed at this rule: same formula as def-axiom/bool-xor.</small><pre>(declare-const p Bool) (declare-const q Bool)
+(check-sat)</pre></li><li id="asserted/bool-xor"><a href="https://github.com/levnach/z3/tree/master/lean/python/data/arena/rules/asserted/bool-xor">bool-xor</a> <b>accepted</b><br>an exclusive or asserted with both sides true<br><small>scripts: atom over Bool ACCEPT, xor ACCEPT; verified: atom over Bool ACCEPT<br>Not aimed at this rule: same formula as def-axiom/bool-xor.</small><pre>(declare-const p Bool) (declare-const q Bool)
 (assert (xor p q))
 (assert p)
 (assert q)
@@ -37,18 +37,24 @@ uses the rule. Open a rule to read its formulas; a test's name links to its dire
 (check-sat)</pre></li><li id="asserted/exists-forall"><a href="https://github.com/levnach/z3/tree/master/lean/python/data/arena/rules/asserted/exists-forall">exists-forall</a> <b>gap recorded, nothing asserted</b><br>an existential witness contradicting a universal negation<br><small>scripts: exists UNSUPPORTED, forall UNSUPPORTED</small><pre>(declare-fun P (Int) Bool)
 (assert (exists ((x Int)) (P x)))
 (assert (forall ((x Int)) (not (P x))))
-(check-sat)</pre></li><li id="asserted/implication"><a href="https://github.com/levnach/z3/tree/master/lean/python/data/arena/rules/asserted/implication">implication</a> <b>accepted</b><br>an implication asserted with its premise and the negated conclusion<br><small>scripts: =&gt; ACCEPT, atom over Bool ACCEPT<br>Not aimed at this rule: same formula as mp/bool-implication, rewrite/bool-implication.</small><pre>(declare-const p Bool) (declare-const q Bool)
+(check-sat)</pre></li><li id="asserted/implication"><a href="https://github.com/levnach/z3/tree/master/lean/python/data/arena/rules/asserted/implication">implication</a> <b>accepted</b><br>an implication asserted with its premise and the negated conclusion<br><small>scripts: =&gt; ACCEPT, atom over Bool ACCEPT; verified: atom over Bool ACCEPT<br>Not aimed at this rule: same formula as mp/bool-implication, rewrite/bool-implication.</small><pre>(declare-const p Bool) (declare-const q Bool)
 (assert (=&gt; p q))
 (assert p)
 (assert (not q))
 (check-sat)</pre></li><li id="asserted/int-equality"><a href="https://github.com/levnach/z3/tree/master/lean/python/data/arena/rules/asserted/int-equality">int-equality</a> <b>accepted</b><br>an equality and its negation over Int<br><small>scripts: atom over Int ACCEPT<br>Not aimed at this rule: same formula as unit-resolution/int-equality.</small><pre>(declare-const x Int) (declare-const y Int)
 (assert (= x y))
 (assert (not (= x y)))
-(check-sat)</pre></li><li id="asserted/negated-and"><a href="https://github.com/levnach/z3/tree/master/lean/python/data/arena/rules/asserted/negated-and">negated-and</a> <b>accepted</b><br>an assertion of the input<br><small>scripts: and ACCEPT, atom over Bool ACCEPT</small><pre>(declare-const p Bool)
+(check-sat)</pre></li><li id="asserted/negated-and"><a href="https://github.com/levnach/z3/tree/master/lean/python/data/arena/rules/asserted/negated-and">negated-and</a> <b>accepted</b><br>an assertion of the input<br><small>scripts: and ACCEPT, atom over Bool ACCEPT; verified: atom over Bool ACCEPT</small><pre>(declare-const p Bool)
 (declare-const q Bool)
 (assert (not (and p q)))
 (assert p)
 (assert q)
+(check-sat)</pre></li><li id="asserted/or-against-negated-prefix"><a href="https://github.com/levnach/z3/tree/master/lean/python/data/arena/rules/asserted/or-against-negated-prefix">or-against-negated-prefix</a> <b>accepted</b><br>a ternary disjunction refuted by a negated binary prefix and a negative Boolean unit<br><small>scripts: atom over Bool ACCEPT, or ACCEPT; verified: atom over Bool ACCEPT, or ACCEPT</small><pre>(declare-const p Bool)
+(declare-const q Bool)
+(declare-const r Bool)
+(assert (or p q r))
+(assert (not (or p q)))
+(assert (not r))
 (check-sat)</pre></li><li id="asserted/real-equality"><a href="https://github.com/levnach/z3/tree/master/lean/python/data/arena/rules/asserted/real-equality">real-equality</a> <b>accepted</b><br>an equality and its negation over Real<br><small>scripts: atom over Real ACCEPT</small><pre>(declare-const x Real) (declare-const y Real)
 (assert (= x y))
 (assert (not (= x y)))
