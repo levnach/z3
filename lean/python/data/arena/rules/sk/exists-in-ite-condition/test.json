@@ -1,5 +1,6 @@
 {
  "rule": "sk",
- "description": "A quantified ITE condition introduces a witness in its positive visit and is dualized in its negative visit.",
- "expect": {}
+ "description": "The positive visit of the ITE condition gives the inner existential a witness depending on x but not u, under the retained binder. The negative visit Skolemizes the outer universal.",
+ "expect": {},
+ "required_classes": ["forall, 2 variables"]
 }

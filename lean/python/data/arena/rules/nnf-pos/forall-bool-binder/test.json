@@ -1,5 +1,5 @@
 {
  "rule": "nnf-pos",
- "description": "The proof binder abstracts a Boolean controlling an if-then-else in the preserved body.",
+ "description": "Under a Boolean proof binder, the ITE emitter visits both polarities of the bound selector and Skolemizes both branches.",
  "expect": {}
 }

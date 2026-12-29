@@ -1,5 +1,6 @@
 {
  "rule": "nnf-pos",
  "description": "A positive Boolean equality uses four premises for both polarities of both quantified operands.",
- "expect": {}
+ "expect": {},
+ "required_classes": ["iff"]
 }
