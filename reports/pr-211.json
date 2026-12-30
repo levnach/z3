@@ -1,0 +1,14 @@
+{
+  "number": 211,
+  "title": "Reuse native dependency spans during proof extraction",
+  "pr_url": "https://github.com/levnach/z3/pull/211",
+  "page": "https://levnach.github.io/z3/reports/pr-211.html",
+  "merge_sha": "",
+  "date": "2026-12-30T23:18:07Z",
+  "iteration": 202,
+  "summary": "HTML description of the pull request.",
+  "state": "OPEN",
+  "head_sha": "570c9dcd84e1612134efd0909fa1c16c6b83c735",
+  "base_sha": "d769e9fc16fd55929076cb64c7670fdec4ccff6a",
+  "repository": "levnach/z3"
+}

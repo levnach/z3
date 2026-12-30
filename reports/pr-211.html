@@ -1,0 +1,140 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Reuse native dependency spans during proof extraction</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Reuse native dependency spans during proof extraction</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/211">#211</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+Reuse the trimmed-log scanner&#x27;s canonical `Proof (deps ...)` spans to extract a dependency core.
+Avoid building generic S-expression trees for those annotations during symbol discovery and preamble emission.
+Keep the generic parser for other definitions and leave certificate verification unchanged.
+
+## Motivation
+
+On `gensys_brn805.smt2`, the compiled proof route parsed each of 23,626 retained canonical annotations twice after it had already indexed them. The 256-link regression isolates this redundant parsing with a deterministic cost bound rather than a wall-clock threshold.
+
+## Changes
+
+- **Extractor:** Use the scanner&#x27;s number spans for ID and antecedent decoding and flat symbol lookup. Copy canonical definitions in source order; keep the existing fallback for noncanonical definitions and proof hints.
+- **Tests:** Pin `test_proof_to_lean_checker_dependency_extraction_cost.DependencyExtractionCostTests.test_retained_native_dependencies_do_not_rebuild_token_trees_twice`. On the base, verification succeeds but the pin fails its parsing-cost assertion (20,062 characters versus the limit of 12,538); on HEAD, the measured count is zero. `TestClauseLogDependencies.test_dependency_core_preserves_symbol_discovery_in_native_dependency_bodies` covers definitions referenced by `deps` and a numeric token, including a quoted alias and leading zeros.
+- **Documentation:** Record the scope and unchanged checker in the Lean proof plan.
+
+## Verification
+
+From `lean/python`:
+
+```sh
+Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_checker_dependency_extraction_cost.DependencyExtractionCostTests.test_retained_native_dependencies_do_not_rebuild_token_trees_twice
+Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_checker_dependency_extraction_cost test_proof_to_lean_checker_native_trim_cost test_proof_to_lean_checker_rup_cost
+Z3_LEAN_SLOW_TESTS=1 python3 -m unittest discover -s . -p &#x27;test_proof_to_lean_arith.py&#x27; -k test_native_dependency_core_is_checked_in_lean
+```
+
+The pin passed in 0.204 s, all six related cost tests passed in 1.011 s, and native dependency replay passed in Lean. Loading `proof_clause_log.py` from `d769e9fc16` in the same pin harness reproduced the expected cost failure in 0.203 s.
+
+From the repository root:
+
+```sh
+./scripts/check_lean.sh
+python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;
+python3 -m unittest discover -s lean/python -p &#x27;test_proof_trim_memory.py&#x27;
+python3 -m unittest discover -s /Users/levnach/dev/lean-loop/z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;
+git --no-pager diff --check d769e9fc16..HEAD
+```
+
+Lean built successfully (102 jobs); 133 certificate tests passed, the trim-memory suite passed with one skip (two passed), all 50 z3test script tests passed, and the diff check passed.
+
+The broader reconstruction run completed in 1,433.344 s: 1,207 passed, 62 skipped, and none failed. The slowest test took 89.205 s. Five pre-existing module-chain methods were excluded from this local invocation because the sandbox denied the cleanup executable used by `check_lean.sh --chain` in the earlier full run. No test files or CI exclusions were changed.
+
+&lt;details&gt;
+&lt;summary&gt;Local reconstruction command&lt;/summary&gt;
+
+```sh
+Z3_LEAN_ARENA_JOBS=1 python3 -c &#x27;
+import sys, unittest
+blocked = {
+    &quot;test_a_split_certificate_is_published_with_the_modules_it_imports&quot;,
+    &quot;test_a_chain_is_rejected_with_any_module_lean_rejects&quot;,
+    &quot;test_certificates_split_into_modules_verify_as_chains&quot;,
+    &quot;test_quasigroup_certificate_verifies_as_a_chain_of_modules&quot;,
+    &quot;test_resolutions_through_the_helpers_verify_as_a_chain_of_modules&quot;,
+}
+def cases(suite):
+    for test in suite:
+        if isinstance(test, unittest.TestSuite):
+            yield from cases(test)
+        else:
+            yield test
+selected, excluded = [], set()
+for test in cases(unittest.defaultTestLoader.discover(&quot;lean/python&quot;, &quot;test_proof_to_lean*.py&quot;)):
+    method = test.id().rsplit(&quot;.&quot;, 1)[-1]
+    if method in blocked:
+        excluded.add(method)
+        print(&quot;Excluded (known sandbox cleanup denial):&quot;, test.id(), flush=True)
+    else:
+        selected.append(test)
+assert excluded == blocked, excluded
+result = unittest.TextTestRunner(durations=5).run(unittest.TestSuite(selected))
+sys.exit(not (result.wasSuccessful() and all(duration &lt; 600 for _, duration in result.collectedDurations)))
+&#x27; &gt; /Users/levnach/dev/lean-loop/state/iter-202/integration-proof-to-lean.log 2&gt;&amp;1
+```
+
+&lt;/details&gt;
+
+The Boolean legacy-proof-object matrix verified 6/6 in Lean; the QF_LRA clause-log matrix verified 8/8:
+
+```sh
+repo=/Users/levnach/dev/lean-loop/repo
+z3test=/Users/levnach/dev/lean-loop/z3test
+state=/Users/levnach/dev/lean-loop/state/iter-202
+python3 &quot;$z3test/scripts/proofs/proof_matrix.py&quot; --z3 &quot;$repo/build/z3&quot; --z3-source &quot;$repo&quot; --benchmark-root &quot;$z3test&quot; --lean --cells legacy-proof-object --timeout 30 --lean-artifacts &quot;$state/integration-boolean-artifacts&quot; --out &quot;$state/integration-boolean-matrix.jsonl&quot; &quot;$z3test&quot;/regressions/proofs/lean/boolean_*.smt2 &quot;$z3test/regressions/proofs/lean/unit_resolution.smt2&quot;
+python3 &quot;$z3test/scripts/proofs/proof_matrix.py&quot; --z3 &quot;$repo/build/z3&quot; --z3-source &quot;$repo&quot; --benchmark-root &quot;$z3test&quot; --lean --cells smt-clause-log-nopp --timeout 30 --lean-artifacts &quot;$state/integration-lra-artifacts&quot; --out &quot;$state/integration-lra-matrix.jsonl&quot; &quot;$z3test&quot;/regressions/proofs/lean/lra_*.smt2
+```
+
+**CI:** The pin runs in **Lean proof checks (shard …)** → **Check native proofs in Lean**, in the **Lean reconstruction tests** check. The symbol-discovery test runs in **Python bindings (manylinux Centos AMD64) build** → **Test Python wheel**.
+
+### Scale benchmark
+
+Input: 45,839-byte `qg5/gensys_brn805.smt2` (QF_UF). Route: `sat.smt` solve → native trim → dependency extraction → `z3cert.py` → compiled Lean `z3check`. Both runs used the same binaries and limits (120 s per process group; native Z3 `-T:110 -memory:4096`). The baseline substitutes only the extractor module.
+
+```sh
+input=/Users/levnach/dev/lean-loop/z3test/regressions/smtlib-sample/QF_UF/non-incremental/QF_UF/QG-classification/qg5/gensys_brn805.smt2
+python3 -c &#x27;
+import os, subprocess, sys, tempfile
+from pathlib import Path
+sys.path.insert(0, &quot;/Users/levnach/dev/lean-loop/state/iter-202&quot;)
+import profile_extraction as profile
+with tempfile.TemporaryDirectory(prefix=&quot;iter202-baseline-&quot;, dir=os.environ[&quot;TMPDIR&quot;]) as overlay:
+    Path(overlay, &quot;proof_clause_log.py&quot;).write_bytes(subprocess.check_output([&quot;git&quot;, &quot;--no-pager&quot;, &quot;show&quot;, &quot;d769e9fc16fd55929076cb64c7670fdec4ccff6a:lean/python/proof_clause_log.py&quot;]))
+    profile.ENV[&quot;PYTHONPATH&quot;] = overlay + &quot;:&quot; + profile.ENV[&quot;PYTHONPATH&quot;]
+    profile.main(Path(sys.argv[1]))
+&#x27; &quot;$input&quot;
+python3 /Users/levnach/dev/lean-loop/state/iter-202/profile_extraction.py &quot;$input&quot;
+```
+
+| Stage | Wall s, base → HEAD | Peak RSS bytes, base → HEAD | Output bytes, both |
+|---|---:|---:|---:|
+| Solve | 2.96 → 2.92 | 120,029,184 → 108,855,296 | 35,803,357 |
+| Native trim | 8.42 → 8.37 | 456,916,992 → 457,064,448 | 8,258,617 |
+| Dependency extraction | 1.71 → 1.02 | 130,039,808 → 134,397,952 | 8,039,957 |
+| Normalize | 2.11 → 2.11 | 240,271,360 → 240,025,600 | 5,692,867 |
+| Compiled check | 0.29 → 0.29 | 50,413,568 → 50,413,568 | 120 |
+| Profiled extraction (separate run) | 7.61 → 4.22 | 150,749,184 → 146,931,712 | 8,039,957 |
+
+Unprofiled extraction was 40% faster at 3.4% higher peak RSS. The profile measured 47,252 → 0 generic parser calls on canonical dependency definitions, avoiding 8,760,322 bytes of repeated parsing. Both certificates checked 47,131 steps, derived the empty clause, and had zero failures and zero obligations. No Lean source was generated.
+
+`python3 /Users/levnach/dev/lean-loop/state/iter-202/measure_pin.py` also checked the reduced case: 0.14 → 0.14 s and 81,510,400 → 81,526,784 bytes peak RSS. The 24,558-byte cores and 17,495-byte certificates had matching SHA-256 hashes, and both checks accepted 259 steps without failures or obligations.
+
+## Review
+
+- **Blocker / major / minor / nit:** None. No post-review code changes were needed. The scanner recognizes the same canonical definition syntax as the previous regex, and the original text has the same tokens and single-space separators as the generic renderer. The pin and alias test exercise both cost and preservation of symbol discovery.
+- **Nonblocking suggestion — consolidate the span maps:** Deferred. Consolidation would change the representation for noncanonical definitions too, with no measured net memory saving. The current map is limited to canonical definitions; the benchmark quantifies the extraction memory tradeoff.
+
+## Risks and follow-ups
+
+- The extra span index increases extraction RSS on the benchmark. Profile other definition parsing and normalization separately before optimizing either.
+- Dependency annotations still select the core only. There are no changes to certificate format, checker rules, trust settings, or verification limits.
+- A complete local reconstruction run needs a sandbox policy that allows the configured `rm` executable during module-chain cleanup. CI still runs those cases.
+
+Generated with GitHub Copilot.
+</pre></body></html>
