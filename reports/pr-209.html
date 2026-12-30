@@ -2,9 +2,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
 </head><body><h1>Verify legacy Boolean unit resolution in the Lean Arena</h1>
-<p>Pull request <a href="https://github.com/levnach/z3/pull/209">#209</a>. Not merged. CI results are not inferred from local verification.</p>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/209">#209</a>, merged as <a href="https://github.com/levnach/z3/commit/688c3ad14ea73e4f7bc16e3dc641a64e07d9fab5"><code>688c3ad14ea7</code></a> on 2026-12-30T19:50:39Z.</p>
 <p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
-<pre>## Summary
+<pre>&lt;!-- loop-html-report --&gt;
+## HTML description
+
+[Read the HTML report](https://levnach.github.io/z3/reports/pr-209.html) | [View the HTML file](https://github.com/levnach/z3/blob/gh-pages/reports/pr-209.html)
+&lt;!-- /loop-html-report --&gt;
+
+## Summary
 Route propositional legacy `unit-resolution` with one or two units and a nonempty conclusion to the verified Lean checker.
 Check each stated residual and the closing refutation as separate RUP steps, using only their supplied premises.
 Four native inferences across three fixtures now reach and pass `z3check`; the Lean checker and its trust boundary are unchanged.
