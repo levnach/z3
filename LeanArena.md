@@ -133,7 +133,7 @@ parallel campaign, run by id it checks only that test's input.
 
 <!-- lean-rules:start -->
 
-Measured 2026-12-30 20:03 UTC on revision `35a96661c` with Z3 5.5.0 and Lean 4.34.0.
+Measured 2026-12-30 20:42 UTC on revision `35219d2ae` with Z3 5.5.0 and Lean 4.34.0.
 
 [![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](https://z3prover.github.io/coz3/lean-arena.html)
 
@@ -853,6 +853,6 @@ Rules Z3 used that no row lists: `th-lemma arith lp-integer-lattice` (2), `th-le
 | 197 | 2026-12-29 | `e18258c7f` | 31 | 8 | 1 | 17 | 21 | 21 | 0 | Verify propositional legacy asserted cut-outs from the proof DAG |
 | 198 | 2026-12-29 | `f3b4c5536` | 31 | 8 | 1 | 17 | 21 | 21 | 0 | Expand legacy nnf-pos, nnf-neg, and sk fixtures; pin native proof shapes without changing checker coverage |
 | 200 | 2026-12-30 | `25db19e48` | 31 | 8 | 1 | 17 | 21 | 22 | 0 | Verify propositional legacy unit resolution to a nonempty clause with one or two units. |
-| 201 | 2026-12-30 | `35a96661c` | 29 | 10 | 1 | 17 | 21 | 22 | 0 | Expand legacy hypothesis, lemma, and proof-bind Arena suites by ten aimed fixtures each; checker support is unchanged. |
+| 201 | 2026-12-30 | `35219d2ae` | 29 | 10 | 1 | 17 | 21 | 22 | 0 | Expand legacy hypothesis, lemma, and proof-bind Arena suites by ten aimed fixtures each; checker support is unchanged. |
 
 <!-- lean-rules:end -->
