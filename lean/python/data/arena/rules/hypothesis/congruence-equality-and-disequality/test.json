@@ -1,0 +1,9 @@
+{
+ "rule": "hypothesis",
+ "description": "A unary congruence conflict assumes the argument equality and the application disequality together.",
+ "expect": {
+  "scripts": {
+   "2 hypotheses": "ACCEPT"
+  }
+ }
+}
