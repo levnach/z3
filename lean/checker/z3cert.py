@@ -3375,9 +3375,12 @@ def legacy_certificate(source, proof):
             raise ValueError("unsupported legacy clause conclusion")
         if term == false:
             return set()
-        pending, result = [term], set()
+        pending, seen, result = [term], set(), set()
         while pending:
             i = pending.pop()
+            if i in seen:
+                continue
+            seen.add(i)
             node = builder.nodes[i]
             if node["declaration"] == disjunction and len(node["arguments"]) >= 2:
                 pending.extend(node["arguments"])
@@ -3407,14 +3410,18 @@ def legacy_certificate(source, proof):
         a = assumed(first)
         # Flatten only positive disjunctions of the main premise. A disjunction
         # supplied as a unit (e.g. to refute its negation) is one signed formula.
-        pending, residual = [parsed[a]], {}
+        pending, seen, residual = [parsed[a]], set(), {}
         while pending:
             formula = pending.pop()
+            i = formula.get_id()
+            if i in seen:
+                continue
+            seen.add(i)
             if z3.is_or(formula):
                 pending.extend(reversed(formula.children()))
             else:
                 complement = formula.arg(0) if z3.is_not(formula) else z3.Not(formula)
-                residual[builder.expression(formula)] = (literal(memo[formula.get_id()]),
+                residual[builder.expression(formula)] = (literal(memo[i]),
                                                          builder.expression(complement))
         lits = dict.fromkeys(lit for lit, _ in residual.values())
         steps.append("a 0 %d %s" % (a, " ".join(map(str, lits))))

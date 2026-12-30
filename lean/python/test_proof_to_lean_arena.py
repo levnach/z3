@@ -143,8 +143,13 @@ class LegacyCutOutTests(unittest.TestCase):
         resolve = builder.rule(z3.Z3_OP_PR_UNIT_RESOLUTION, "unit-resolution", 2)
         close = builder.rule(z3.Z3_OP_PR_UNIT_RESOLUTION, "unit-resolution", 3)
         false = builder.expression(z3.BoolVal(False, ctx=context))
-        for residual, valid in ((z3.Or(q, p), True), (p, False)):
-            with self.subTest(residual=residual):
+        reordered = z3.Or(q, p)
+        shared = reordered
+        for _ in range(28):
+            shared = z3.Or(shared, shared)
+        for name, residual, valid in (("reordered", reordered, True), ("shared", shared, True),
+                                      ("strengthened", p, False)):
+            with self.subTest(residual=name):
                 inner = builder.node(resolve, [clause, not_r, builder.expression(residual)])
                 root = (builder.node(close, [inner, not_p, not_q, false]) if valid
                         else builder.node(resolve, [inner, not_p, false]))
