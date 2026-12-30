@@ -1,0 +1,14 @@
+{
+  "number": 210,
+  "title": "Expand Lean Arena suites for legacy hypotheses, lemmas and binders",
+  "pr_url": "https://github.com/levnach/z3/pull/210",
+  "page": "https://levnach.github.io/z3/reports/pr-210.html",
+  "merge_sha": "",
+  "date": "2026-12-30T21:13:07Z",
+  "iteration": 201,
+  "summary": "HTML description of the pull request.",
+  "state": "OPEN",
+  "head_sha": "457e1c0dab4eb50b05db2706df2800875c055d9f",
+  "base_sha": "6d2ea8c54f2b6472b9c0d1612cf6af17f003b07d",
+  "repository": "levnach/z3"
+}

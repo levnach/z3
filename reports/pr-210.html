@@ -1,0 +1,57 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Expand Lean Arena suites for legacy hypotheses, lemmas and binders</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Expand Lean Arena suites for legacy hypotheses, lemmas and binders</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/210">#210</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+Add 30 aimed Lean Arena fixtures, ten each for legacy `hypothesis`, `lemma`, and `proof-bind`.
+Check native conflict and binding shapes that the Arena&#x27;s rule classes cannot distinguish.
+Regenerate round 201: the Arena grows from 220 to 250 fixtures, and verified checker acceptance is unchanged.
+
+## Motivation
+
+The three rules previously had only shared fixtures. A rule-presence test can pass even when Z3 emits a different proof path than intended. These inputs make more paths reproducible and distinguish missing test coverage from missing checker support.
+
+## Changes
+
+- **Hypothesis pins:** `bit-vector-comparator-gates`, `bit-vector-integer-conversion`, `congruence-equality-and-disequality`, `datatype-negative-testers`, `integer-parity-assumptions`, `negated-integer-bound`, `predicate-truth-under-equality`, `quantifier-and-negated-instance`, `read-at-equal-index`, `transitive-equality-decision`. Require the comparator&#x27;s `3+ hypotheses` class and pin observed scripts acceptance of `1 hypothesis` in the congruence case.
+- **Lemma pins:** `array-extensionality-finite-index`, `array-read-at-other-index`, `datatype-disjoint-constructors`, `datatype-injective-constructor`, `datatype-recursive-cycle`, `integer-tightening-discharge`, `negated-existential-guard`, `nonlinear-product-discharge`, `positive-transitive-equality`, `real-bounds-force-equality`. Guard an intermediate equality so the transitivity case resolves a disequality hypothesis against `trans*`, not a congruence rewrite.
+- **Proof-bind pins:** `exists-transitive-rewrite`, `forall-arithmetic-congruence`, `forall-array-binder`, `forall-boolean-ite-rewrite`, `forall-dependent-skolem-disjunct`, `forall-implication-rewrite`, `forall-mixed-sort-pattern`, `forall-nested-trigger`, `lambda-body-congruence`, `negative-exists-disjunction`. Check the reflexive pattern-inference and positive-NNF binder shapes for the array and mixed-sort cases.
+- **Arena reporting:** Refresh the results, round history, Markdown report, and progress views. The original 30 pinned tests already passed on the base build; none was a failing regression test. The pinned IDs and existing acceptance requirements are preserved.
+
+Fixture acceptance means at least one instance accepted by the scripts route (Lean); none of these rules is routed to `z3check`.
+
+| Rule | Aimed fixtures, before → after | Accepted aimed fixtures, before → after | Accepted with shared fixtures, before → after | Code paths still without a dedicated test |
+| --- | ---: | ---: | ---: | --- |
+| `hypothesis` | 0 → 10 | 0 → 5 | 2 of 2 → 7 of 12 | Dynamic Ackermannization symmetry, duplicate arguments and transitivity; equality-justification normalization; LP enode inputs and local evidence; sequence assumptions; raw clause-log and finite-set antecedents; internal hypothesis substitution; split, Spacer and finite-field paths. |
+| `lemma` | 0 → 10 | 0 → 3 | 2 of 2 → 5 of 12 | Raw local theory clauses, separately confirmed dynamic Ackermannization and local LP discharges, split and Spacer discharges, proof reductions, and finite-field branches. |
+| `proof-bind` | 0 → 10 | 0 → 0 | 0 of 1 → 0 of 11 | Quantified-body demodulation, including the arm that eliminates unused variables; the explicit tactic is outside the Arena&#x27;s plain solver route. |
+
+## Verification
+
+- From `lean/python`, ran `Z3_LEAN_SLOW_TESTS=1 Z3_LEAN_ARENA_JOBS=1 python3 -m unittest -v &lt;id&gt;` individually for every pinned ID: 30 passed, slowest 1.784 s wall time.
+- From `lean/python`, ran `python3 lean_arena.py run --jobs 1 --round 201 --note &#x27;Expand legacy hypothesis, lemma, and proof-bind Arena suites by ten aimed fixtures each; checker support is unchanged.&#x27;`: all 250 fixtures met their expectations; no mutant was accepted. The existing `log nla` scripts `FAIL` row is unchanged. Comparison with the base report showed identical outcomes on all 176 verified-route instances and their mutants (166 original instances accepted).
+- `./scripts/check_lean.sh`: passed (102 build jobs).
+- `python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;`: 132 passed.
+- From `lean/python`, `Z3_LEAN_ARENA_JOBS=1 python3 -m unittest test_proof_to_lean_arena`: 262 passed.
+- `python3 -m unittest discover -s /Users/levnach/dev/lean-loop/z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;`: 50 passed.
+- `Z3_LEAN_ARENA_JOBS=1 python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean*.py&#x27;`: 1,273 tests in 1,457.320 s; 62 default-tier skips, eight failure reports and one error. This matches the previously reported sandbox issue: all eight failures print `Lean checks passed` before the cleanup helper `/Users/levnach/.claude/rm-guard/13404e8d86991e53308c16bde318192d/rm` is denied, and split publication reports exit 126 from the same `check_lean.sh --chain` path. Full-suite sign-off requires the sandbox policy to allow that helper.
+- `git diff --check 6d2ea8c54f...HEAD`: clean.
+
+CI runs the new fixtures in **Lean proof checks (shard 1)**, step **Check native proofs in Lean**, via `arena_tests` in `scripts/ci_lean_proofs.sh`. The hosted workflow was not run locally.
+
+## Review
+
+1. **Major — wrong path in the transitivity fixture.** Reproduced the original `monotonicity`/`mp` path and replaced the root equality with guarded clauses. The new branch check requires a transitivity premise concluding the lemma&#x27;s equality and an opposite hypothesis in the same refutation. The original input fails the new shape check.
+2. **Minor — rule presence did not pin the described paths.** Added `required_classes` for comparator gates (the width-one variant loses `3+ hypotheses`) and native shape checks for the transitivity discharge and both reviewed reflexive binder cases. Other fixtures still use their declared Arena expectations or rule presence; they do not claim exact proof-shape contracts.
+3. **Minor — binder emitter attribution.** Corrected the path inventory: both fixtures bind `refl` under `quant-intro` and `nnf-pos`. The branch checks distinguish the single array variable from the uninterpreted-sort/Boolean binder list.
+4. **Nit — misleading `transitive-equality-decision` name.** Kept the directory and generated unittest ID because the test is pinned. Its description and path inventory correctly identify a congruence conflict; it does not count as transitivity coverage.
+
+## Risks and follow-ups
+
+This changes fixtures and their checks, not the solver, exporters, or checkers. Unsupported cutouts are not evidence of checker acceptance or mutant rejection. Native shape guards may need adjustment if proof generation changes intentionally. Future verified coverage can start with Boolean and UF assumptions and track their dependencies through discharge before tackling arithmetic or binders.
+
+Generated with GitHub Copilot.
+</pre></body></html>
