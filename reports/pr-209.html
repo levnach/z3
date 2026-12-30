@@ -1,0 +1,62 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Verify legacy Boolean unit resolution in the Lean Arena</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Verify legacy Boolean unit resolution in the Lean Arena</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/209">#209</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+Route propositional legacy `unit-resolution` with one or two units and a nonempty conclusion to the verified Lean checker.
+Check each stated residual and the closing refutation as separate RUP steps, using only their supplied premises.
+Four native inferences across three fixtures now reach and pass `z3check`; the Lean checker and its trust boundary are unchanged.
+
+## Motivation
+The scripts route already replayed these inferences. The verified route did not schedule them, and its normalizer could only read a closing resolution directly over asserted leaves. Checking the intermediate inference extends verified coverage without replacing the supplied derivation with proof search.
+
+## Changes
+- **Normalizer:** Walk the main-premise chain, match every asserted leaf against the independently parsed source, and check that each stated conclusion matches the residual. Visit shared disjunction nodes once per traversal.
+- **Arena:** Enable `1 unit, to a clause` and `2 units, to a clause`. Record verified expectations for `bool-iff` and `clause-chain` and document the routed classes.
+- **Tests:** The pinned `test_proof_to_lean_arena.TestLeanArena.test_unit_resolution__mixed_polarity_propagation` failed before the change because neither class was routed. It now requires `z3check` to accept the native conclusions `(not p)` and `(not q)` and the verified route to reject their mutants. The pin&#x27;s SMT input and verified expectations are unchanged from the pin commit; the report added scripts expectations. `LegacyCutOutTests.test_verified_resolution_checks_the_intermediate_clause` covers reordered and shared residuals and rejects an invalid strengthening.
+
+| Rule | Arena fixtures before → after | `z3check` accepts before → after | Still outside verified Arena coverage |
+| --- | ---: | ---: | --- |
+| `unit-resolution` | 5 → 6 (3 → 4 aimed, 2 shared) | 0 → 4 instances in 3 fixtures | Standalone conclusions of `false`, nonempty conclusions with more than two units, nonpropositional steps, and derived side units in the supplied chain |
+
+## Verification
+From `lean/python`:
+
+```sh
+Z3_LEAN_ARENA_JOBS=1 Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_arena.TestLeanArena.test_unit_resolution__mixed_polarity_propagation
+Z3_LEAN_ARENA_JOBS=1 Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_arena.TestLeanArena.test_unit_resolution__bool_iff test_proof_to_lean_arena.TestLeanArena.test_unit_resolution__clause_chain test_proof_to_lean_arena.LegacyCutOutTests
+python3 lean_arena.py report
+Z3_LEAN_ARENA_JOBS=1 python3 -m unittest test_proof_to_lean_arena
+```
+
+The pin passed in 1.673 s, the seven focused tests passed in 2.323 s, the report regenerated without changing its generated content, and all 232 Arena-module tests passed in 127.082 s. The pinned baseline log records failure with both classes and both named instances unrouted.
+
+From the repository root:
+
+```sh
+python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;
+./scripts/check_lean.sh
+python3 -m unittest discover -s /Users/levnach/dev/lean-loop/z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;
+Z3_LEAN_ARENA_JOBS=1 python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean*.py&#x27;
+git diff --check b61ad2a52f..HEAD
+```
+
+All 132 certificate tests passed, the Lean project check completed (102 build jobs), all 50 z3test proof tests passed, and the diff check was clean.
+
+Full reconstruction discovery ran 1,243 tests in 1,477.935 s, with 62 default-tier skips, eight failures, and one error. The eight failure reports show Lean passing before the sandbox denied the `rm` executable configured for chained-check cleanup; the split-publication test reports exit 126 from the same `check_lean.sh --chain` path. These match the implementation run. Full-suite sign-off remains blocked by that sandbox policy.
+
+In `.github/workflows/lean-proofs.yml`, the **Lean proof checks (shard 1)** job&#x27;s **Check native proofs in Lean** step runs the pin via `scripts/ci_lean_proofs.sh` and `lean_arena_tests.py`. The same step runs `LegacyCutOutTests` in its sharded Python reconstruction suite.
+
+## Review
+- **Minor — stale route description:** Updated `LeanArena.md` to name the two newly routed classes and explain how RUP checks the inferences and closing refutation.
+- **Nit — repeated DAG traversal:** Track visited nodes when flattening both the asserted main clause and the stated residual. A regression case checks a residual with 28 levels of shared disjunctions.
+- **Nit — overlapping fixture classes:** Both classes already occurred in earlier fixtures. The mixed-polarity pin adds a shared negative unit and a positive unit; it is evidence for newly verified coverage, not a new inference class.
+- **Nit — mutant rejection boundary:** All four routed mutants are rejected by the normalizer; this tests that invalid derivations are rejected by the route, not that they reach Lean&#x27;s RUP rejection path. All four originals reached `z3check`. The checker itself was not changed.
+
+## Risks and follow-ups
+The verified status applies only to routed instances. The normalizer intentionally rejects derived side units and nonpropositional derivations. Standalone inferences concluding `false` remain unrouted; checking a final RUP wrapper does not cover that Arena case.
+
+Generated with GitHub Copilot.
+</pre></body></html>

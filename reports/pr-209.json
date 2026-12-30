@@ -1,0 +1,14 @@
+{
+  "number": 209,
+  "title": "Verify legacy Boolean unit resolution in the Lean Arena",
+  "pr_url": "https://github.com/levnach/z3/pull/209",
+  "page": "https://levnach.github.io/z3/reports/pr-209.html",
+  "merge_sha": "",
+  "date": "2026-12-30T18:52:16Z",
+  "iteration": 200,
+  "summary": "HTML description of the pull request.",
+  "state": "OPEN",
+  "head_sha": "970e9e3da25ae640080a8a89c5f8e8ae35b72750",
+  "base_sha": "b61ad2a52f63cfb0b6587b6da6ab0aee2a3789ff",
+  "repository": "levnach/z3"
+}
