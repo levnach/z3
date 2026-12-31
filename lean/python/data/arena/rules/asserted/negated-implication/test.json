@@ -3,10 +3,12 @@
  "description": "a negated implication refuted by its equivalent positive disjunction",
  "expect": {
   "scripts": {
-   "=>": "ACCEPT"
+   "=>": "ACCEPT",
+   "or": "ACCEPT"
   },
   "verified": {
-   "=>": "ACCEPT"
+   "=>": "ACCEPT",
+   "or": "ACCEPT"
   }
  },
  "verified_instances": [

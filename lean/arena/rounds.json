@@ -771,8 +771,8 @@
  },
  {
   "round": "203",
-  "timestamp": "2026-12-31T00:21:19.834220+00:00",
-  "revision": "fc22b586fb58543320dee30014614d2a1e1298ce",
+  "timestamp": "2026-12-31T00:58:29.305166+00:00",
+  "revision": "fc46323486341c973c1c6d4fb2b79b5fd92a9329",
   "counts": {
    "ACCEPT": 29,
    "PARTIAL": 10,
@@ -789,6 +789,6 @@
    "NO CASE": 10,
    "UNSOUND": 0
   },
-  "note": "Verify legacy Boolean implication and negated conjunction assertions."
+  "note": "Verify both polarities of legacy Boolean implication and conjunction assertions."
  }
 ]

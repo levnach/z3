@@ -3,10 +3,12 @@
  "description": "a conjunction refuted by the negation of one conjunct",
  "expect": {
   "scripts": {
-   "and": "ACCEPT"
+   "and": "ACCEPT",
+   "atom over Bool": "ACCEPT"
   },
   "verified": {
-   "and": "ACCEPT"
+   "and": "ACCEPT",
+   "atom over Bool": "ACCEPT"
   }
  },
  "verified_instances": [
