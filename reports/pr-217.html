@@ -2,9 +2,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
 </head><body><h1>Stream clause-log parsing in the Lean certificate normalizer</h1>
-<p>Pull request <a href="https://github.com/levnach/z3/pull/217">#217</a>. Not merged. CI results are not inferred from local verification.</p>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/217">#217</a>, merged as <a href="https://github.com/levnach/z3/commit/4e0ccca51a9b7eb5c7cf9f2eb5cc588c3906c7ce"><code>4e0ccca51a9b</code></a> on 2026-12-31T15:08:34Z.</p>
 <p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
-<pre>## Summary
+<pre>&lt;!-- loop-html-report --&gt;
+## HTML description
+
+[Read the HTML report](https://levnach.github.io/z3/reports/pr-217.html) | [View the HTML file](https://github.com/levnach/z3/blob/gh-pages/reports/pr-217.html)
+&lt;!-- /loop-html-report --&gt;
+
+## Summary
 
 Stream top-level clause-log expressions through the compiled route&#x27;s untrusted normalizer instead of keeping the entire parsed log in memory.
 On `gensys_brn805`, normalization peak RSS dropped by 19.8% under the same limits, with no wall-time speedup.
