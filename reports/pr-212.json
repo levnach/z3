@@ -3,12 +3,12 @@
   "title": "Verify legacy implication and conjunction assertions in Lean",
   "pr_url": "https://github.com/levnach/z3/pull/212",
   "page": "https://levnach.github.io/z3/reports/pr-212.html",
-  "merge_sha": "",
-  "date": "2026-12-31T01:28:00Z",
+  "merge_sha": "f80767dbfed96f04d8b47d275a762c7f64bf59a9",
+  "date": "2026-12-31T02:26:02Z",
   "iteration": 203,
   "summary": "HTML description of the pull request.",
-  "state": "OPEN",
-  "head_sha": "fa2bf59563f8468fa4fab71adca9575ed1d8a390",
+  "state": "MERGED",
+  "head_sha": "f80767dbfed96f04d8b47d275a762c7f64bf59a9",
   "base_sha": "704e9c2a64dd4a49b65debbd27ebf07dd25c1d16",
   "repository": "levnach/z3"
 }
