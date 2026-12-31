@@ -1,0 +1,66 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Verify mixed Int/Real bounds in native Z3 certificates</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Verify mixed Int/Real bounds in native Z3 certificates</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/218">#218</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+Verify two native mixed Int/Real bound cut-outs that previously stopped at `ToReal`.
+The certificate normalizer reuses the Int operand&#x27;s exact value and retains the Real sort where the log reader needs it.
+The Lean checker, certificate rules, and scripts route are unchanged.
+
+## Motivation
+
+In `mixed-row-real-target`, `x &gt;= 0` for Int `x` and `to_real(x) + y &lt;= 1/2` imply that Real `y` cannot reach either `1` or `2`. The scripts route could already check both native unit bound hints. The verified route refused the cast before `z3check` could check either hint.
+
+## Changes
+
+- **Normalizer:** Read the built-in `to_real` as the operand&#x27;s numeric node in the source AST and clause log. Preserve Real overload selection and nonlinear Real product rejection, and continue to read user-declared functions named `to_real` as applications.
+- **Arena:** Pin the existing `mixed-row-real-target` fixture with `test_proof_to_lean_arena.TestLeanArena.test_log_bound__mixed_row_real_target`. The pin failed before the implementation: both cut-outs returned `unsupported operator: ToReal`. The original input and the scripts expectation are unchanged.
+- **Reader tests:** Cover casts in overloaded arguments, direct and aliased `ite` expressions, invalid casts, nonlinear Real product rejection, and unary and binary functions named `to_real`.
+
+| Arena rule | Aimed fixtures, before → after | Scripts/Lean cut-outs accepted | `z3check` cut-outs accepted | Still not covered end-to-end |
+| --- | ---: | ---: | ---: | --- |
+| `log bound` | 10 → 10 | 22/22 → 22/22 | 20/22 → 22/22 | No gap in the four observed classes after the fix. Native congruence on a cast under an overloaded function is not pinned. |
+
+All 22 bound mutants are rejected by both routes in the recorded results. The only rule status change is `log bound` on `z3check` (`PARTIAL` → `ACCEPT`).
+
+## Verification
+
+From `lean/python`:
+
+```sh
+Z3_LEAN_ARENA_JOBS=1 Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_arena.TestLeanArena.test_log_bound__mixed_row_real_target
+Z3_LEAN_ARENA_JOBS=1 Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_arena.TestLeanArena.test_log_bound__mixed_row_real_target test_proof_to_lean_checker_input_reading_cost test_proof_to_lean_checker_sorts
+python3 -c &#x27;import lean_arena as a; a.build_z3check(); (row,), _ = a.campaign(jobs=1, keys={&quot;log bound&quot;}); entries = row[&quot;instances&quot;]; assert len(entries) == 22 and len(row[&quot;tests&quot;]) == 10; assert all(not t[&quot;problems&quot;] for t in row[&quot;tests&quot;]); assert all(r[&quot;outcome&quot;] == &quot;ACCEPTED&quot; and r[&quot;mutant&quot;][&quot;outcome&quot;] == &quot;REJECTED&quot; for e in entries for r in (e, e[&quot;verified&quot;])); print(&quot;10 fixtures, 22/22 cut-outs accepted and 22/22 mutants rejected on each route&quot;)&#x27;
+python3 lean_arena.py report
+```
+
+The pinned test passed on its own in 1.204 s; all 19 focused tests passed in 9.811 s. A serial rerun of `log bound` confirmed the after counts in the table and all mutant rejections. Regenerating the report from the recorded results produced no diff.
+
+From the repository root:
+
+```sh
+./scripts/check_lean.sh
+python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;
+python3 -m unittest discover -s /Users/levnach/dev/lean-loop/z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;
+Z3_LEAN_ARENA_JOBS=1 python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean*.py&#x27;
+```
+
+The Lean build passed (102 jobs), as did the certificate suite (134 tests) and the z3test proof suite (50 tests). The reconstruction suite ran 1,347 tests in 1,482.512 s with 62 skips. No Arena or checker test failed. The eight failures and one error were in the unchanged module-chain path: the sandbox denied the cleanup executable `/Users/levnach/.claude/rm-guard/13404e8d86991e53308c16bde318192d/rm` (exit 126 after Lean reported success in the failure traces). A clean full-suite rerun requires allowing that path in the sandbox policy.
+
+**CI:** The nightly/on-demand `Lean proofs` workflow runs the pin in `Lean proof checks (shard 1)` → `Check native proofs in Lean` via the `Lean Arena inference rule tests` gate. The same step runs the reader tests via the sharded `Lean reconstruction tests` gate.
+
+## Review
+
+- **Minor — declared `to_real` functions:** Fixed cast dispatch and sort recovery to distinguish the built-in from declared namesakes. Reproduced the refusal on native logs for unary and binary namesakes before the review fix; the fixed normalizer produced complete certificates that the reference checker accepted. Added a regression test for those application shapes and their downstream overload selection.
+- **Minor — array extensionality explanation:** Clarified why erasing `to_int` would invalidate the source-term restriction and why value-preserving `to_real` does not. Documented the translation in the checker theorem&#x27;s trust-boundary section.
+- **Nit — Arena CI coverage:** The pin and reader tests are not run by the Python wheel job, but do run in the existing `Lean proofs` workflow through `scripts/ci_lean_proofs.sh`. Clarified the README; no workflow change was needed.
+
+## Risks and follow-ups
+
+The checker still proves unsatisfiability of the certificate graph; the source-to-graph translation is outside its theorem. `to_int` and `is_int` remain out of scope. A native congruence fixture with a cast in an overloaded argument would complement the reader regression.
+
+Generated with GitHub Copilot.
+</pre></body></html>
