@@ -243,6 +243,34 @@ def choice_clauses(frame, implied):
     return clauses, [Literal(t)]
 
 
+def wide_clause_search(z3cert, width):
+    graph = z3cert.Graph()
+    atoms = [Literal(graph.constant(f"p{i}", "Bool") + 1) for i in range(width)]
+    p, q = atoms[0], Literal(graph.constant("q", "Bool") + 1)
+    # Deciding ~p propagates ~p1, ~p2, ... one at a time into the wide
+    # disjunction. The other polarity of p makes q and ~q unit.
+    clauses = [[a, -b] for a, b in zip(atoms, atoms[1:])]
+    clauses += [atoms, [-p, q], [-p, -q]]
+
+    def node(lit):
+        atom = int(abs(lit)) - 1
+        return atom if lit > 0 else graph.node("!", [atom], "Bool")
+
+    assertions = [graph.node("|", [node(lit) for lit in clause], "Bool") for clause in clauses]
+    norm = z3cert.Normalizer(graph, assertions, z3cert.Log(graph, ""))
+    norm.occurrences = {}
+    local = []
+    for i, clause in enumerate(clauses):
+        cid = norm.emit("a", clause, prefix=f"{i} ")
+        norm.index(cid)
+        local.append(cid)
+    Literal.lookups = 0
+    result = z3cert.cdcl(norm, [], local, conflict_limit=2000)
+    lookups = Literal.lookups
+    certificate = "\n".join(z3cert.certificate_header(graph, assertions) + norm.out) + "\n"
+    return result, lookups, certificate
+
+
 class CaseSearchCostTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -302,6 +330,21 @@ class CaseSearchCostTests(unittest.TestCase):
             "for %d times the choices, as when it went over every variable for every decision."
             % (counts[0], SEARCH_SIZES[0], counts[1], SEARCH_SIZES[1], SEARCH_GROWTH,
                SEARCH_SIZES[1] // SEARCH_SIZES[0]))
+
+    def test_wide_clause_propagation_does_not_rescan_false_prefixes(self):
+        z3cert, _ = checker_modules()
+        counts = []
+        for width in (64, 512):
+            result, lookups, certificate = wide_clause_search(z3cert, width)
+            self.assertIsNotNone(result, f"no refutation at width {width}")
+            derived, failed, obligations, summary = z3check(certificate)
+            self.assertEqual((derived, failed, obligations), (True, 0, 0), summary)
+            counts.append(lookups)
+
+        # The base does 4,546 and 150,818 lookups. Allow twice linear growth.
+        self.assertLessEqual(counts[1], 16 * counts[0],
+                             f"CDCL made {counts[0]:,} literal lookups at width 64 and "
+                             f"{counts[1]:,} at width 512; a growing false prefix is rescanned")
 
     @lean_test_support.slow("normalizes a benchmark with every line counted: 18 s under the bound, 45 s up to it")
     def test_a_benchmark_of_long_case_searches_normalizes_within_its_lines(self):
