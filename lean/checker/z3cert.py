@@ -301,9 +301,9 @@ class Graph:
           compares no sorts: 1 and 1.0 are one node): read-over-write, which the checker has at
           every index, makes it another element than A that reads as A does at every integer,
           and the instance for the two is false. (Z3 does parse (store A 0.5 5) in an input, as
-          (store A (to_int 0.5) 5). `from_z3` refuses `to_int`, and this rests on its never
-          reading a coercion as its argument: that would make the store at 1/2 a term of the
-          input);
+          (store A (to_int 0.5) 5). `from_z3` refuses `to_int`: treating it as its argument
+          would make the store at 1/2 a term of the input. Erasing `to_real` is safe here
+          because it preserves the numeric value and cannot be used as an Int index);
         - only instances, never an axiom for all arrays of a sort: that two elements with the
           same reads at every index tuple are one contradicts read-over-write in the same way,
           at index lists of another length."""
@@ -730,13 +730,14 @@ class Log:
             return self.spelled(g.select(args))
         if head == "store" and self.stores(s[1:], args):
             return self.spelled(g.store(args))
-        if head == "to_real" and not isinstance(head, _QuotedSymbol):
-            if len(args) != 1 or self.sort(terms[0], args[0]) != "Int":
-                raise ValueError("unsupported to_real in the log: expected one Int argument")
+        cast = head == "to_real" and not isinstance(head, _QuotedSymbol)
+        if cast and len(args) == 1 and self.sort(terms[0], args[0]) == "Int":
             return args[0]
         signature = self.signature(head, s[1:], args, declared)
         if signature is not None:
             return self.spelled(g.application(head, *signature, args))
+        if cast:
+            raise ValueError("unsupported to_real in the log: expected one Int argument")
         sort = "Real" if any(g.sorts[a] == "Real" for a in args) else "Int"
         if head == "-" and len(args) == 1:
             value = numeral_of(g, args[0])
@@ -817,7 +818,9 @@ class Log:
         elif s[0] == "/":
             return "Real"
         elif s[0] == "to_real" and not isinstance(s[0], _QuotedSymbol):
-            return "Real"
+            # Only the built-in has an Int operand; a namesake keeps its declared result sort.
+            if len(s) == 2 and (s[0] not in self.functions or self.sort(s[1], self.term(s[1])) == "Int"):
+                return "Real"
         elif s[0] == "as" and not isinstance(s[0], _QuotedSymbol):
             return self.sort_of(s[2])
         elif s[0] in ("-", "+", "*"):

@@ -467,6 +467,32 @@ class QualifiedConstantLogTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "expected one Int argument"):
             log.term(["to_real", "$1"])
 
+    def test_declared_to_real_is_not_a_cast(self):
+        from z3cert import Graph, Log
+
+        graph = Graph()
+        log = Log(graph, """
+            (declare-sort U 0)
+            (declare-fun u () U)
+            (declare-fun x () Int)
+            (declare-fun to_real (U) Int)
+            (declare-fun to_real (Int Int) Int)
+            (declare-fun f (Int) Int)
+            (declare-fun f (Real) Int)
+        """)
+        self.assertEqual(list(log.steps()), [])
+        for application, params in ((["to_real", "u"], [log.sorts["u"]]),
+                                    (["to_real", "x", "x"], ["Int", "Int"])):
+            with self.subTest(application=application):
+                kind, (function, *args) = graph.nodes[log.term(application)]
+                self.assertEqual((kind, function, args),
+                                 ("fi", graph.function("to_real", params, "Int"),
+                                  [log.term(arg) for arg in application[1:]]))
+                outer = log.term(["f", application])
+                self.assertEqual(graph.nodes[outer][1][0], graph.function("f", ["Int"], "Int"))
+        outer = log.term(["f", ["to_real", "x"]])
+        self.assertEqual(graph.nodes[outer][1][0], graph.function("f", ["Real"], "Int"))
+
 
 class CheckerSortTests(unittest.TestCase):
     def test_log_distinguishes_sorted_constants_from_a_function_named_as(self):
