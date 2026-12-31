@@ -1,0 +1,14 @@
+{
+  "number": 220,
+  "title": "Watch literals in certificate CDCL propagation",
+  "pr_url": "https://github.com/levnach/z3/pull/220",
+  "page": "https://levnach.github.io/z3/reports/pr-220.html",
+  "merge_sha": "",
+  "date": "2026-12-31T23:10:47Z",
+  "iteration": 211,
+  "summary": "HTML description of the pull request.",
+  "state": "OPEN",
+  "head_sha": "9eed4efb8895a16cad26404bff66288cec52ff7c",
+  "base_sha": "789538db5bba75a9cdb0913032eb8b8084737226",
+  "repository": "levnach/z3"
+}

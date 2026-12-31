@@ -1,0 +1,86 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Watch literals in certificate CDCL propagation</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Watch literals in certificate CDCL propagation</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/220">#220</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+Use two watched literals and a rolling replacement scan in the native certificate normalizer&#x27;s CDCL search.  
+Keep the original clauses in order for resolution and RUP hints.  
+On the 15-node startup benchmark, normalization fell from 3.52 s to 3.12 s. The unchanged checker derived the empty clause in both runs, with zero failed steps and the same existing obligation.
+
+## Motivation
+
+The normalizer used to revisit every local clause containing a newly falsified literal and scan from the start. Successive falsifications in a wide clause could repeatedly scan the same false prefix. This is separate from the restricted RUP pool, which already uses watches.
+
+## Changes
+
+- **Normalizer:** Watch two literals per local clause and resume replacement scans where the previous scan stopped, wrapping to reconsider literals freed by backjumping. Attach learned clauses using the asserting literal and a literal at the backjump level (or a level-zero target literal); attach theory conflicts using their two highest-level literals.
+- **Tests:** The pinned `CaseSearchCostTests.test_wide_clause_propagation_does_not_rescan_false_prefixes` failed before the change: 4,546 → 150,818 literal lookups for widths 64 → 512 (33.18×, above the 16× bound). After the change it uses 2,463 → 19,487 lookups (7.91×). Both certificates still check with zero failures and obligations. `CaseSearchResultTests.test_inserted_clauses_propagate_after_backjump` adds two bounded searches for watch placement on insertion.
+- **Documentation:** Record the optimization in the Lean proof plan and explain the wide-clause cost bound in the test module.
+
+## Verification
+
+| Exact command | Result |
+| --- | --- |
+| `cd lean/python &amp;&amp; Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_checker_case_search_cost.CaseSearchCostTests.test_wide_clause_propagation_does_not_rescan_false_prefixes` | Passed in 0.231 s; confirmed the expected lookup-bound failure using the normalizer from the pin commit. |
+| `cd lean/python &amp;&amp; Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_checker_case_search_cost` | 7 passed in 15.747 s, including the slow benchmark and both backjump cases. |
+| `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean_checker*.py&#x27;` | 208 passed in 151.725 s. |
+| `python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;` | 134 passed in 28.408 s. |
+| `./scripts/check_lean.sh` | Passed, 102 build jobs. |
+| `python3 -m unittest discover -s /Users/levnach/dev/lean-loop/z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;` | 50 passed in 17.937 s. |
+| `Z3_LEAN_ARENA_JOBS=1 Z3_LEAN_ARENA_RESULTS=/Users/levnach/dev/lean-loop/state/iter-211/integration-arena.jsonl python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean*.py&#x27;` | Ran 1,378 tests in 1,481.147 s; 62 default-tier skips and the same eight chain-cleanup failures and one chain exit-126 error as the implementer&#x27;s run. The eight explicit failures report `Lean checks passed` before the sandbox denies the `rm` guard. The regenerated Arena report has 78 rules, 344 cases, and no expectation failures. |
+
+CI runs the two tests in **Lean proof checks (shard …)**, step **Check native proofs in Lean**, through the **Lean reconstruction tests** check in `scripts/ci_lean_proofs.sh`.
+
+**Before/after benchmark:** `simple_startup_15nodes.synchro.base.smt2` (QF_LRA, 180,181 B), compiled route: native solve → native trim → dependency core → `z3cert.py` → compiled `z3check`. Both runs used the same binaries, 120 s process-group deadlines, and 110 s / 4,096 MB native limits. No Lean text was emitted in either run.
+
+| Stage | Wall s, before → after | Peak RSS B, before → after | Output B, before → after |
+| --- | ---: | ---: | ---: |
+| Native solve | 0.26 → 0.28 | 61,898,752 → 61,947,904 | 2,292,362 → 2,292,362 |
+| Native trim | 0.11 → 0.11 | 97,746,944 → 97,812,480 | 321,276 → 321,276 |
+| Dependency core | 0.10 → 0.10 | 40,321,024 → 40,468,480 | 302,062 → 302,062 |
+| Normalize | 3.52 → 3.12 | 172,097,536 → 174,604,288 | 1,734,112 → 1,772,869 |
+| Compiled check | 0.09 → 0.10 | 20,676,608 → 20,742,144 | 118 → 118 |
+
+The checker replayed 32,340 → 32,418 steps and derived the empty clause both times, with zero failed steps and one existing obligation in each run. Profiled `propagate_local` time fell from 3.201 s to 1.252 s.
+
+&lt;details&gt;
+&lt;summary&gt;Exact benchmark command (from the repository root)&lt;/summary&gt;
+
+```sh
+PYTHONDONTWRITEBYTECODE=1 python3 - &lt;&lt;&#x27;PY&#x27;
+import os, runpy, subprocess
+from pathlib import Path
+profile = runpy.run_path(&#x27;/Users/levnach/dev/lean-loop/state/iter-208/profile_route.py&#x27;)[&#x27;main&#x27;]
+run = profile.__globals__[&#x27;run&#x27;]
+env = profile.__globals__[&#x27;ENV&#x27;]
+pythonpath = env[&#x27;PYTHONPATH&#x27;]
+source = Path(&#x27;/Users/levnach/dev/lean-loop/z3test/regressions/smtlib-sample/QF_LRA/non-incremental/QF_LRA/tta_startup/simple_startup_15nodes.synchro.base.smt2&#x27;)
+base = Path(&#x27;/Users/levnach/dev/lean-loop/state/iter-211/scratch/base/z3cert.py&#x27;)
+assert base.read_bytes() == subprocess.check_output([&#x27;git&#x27;, &#x27;show&#x27;, &#x27;a1bc459a13:lean/checker/z3cert.py&#x27;])
+for normalizer in (str(base), &#x27;lean/checker/z3cert.py&#x27;):
+    print(&#x27;NORMALIZER:&#x27;, normalizer, flush=True)
+    env[&#x27;PYTHONPATH&#x27;] = str(base.parent) + os.pathsep + pythonpath if normalizer == str(base) else pythonpath
+    def stage(name, *args, **kwargs):
+        return run(name, *(normalizer if arg == &#x27;lean/checker/z3cert.py&#x27; else arg for arg in args), **kwargs)
+    profile.__globals__[&#x27;run&#x27;] = stage
+    profile(source)
+PY
+```
+
+&lt;/details&gt;
+
+## Review
+
+- **Minor — no regression for insertion-time watch choice:** Added one bounded case each for learned clauses and theory conflict lemmas. Each refutes within six non-root conflicts with the correct watches and replays its RUP hints against the fixed theory premises. In separate controls, replacing the corresponding watch choice with the first two literals failed only the matching case.
+- **Nit — wide-clause pin not documented in the module:** Added the fixture, the before/after lookup counts, and the rationale for the 16× bound.
+
+## Risks and follow-ups
+
+- Propagation order can change conflict selection and certificate size. The startup certificate grew 2.2% and normalization peak RSS rose 1.5%, while normalization wall time fell 11%. The checker, certificate format, trust boundary, and scripts route are unchanged.
+- Profile conflict analysis and RUP reason construction before choosing the next scale pin. For a green full local reconstruction run, the sandbox policy must allow `/Users/levnach/.claude/rm-guard/13404e8d86991e53308c16bde318192d/rm`.
+
+Generated with GitHub Copilot.
+</pre></body></html>
