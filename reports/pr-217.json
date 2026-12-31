@@ -1,0 +1,14 @@
+{
+  "number": 217,
+  "title": "Stream clause-log parsing in the Lean certificate normalizer",
+  "pr_url": "https://github.com/levnach/z3/pull/217",
+  "page": "https://levnach.github.io/z3/reports/pr-217.html",
+  "merge_sha": "",
+  "date": "2026-12-31T14:10:42Z",
+  "iteration": 208,
+  "summary": "HTML description of the pull request.",
+  "state": "OPEN",
+  "head_sha": "db50b85e81612c1ec2033662ece57764d4ff575e",
+  "base_sha": "6ad229095f6059ea1ea3b69381174ffffef43e34",
+  "repository": "levnach/z3"
+}

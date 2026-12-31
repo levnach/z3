@@ -1,0 +1,79 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Stream clause-log parsing in the Lean certificate normalizer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Stream clause-log parsing in the Lean certificate normalizer</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/217">#217</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+Stream top-level clause-log expressions through the compiled route&#x27;s untrusted normalizer instead of keeping the entire parsed log in memory.
+On `gensys_brn805`, normalization peak RSS dropped by 19.8% under the same limits, with no wall-time speedup.
+The unchanged compiled Lean checker accepted the same 47,131 steps with zero failures and zero obligations.
+
+## Motivation
+
+An unread suffix used to increase parse memory before replay could consume even the first assumption. The normalizer only needs one parsed command at a time, plus definitions and replay state needed by later steps.
+
+## Changes
+
+- **Normalizer:** Yield top-level expressions on demand. Preserve the list-returning parser for callers that need it, create a fresh reader for each retry, and parse the suffix for syntax errors even after replay derives the empty clause.
+- **Tests:** The pinned `LogReadingMemoryTests.test_long_log_does_not_materialize_its_tail_before_replay` in `test_proof_to_lean_checker_log_reading_memory` failed before the change: about 4.68 MB of extra traced allocations versus the 524,288 B budget, after both refutations had passed `z3check`. Its body, bound, and fixtures are unchanged. Added compiled checking for multiline commands, comments, and quoted symbols, and rejection checks for malformed suffixes. The lexer-work test now traces iterator advancement without changing its bound.
+
+## Verification
+
+From `lean/python`:
+
+```sh
+Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_checker_log_reading_memory.LogReadingMemoryTests.test_long_log_does_not_materialize_its_tail_before_replay
+Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_checker_log_reading_memory test_proof_to_lean_checker_log_tokenization_cost
+```
+
+The pin passed in 0.470 s; all four focused tests passed in 0.665 s. Loading `z3cert.py` from base `6ad229095f` and running that same pin against the unchanged fixture reproduced the expected memory failure in 0.540 s (4,678,584 B of extra traced allocations).
+
+From the repository root:
+
+```sh
+./scripts/check_lean.sh
+python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;
+python3 -m unittest discover -s /Users/levnach/dev/lean-loop/z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;
+Z3_LEAN_ARENA_JOBS=1 python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean*.py&#x27; --durations 5
+git diff --check 6ad229095f6059ea1ea3b69381174ffffef43e34...HEAD
+```
+
+The Lean project (102 jobs), all 134 certificate tests, all 50 z3test proof tests, and the diff check passed. Reconstruction ran 1,345 tests in 1,467.944 s (slowest 87.610 s, 62 default-tier skips); eight failure reports and one error were from the existing chained-module cleanup exit 126. The sandbox denies execution of `/Users/levnach/.claude/rm-guard/13404e8d86991e53308c16bde318192d/rm` from the `check_lean.sh --chain` exit trap. A clean local rerun requires allowing that executable in the sandbox policy.
+
+The **Lean proofs** workflow runs the new tests in **Lean proof checks (shard …)** (`lean-proofs`), step **Check native proofs in Lean**, via the **Lean reconstruction tests** check in `scripts/ci_lean_proofs.sh` (`test_proof_to_lean*.py`).
+
+### Before/after benchmark
+
+Same command, input, solver, and compiled checker for both runs; the baseline used the base revision&#x27;s normalizer in a scratch checkout layout sharing the current build and unchanged helpers:
+
+```sh
+python3 /Users/levnach/dev/lean-loop/state/iter-208/profile_route.py \
+  /Users/levnach/dev/lean-loop/z3test/regressions/smtlib-sample/QF_UF/non-incremental/QF_UF/QG-classification/qg5/gensys_brn805.smt2
+```
+
+Input: 45,839 B. Route: native clause-log solve → native trim → dependency-core extraction → `z3cert.py` → compiled `z3check`; no Lean source was generated. Limits: 120 s process-group deadline per stage, with 110 s and 4,096 MB native limits. Peak RSS is macOS `/usr/bin/time -lp` maximum resident set size.
+
+| Stage | Wall s (before → after) | Peak RSS B (before → after) | Output B (both) |
+| --- | ---: | ---: | ---: |
+| Solve / raw log | 2.95 → 3.58 | 109,182,976 → 109,592,576 | 35,803,357 |
+| Trim / annotated log | 8.52 → 9.29 | 456,556,544 → 459,849,728 | 8,258,617 |
+| Dependency extraction / core log | 0.86 → 0.89 | 132,759,552 → 132,890,624 | 8,039,957 |
+| Normalize / certificate | 2.12 → 2.17 | 243,712,000 → 195,428,352 | 5,692,867 |
+| Compiled check / verdict | 0.29 → 0.32 | 50,413,568 → 50,413,568 | 120 |
+
+Both certificates had 11,686 nodes and identical counts by step kind. The same checker derived the empty clause on both: 47,131 steps checked, zero failures, zero obligations. With tracing started after loading the input log, memory retained after `Log` construction dropped from 90,613,269 B to 1,264 B. Native trim remains the largest stage.
+
+## Review
+
+- **Nit — one-shot reader:** Documented `Log.steps()` as single-pass. No current caller replays the same reader; `normalized` constructs a fresh `Log` on each retry.
+- **Nit — error precedence:** Kept streaming order. Confirmed locally that `(foo)` followed by an unterminated `(assume |p` changes the Arena classification from rejected to unsupported because the first error is now the unknown command. Both runs raise before producing a certificate. A syntax pre-pass just to preserve this diagnostic priority would parse every valid log twice.
+- **Suggestions:** Named the tests in the proof plan. The pin stays focused on startup allocations; a separate bound for draining the reader could detect buffering that starts after the first step.
+
+## Risks and follow-ups
+
+Malformed-input diagnostics can surface in a different order. The log text and replay state still reside in memory. No checker, rule, certificate format, or resource limit changed; profile native trim and the normalizer&#x27;s remaining replay-state and output allocations separately.
+
+Generated with GitHub Copilot.
+</pre></body></html>
