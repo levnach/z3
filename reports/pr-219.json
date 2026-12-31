@@ -3,12 +3,12 @@
   "title": "Expand Arena suites for BV, eq2bit, and FPA hints",
   "pr_url": "https://github.com/levnach/z3/pull/219",
   "page": "https://levnach.github.io/z3/reports/pr-219.html",
-  "merge_sha": "",
-  "date": "2026-12-31T20:50:28Z",
+  "merge_sha": "0d1e4d13906f56f28e304db5ac259569efa8588b",
+  "date": "2026-12-31T21:49:40Z",
   "iteration": 210,
   "summary": "HTML description of the pull request.",
-  "state": "OPEN",
-  "head_sha": "f2cd468fd8cd1237788ea074a12480efe40d2e47",
+  "state": "MERGED",
+  "head_sha": "0d1e4d13906f56f28e304db5ac259569efa8588b",
   "base_sha": "d7a0e4031b8002815bd4cc479c12f3ef22cc72e1",
   "repository": "levnach/z3"
 }
