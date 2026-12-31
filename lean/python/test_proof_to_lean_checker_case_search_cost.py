@@ -76,6 +76,12 @@ lookups at 100 / 200 / 400 / 800 choices (7.8 times). `CaseSearchResultTests` ch
 itself: what it derives against Z3 and every step it emits, on random clause sets and on a
 pigeonhole problem, whose search is long whatever the sample, and there also that the heap
 stays within a multiple of the variables.
+
+The wide-clause pin counts literal hash lookups while a chain of binary clauses falsifies a
+disjunction one literal at a time. At widths 64 and 512 the old occurrence scans made 4,546
+and 150,818 lookups (33.18x). Two watches and a rolling replacement scan reduce that to 2,463
+and 19,487 (7.91x); the 16x bound allows twice linear growth. Both refutations are checked
+with z3check.
 """
 
 import heapq
@@ -423,11 +429,14 @@ class CaseSearchResultTests(unittest.TestCase):
     """`cdcl` by itself on clauses written here. Since iteration 175 it takes its next decision
     from a heap of the unassigned variables, kept up to date where a backjump unassigns them."""
 
-    def checked_steps(self, steps, target, derived, what):
-        """Every step the search emitted is an `r` step that carries the target, names earlier
-        clauses only and follows by unit propagation along its hint; if the target was derived,
-        the last step is the target."""
+    def checked_steps(self, steps, target, derived, what, theory=()):
+        """Check theory steps against the supplied lemmas. Every other step is an `r` step
+        that carries the target, names earlier clauses only and follows by unit propagation
+        along its hint; if the target was derived, the last step is the target."""
         for kind, number, lits, extra in steps.out:
+            if kind == "th":
+                self.assertIn(frozenset(lits), theory, (what, number))
+                continue
             self.assertEqual(kind, "r")
             self.assertTrue(set(target) <= set(lits), (what, number))
             hint = [int(x) for x in extra.split(";")[1].split()]
@@ -435,6 +444,47 @@ class CaseSearchResultTests(unittest.TestCase):
             self.assertTrue(follows_by_propagation(steps.clauses, lits, hint), (what, number, lits, hint))
         if derived is not None:
             self.assertEqual(steps.out[-1][:3], ("r", derived, target))
+
+    def test_inserted_clauses_propagate_after_backjump(self):
+        z3cert, _ = checker_modules()
+
+        class TheorySteps(Steps):
+            def __init__(self, clauses, lemmas):
+                super().__init__(clauses)
+                self.lemmas = list(map(frozenset, lemmas))
+                self.k = self
+                self.kn = {l: ("le", l) for c in clauses for v in c for l in (v, -v)}
+
+            def lit_key(self, lit):
+                return lit
+
+            def theory(self, lemma):
+                return self.emit("th", lemma)
+
+            def farkas(self, premises):
+                # Model a theory oracle with a fixed set of valid lemmas, reported
+                # in assignment order, as in a real Farkas conflict.
+                false = {-p[1] for p in premises}
+                for lemma in self.lemmas:
+                    if lemma <= false:
+                        return [int(-p[1] in lemma) for p in premises]
+                return None
+
+        cases = [
+            ("learned", [[3, 1, -4], [4, -1, 3], [-3, 5, -4], [-3, -2], [-5, -1, -4]],
+             [[3, 4, 1, 2], [3, 5, 2], [2, 4], [-5, 1], [1, -2], [-2, 5, 3]]),
+            ("theory", [[2, 5, -4], [2, -4, -5], [-1, -3, -2], [5, 3, 2], [4, -3], [-2, -4, -3]],
+             [[3, 1, 4], [1, 3, 5, -4], [-1, 2], [-1, 3, 5], [-5, 3, -2]]),
+        ]
+        for kind, clauses, lemmas in cases:
+            with self.subTest(watches=kind):
+                steps = TheorySteps(clauses, lemmas)
+                # Watching the first two literals on insertion misses a unit and
+                # needs a seventh non-root conflict in the corresponding case.
+                with mock.patch.object(z3cert, "farkas", steps.farkas):
+                    derived = z3cert.cdcl(steps, [], list(steps.clauses), conflict_limit=6, theory_limit=10)
+                self.assertIsNotNone(derived, "missed refutation within the conflict budget")
+                self.checked_steps(steps, [], derived, kind, steps.lemmas)
 
     def test_random_clauses_give_the_target_exactly_when_it_follows_by_steps_that_check(self):
         """Seeded random clause sets of three literals around the satisfiability threshold, with
