@@ -2,9 +2,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
 </head><body><h1>Reuse native dependency spans during proof extraction</h1>
-<p>Pull request <a href="https://github.com/levnach/z3/pull/211">#211</a>. Not merged. CI results are not inferred from local verification.</p>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/211">#211</a>, merged as <a href="https://github.com/levnach/z3/commit/bb2b24c6b25651b76bb4618297383e9245ba6ec8"><code>bb2b24c6b256</code></a> on 2026-12-31T00:16:33Z.</p>
 <p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
-<pre>## Summary
+<pre>&lt;!-- loop-html-report --&gt;
+## HTML description
+
+[Read the HTML report](https://levnach.github.io/z3/reports/pr-211.html) | [View the HTML file](https://github.com/levnach/z3/blob/gh-pages/reports/pr-211.html)
+&lt;!-- /loop-html-report --&gt;
+
+## Summary
 
 Reuse the trimmed-log scanner&#x27;s canonical `Proof (deps ...)` spans to extract a dependency core.
 Avoid building generic S-expression trees for those annotations during symbol discovery and preamble emission.
