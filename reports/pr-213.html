@@ -1,0 +1,62 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Expand Lean Arena tests for LP linear, commutativity, and DER</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Expand Lean Arena tests for LP linear, commutativity, and DER</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/213">#213</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+- Add 35 Lean Arena fixtures for legacy LP linear, commutativity, and destructive equality resolution (DER).
+- Assert native proof shapes for the derived LP premises, the three swapped-congruence cases, and the DER cycle and retry.
+- Refresh Arena round 204 to distinguish rule emission from successful Lean checking.
+- Leave Z3, certificate export, both Lean routes, and their trust boundaries unchanged.
+
+## Motivation
+
+The three suites previously had only two dedicated fixtures between them. The 32 pinned tests **already passed before the change**; this round expands documented proof-path coverage rather than fixing a solver or checker failure. A fixture can pass by emitting its target rule and meeting its expectations even if no checker accepts its cut-out.
+
+| Legacy rule | Aimed fixtures before → after | Aimed fixtures with a scripts cut-out accepted by Lean before → after | Aimed fixtures accepted by `z3check` before → after | Paths still without a test |
+| --- | ---: | ---: | ---: | --- |
+| `th-lemma arith lp-linear` | 0 → 12 (10 distinct paths) | 0 → 10 | 0 → 0 (not routed) | Isolated same-column LP conflicts, row-bound propagation fallback, and Gomory/HNF/Diophantine evidence; direct `equality_source` is unreachable with no caller. |
+| `commutativity` | 1 → 12 (11 distinct paths) | 1 → 6 | 0 → 0 (not routed) | Direct Boolean connectives/Bool equality, arithmetic, BV arithmetic/bitwise and finite-field swaps have no retained emitter case; the enode branch itself only handles binary swaps. |
+| `der` | 1 → 13 | 0 → 0 | 0 → 0 (not routed) | Self-reference and quantified-definition filtering with another eliminable binder, nested quantifier cases, and the QE-lite/Horn emitters outside the Arena SMT route. Explicit patterns suppress theory-rewriter DER and lambdas are excluded. |
+
+Acceptance means at least one target cut-out per fixture, not acceptance of the full certificate. The unchanged shared LP fixture `int-sum-bounds` is excluded from aimed counts and adds one scripts-accepted fixture both before and after.
+
+## Changes
+
+- **LP linear pins:** `affine-monomial-bound`, `euf-equality-in-row`, `four-bound-row`, `fractional-row-weight`, `integer-row-parity`, `mixed-int-real-row`, `monomial-interval-premise`, `opposite-row-coefficients`, `proportional-row-bounds`, and `strict-weighted-real`. Add `row-with-integer-tightening` and `row-with-monomial-upper-bound`, each requiring a three-premise row contradiction that combines two input bounds with the named derived premise.
+- **Commutativity pins:** `swap-with-one-argument-proof`, `swap-with-two-argument-proofs`, `swapped-array-equality`, `swapped-array-extensionality-index`, `swapped-bitvector-equality`, `swapped-datatype-equality`, `swapped-fp-comparison`, `swapped-real-equality`, `swapped-set-intersection`, and `swapped-set-union`. Add `swap-with-second-argument-proof` and distinguish the changed congruence positions in all three swaps with premises.
+- **DER pins:** `cyclic-definitions`, `dependent-definition-chain`, `exists-conjunctive-equality`, `exists-negative-bool-guard`, `exists-positive-bool-guard`, `exists-unit-equality`, `forall-iff-guard`, `forall-negative-bool-guard`, `forall-positive-bool-guard`, `forall-unit-disequality`, `retain-live-binder`, and `retry-after-duplicate-definition`. Check the residual cycle guard and linked retry steps.
+- **Arena report:** Record round 204 with 287 fixtures and no accepted mutants or unmet expectations. Scripts statuses for LP linear and commutativity become `PARTIAL` as the expanded suites expose unchecked cases. DER stays `UNSUPPORTED`; all three `z3check` statuses stay `N/A`.
+
+## Verification
+
+| Command | Result |
+| --- | --- |
+| In each directory from `PINNED_TESTS.accepted.txt`: `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v &lt;id&gt;` | All 32 passed individually; slowest unittest time 1.687 s. The local base gate also recorded 32 passes. |
+| From `lean/python`: `Z3_LEAN_ARENA_JOBS=1 Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v -k test_th_lemma_arith_lp_linear__ -k test_commutativity__ -k test_der__ test_proof_to_lean_arena.TestLeanArena` | All 38 target-rule fixtures passed. |
+| From `lean/python`: `python3 lean_arena.py run --jobs 1 --round 204 --note &#x27;Expand legacy LP linear, commutativity, and DER fixtures; check native branch shapes without checker changes.&#x27;` then `python3 lean_arena.py record th-lemma-arith-lp-linear/row-with-integer-tightening th-lemma-arith-lp-linear/row-with-monomial-upper-bound commutativity/swap-with-second-argument-proof` | Regenerated the report and recorded two new scripts acceptance expectations. The pre-existing scripts `log nla` failure and all unrelated rule statuses were unchanged. |
+| From `lean/python`: `Z3_LEAN_ARENA_JOBS=1 python3 -m unittest test_proof_to_lean_arena` | All 299 passed with the regenerated expectations. |
+| `./scripts/check_lean.sh` | Passed; 102 build jobs. |
+| `python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;` | All 133 passed. |
+| `python3 -m unittest discover -s /Users/levnach/dev/lean-loop/z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;` | All 50 passed. |
+| `Z3_LEAN_ARENA_JOBS=1 python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean*.py&#x27;` | 1,311 tests, 62 default-tier skips, eight failure reports and one error, matching the pre-review run apart from the three new passing fixtures. Lean passed in the eight failure reports, then sandbox policy blocked the chained-module cleanup helper `/Users/levnach/.claude/rm-guard/13404e8d86991e53308c16bde318192d/rm`. The split-publication error reports exit 126 from the same `check_lean.sh --chain` path. No workaround was attempted. |
+| `git diff --check 35b70665...HEAD` | Passed. |
+
+CI runs the fixtures in `.github/workflows/lean-proofs.yml`, job `lean-proofs` (shard 1), step **Check native proofs in Lean**, through the **Lean Arena inference rule tests** gate in `scripts/ci_lean_proofs.sh`. The workflow itself was not run locally.
+
+## Review
+
+1. **Major — EUF equality did not exercise the LP equality-source path.** Confirmed the pinned conflict has three ordinary non-strict Real `lp-input` bounds; nothing calls `add_eq_constraint`. Kept the pin without claiming that path and added the integer-tightening row fixture.
+2. **Major — Fractional coefficient was not a distinct Real row path.** Confirmed the same three non-strict `lp-input` premises as the ordinary Real row; the multiplier is different, not the branch. Kept it as a numeric variant and added a three-premise tableau row using a monomial interval, distinct from the existing two-bound crossed-column conflict.
+3. **Major — FP lowering duplicated the BV equality swap path.** Confirmed premise-free swaps over BV widths 1, 8 and 23, not swaps over FP operands. Kept it as a lowering variant and covered the second crossed argument with its own fixture.
+4. **Minor — Broad classes could mask a branch disappearing.** Added seven native-shape checks. In-memory substitutions confirmed that they reject the three reviewer examples and the closest alternatives for the three new fixtures.
+5. **Minor — DER filters were incorrectly characterized.** Reproduced both self-reference and quantified-definition filtering while another binder was eliminated, and marked both reachable but untested in the suite notes.
+
+## Risks and follow-ups
+
+The suite narrows the gaps without adding checker support. The scripts route still does not accept every datatype/BV/set/array-ext swap or every LP conflict, and no DER fixture has a Lean-accepted cut-out. Start future checker work with plain commutativity, linear refutations, and DER unit equalities or disequalities. Full local proof-suite sign-off requires sandbox policy to allow the chained-module cleanup helper named above.
+
+Generated with GitHub Copilot.
+</pre></body></html>
