@@ -1287,7 +1287,7 @@ uses the rule. Open a rule to read its formulas; a test's name links to its dire
 (assert (or (&lt;= (f x) 1) (&gt;= y 2)))
 (assert (&lt; y 2))
 (check-sat)</pre></li></ol></details>
-<details id="log-bound"><summary><code>log bound</code>: 10 tests, 10 aimed at it; Lean scripts ACCEPT, verified checker PARTIAL</summary><p>a bound implied by other bounds</p><p><a href="https://github.com/levnach/z3/tree/master/lean/python/data/arena/rules/log-bound">Directory of this rule</a></p><ol><li id="log-bound/equality-row-refutes-lower"><a href="https://github.com/levnach/z3/tree/master/lean/python/data/arena/rules/log-bound/equality-row-refutes-lower">equality-row-refutes-lower</a> <b>accepted</b><br>The row explanation uses an equality premise as well as an inequality to refute lower bounds.<br><small>scripts: Int, ternary ACCEPT; verified: Int, ternary ACCEPT</small><pre>(declare-const x Int)
+<details id="log-bound"><summary><code>log bound</code>: 10 tests, 10 aimed at it; Lean scripts ACCEPT, verified checker ACCEPT</summary><p>a bound implied by other bounds</p><p><a href="https://github.com/levnach/z3/tree/master/lean/python/data/arena/rules/log-bound">Directory of this rule</a></p><ol><li id="log-bound/equality-row-refutes-lower"><a href="https://github.com/levnach/z3/tree/master/lean/python/data/arena/rules/log-bound/equality-row-refutes-lower">equality-row-refutes-lower</a> <b>accepted</b><br>The row explanation uses an equality premise as well as an inequality to refute lower bounds.<br><small>scripts: Int, ternary ACCEPT; verified: Int, ternary ACCEPT</small><pre>(declare-const x Int)
 (declare-const y Int)
 (assert (= (+ x y) 0))
 (assert (&gt;= y 1))
@@ -1307,7 +1307,7 @@ uses the rule. Open a rule to read its formulas; a test's name links to its dire
 (assert (&lt;= (+ (* 2 x) y) 1))
 (assert (&gt;= y 0))
 (assert (or (&gt;= x 1) (&gt;= x 2)))
-(check-sat)</pre></li><li id="log-bound/mixed-row-real-target"><a href="https://github.com/levnach/z3/tree/master/lean/python/data/arena/rules/log-bound/mixed-row-real-target">mixed-row-real-target</a> <b>accepted</b><br>A mixed row propagates a real bound from a fractional threshold and an integer premise through to_real.<br><small>scripts: Real, unit ACCEPT; verified: Real, unit UNSUPPORTED</small><pre>(declare-const x Int)
+(check-sat)</pre></li><li id="log-bound/mixed-row-real-target"><a href="https://github.com/levnach/z3/tree/master/lean/python/data/arena/rules/log-bound/mixed-row-real-target">mixed-row-real-target</a> <b>accepted</b><br>A mixed row propagates a real bound from a fractional threshold and an integer premise through to_real.<br><small>scripts: Real, unit ACCEPT; verified: Real, unit ACCEPT</small><pre>(declare-const x Int)
 (declare-const y Real)
 (assert (&lt;= (+ (to_real x) y) (/ 1.0 2.0)))
 (assert (&gt;= x 0))
