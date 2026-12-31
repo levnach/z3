@@ -3,12 +3,12 @@
   "title": "Expand Lean Arena tests for LP linear, commutativity, and DER",
   "pr_url": "https://github.com/levnach/z3/pull/213",
   "page": "https://levnach.github.io/z3/reports/pr-213.html",
-  "merge_sha": "",
-  "date": "2026-12-31T03:47:16Z",
+  "merge_sha": "a216ae69ffbfe20c2b0fe4a22c9e46e5c2e3b74b",
+  "date": "2026-12-31T04:45:04Z",
   "iteration": 204,
   "summary": "HTML description of the pull request.",
-  "state": "OPEN",
-  "head_sha": "ebe4b16fabac253c81ab5db2f300ce85c4fed250",
+  "state": "MERGED",
+  "head_sha": "a216ae69ffbfe20c2b0fe4a22c9e46e5c2e3b74b",
   "base_sha": "35b70665c2dbe128e5ea2c5d0f9d74cce9c8bdb5",
   "repository": "levnach/z3"
 }
