@@ -4,7 +4,7 @@
 <rect width="100%" height="100%" fill="#111827"/>
 <g font-family="sans-serif">
 <text x="24" y="34" font-size="24" fill="#e5e7eb">Lean Arena: Z3 inference rules checked in Lean</text>
-<text x="24" y="62" font-size="15" fill="#e5e7eb">Round 204: 78 inference rules, 57 with a unit test; 287 unit tests, 251 aimed at their rule, 36 with an input shared by several rules.</text>
+<text x="24" y="62" font-size="15" fill="#e5e7eb">Round 206: 78 inference rules, 57 with a unit test; 287 unit tests, 251 aimed at their rule, 36 with an input shared by several rules.</text>
 <text x="24" y="84" font-size="15" fill="#e5e7eb">Rules on the scripts route: 27 accept, 12 partial, 1 fail, 17 unsupported, 21 no case.</text>
 <text x="24" y="106" font-size="15" fill="#e5e7eb">Rules on the verified checker: 22 accept, 4 unsupported, 10 no case.</text>
 <g data-rule="rule"><title>rule: 
@@ -58,8 +58,8 @@ Classes of its steps (scripts / verified, steps):
   distinct: ACCEPT / N/A, 1
   exists: UNSUPPORTED / N/A, 1
   forall: UNSUPPORTED / N/A, 1
-  iff: ACCEPT / N/A, 1
-  ite: ACCEPT / N/A, 1
+  iff: ACCEPT / ACCEPT, 1
+  ite: ACCEPT / ACCEPT, 1
   or: ACCEPT / ACCEPT, 4
   xor: ACCEPT / N/A, 1
 Unit tests (scripts / verified):
@@ -200,7 +200,9 @@ Shared input, not aimed at this rule: also def-axiom/bool-iff, unit-resolution/b
 Route: verified checker (z3check): ACCEPT
   atom over Bool: ACCEPT (expects ACCEPT)
     step p: accepted, mutant rejected
-    step Not(q): accepted, mutant rejected</title><circle cx="68.7" cy="314.7" r="2.69" fill="#111827" fill-opacity="0"/><circle cx="68.7" cy="314.7" r="1.9" fill="#34d399"/></g></a>
+    step Not(q): accepted, mutant rejected
+  iff: ACCEPT (expects ACCEPT)
+    step p == q: accepted, mutant rejected</title><circle cx="68.7" cy="314.7" r="2.69" fill="#111827" fill-opacity="0"/><circle cx="68.7" cy="314.7" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/asserted/bool-ite" target="_blank" aria-label="asserted/bool-ite, verified checker (z3check): ACCEPT"><g data-rule="asserted/bool-ite verified"><title>Unit test asserted/bool-ite (rule asserted)
 Input: lean/python/data/arena/rules/asserted/bool-ite/input.smt2
 Exercises: a Boolean ite asserted with both branches false
@@ -208,7 +210,9 @@ Shared input, not aimed at this rule: also def-axiom/bool-ite
 Route: verified checker (z3check): ACCEPT
   atom over Bool: ACCEPT (expects ACCEPT)
     step Not(r): accepted, mutant rejected
-    step Not(q): accepted, mutant rejected</title><circle cx="73.8" cy="316.6" r="2.69" fill="#111827" fill-opacity="0"/><circle cx="73.8" cy="316.6" r="1.9" fill="#34d399"/></g></a>
+    step Not(q): accepted, mutant rejected
+  ite: ACCEPT (expects ACCEPT)
+    step If(p, q, r): accepted, mutant rejected</title><circle cx="73.8" cy="316.6" r="2.69" fill="#111827" fill-opacity="0"/><circle cx="73.8" cy="316.6" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/asserted/bool-or" target="_blank" aria-label="asserted/bool-or, verified checker (z3check): ACCEPT"><g data-rule="asserted/bool-or verified"><title>Unit test asserted/bool-or (rule asserted)
 Input: lean/python/data/arena/rules/asserted/bool-or/input.smt2
 Exercises: a binary disjunction asserted with both disjuncts false
