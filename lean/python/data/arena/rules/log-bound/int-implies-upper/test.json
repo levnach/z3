@@ -1,5 +1,12 @@
 {
  "rule": "log bound",
  "description": "An integer row's upper bound propagates positive weaker upper-bound atoms.",
- "expect": {"verified": {"Int, unit": "ACCEPT"}}
+ "expect": {
+  "scripts": {
+   "Int, unit": "ACCEPT"
+  },
+  "verified": {
+   "Int, unit": "ACCEPT"
+  }
+ }
 }

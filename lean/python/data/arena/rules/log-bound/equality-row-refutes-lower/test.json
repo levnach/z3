@@ -1,5 +1,12 @@
 {
  "rule": "log bound",
  "description": "The row explanation uses an equality premise as well as an inequality to refute lower bounds.",
- "expect": {"verified": {"Int, ternary": "ACCEPT"}}
+ "expect": {
+  "scripts": {
+   "Int, ternary": "ACCEPT"
+  },
+  "verified": {
+   "Int, ternary": "ACCEPT"
+  }
+ }
 }
