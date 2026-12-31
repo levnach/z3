@@ -8481,6 +8481,14 @@ premises, then checks the closing resolution separately. Asserted leaves
 still have to match the isolated source. Other resolution classes remain
 unrouted, and no Lean rule or trust assumption was added.
 
+## 2026-12-30: verified legacy implication and negated conjunction assertions
+
+The Lean Arena also routes propositional `asserted / =>` and `asserted / and`
+cut-outs to `z3check`. The implication and negated-conjunction fixtures
+check using the existing source-backed assumptions and closing RUP step;
+both satisfiable mutants are rejected. This does not add support for
+the corresponding rewrite steps in whole legacy proofs.
+
 ## 2026-12-30: reuse native dependency spans
 
 The dependency core extractor reads canonical `Proof (deps ...)` bodies
