@@ -3,12 +3,12 @@
   "title": "Expand Lean Arena coverage for binders, bit equality, and bounds",
   "pr_url": "https://github.com/levnach/z3/pull/216",
   "page": "https://levnach.github.io/z3/reports/pr-216.html",
-  "merge_sha": "",
-  "date": "2026-12-31T12:07:48Z",
+  "merge_sha": "6ad229095f6059ea1ea3b69381174ffffef43e34",
+  "date": "2026-12-31T13:05:42Z",
   "iteration": 207,
   "summary": "HTML description of the pull request.",
-  "state": "OPEN",
-  "head_sha": "6ce72c6146aec6127608db0fd35e49d587df9b83",
+  "state": "MERGED",
+  "head_sha": "6ad229095f6059ea1ea3b69381174ffffef43e34",
   "base_sha": "846f68f2babae1070878623ef3c4019a8a2bd452",
   "repository": "levnach/z3"
 }
