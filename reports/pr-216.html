@@ -1,0 +1,59 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Expand Lean Arena coverage for binders, bit equality, and bounds</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Expand Lean Arena coverage for binders, bit equality, and bounds</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/216">#216</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+Add 28 Lean Arena fixtures for binder elimination, bit-vector equality, and arithmetic bounds.
+Record which proof steps the existing Lean routes can check, including the mixed-sort bound gap.
+This changes fixture coverage, not Z3&#x27;s proof emission or either checker&#x27;s capabilities.
+
+## Motivation
+
+Each of these rules had only one aimed fixture. A single passing case could hide coverage gaps in binder index remapping, bit-gate explanations, or the choice of arithmetic premise and bound direction.
+
+| Rule | Aimed fixtures, before → after | Scripts + Lean accepts | `z3check` accepts | Either Lean route accepts | Code paths still without an aimed test |
+| --- | ---: | ---: | ---: | ---: | --- |
+| `elim-unused` | 1 → 10 | 0 → 0 | N/A | 0 → 0 | Enclosing-variable shifts and retained trigger/no-pattern remapping; QE-light and demodulator cleanup call sites outside the fixed legacy route. |
+| `log bit2eq` | 1 → 11 (10 distinct target shapes) | 0 → 0 | 1 → 2 (one distinct accepted shape) | 1 → 2 | Direct numeral endpoint and a single non-shared bit pair; probes did not retain the hint. Table miss, partial assignment, and same-root exits emit no equality hint. |
+| `log bound` | 1 → 10 | 1 → 10 | 1 → 9 | 1 → 10 | All six implication/refutation branches have fixtures. Same-term ordering and already-inconsistent LP cases have no aimed fixture; they use ordering axioms or conflict explanations instead. |
+
+Counts are aimed fixtures fully accepted on the indicated route, not accepted individual proof steps. The shared `elim-unused/bool-body` is not counted. On individual cut-outs, `z3check` went from 2/2 to 4/22 for `log bit2eq` and from 4/4 to 20/22 for `log bound`. The extra accepted `log bit2eq` fixture duplicates the incumbent&#x27;s selected cut-outs; it does not extend checker support.
+
+## Changes
+
+All 27 pins already **passed before** the change on the existing build. Names below are fixture directories; each maps to `test_proof_to_lean_arena.TestLeanArena.test_&lt;rule&gt;__&lt;fixture&gt;` with hyphens replaced by underscores.
+
+- **Legacy binder elimination:** Pin `der-drops-all-binders`, `der-retains-live-binder`, `exists-body-rewrites-to-false`, `exists-der-boolean-guard`, `exists-under-bool-argument`, `exists-vacuous-bool`, `forall-drop-outer-binder`, `forall-pull-then-drop-middle`, and `negated-exists-drop-inner-binder`.
+- **Native bit equality:** Pin `addition-carry-bit`, `complement-polarity`, `concat-shared-literals`, `direct-disequality`, `disjunctive-output-bits`, `fixed-and-slice-premises`, `multi-bit-slice-premises`, `sign-extension-repeated-literals`, and `xor-output-bits`. Also add `symbolic-shift-output-bits` for nested AND/ITE gates.
+- **Native arithmetic bounds:** Pin `equality-row-refutes-lower`, `int-difference-refutes-upper`, `int-implies-upper`, `int-nonunit-pivot`, `mixed-row-real-target`, `real-implies-lower`, `real-open-lower-refutes-upper`, `real-open-upper-refutes-lower`, and `real-three-summand-bound`. Record scripts-route `ACCEPT` expectations for all nine.
+- **Arena report:** Refresh round 207, the diagrams, and the per-fixture outcomes. Verified status changes from `ACCEPT` to `PARTIAL` for `log bit2eq` and `log bound` because the larger suites expose unsupported cases.
+
+## Verification
+
+Lean-using commands ran serially with `Z3_LEAN_ARENA_JOBS=1`.
+
+- From `lean/python`, `Z3_LEAN_ARENA_JOBS=1 python3 lean_arena.py run --jobs 1 --round 207 --note &#x27;Expand binder elimination, bit equality, and arithmetic bound suites&#x27;` and `python3 lean_arena.py record` succeeded. All 317 fixtures met their expectations; neither route accepted a mutant. The report&#x27;s unrelated rule rows, unlisted counts, and pre-existing scripts `log nla` failure were unchanged.
+- From `lean/python`, `Z3_LEAN_ARENA_JOBS=1 Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v &lt;id&gt;` passed separately for each of the 27 pinned IDs listed above. The slowest test took 1.208 s.
+- From `lean/python`, `Z3_LEAN_ARENA_JOBS=1 Z3_LEAN_SLOW_TESTS=1 python3 -m unittest --durations 5 test_proof_to_lean_arena`: 329 passed in 165.114 s.
+- `Z3_LEAN_ARENA_JOBS=1 python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;`: 134 passed in 28.942 s.
+- `Z3_LEAN_ARENA_JOBS=1 ./scripts/check_lean.sh`: passed (102 build jobs).
+- `Z3_LEAN_ARENA_JOBS=1 python3 -m unittest discover -s /Users/levnach/dev/lean-loop/z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;`: 50 passed in 18.029 s.
+- `Z3_LEAN_ARENA_JOBS=1 python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean*.py&#x27; --durations 10`: 1,342 tests in 1,473.751 s, with 62 default-tier skips, eight failure reports, and one error, matching the implementer&#x27;s pre-integration failure pattern. The eight chained checks reported Lean success before sandbox policy denied the cleanup executable `/Users/levnach/.claude/rm-guard/13404e8d86991e53308c16bde318192d/rm`. The publication test reported exit 126 from the same `--chain` path. The slowest measured test took 87.667 s. A clean local full-suite run requires allowing that executable in the sandbox policy.
+- `git diff --check 846f68f2ba...HEAD` passed.
+
+CI runs the new fixtures in the **Lean proofs** workflow, job **Lean proof checks (shard 1)** (`lean-proofs`), step **Check native proofs in Lean**, under the script check **Lean Arena inference rule tests** (`arena_tests` in `scripts/ci_lean_proofs.sh`).
+
+## Review
+
+- **Major — duplicate `log bit2eq` coverage.** Confirmed independently: `direct-disequality` and `bitwise-equal-pair` emit the same four expanded entries, including their hints, in a different order; both selected cut-out sources match. Retained the original pin and added `symbolic-shift-output-bits`. It emits five target hints, its two selected clauses contain both AND and ITE gates, and no expanded target clause or selected cut-out source matches another aimed fixture. Neither route accepts the new fixture.
+
+## Risks and follow-ups
+
+- A passing Arena test may only establish rule emission and agreement with recorded expectations. The campaign skipped `log bit2eq` mutants because their altered claims still followed. The scripts exporter cannot handle the symbolic-shift bit-vector sort, and the verified normalizer does not support its shift operator.
+- Quantified `elim-unused` proofs and verified normalization of `ToReal` in `mixed-row-real-target` remain future work. Detecting fixtures with identical selected cut-outs would help prevent future coverage overcounts.
+
+Generated with GitHub Copilot.
+</pre></body></html>
