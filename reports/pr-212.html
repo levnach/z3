@@ -1,0 +1,138 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Verify legacy implication and conjunction assertions in Lean</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Verify legacy implication and conjunction assertions in Lean</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/212">#212</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+Route propositional legacy `asserted` cut-outs for implication and conjunction to the compiled Lean checker, `z3check`.
+Exercise both polarities of each connective, with a satisfiable mutant for each.
+Verified `asserted` coverage rises from 16 to 22 accepted cut-outs; the checker, normalizer, and scripts routing are unchanged.
+
+## Motivation
+
+The scripts route already checked the implication and negated conjunction fixtures, but the Arena never sent those cut-outs to `z3check`. They can use the existing source-backed assumptions and closing RUP step without extending the checker or its trust boundary.
+
+## Changes
+
+- **Arena routing:** Allow legacy `asserted / =&gt;` and `asserted / and` on the verified route, including their mutants. The normalizer still requires each asserted proof leaf to match an original source assertion.
+- **Fixtures:** The pinned `test_asserted__implication` and `test_asserted__negated_and` failed before the change with `not routed / not routed`. Add `test_asserted__positive_and` and `test_asserted__negated_implication` to pin the other two polarities. The original pins&#x27; inputs and expectations are unchanged.
+- **Coverage report:** Regenerate round 203. All 22 routed `asserted` cut-outs were accepted by `z3check`, versus 16 of 16 before, and all 22 mutants were rejected. Two of the six additional cut-outs are companion assertions in the new fixtures; the other four cover the two newly routed classes. No rule-level status changed on either route.
+
+## Verification
+
+From `lean/python`:
+
+```sh
+Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_arena.TestLeanArena.test_asserted__implication
+Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_arena.TestLeanArena.test_asserted__negated_and
+Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_arena.TestLeanArena.test_asserted__positive_and test_proof_to_lean_arena.TestLeanArena.test_asserted__negated_implication
+python3 lean_arena.py run --jobs 1 --round 203 --note &#x27;Verify both polarities of legacy Boolean implication and conjunction assertions.&#x27;
+python3 lean_arena.py record asserted/positive-and asserted/negated-implication
+python3 -m unittest test_proof_to_lean_arena
+```
+
+The pins passed individually (1.615 s and 1.609 s); the two added tests passed together (2.049 s). All four also failed as expected when run with only `lean_arena.py` loaded from `704e9c2a64dd4a49b65debbd27ebf07dd25c1d16` and the new fixture expectations retained. The four genuine connective cut-outs were accepted by `z3check`; the normalizer rejected their mutants because an asserted leaf did not match the source. The campaign met all 252 fixture expectations, and the Arena unittest module passed all 264 tests after recording.
+
+&lt;details&gt;
+&lt;summary&gt;Exact command for the base-routing check (from lean/python)&lt;/summary&gt;
+
+```sh
+Z3_LEAN_SLOW_TESTS=1 python3 - &lt;&lt;&#x27;PY&#x27;
+import subprocess
+import unittest
+import lean_arena
+
+revision = &#x27;704e9c2a64dd4a49b65debbd27ebf07dd25c1d16&#x27;
+source = subprocess.check_output([&#x27;git&#x27;, &#x27;--no-pager&#x27;, &#x27;show&#x27;, revision + &#x27;:lean/python/lean_arena.py&#x27;])
+exec(compile(source, lean_arena.__file__, &#x27;exec&#x27;), vars(lean_arena))
+ids = [&#x27;test_proof_to_lean_arena.TestLeanArena.test_asserted__&#x27; + name
+       for name in (&#x27;implication&#x27;, &#x27;negated_and&#x27;, &#x27;positive_and&#x27;, &#x27;negated_implication&#x27;)]
+result = unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.loadTestsFromNames(ids))
+assert result.testsRun == len(ids) and not result.errors
+assert {case.id() for case, _ in result.failures} == set(ids)
+assert all(&#x27;got not routed / not routed&#x27; in failure for _, failure in result.failures)
+PY
+```
+
+&lt;/details&gt;
+
+From the repository root:
+
+```sh
+python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;
+./scripts/check_lean.sh
+python3 -m unittest discover -s /Users/levnach/dev/lean-loop/z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;
+python3 -m unittest discover -s scripts/tests -p &#x27;test_lean_proof_summary.py&#x27;
+git --no-pager diff --check 704e9c2a...HEAD
+```
+
+Passed: 133 certificate tests, the 102-job Lean build, 50 z3test proof tests, 17 summary tests, and the diff check.
+
+The default-tier Python proof discovery ran 1,271 tests (1,209 passed, 62 skipped; 1,436.503 s). The longest individual test took 87.809 s. Five existing chained-module methods were omitted from this run: the earlier unfiltered run reached their `check_lean.sh --chain` path but the sandbox denied its cleanup helper, `/Users/levnach/.claude/rm-guard/13404e8d86991e53308c16bde318192d/rm`. Unfiltered local sign-off requires the sandbox policy to allow that path; the Arena change does not modify the chain path.
+
+&lt;details&gt;
+&lt;summary&gt;Exact command for filtered Python proof discovery&lt;/summary&gt;
+
+```sh
+python3 - &lt;&lt;&#x27;PY&#x27;
+import sys
+import time
+import unittest
+
+blocked = {
+    &#x27;test_proof_to_lean_integration.TestProofToLeanIntegration.test_a_split_certificate_is_published_with_the_modules_it_imports&#x27;,
+    &#x27;test_proof_to_lean_integration.TestProofToLeanIntegration.test_a_chain_is_rejected_with_any_module_lean_rejects&#x27;,
+    &#x27;test_proof_to_lean_integration.TestProofToLeanIntegration.test_certificates_split_into_modules_verify_as_chains&#x27;,
+    &#x27;test_proof_to_lean_uf.TestUninterpretedLeanIntegration.test_quasigroup_certificate_verifies_as_a_chain_of_modules&#x27;,
+    &#x27;test_proof_to_lean_wide.TestWideUnitResolution.test_resolutions_through_the_helpers_verify_as_a_chain_of_modules&#x27;,
+}
+
+def flatten(suite):
+    for item in suite:
+        if isinstance(item, unittest.TestSuite):
+            yield from flatten(item)
+        else:
+            yield item
+
+class TimedResult(unittest.TextTestResult):
+    def startTest(self, test):
+        super().startTest(test)
+        self.started = time.monotonic()
+
+    def stopTest(self, test):
+        self.timings.append((time.monotonic() - self.started, test.id()))
+        super().stopTest(test)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.timings = []
+
+suite = unittest.defaultTestLoader.discover(&#x27;lean/python&#x27;, pattern=&#x27;test_proof_to_lean*.py&#x27;)
+cases = list(flatten(suite))
+assert blocked &lt;= {case.id() for case in cases}
+print(&#x27;Omitting only five methods with previous sandbox-denied cleanup:&#x27;, flush=True)
+print(&#x27;\n&#x27;.join(sorted(blocked)), flush=True)
+result = unittest.TextTestRunner(resultclass=TimedResult).run(
+    unittest.TestSuite(case for case in cases if case.id() not in blocked))
+print(&#x27;Longest individual test: %.3fs %s&#x27; % max(result.timings), flush=True)
+sys.exit(not result.wasSuccessful() or max(t for t, _ in result.timings) &gt;= 600)
+PY
+```
+
+&lt;/details&gt;
+
+CI runs the Arena fixtures in `.github/workflows/lean-proofs.yml`, job **Lean proof checks (shard 1)**, step **Check native proofs in Lean**, via the **Lean Arena inference rule tests** gate in `scripts/ci_lean_proofs.sh`. This workflow runs nightly or on demand, not on each PR.
+
+## Review
+
+- **Minor (fixed):** The classifier ignores an outer `not`, so both polarities were routed even though only one polarity per connective was pinned. Added exact-instance fixtures for positive conjunction and negated implication; each requires genuine `z3check` acceptance and mutant rejection.
+- **Editorial suggestion (fixed):** Replaced the generic description of `asserted/negated-and` with the contradiction the fixture checks.
+
+## Risks and follow-ups
+
+This covers isolated propositional assertions, not implication or De Morgan rewrites in whole legacy proofs. Assertions headed by `iff`, `ite`, or `xor` remain outside the verified legacy allowlist. The pre-existing scripts-route `log nla` failure is unchanged.
+
+Generated with GitHub Copilot.
+</pre></body></html>
