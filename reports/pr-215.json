@@ -3,12 +3,12 @@
   "title": "Verify legacy Boolean iff and ite assertions in the Lean Arena",
   "pr_url": "https://github.com/levnach/z3/pull/215",
   "page": "https://levnach.github.io/z3/reports/pr-215.html",
-  "merge_sha": "",
-  "date": "2026-12-31T09:49:02Z",
+  "merge_sha": "846f68f2babae1070878623ef3c4019a8a2bd452",
+  "date": "2026-12-31T10:46:55Z",
   "iteration": 206,
   "summary": "HTML description of the pull request.",
-  "state": "OPEN",
-  "head_sha": "1fe74fd8a10030cc3143e53401f7feefd04316a9",
+  "state": "MERGED",
+  "head_sha": "846f68f2babae1070878623ef3c4019a8a2bd452",
   "base_sha": "8c6d3037c6fa510ecfb6c3e1f38c0909f619c155",
   "repository": "levnach/z3"
 }
