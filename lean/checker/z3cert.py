@@ -448,6 +448,9 @@ def from_z3(graph, expr, memo):
             if len(args) != 1 or not isinstance(args[0], tuple) or not 0 <= index < len(args[0]):
                 raise ValueError("unsupported bit2bool projection")
             memo[key] = args[0][index]
+        elif op == z3.Z3_OP_TO_REAL:
+            # The certificate already reads integer values in rational arithmetic.
+            memo[key] = args[0]
         elif op == z3.Z3_OP_MUL:
             memo[key] = mul_node(graph, args, sort_of(a))
         elif op == z3.Z3_OP_DIV:
@@ -727,6 +730,10 @@ class Log:
             return self.spelled(g.select(args))
         if head == "store" and self.stores(s[1:], args):
             return self.spelled(g.store(args))
+        if head == "to_real" and not isinstance(head, _QuotedSymbol):
+            if len(args) != 1 or self.sort(terms[0], args[0]) != "Int":
+                raise ValueError("unsupported to_real in the log: expected one Int argument")
+            return args[0]
         signature = self.signature(head, s[1:], args, declared)
         if signature is not None:
             return self.spelled(g.application(head, *signature, args))
@@ -799,8 +806,7 @@ class Log:
 
     def sort(self, s, node):
         """The sort of the log term s, whose node is `node`. A name has the sort the log declared
-        it with and a numeral the sort of its spelling: the graph has one node for 1 and 1.0, with
-        the sort of whichever came first."""
+        it with. The graph shares numerals and erases casts, so their sorts come from the spelling."""
         if isinstance(s, str):
             if s in self.sorts:
                 return self.sorts[s]
@@ -810,10 +816,14 @@ class Log:
                 return "Real"
         elif s[0] == "/":
             return "Real"
+        elif s[0] == "to_real" and not isinstance(s[0], _QuotedSymbol):
+            return "Real"
         elif s[0] == "as" and not isinstance(s[0], _QuotedSymbol):
             return self.sort_of(s[2])
         elif s[0] in ("-", "+", "*"):
             return "Real" if any(self.sort(a, self.term(a)) == "Real" for a in s[1:]) else "Int"
+        elif s[0] == "ite" and self.graph.nodes[node][0] == "ite":
+            return self.sort(s[2], self.graph.nodes[node][1][1])
         return self.graph.sorts[node]
 
     def sort_of(self, s):

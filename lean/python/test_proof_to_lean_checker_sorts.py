@@ -445,6 +445,28 @@ class QualifiedConstantLogTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "undeclared qualified constant"):
             list(log.steps())
 
+    def test_erased_cast_keeps_the_real_overload(self):
+        from z3cert import Graph, Log
+
+        graph = Graph()
+        log = Log(graph, """
+            (declare-fun x () Int)
+            (declare-fun f (Int) Int)
+            (declare-fun f (Real) Int)
+            (declare-fun p () Bool)
+            (define-const $1 Real (ite p (to_real x) 0.0))
+        """)
+        self.assertEqual(list(log.steps()), [])
+        self.assertEqual(log.term(["to_real", "x"]), log.term("x"))
+        for real in (["to_real", "x"], ["ite", "p", ["to_real", "x"], "0.0"], "$1"):
+            with self.subTest(real=real):
+                node = log.term(["f", real])
+                self.assertEqual(graph.nodes[node][1][0], graph.function("f", ["Real"], "Int"))
+                with self.assertRaisesRegex(ValueError, "unsupported product of Real terms"):
+                    log.term(["*", real, "x"])
+        with self.assertRaisesRegex(ValueError, "expected one Int argument"):
+            log.term(["to_real", "$1"])
+
 
 class CheckerSortTests(unittest.TestCase):
     def test_log_distinguishes_sorted_constants_from_a_function_named_as(self):
