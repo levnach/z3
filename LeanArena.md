@@ -133,7 +133,7 @@ parallel campaign, run by id it checks only that test's input.
 
 <!-- lean-rules:start -->
 
-Measured 2026-12-31 02:35 UTC on revision `e6b3c16c8` with Z3 5.5.0 and Lean 4.34.0.
+Measured 2026-12-31 03:18 UTC on revision `260995bfc` with Z3 5.5.0 and Lean 4.34.0.
 
 [![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](https://z3prover.github.io/coz3/lean-arena.html)
 
@@ -153,7 +153,7 @@ Each rule's unit tests are directories of their own, `lean/python/data/arena/rul
 
 Status: **ACCEPT**: every unit test of the rule checks and every mutant is rejected. **PARTIAL**: some unit tests check. **FAIL**: the route rejects them. **UNSUPPORTED**: the route does not handle the formulas or the rule yet (for example quantifiers, or bit-vectors and constant arrays in the verified checker). **NO CASE**: no test makes Z3 use the rule yet, a gap of the catalog. **UNSOUND**: a mutant was accepted. The verified checker reads clause logs and selected legacy proof steps. Verified statuses count only the instances sent to that route.
 
-Coverage of the catalog: 57 of 78 inference rules have a unit test (284 tests: 248 aimed at their rule, 36 with an input shared by several rules); the scripts accept 27 of the rules, the verified checker 22 of the 36 applicable rules.
+Coverage of the catalog: 57 of 78 inference rules have a unit test (287 tests: 251 aimed at their rule, 36 with an input shared by several rules); the scripts accept 27 of the rules, the verified checker 22 of the 36 applicable rules.
 
 Rules without a unit test (add one to `lean/python/data/arena/rules/SLUG/TEST/`): `goal` (`goal`), `iff-true` (`iff-true`), `iff-false` (`iff-false`), `distributivity` (`distributivity`), `intro-def` (`intro-def`), `apply-def` (`apply-def`), `hyper-res` (`hyper-res`), `rewrite*` (`rewrite-star`), `iff~` (`iff-oeq`), `pull-quant` (`pull-quant`), `push-quant` (`push-quant`), `log tseitin =>` (`log-tseitin-implies`), `log tseitin xor` (`log-tseitin-xor`), `log alldiff` (`log-alldiff`), `log bit2ne` (`log-bit2ne`), `log ne2bit` (`log-ne2bit`), `log bv2int` (`log-bv2int`), `log ff-pac` (`log-ff-pac`), `log smt` (`log-smt`), `log res` (`log-res`), `log cnf` (`log-cnf`).
 
@@ -207,7 +207,7 @@ Unit tests that do not meet their `test.json`: none.
 | `def-axiom` | a Tseitin clause of a Boolean connective | 7/7 | ACCEPT | N/A | 8/8 (mutants rejected 8/8) | - | bool-iff, bool-ite, bool-xor, distinct-triple, ite-term-argument, or-of-and |
 | `iff-true` | from p, p = true | - | NO CASE | N/A | - | - | - |
 | `iff-false` | from not p, p = false | - | NO CASE | N/A | - | - | - |
-| `commutativity` | swaps the arguments of a commutative operator | 2/5 | PARTIAL | N/A | 5/12 (mutants rejected 7/7) | - | swap-with-one-argument-proof, swap-with-two-argument-proofs, swapped-array-equality, swapped-array-extensionality-index, swapped-bitvector-equality, swapped-datatype-equality, swapped-equality, swapped-fp-comparison, swapped-real-equality, swapped-set-intersection, swapped-set-union |
+| `commutativity` | swaps the arguments of a commutative operator | 2/5 | PARTIAL | N/A | 6/13 (mutants rejected 8/8) | - | swap-with-one-argument-proof, swap-with-second-argument-proof, swap-with-two-argument-proofs, swapped-array-equality, swapped-array-extensionality-index, swapped-bitvector-equality, swapped-datatype-equality, swapped-equality, swapped-fp-comparison, swapped-real-equality, swapped-set-intersection, swapped-set-union |
 | `distributivity` | distributes one operator over another | - | NO CASE | N/A | - | - | - |
 | `intro-def` | introduces a name for a term | - | NO CASE | N/A | - | - | - |
 | `apply-def` | replaces a term by its introduced name | - | NO CASE | N/A | - | - | - |
@@ -239,7 +239,7 @@ Unit tests that do not meet their `test.json`: none.
 | `def-axiom` | ite gate, negative | ACCEPT | N/A | 2 | bool-ite |
 | `def-axiom` | or gate, positive | ACCEPT | N/A | 1 | or-of-and |
 | `def-axiom` | other | ACCEPT | N/A | 1 | ite-term-argument |
-| `commutativity` | = over Bool | PARTIAL | N/A | 7 | swap-with-one-argument-proof, swap-with-two-argument-proofs, swapped-array-equality, swapped-bitvector-equality, swapped-datatype-equality, swapped-fp-comparison |
+| `commutativity` | = over Bool | PARTIAL | N/A | 8 | swap-with-one-argument-proof, swap-with-second-argument-proof, swap-with-two-argument-proofs, swapped-array-equality, swapped-bitvector-equality, swapped-datatype-equality, swapped-fp-comparison |
 | `commutativity` | = over Int | ACCEPT | N/A | 1 | swapped-equality |
 | `commutativity` | = over Real | ACCEPT | N/A | 1 | swapped-real-equality |
 | `commutativity` | array-ext | UNSUPPORTED | N/A | 1 | swapped-array-extensionality-index |
@@ -329,7 +329,7 @@ Unit tests that do not meet their `test.json`: none.
 | `th-lemma arith implied-eq` | an equality implied by arithmetic, for congruence | 1/1 | ACCEPT | N/A | 1/1 (mutants rejected 1/1) | - | int-bounds-congruence |
 | `th-lemma arith` | an arithmetic lemma without a hint | 1/1 | ACCEPT | N/A | 2/2 (mutants rejected 2/2) | - | int-div-bound |
 | `th-lemma arith lp-input` | an input bound of the LP solver's explanation | 2/2 | ACCEPT | N/A | 4/4 (mutants rejected 4/4) | - | int-sum-bounds, real-sum-bounds |
-| `th-lemma arith lp-linear` | a linear combination of the LP solver's explanation | 2/3 | PARTIAL | N/A | 13/14 (mutants rejected 13/13) | - | affine-monomial-bound, euf-equality-in-row, four-bound-row, fractional-row-weight, int-sum-bounds, integer-row-parity, mixed-int-real-row, monomial-interval-premise, opposite-row-coefficients, proportional-row-bounds, strict-weighted-real |
+| `th-lemma arith lp-linear` | a linear combination of the LP solver's explanation | 2/3 | PARTIAL | N/A | 14/16 (mutants rejected 14/14) | - | affine-monomial-bound, euf-equality-in-row, four-bound-row, fractional-row-weight, int-sum-bounds, integer-row-parity, mixed-int-real-row, monomial-interval-premise, opposite-row-coefficients, proportional-row-bounds, row-with-integer-tightening, row-with-monomial-upper-bound, strict-weighted-real |
 | `th-lemma array` | an array axiom: read over write, extensionality | 0/1 | UNSUPPORTED | N/A | 0/1 (mutants rejected 1/1) | - | store-read |
 
 <details>
@@ -349,7 +349,7 @@ Unit tests that do not meet their `test.json`: none.
 | `th-lemma arith` | Int, binary | ACCEPT | N/A | 2 | int-div-bound |
 | `th-lemma arith lp-input` | Int, unit | ACCEPT | N/A | 2 | int-sum-bounds |
 | `th-lemma arith lp-input` | Real, unit | ACCEPT | N/A | 2 | real-sum-bounds |
-| `th-lemma arith lp-linear` | Bool, empty | PARTIAL | N/A | 11 | affine-monomial-bound, euf-equality-in-row, four-bound-row, fractional-row-weight, int-sum-bounds, integer-row-parity, mixed-int-real-row, monomial-interval-premise, opposite-row-coefficients, proportional-row-bounds, strict-weighted-real |
+| `th-lemma arith lp-linear` | Bool, empty | PARTIAL | N/A | 13 | affine-monomial-bound, euf-equality-in-row, four-bound-row, fractional-row-weight, int-sum-bounds, integer-row-parity, mixed-int-real-row, monomial-interval-premise, opposite-row-coefficients, proportional-row-bounds, row-with-integer-tightening, row-with-monomial-upper-bound, strict-weighted-real |
 | `th-lemma arith lp-linear` | Int, unit | ACCEPT | N/A | 2 | integer-row-parity |
 | `th-lemma arith lp-linear` | Real, unit | ACCEPT | N/A | 1 | affine-monomial-bound |
 | `th-lemma array` | Int, unit | UNSUPPORTED | N/A | 1 | store-read |
@@ -522,7 +522,7 @@ Unit tests that do not meet their `test.json`: none.
 </details>
 
 <details>
-<summary>284 unit tests</summary>
+<summary>287 unit tests</summary>
 
 One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of the rule's steps in the test's input that reach ACCEPT, of those observed. `test.json`: the classes it expects, and whether the test meets them.
 
@@ -588,13 +588,14 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `def-axiom/ite-term-argument` | `def-axiom` | an Int ite term under an uninterpreted function with its condition true | aimed | 1/1 | - | 1 classes, meets |
 | `def-axiom/or-of-and` | `def-axiom` | a disjunction with a conjunct falsified and the other disjunct false | aimed | 1/1 | - | 1 classes, meets |
 | `commutativity/swap-with-one-argument-proof` | `commutativity` | One changed argument requires unary-premise congruence before the swap. | aimed | 1/1 | - | 1 classes, meets |
+| `commutativity/swap-with-second-argument-proof` | `commutativity` | Only the second crossed argument requires a congruence premise before the swap. | aimed | 1/1 | - | 1 classes, meets |
 | `commutativity/swap-with-two-argument-proofs` | `commutativity` | Two changed arguments require binary-premise congruence before the swap. | aimed | 1/1 | - | 1 classes, meets |
 | `commutativity/swapped-array-equality` | `commutativity` | Swap equality of entire arrays without using a pointwise select. | aimed | 1/1 | - | 1 classes, meets |
 | `commutativity/swapped-array-extensionality-index` | `commutativity` | Swapping the arrays preserves their indexed extensionality witness, a non-Boolean result. | aimed | 0/1 | - | meets |
 | `commutativity/swapped-bitvector-equality` | `commutativity` | Swap equality between whole bit-vector operands. | aimed | 0/1 | - | meets |
 | `commutativity/swapped-datatype-equality` | `commutativity` | Swap equality on an algebraic datatype before choosing any constructor. | aimed | 0/1 | - | meets |
 | `commutativity/swapped-equality` | `commutativity` | an uninterpreted predicate applied to an Int equality and to its swap | aimed | 1/1 | - | 1 classes, meets |
-| `commutativity/swapped-fp-comparison` | `commutativity` | IEEE fp.eq lowering reaches swaps of sign, exponent and significand slice equalities. | aimed | 0/1 | - | meets |
+| `commutativity/swapped-fp-comparison` | `commutativity` | Bit-vector equality swap variant: fp.eq lowering supplies the slice equalities; the swaps are not floating-point steps. | aimed | 0/1 | - | meets |
 | `commutativity/swapped-real-equality` | `commutativity` | Swap a binary Real equality used as a predicate argument. | aimed | 1/1 | - | 1 classes, meets |
 | `commutativity/swapped-set-intersection` | `commutativity` | Swap the arrays of a set intersection lowered to a binary map of Boolean and. | aimed | 0/1 | - | meets |
 | `commutativity/swapped-set-union` | `commutativity` | Swap the arrays of a set union lowered to a binary map of Boolean or. | aimed | 0/1 | - | meets |
@@ -651,15 +652,17 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `th-lemma-arith-lp-input/int-sum-bounds` | `th-lemma arith lp-input` | A lower bound on an Int sum contradicts upper bounds on its summands. | shared with 2 | 1/1 | - | 1 classes, meets |
 | `th-lemma-arith-lp-input/real-sum-bounds` | `th-lemma arith lp-input` | An upper bound on a Real sum contradicts lower bounds on its summands. | aimed | 1/1 | - | 1 classes, meets |
 | `th-lemma-arith-lp-linear/affine-monomial-bound` | `th-lemma arith lp-linear` | An LP-derived Real bound combines with monomial interval evidence in the final conflict. | aimed | 2/2 | - | 2 classes, meets |
-| `th-lemma-arith-lp-linear/euf-equality-in-row` | `th-lemma arith lp-linear` | A Real refutation combines bounds on distinct affine terms linked by a shared equality. | aimed | 1/1 | - | 1 classes, meets |
+| `th-lemma-arith-lp-linear/euf-equality-in-row` | `th-lemma arith lp-linear` | Real row variant: triangle-eq first orients the EUF equality into an ordinary lp-input inequality. | aimed | 1/1 | - | 1 classes, meets |
 | `th-lemma-arith-lp-linear/four-bound-row` | `th-lemma arith lp-linear` | A three-column sum and three individual lower bounds produce a four-premise conflict. | aimed | 1/1 | - | 1 classes, meets |
-| `th-lemma-arith-lp-linear/fractional-row-weight` | `th-lemma arith lp-linear` | A Real row refutation exports a nonintegral multiplier for a lower-bound premise. | aimed | 1/1 | - | 1 classes, meets |
+| `th-lemma-arith-lp-linear/fractional-row-weight` | `th-lemma arith lp-linear` | Real row variant: a nonintegral multiplier on an lp-input bound uses the same row-conflict path. | aimed | 1/1 | - | 1 classes, meets |
 | `th-lemma-arith-lp-linear/int-sum-bounds` | `th-lemma arith lp-linear` | A lower bound on an Int sum contradicts upper bounds on its summands. | shared with 2 | 1/1 | - | 1 classes, meets |
 | `th-lemma-arith-lp-linear/integer-row-parity` | `th-lemma arith lp-linear` | Two Int equations give a row identity, opposite derived bounds, and a conflict between their integer tightenings. | aimed | 2/2 | - | 2 classes, meets |
 | `th-lemma-arith-lp-linear/mixed-int-real-row` | `th-lemma arith lp-linear` | A Real tableau row combines an Int lower bound through to_real with a Real lower bound. | aimed | 1/1 | - | 1 classes, meets |
 | `th-lemma-arith-lp-linear/monomial-interval-premise` | `th-lemma arith lp-linear` | A linear contradiction combines the asserted product lower bound with a derived monomial interval upper bound. | aimed | 0/1 | - | meets |
 | `th-lemma-arith-lp-linear/opposite-row-coefficients` | `th-lemma arith lp-linear` | A signed tableau row needs an upper witness for x and a lower witness for y. | aimed | 1/1 | - | 1 classes, meets |
 | `th-lemma-arith-lp-linear/proportional-row-bounds` | `th-lemma arith lp-linear` | Two proportional but differently scaled affine rows alone suffice for a weighted contradiction. | aimed | 1/1 | - | 1 classes, meets |
+| `th-lemma-arith-lp-linear/row-with-integer-tightening` | `th-lemma arith lp-linear` | A three-premise Int row conflict combines input bounds with an integer tightening. | aimed | 1/1 | - | 1 classes, meets |
+| `th-lemma-arith-lp-linear/row-with-monomial-upper-bound` | `th-lemma arith lp-linear` | A three-premise Real tableau row combines a derived monomial interval with two input bounds. | aimed | 0/1 | - | meets |
 | `th-lemma-arith-lp-linear/strict-weighted-real` | `th-lemma arith lp-linear` | A strict Real lower bound supplies the infinitesimal in a weighted row conflict at equality. | aimed | 1/1 | - | 1 classes, meets |
 | `th-lemma-array/store-read` | `th-lemma array` | Reading a stored index of an array equal to the store gives another value. | aimed | 0/1 | - | meets |
 | `nnf-pos/drop-negative-label` | `nnf-pos` | Positive traversal drops a negative label from a ground disjunction using one premise. | aimed | 0/1 | - | meets |
@@ -857,7 +860,7 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 
 </details>
 
-Rules Z3 used that no row lists: `th-lemma arith lp-integer-lattice` (2), `th-lemma arith lp-integer-tighten` (6), `th-lemma arith lp-monomial-interval` (4), `th-lemma arith unsupported` (1), `th-lemma bv` (3), `th-lemma datatype` (14), `th-lemma fpa` (2).
+Rules Z3 used that no row lists: `th-lemma arith lp-integer-lattice` (2), `th-lemma arith lp-integer-tighten` (7), `th-lemma arith lp-monomial-interval` (6), `th-lemma arith nla` (1), `th-lemma arith unsupported` (1), `th-lemma bv` (3), `th-lemma datatype` (14), `th-lemma fpa` (2).
 
 ### Rounds
 
@@ -899,6 +902,6 @@ Rules Z3 used that no row lists: `th-lemma arith lp-integer-lattice` (2), `th-le
 | 200 | 2026-12-30 | `25db19e48` | 31 | 8 | 1 | 17 | 21 | 22 | 0 | Verify propositional legacy unit resolution to a nonempty clause with one or two units. |
 | 201 | 2026-12-30 | `35219d2ae` | 29 | 10 | 1 | 17 | 21 | 22 | 0 | Expand legacy hypothesis, lemma, and proof-bind Arena suites by ten aimed fixtures each; checker support is unchanged. |
 | 203 | 2026-12-31 | `fc4632348` | 29 | 10 | 1 | 17 | 21 | 22 | 0 | Verify both polarities of legacy Boolean implication and conjunction assertions. |
-| 204 | 2026-12-31 | `e6b3c16c8` | 27 | 12 | 1 | 17 | 21 | 22 | 0 | Expand legacy LP linear, commutativity, and DER fixtures; no checker changes. |
+| 204 | 2026-12-31 | `260995bfc` | 27 | 12 | 1 | 17 | 21 | 22 | 0 | Expand legacy LP linear, commutativity, and DER fixtures; check native branch shapes without checker changes. |
 
 <!-- lean-rules:end -->

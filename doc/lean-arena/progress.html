@@ -12,7 +12,7 @@
 <rect width="100%" height="100%" fill="#111827"/>
 <g font-family="sans-serif">
 <text x="24" y="34" font-size="24" fill="#e5e7eb">Lean Arena: Z3 inference rules checked in Lean</text>
-<text x="24" y="62" font-size="15" fill="#e5e7eb">Round 204: 78 inference rules, 57 with a unit test; 284 unit tests, 248 aimed at their rule, 36 with an input shared by several rules.</text>
+<text x="24" y="62" font-size="15" fill="#e5e7eb">Round 204: 78 inference rules, 57 with a unit test; 287 unit tests, 251 aimed at their rule, 36 with an input shared by several rules.</text>
 <text x="24" y="84" font-size="15" fill="#e5e7eb">Rules on the scripts route: 27 accept, 12 partial, 1 fail, 17 unsupported, 21 no case.</text>
 <text x="24" y="106" font-size="15" fill="#e5e7eb">Rules on the verified checker: 22 accept, 4 unsupported, 10 no case.</text>
 <g data-rule="rule"><title>rule: 
@@ -534,7 +534,7 @@ No unit test makes Z3 use this rule yet: add one to lean/python/data/arena/rules
 <text x="402.0" y="355.0" font-size="10" text-anchor="middle" fill="#e5e7eb">goal</text>
 </g>
 <text x="444" y="278" font-size="17" fill="#e5e7eb">Propositional reasoning</text>
-<text x="444" y="298" font-size="12" fill="#94a3b8">12 rules (6 tested), 32 tests (23 aimed); accept: scripts 2, verified 1/1</text>
+<text x="444" y="298" font-size="12" fill="#94a3b8">12 rules (6 tested), 33 tests (24 aimed); accept: scripts 2, verified 1/1</text>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/mp" target="_blank" aria-label="mp: scripts PARTIAL, verified checker N/A"><g data-rule="mp"><title>mp: from p and p = q (or p =&gt; q), q
 Group: Propositional reasoning
 Scripts: PARTIAL; verified checker: N/A
@@ -801,13 +801,14 @@ No unit test makes Z3 use this rule yet: add one to lean/python/data/arena/rules
 Group: Propositional reasoning
 Scripts: PARTIAL; verified checker: N/A
 Classes of its steps (scripts / verified, steps):
-  = over Bool: PARTIAL / N/A, 7
+  = over Bool: PARTIAL / N/A, 8
   = over Int: ACCEPT / N/A, 1
   = over Real: ACCEPT / N/A, 1
   array-ext: UNSUPPORTED / N/A, 1
   map: FAIL / N/A, 2
 Unit tests (scripts / verified):
   commutativity/swap-with-one-argument-proof: ACCEPT / -
+  commutativity/swap-with-second-argument-proof: ACCEPT / -
   commutativity/swap-with-two-argument-proofs: ACCEPT / -
   commutativity/swapped-array-equality: ACCEPT / -
   commutativity/swapped-array-extensionality-index: UNSUPPORTED / -
@@ -823,75 +824,81 @@ Input: lean/python/data/arena/rules/commutativity/swap-with-one-argument-proof/i
 Exercises: One changed argument requires unary-premise congruence before the swap.
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   = over Bool: ACCEPT (expects ACCEPT)
-    step (f(z) == y) == (y == f(z)): accepted, mutant rejected</title><circle cx="651.8" cy="380.7" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="651.8" cy="380.7" r="1.9" fill="#34d399"/></g></a>
+    step (f(z) == y) == (y == f(z)): accepted, mutant rejected</title><circle cx="652.0" cy="380.6" r="2.02" fill="#111827" fill-opacity="0"/><circle cx="652.0" cy="380.6" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/commutativity/swap-with-second-argument-proof" target="_blank" aria-label="commutativity/swap-with-second-argument-proof, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="commutativity/swap-with-second-argument-proof scripts"><title>Unit test commutativity/swap-with-second-argument-proof (rule commutativity)
+Input: lean/python/data/arena/rules/commutativity/swap-with-second-argument-proof/input.smt2
+Exercises: Only the second crossed argument requires a congruence premise before the swap.
+Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
+  = over Bool: ACCEPT (expects ACCEPT)
+    step (y == f(z)) == (f(z) == y): accepted, mutant rejected</title><circle cx="648.1" cy="381.7" r="2.02" fill="#111827" fill-opacity="0"/><circle cx="648.1" cy="381.7" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/commutativity/swap-with-two-argument-proofs" target="_blank" aria-label="commutativity/swap-with-two-argument-proofs, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="commutativity/swap-with-two-argument-proofs scripts"><title>Unit test commutativity/swap-with-two-argument-proofs (rule commutativity)
 Input: lean/python/data/arena/rules/commutativity/swap-with-two-argument-proofs/input.smt2
 Exercises: Two changed arguments require binary-premise congruence before the swap.
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   = over Bool: ACCEPT (expects ACCEPT)
-    step (g(a) == g(b)) == (g(b) == g(a)): accepted, mutant rejected</title><circle cx="647.6" cy="381.9" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="647.6" cy="381.9" r="1.9" fill="#34d399"/></g></a>
+    step (g(a) == g(b)) == (g(b) == g(a)): accepted, mutant rejected</title><circle cx="644.6" cy="383.7" r="2.02" fill="#111827" fill-opacity="0"/><circle cx="644.6" cy="383.7" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/commutativity/swapped-array-equality" target="_blank" aria-label="commutativity/swapped-array-equality, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="commutativity/swapped-array-equality scripts"><title>Unit test commutativity/swapped-array-equality (rule commutativity)
 Input: lean/python/data/arena/rules/commutativity/swapped-array-equality/input.smt2
 Exercises: Swap equality of entire arrays without using a pointwise select.
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   = over Bool: ACCEPT (expects ACCEPT)
-    step (b == a) == (a == b): accepted, mutant rejected</title><circle cx="643.8" cy="384.3" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="643.8" cy="384.3" r="1.9" fill="#34d399"/></g></a>
+    step (b == a) == (a == b): accepted, mutant rejected</title><circle cx="641.7" cy="386.6" r="2.02" fill="#111827" fill-opacity="0"/><circle cx="641.7" cy="386.6" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/commutativity/swapped-array-extensionality-index" target="_blank" aria-label="commutativity/swapped-array-extensionality-index, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="commutativity/swapped-array-extensionality-index scripts"><title>Unit test commutativity/swapped-array-extensionality-index (rule commutativity)
 Input: lean/python/data/arena/rules/commutativity/swapped-array-extensionality-index/input.smt2
 Exercises: Swapping the arrays preserves their indexed extensionality witness, a non-Boolean result.
 Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
   array-ext: UNSUPPORTED
     step Ext(y, x) == Ext(x, y): unsupported, mutant unsupported
-      unsupported arithmetic operator: array-ext</title><circle cx="641.0" cy="387.6" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="641.0" cy="387.6" r="1.9" fill="#c084fc"/></g></a>
+      unsupported arithmetic operator: array-ext</title><circle cx="639.7" cy="390.1" r="2.02" fill="#111827" fill-opacity="0"/><circle cx="639.7" cy="390.1" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/commutativity/swapped-bitvector-equality" target="_blank" aria-label="commutativity/swapped-bitvector-equality, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="commutativity/swapped-bitvector-equality scripts"><title>Unit test commutativity/swapped-bitvector-equality (rule commutativity)
 Input: lean/python/data/arena/rules/commutativity/swapped-bitvector-equality/input.smt2
 Exercises: Swap equality between whole bit-vector operands.
 Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
   = over Bool: UNSUPPORTED
     step (y == x) == (x == y): unsupported, mutant unsupported
-      unsupported sort: BitVec(8)</title><circle cx="639.1" cy="391.6" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="639.1" cy="391.6" r="1.9" fill="#c084fc"/></g></a>
+      unsupported sort: BitVec(8)</title><circle cx="638.6" cy="394.0" r="2.02" fill="#111827" fill-opacity="0"/><circle cx="638.6" cy="394.0" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/commutativity/swapped-datatype-equality" target="_blank" aria-label="commutativity/swapped-datatype-equality, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="commutativity/swapped-datatype-equality scripts"><title>Unit test commutativity/swapped-datatype-equality (rule commutativity)
 Input: lean/python/data/arena/rules/commutativity/swapped-datatype-equality/input.smt2
 Exercises: Swap equality on an algebraic datatype before choosing any constructor.
 Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
   = over Bool: UNSUPPORTED
     step (b == a) == (a == b): unsupported, mutant unsupported
-      not expressible in SMT-LIB: b&#x27;(error &quot;line 1 column 19: Invalid function declaration: unknown sort \&#x27;D\&#x27;&quot;)\n(error &quot;line 2 column 18: Invalid function declarati</title><circle cx="638.5" cy="396.0" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="638.5" cy="396.0" r="1.9" fill="#c084fc"/></g></a>
+      not expressible in SMT-LIB: b&#x27;(error &quot;line 1 column 19: Invalid function declaration: unknown sort \&#x27;D\&#x27;&quot;)\n(error &quot;line 2 column 18: Invalid function declarati</title><circle cx="638.6" cy="398.0" r="2.02" fill="#111827" fill-opacity="0"/><circle cx="638.6" cy="398.0" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/commutativity/swapped-equality" target="_blank" aria-label="commutativity/swapped-equality, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="commutativity/swapped-equality scripts"><title>Unit test commutativity/swapped-equality (rule commutativity)
 Input: lean/python/data/arena/rules/commutativity/swapped-equality/input.smt2
 Exercises: an uninterpreted predicate applied to an Int equality and to its swap
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   = over Int: ACCEPT (expects ACCEPT)
-    step (y == x) == (x == y): accepted, mutant rejected</title><circle cx="639.1" cy="400.4" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="639.1" cy="400.4" r="1.9" fill="#34d399"/></g></a>
+    step (y == x) == (x == y): accepted, mutant rejected</title><circle cx="639.7" cy="401.9" r="2.02" fill="#111827" fill-opacity="0"/><circle cx="639.7" cy="401.9" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/commutativity/swapped-fp-comparison" target="_blank" aria-label="commutativity/swapped-fp-comparison, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="commutativity/swapped-fp-comparison scripts"><title>Unit test commutativity/swapped-fp-comparison (rule commutativity)
 Input: lean/python/data/arena/rules/commutativity/swapped-fp-comparison/input.smt2
-Exercises: IEEE fp.eq lowering reaches swaps of sign, exponent and significand slice equalities.
+Exercises: Bit-vector equality swap variant: fp.eq lowering supplies the slice equalities; the swaps are not floating-point steps.
 Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
   = over Bool: UNSUPPORTED
     step (Extract(22, 0, bv_wrap(y)) == Extract(22, 0, bv_wrap(x))) == (Extract(22, 0, bv_wrap(x)) == Extract(22, 0, bv: unsupported, mutant unsupported
       not expressible in SMT-LIB: b&#x27;(error &quot;line 3 column 53: unknown constant bv_wrap ((_ FloatingPoint 8 24)) &quot;)\n&#x27;
     step (Extract(30, 23, bv_wrap(y)) == Extract(30, 23, bv_wrap(x))) == (Extract(30, 23, bv_wrap(x)) == Extract(30, 23: unsupported, mutant unsupported
-      not expressible in SMT-LIB: b&#x27;(error &quot;line 3 column 54: unknown constant bv_wrap ((_ FloatingPoint 8 24)) &quot;)\n&#x27;</title><circle cx="641.0" cy="404.4" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="641.0" cy="404.4" r="1.9" fill="#c084fc"/></g></a>
+      not expressible in SMT-LIB: b&#x27;(error &quot;line 3 column 54: unknown constant bv_wrap ((_ FloatingPoint 8 24)) &quot;)\n&#x27;</title><circle cx="641.7" cy="405.4" r="2.02" fill="#111827" fill-opacity="0"/><circle cx="641.7" cy="405.4" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/commutativity/swapped-real-equality" target="_blank" aria-label="commutativity/swapped-real-equality, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="commutativity/swapped-real-equality scripts"><title>Unit test commutativity/swapped-real-equality (rule commutativity)
 Input: lean/python/data/arena/rules/commutativity/swapped-real-equality/input.smt2
 Exercises: Swap a binary Real equality used as a predicate argument.
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   = over Real: ACCEPT (expects ACCEPT)
-    step (y == x) == (x == y): accepted, mutant rejected</title><circle cx="643.8" cy="407.7" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="643.8" cy="407.7" r="1.9" fill="#34d399"/></g></a>
+    step (y == x) == (x == y): accepted, mutant rejected</title><circle cx="644.6" cy="408.3" r="2.02" fill="#111827" fill-opacity="0"/><circle cx="644.6" cy="408.3" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/commutativity/swapped-set-intersection" target="_blank" aria-label="commutativity/swapped-set-intersection, scripts (proof_to_lean.py + Lean kernel): FAIL"><g data-rule="commutativity/swapped-set-intersection scripts"><title>Unit test commutativity/swapped-set-intersection (rule commutativity)
 Input: lean/python/data/arena/rules/commutativity/swapped-set-intersection/input.smt2
 Exercises: Swap the arrays of a set intersection lowered to a binary map of Boolean and.
 Route: scripts (proof_to_lean.py + Lean kernel): FAIL
   map: FAIL
     step Map(and, b, a) == Map(and, a, b): rejected, mutant rejected
-      commutativity over a non-commutative operator at node 6</title><circle cx="647.6" cy="410.1" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="647.6" cy="410.1" r="1.9" fill="#f87171"/></g></a>
+      commutativity over a non-commutative operator at node 6</title><circle cx="648.1" cy="410.3" r="2.02" fill="#111827" fill-opacity="0"/><circle cx="648.1" cy="410.3" r="1.9" fill="#f87171"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/commutativity/swapped-set-union" target="_blank" aria-label="commutativity/swapped-set-union, scripts (proof_to_lean.py + Lean kernel): FAIL"><g data-rule="commutativity/swapped-set-union scripts"><title>Unit test commutativity/swapped-set-union (rule commutativity)
 Input: lean/python/data/arena/rules/commutativity/swapped-set-union/input.smt2
 Exercises: Swap the arrays of a set union lowered to a binary map of Boolean or.
 Route: scripts (proof_to_lean.py + Lean kernel): FAIL
   map: FAIL
     step Map(or, b, a) == Map(or, a, b): rejected, mutant rejected
-      commutativity over a non-commutative operator at node 6</title><circle cx="651.8" cy="411.3" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="651.8" cy="411.3" r="1.9" fill="#f87171"/></g></a>
+      commutativity over a non-commutative operator at node 6</title><circle cx="652.0" cy="411.4" r="2.02" fill="#111827" fill-opacity="0"/><circle cx="652.0" cy="411.4" r="1.9" fill="#f87171"/></g></a>
 <g data-rule="distributivity"><title>distributivity: distributes one operator over another
 Group: Propositional reasoning
 Scripts: NO CASE; verified checker: N/A
@@ -1348,7 +1355,7 @@ No unit test makes Z3 use this rule yet: add one to lean/python/data/arena/rules
 <text x="150.0" y="619.0" font-size="10" text-anchor="middle" fill="#e5e7eb">rewrite*</text>
 </g>
 <text x="444" y="542" font-size="17" fill="#e5e7eb">Theory lemmas</text>
-<text x="444" y="562" font-size="12" fill="#94a3b8">8 rules (8 tested), 24 tests (21 aimed); accept: scripts 6, verified n/a</text>
+<text x="444" y="562" font-size="12" fill="#94a3b8">8 rules (8 tested), 26 tests (23 aimed); accept: scripts 6, verified n/a</text>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/th-lemma-arith-farkas" target="_blank" aria-label="th-lemma arith farkas: scripts ACCEPT, verified checker N/A"><g data-rule="th-lemma arith farkas"><title>th-lemma arith farkas: linear arithmetic conflict with Farkas coefficients
 Group: Theory lemmas
 Scripts: ACCEPT; verified checker: N/A
@@ -1486,7 +1493,7 @@ Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
 Group: Theory lemmas
 Scripts: PARTIAL; verified checker: N/A
 Classes of its steps (scripts / verified, steps):
-  Bool, empty: PARTIAL / N/A, 11
+  Bool, empty: PARTIAL / N/A, 13
   Int, unit: ACCEPT / N/A, 2
   Real, unit: ACCEPT / N/A, 1
 Unit tests (scripts / verified):
@@ -1500,6 +1507,8 @@ Unit tests (scripts / verified):
   th-lemma-arith-lp-linear/monomial-interval-premise: UNSUPPORTED / -
   th-lemma-arith-lp-linear/opposite-row-coefficients: ACCEPT / -
   th-lemma-arith-lp-linear/proportional-row-bounds: ACCEPT / -
+  th-lemma-arith-lp-linear/row-with-integer-tightening: ACCEPT / -
+  th-lemma-arith-lp-linear/row-with-monomial-upper-bound: UNSUPPORTED / -
   th-lemma-arith-lp-linear/strict-weighted-real: ACCEPT / -</title><rect x="528.0" y="641.0" width="84" height="62" fill="#111827" fill-opacity="0"/><path d="M570.0 649.0a11 11 0 0 0 0 22 Z" fill="#fb923c"/><path d="M570.0 649.0a11 11 0 0 1 0 22 Z" fill="#374151"/><circle cx="570.0" cy="660.0" r="11" fill="none" stroke="#94a3b8" stroke-width="0.6"/><line x1="570.0" y1="649.0" x2="570.0" y2="671.0" stroke="#111827" stroke-width="0.8"/><text x="570.0" y="685.0" font-size="10" text-anchor="middle" fill="#e5e7eb">lp-linear</text></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/th-lemma-arith-lp-linear/affine-monomial-bound" target="_blank" aria-label="th-lemma-arith-lp-linear/affine-monomial-bound, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="th-lemma-arith-lp-linear/affine-monomial-bound scripts"><title>Unit test th-lemma-arith-lp-linear/affine-monomial-bound (rule th-lemma arith lp-linear)
 Input: lean/python/data/arena/rules/th-lemma-arith-lp-linear/affine-monomial-bound/input.smt2
@@ -1508,32 +1517,32 @@ Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   Bool, empty: ACCEPT (expects ACCEPT)
     step False: accepted, mutant rejected
   Real, unit: ACCEPT (expects ACCEPT)
-    step 1*x &lt;= 1: accepted, mutant rejected</title><circle cx="567.8" cy="644.7" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="567.8" cy="644.7" r="1.9" fill="#34d399"/></g></a>
+    step 1*x &lt;= 1: accepted, mutant rejected</title><circle cx="568.1" cy="644.6" r="1.87" fill="#111827" fill-opacity="0"/><circle cx="568.1" cy="644.6" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/th-lemma-arith-lp-linear/euf-equality-in-row" target="_blank" aria-label="th-lemma-arith-lp-linear/euf-equality-in-row, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="th-lemma-arith-lp-linear/euf-equality-in-row scripts"><title>Unit test th-lemma-arith-lp-linear/euf-equality-in-row (rule th-lemma arith lp-linear)
 Input: lean/python/data/arena/rules/th-lemma-arith-lp-linear/euf-equality-in-row/input.smt2
-Exercises: A Real refutation combines bounds on distinct affine terms linked by a shared equality.
+Exercises: Real row variant: triangle-eq first orients the EUF equality into an ordinary lp-input inequality.
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   Bool, empty: ACCEPT (expects ACCEPT)
-    step False: accepted, mutant rejected</title><circle cx="563.6" cy="645.9" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="563.6" cy="645.9" r="1.9" fill="#34d399"/></g></a>
+    step False: accepted, mutant rejected</title><circle cx="564.5" cy="645.5" r="1.87" fill="#111827" fill-opacity="0"/><circle cx="564.5" cy="645.5" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/th-lemma-arith-lp-linear/four-bound-row" target="_blank" aria-label="th-lemma-arith-lp-linear/four-bound-row, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="th-lemma-arith-lp-linear/four-bound-row scripts"><title>Unit test th-lemma-arith-lp-linear/four-bound-row (rule th-lemma arith lp-linear)
 Input: lean/python/data/arena/rules/th-lemma-arith-lp-linear/four-bound-row/input.smt2
 Exercises: A three-column sum and three individual lower bounds produce a four-premise conflict.
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   Bool, empty: ACCEPT (expects ACCEPT)
-    step False: accepted, mutant rejected</title><circle cx="559.8" cy="648.3" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="559.8" cy="648.3" r="1.9" fill="#34d399"/></g></a>
+    step False: accepted, mutant rejected</title><circle cx="561.2" cy="647.2" r="1.87" fill="#111827" fill-opacity="0"/><circle cx="561.2" cy="647.2" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/th-lemma-arith-lp-linear/fractional-row-weight" target="_blank" aria-label="th-lemma-arith-lp-linear/fractional-row-weight, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="th-lemma-arith-lp-linear/fractional-row-weight scripts"><title>Unit test th-lemma-arith-lp-linear/fractional-row-weight (rule th-lemma arith lp-linear)
 Input: lean/python/data/arena/rules/th-lemma-arith-lp-linear/fractional-row-weight/input.smt2
-Exercises: A Real row refutation exports a nonintegral multiplier for a lower-bound premise.
+Exercises: Real row variant: a nonintegral multiplier on an lp-input bound uses the same row-conflict path.
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   Bool, empty: ACCEPT (expects ACCEPT)
-    step False: accepted, mutant rejected</title><circle cx="557.0" cy="651.6" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="557.0" cy="651.6" r="1.9" fill="#34d399"/></g></a>
+    step False: accepted, mutant rejected</title><circle cx="558.4" cy="649.7" r="1.87" fill="#111827" fill-opacity="0"/><circle cx="558.4" cy="649.7" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/th-lemma-arith-lp-linear/int-sum-bounds" target="_blank" aria-label="th-lemma-arith-lp-linear/int-sum-bounds, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="th-lemma-arith-lp-linear/int-sum-bounds scripts"><title>Unit test th-lemma-arith-lp-linear/int-sum-bounds (rule th-lemma arith lp-linear)
 Input: lean/python/data/arena/rules/th-lemma-arith-lp-linear/int-sum-bounds/input.smt2
 Exercises: A lower bound on an Int sum contradicts upper bounds on its summands.
 Shared input, not aimed at this rule: also th-lemma-arith-farkas/int-sum-bounds, th-lemma-arith-lp-input/int-sum-bounds
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   Bool, empty: ACCEPT (expects ACCEPT)
-    step False: accepted, mutant rejected</title><circle cx="555.1" cy="655.6" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="555.1" cy="655.6" r="1.9" fill="#34d399"/></g></a>
+    step False: accepted, mutant rejected</title><circle cx="556.3" cy="652.8" r="1.87" fill="#111827" fill-opacity="0"/><circle cx="556.3" cy="652.8" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/th-lemma-arith-lp-linear/integer-row-parity" target="_blank" aria-label="th-lemma-arith-lp-linear/integer-row-parity, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="th-lemma-arith-lp-linear/integer-row-parity scripts"><title>Unit test th-lemma-arith-lp-linear/integer-row-parity (rule th-lemma arith lp-linear)
 Input: lean/python/data/arena/rules/th-lemma-arith-lp-linear/integer-row-parity/input.smt2
 Exercises: Two Int equations give a row identity, opposite derived bounds, and a conflict between their integer tightenings.
@@ -1542,38 +1551,51 @@ Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
     step False: accepted, mutant rejected
   Int, unit: ACCEPT (expects ACCEPT)
     step 2*x + -2*z &lt;= -1: accepted, mutant rejected
-    step 2*x + -2*z &gt;= -1: accepted, mutant rejected</title><circle cx="554.5" cy="660.0" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="554.5" cy="660.0" r="1.9" fill="#34d399"/></g></a>
+    step 2*x + -2*z &gt;= -1: accepted, mutant rejected</title><circle cx="555.0" cy="656.3" r="1.87" fill="#111827" fill-opacity="0"/><circle cx="555.0" cy="656.3" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/th-lemma-arith-lp-linear/mixed-int-real-row" target="_blank" aria-label="th-lemma-arith-lp-linear/mixed-int-real-row, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="th-lemma-arith-lp-linear/mixed-int-real-row scripts"><title>Unit test th-lemma-arith-lp-linear/mixed-int-real-row (rule th-lemma arith lp-linear)
 Input: lean/python/data/arena/rules/th-lemma-arith-lp-linear/mixed-int-real-row/input.smt2
 Exercises: A Real tableau row combines an Int lower bound through to_real with a Real lower bound.
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   Bool, empty: ACCEPT (expects ACCEPT)
-    step False: accepted, mutant rejected</title><circle cx="555.1" cy="664.4" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="555.1" cy="664.4" r="1.9" fill="#34d399"/></g></a>
+    step False: accepted, mutant rejected</title><circle cx="554.5" cy="660.0" r="1.87" fill="#111827" fill-opacity="0"/><circle cx="554.5" cy="660.0" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/th-lemma-arith-lp-linear/monomial-interval-premise" target="_blank" aria-label="th-lemma-arith-lp-linear/monomial-interval-premise, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="th-lemma-arith-lp-linear/monomial-interval-premise scripts"><title>Unit test th-lemma-arith-lp-linear/monomial-interval-premise (rule th-lemma arith lp-linear)
 Input: lean/python/data/arena/rules/th-lemma-arith-lp-linear/monomial-interval-premise/input.smt2
 Exercises: A linear contradiction combines the asserted product lower bound with a derived monomial interval upper bound.
 Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
   Bool, empty: UNSUPPORTED
     step False: unsupported, mutant unsupported
-      nonlinear multiplication is supported over Int only: a product of Real terms is not certified</title><circle cx="557.0" cy="668.4" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="557.0" cy="668.4" r="1.9" fill="#c084fc"/></g></a>
+      nonlinear multiplication is supported over Int only: a product of Real terms is not certified</title><circle cx="555.0" cy="663.7" r="1.87" fill="#111827" fill-opacity="0"/><circle cx="555.0" cy="663.7" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/th-lemma-arith-lp-linear/opposite-row-coefficients" target="_blank" aria-label="th-lemma-arith-lp-linear/opposite-row-coefficients, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="th-lemma-arith-lp-linear/opposite-row-coefficients scripts"><title>Unit test th-lemma-arith-lp-linear/opposite-row-coefficients (rule th-lemma arith lp-linear)
 Input: lean/python/data/arena/rules/th-lemma-arith-lp-linear/opposite-row-coefficients/input.smt2
 Exercises: A signed tableau row needs an upper witness for x and a lower witness for y.
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   Bool, empty: ACCEPT (expects ACCEPT)
-    step False: accepted, mutant rejected</title><circle cx="559.8" cy="671.7" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="559.8" cy="671.7" r="1.9" fill="#34d399"/></g></a>
+    step False: accepted, mutant rejected</title><circle cx="556.3" cy="667.2" r="1.87" fill="#111827" fill-opacity="0"/><circle cx="556.3" cy="667.2" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/th-lemma-arith-lp-linear/proportional-row-bounds" target="_blank" aria-label="th-lemma-arith-lp-linear/proportional-row-bounds, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="th-lemma-arith-lp-linear/proportional-row-bounds scripts"><title>Unit test th-lemma-arith-lp-linear/proportional-row-bounds (rule th-lemma arith lp-linear)
 Input: lean/python/data/arena/rules/th-lemma-arith-lp-linear/proportional-row-bounds/input.smt2
 Exercises: Two proportional but differently scaled affine rows alone suffice for a weighted contradiction.
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   Bool, empty: ACCEPT (expects ACCEPT)
-    step False: accepted, mutant rejected</title><circle cx="563.6" cy="674.1" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="563.6" cy="674.1" r="1.9" fill="#34d399"/></g></a>
+    step False: accepted, mutant rejected</title><circle cx="558.4" cy="670.3" r="1.87" fill="#111827" fill-opacity="0"/><circle cx="558.4" cy="670.3" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/th-lemma-arith-lp-linear/row-with-integer-tightening" target="_blank" aria-label="th-lemma-arith-lp-linear/row-with-integer-tightening, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="th-lemma-arith-lp-linear/row-with-integer-tightening scripts"><title>Unit test th-lemma-arith-lp-linear/row-with-integer-tightening (rule th-lemma arith lp-linear)
+Input: lean/python/data/arena/rules/th-lemma-arith-lp-linear/row-with-integer-tightening/input.smt2
+Exercises: A three-premise Int row conflict combines input bounds with an integer tightening.
+Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
+  Bool, empty: ACCEPT (expects ACCEPT)
+    step False: accepted, mutant rejected</title><circle cx="561.2" cy="672.8" r="1.87" fill="#111827" fill-opacity="0"/><circle cx="561.2" cy="672.8" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/th-lemma-arith-lp-linear/row-with-monomial-upper-bound" target="_blank" aria-label="th-lemma-arith-lp-linear/row-with-monomial-upper-bound, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="th-lemma-arith-lp-linear/row-with-monomial-upper-bound scripts"><title>Unit test th-lemma-arith-lp-linear/row-with-monomial-upper-bound (rule th-lemma arith lp-linear)
+Input: lean/python/data/arena/rules/th-lemma-arith-lp-linear/row-with-monomial-upper-bound/input.smt2
+Exercises: A three-premise Real tableau row combines a derived monomial interval with two input bounds.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  Bool, empty: UNSUPPORTED
+    step False: unsupported, mutant unsupported
+      nonlinear multiplication is supported over Int only: a product of Real terms is not certified</title><circle cx="564.5" cy="674.5" r="1.87" fill="#111827" fill-opacity="0"/><circle cx="564.5" cy="674.5" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/th-lemma-arith-lp-linear/strict-weighted-real" target="_blank" aria-label="th-lemma-arith-lp-linear/strict-weighted-real, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="th-lemma-arith-lp-linear/strict-weighted-real scripts"><title>Unit test th-lemma-arith-lp-linear/strict-weighted-real (rule th-lemma arith lp-linear)
 Input: lean/python/data/arena/rules/th-lemma-arith-lp-linear/strict-weighted-real/input.smt2
 Exercises: A strict Real lower bound supplies the infinitesimal in a weighted row conflict at equality.
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   Bool, empty: ACCEPT (expects ACCEPT)
-    step False: accepted, mutant rejected</title><circle cx="567.8" cy="675.3" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="567.8" cy="675.3" r="1.9" fill="#34d399"/></g></a>
+    step False: accepted, mutant rejected</title><circle cx="568.1" cy="675.4" r="1.87" fill="#111827" fill-opacity="0"/><circle cx="568.1" cy="675.4" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/th-lemma-array" target="_blank" aria-label="th-lemma array: scripts UNSUPPORTED, verified checker N/A"><g data-rule="th-lemma array"><title>th-lemma array: an array axiom: read over write, extensionality
 Group: Theory lemmas
 Scripts: UNSUPPORTED; verified checker: N/A
@@ -3893,7 +3915,7 @@ No unit test makes Z3 use this rule yet: add one to lean/python/data/arena/rules
 <tr><td><code>def-axiom</code></td><td>Propositional reasoning</td><td>a Tseitin clause of a Boolean connective</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td><span class="s" style="background:#374151"></span>N/A</td><td>7/7</td><td>6: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/def-axiom/bool-iff" target="_blank"><code class="shared" title="input shared with asserted/bool-iff, unit-resolution/bool-iff">bool-iff</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/def-axiom/bool-ite" target="_blank"><code class="shared" title="input shared with asserted/bool-ite">bool-ite</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/def-axiom/bool-xor" target="_blank"><code class="shared" title="input shared with asserted/bool-xor">bool-xor</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/def-axiom/distinct-triple" target="_blank"><code>distinct-triple</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/def-axiom/ite-term-argument" target="_blank"><code>ite-term-argument</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/def-axiom/or-of-and" target="_blank"><code>or-of-and</code></a></td></tr>
 <tr><td><code>iff-true</code></td><td>Propositional reasoning</td><td>from p, p = true</td><td><span class="s" style="border:1px dashed #64748b;box-sizing:border-box"></span>NO CASE</td><td><span class="s" style="background:#374151"></span>N/A</td><td>-</td><td>none yet (<code>lean/python/data/arena/rules/iff-true/TEST/</code>)</td></tr>
 <tr><td><code>iff-false</code></td><td>Propositional reasoning</td><td>from not p, p = false</td><td><span class="s" style="border:1px dashed #64748b;box-sizing:border-box"></span>NO CASE</td><td><span class="s" style="background:#374151"></span>N/A</td><td>-</td><td>none yet (<code>lean/python/data/arena/rules/iff-false/TEST/</code>)</td></tr>
-<tr><td><code>commutativity</code></td><td>Propositional reasoning</td><td>swaps the arguments of a commutative operator</td><td><span class="s" style="background:#fb923c"></span>PARTIAL</td><td><span class="s" style="background:#374151"></span>N/A</td><td>2/5</td><td>11: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/commutativity/swap-with-one-argument-proof" target="_blank"><code>swap-with-one-argument-proof</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/commutativity/swap-with-two-argument-proofs" target="_blank"><code>swap-with-two-argument-proofs</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/commutativity/swapped-array-equality" target="_blank"><code>swapped-array-equality</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/commutativity/swapped-array-extensionality-index" target="_blank"><code>swapped-array-extensionality-index</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/commutativity/swapped-bitvector-equality" target="_blank"><code>swapped-bitvector-equality</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/commutativity/swapped-datatype-equality" target="_blank"><code>swapped-datatype-equality</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/commutativity/swapped-equality" target="_blank"><code>swapped-equality</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/commutativity/swapped-fp-comparison" target="_blank"><code>swapped-fp-comparison</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/commutativity/swapped-real-equality" target="_blank"><code>swapped-real-equality</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/commutativity/swapped-set-intersection" target="_blank"><code>swapped-set-intersection</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/commutativity/swapped-set-union" target="_blank"><code>swapped-set-union</code></a></td></tr>
+<tr><td><code>commutativity</code></td><td>Propositional reasoning</td><td>swaps the arguments of a commutative operator</td><td><span class="s" style="background:#fb923c"></span>PARTIAL</td><td><span class="s" style="background:#374151"></span>N/A</td><td>2/5</td><td>12: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/commutativity/swap-with-one-argument-proof" target="_blank"><code>swap-with-one-argument-proof</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/commutativity/swap-with-second-argument-proof" target="_blank"><code>swap-with-second-argument-proof</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/commutativity/swap-with-two-argument-proofs" target="_blank"><code>swap-with-two-argument-proofs</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/commutativity/swapped-array-equality" target="_blank"><code>swapped-array-equality</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/commutativity/swapped-array-extensionality-index" target="_blank"><code>swapped-array-extensionality-index</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/commutativity/swapped-bitvector-equality" target="_blank"><code>swapped-bitvector-equality</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/commutativity/swapped-datatype-equality" target="_blank"><code>swapped-datatype-equality</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/commutativity/swapped-equality" target="_blank"><code>swapped-equality</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/commutativity/swapped-fp-comparison" target="_blank"><code>swapped-fp-comparison</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/commutativity/swapped-real-equality" target="_blank"><code>swapped-real-equality</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/commutativity/swapped-set-intersection" target="_blank"><code>swapped-set-intersection</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/commutativity/swapped-set-union" target="_blank"><code>swapped-set-union</code></a></td></tr>
 <tr><td><code>distributivity</code></td><td>Propositional reasoning</td><td>distributes one operator over another</td><td><span class="s" style="border:1px dashed #64748b;box-sizing:border-box"></span>NO CASE</td><td><span class="s" style="background:#374151"></span>N/A</td><td>-</td><td>none yet (<code>lean/python/data/arena/rules/distributivity/TEST/</code>)</td></tr>
 <tr><td><code>intro-def</code></td><td>Propositional reasoning</td><td>introduces a name for a term</td><td><span class="s" style="border:1px dashed #64748b;box-sizing:border-box"></span>NO CASE</td><td><span class="s" style="background:#374151"></span>N/A</td><td>-</td><td>none yet (<code>lean/python/data/arena/rules/intro-def/TEST/</code>)</td></tr>
 <tr><td><code>apply-def</code></td><td>Propositional reasoning</td><td>replaces a term by its introduced name</td><td><span class="s" style="border:1px dashed #64748b;box-sizing:border-box"></span>NO CASE</td><td><span class="s" style="background:#374151"></span>N/A</td><td>-</td><td>none yet (<code>lean/python/data/arena/rules/apply-def/TEST/</code>)</td></tr>
@@ -3911,7 +3933,7 @@ No unit test makes Z3 use this rule yet: add one to lean/python/data/arena/rules
 <tr><td><code>th-lemma arith implied-eq</code></td><td>Theory lemmas</td><td>an equality implied by arithmetic, for congruence</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td><span class="s" style="background:#374151"></span>N/A</td><td>1/1</td><td>1: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/th-lemma-arith-implied-eq/int-bounds-congruence" target="_blank"><code>int-bounds-congruence</code></a></td></tr>
 <tr><td><code>th-lemma arith</code></td><td>Theory lemmas</td><td>an arithmetic lemma without a hint</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td><span class="s" style="background:#374151"></span>N/A</td><td>1/1</td><td>1: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/th-lemma-arith/int-div-bound" target="_blank"><code>int-div-bound</code></a></td></tr>
 <tr><td><code>th-lemma arith lp-input</code></td><td>Theory lemmas</td><td>an input bound of the LP solver&#x27;s explanation</td><td><span class="s" style="background:#34d399"></span>ACCEPT</td><td><span class="s" style="background:#374151"></span>N/A</td><td>2/2</td><td>2: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/th-lemma-arith-lp-input/int-sum-bounds" target="_blank"><code class="shared" title="input shared with th-lemma-arith-farkas/int-sum-bounds, th-lemma-arith-lp-linear/int-sum-bounds">int-sum-bounds</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/th-lemma-arith-lp-input/real-sum-bounds" target="_blank"><code>real-sum-bounds</code></a></td></tr>
-<tr><td><code>th-lemma arith lp-linear</code></td><td>Theory lemmas</td><td>a linear combination of the LP solver&#x27;s explanation</td><td><span class="s" style="background:#fb923c"></span>PARTIAL</td><td><span class="s" style="background:#374151"></span>N/A</td><td>2/3</td><td>11: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/th-lemma-arith-lp-linear/affine-monomial-bound" target="_blank"><code>affine-monomial-bound</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/th-lemma-arith-lp-linear/euf-equality-in-row" target="_blank"><code>euf-equality-in-row</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/th-lemma-arith-lp-linear/four-bound-row" target="_blank"><code>four-bound-row</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/th-lemma-arith-lp-linear/fractional-row-weight" target="_blank"><code>fractional-row-weight</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/th-lemma-arith-lp-linear/int-sum-bounds" target="_blank"><code class="shared" title="input shared with th-lemma-arith-farkas/int-sum-bounds, th-lemma-arith-lp-input/int-sum-bounds">int-sum-bounds</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/th-lemma-arith-lp-linear/integer-row-parity" target="_blank"><code>integer-row-parity</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/th-lemma-arith-lp-linear/mixed-int-real-row" target="_blank"><code>mixed-int-real-row</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/th-lemma-arith-lp-linear/monomial-interval-premise" target="_blank"><code>monomial-interval-premise</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/th-lemma-arith-lp-linear/opposite-row-coefficients" target="_blank"><code>opposite-row-coefficients</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/th-lemma-arith-lp-linear/proportional-row-bounds" target="_blank"><code>proportional-row-bounds</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/th-lemma-arith-lp-linear/strict-weighted-real" target="_blank"><code>strict-weighted-real</code></a></td></tr>
+<tr><td><code>th-lemma arith lp-linear</code></td><td>Theory lemmas</td><td>a linear combination of the LP solver&#x27;s explanation</td><td><span class="s" style="background:#fb923c"></span>PARTIAL</td><td><span class="s" style="background:#374151"></span>N/A</td><td>2/3</td><td>13: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/th-lemma-arith-lp-linear/affine-monomial-bound" target="_blank"><code>affine-monomial-bound</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/th-lemma-arith-lp-linear/euf-equality-in-row" target="_blank"><code>euf-equality-in-row</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/th-lemma-arith-lp-linear/four-bound-row" target="_blank"><code>four-bound-row</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/th-lemma-arith-lp-linear/fractional-row-weight" target="_blank"><code>fractional-row-weight</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/th-lemma-arith-lp-linear/int-sum-bounds" target="_blank"><code class="shared" title="input shared with th-lemma-arith-farkas/int-sum-bounds, th-lemma-arith-lp-input/int-sum-bounds">int-sum-bounds</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/th-lemma-arith-lp-linear/integer-row-parity" target="_blank"><code>integer-row-parity</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/th-lemma-arith-lp-linear/mixed-int-real-row" target="_blank"><code>mixed-int-real-row</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/th-lemma-arith-lp-linear/monomial-interval-premise" target="_blank"><code>monomial-interval-premise</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/th-lemma-arith-lp-linear/opposite-row-coefficients" target="_blank"><code>opposite-row-coefficients</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/th-lemma-arith-lp-linear/proportional-row-bounds" target="_blank"><code>proportional-row-bounds</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/th-lemma-arith-lp-linear/row-with-integer-tightening" target="_blank"><code>row-with-integer-tightening</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/th-lemma-arith-lp-linear/row-with-monomial-upper-bound" target="_blank"><code>row-with-monomial-upper-bound</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/th-lemma-arith-lp-linear/strict-weighted-real" target="_blank"><code>strict-weighted-real</code></a></td></tr>
 <tr><td><code>th-lemma array</code></td><td>Theory lemmas</td><td>an array axiom: read over write, extensionality</td><td><span class="s" style="background:#c084fc"></span>UNSUPPORTED</td><td><span class="s" style="background:#374151"></span>N/A</td><td>0/1</td><td>1: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/th-lemma-array/store-read" target="_blank"><code>store-read</code></a></td></tr>
 <tr><td><code>nnf-pos</code></td><td>Quantifiers</td><td>negation normal form of a formula</td><td><span class="s" style="background:#c084fc"></span>UNSUPPORTED</td><td><span class="s" style="background:#374151"></span>N/A</td><td>0/4</td><td>11: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-pos/drop-negative-label" target="_blank"><code>drop-negative-label</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-pos/forall-after-outer-witness" target="_blank"><code>forall-after-outer-witness</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-pos/forall-binds-dependent-witness" target="_blank"><code>forall-binds-dependent-witness</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-pos/forall-bool-binder" target="_blank"><code>forall-bool-binder</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-pos/forall-explicit-pattern" target="_blank"><code>forall-explicit-pattern</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-pos/forall-filtered-pattern" target="_blank"><code>forall-filtered-pattern</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-pos/forall-instance" target="_blank"><code class="shared" title="input shared with mp-oeq/forall-instance, proof-bind/forall-instance, quant-inst/forall-instance, quant-intro/forall-instance">forall-instance</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-pos/forall-mixed-binders" target="_blank"><code>forall-mixed-binders</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-pos/forall-with-inner-universal" target="_blank"><code>forall-with-inner-universal</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-pos/iff-quantified-operands" target="_blank"><code>iff-quantified-operands</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-pos/ite-quantified-condition" target="_blank"><code>ite-quantified-condition</code></a></td></tr>
 <tr><td><code>nnf-neg</code></td><td>Quantifiers</td><td>negation normal form of a negated formula</td><td><span class="s" style="background:#c084fc"></span>UNSUPPORTED</td><td><span class="s" style="background:#374151"></span>N/A</td><td>0/8</td><td>13: <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-neg/binary-and" target="_blank"><code>binary-and</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-neg/binary-or-in-ite" target="_blank"><code>binary-or-in-ite</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-neg/double-negation-in-iff" target="_blank"><code>double-negation-in-iff</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-neg/drop-positive-label" target="_blank"><code>drop-positive-label</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-neg/exists-binds-dependent-witness" target="_blank"><code>exists-binds-dependent-witness</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-neg/exists-explicit-pattern" target="_blank"><code>exists-explicit-pattern</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-neg/exists-mixed-binders" target="_blank"><code>exists-mixed-binders</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-neg/flip-negative-label" target="_blank"><code>flip-negative-label</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-neg/iff-quantified-operands" target="_blank"><code>iff-quantified-operands</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-neg/ite-quantified-branch" target="_blank"><code>ite-quantified-branch</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-neg/negated-exists" target="_blank"><code>negated-exists</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-neg/ternary-and" target="_blank"><code>ternary-and</code></a>, <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/nnf-neg/ternary-or-with-ground-child" target="_blank"><code>ternary-or-with-ground-child</code></a></td></tr>
