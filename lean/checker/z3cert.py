@@ -833,7 +833,7 @@ class Log:
         return self.term(s) + 1  # signed node id + 1, so node 0 has a sign
 
     def steps(self):
-        """Yield (command, literals, hint, dependencies) for assume and infer."""
+        """Consume this log's single-pass reader, yielding assume and infer steps."""
         for c in self.commands:
             head = c[0]
             if head == "declare-sort":
