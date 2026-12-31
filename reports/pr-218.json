@@ -3,12 +3,12 @@
   "title": "Verify mixed Int/Real bounds in native Z3 certificates",
   "pr_url": "https://github.com/levnach/z3/pull/218",
   "page": "https://levnach.github.io/z3/reports/pr-218.html",
-  "merge_sha": "",
-  "date": "2026-12-31T16:15:13Z",
+  "merge_sha": "c8e209b9ed0f50a79ac80206e5129e23486de0d7",
+  "date": "2026-12-31T17:13:36Z",
   "iteration": 209,
   "summary": "HTML description of the pull request.",
-  "state": "OPEN",
-  "head_sha": "ce36bb87b887a31aac9cffc71612efbb3bea91ad",
+  "state": "MERGED",
+  "head_sha": "c8e209b9ed0f50a79ac80206e5129e23486de0d7",
   "base_sha": "59d4a5b98c594029913575bbc798c88f5c57089d",
   "repository": "levnach/z3"
 }

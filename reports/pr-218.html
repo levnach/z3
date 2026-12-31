@@ -2,9 +2,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
 </head><body><h1>Verify mixed Int/Real bounds in native Z3 certificates</h1>
-<p>Pull request <a href="https://github.com/levnach/z3/pull/218">#218</a>. Not merged. CI results are not inferred from local verification.</p>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/218">#218</a>, merged as <a href="https://github.com/levnach/z3/commit/c8e209b9ed0f50a79ac80206e5129e23486de0d7"><code>c8e209b9ed0f</code></a> on 2026-12-31T17:13:36Z.</p>
 <p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
-<pre>## Summary
+<pre>&lt;!-- loop-html-report --&gt;
+## HTML description
+
+[Read the HTML report](https://levnach.github.io/z3/reports/pr-218.html) | [View the HTML file](https://github.com/levnach/z3/blob/gh-pages/reports/pr-218.html)
+&lt;!-- /loop-html-report --&gt;
+
+## Summary
 
 Verify two native mixed Int/Real bound cut-outs that previously stopped at `ToReal`.
 The certificate normalizer reuses the Int operand&#x27;s exact value and retains the Real sort where the log reader needs it.
