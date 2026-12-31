@@ -1,5 +1,5 @@
 {
  "rule": "th-lemma arith lp-linear",
- "description": "A Real refutation combines bounds on distinct affine terms linked by a shared equality.",
+ "description": "Real row variant: triangle-eq first orients the EUF equality into an ordinary lp-input inequality.",
  "expect": {"scripts": {"Bool, empty": "ACCEPT"}}
 }
