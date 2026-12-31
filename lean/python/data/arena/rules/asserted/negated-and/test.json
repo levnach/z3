@@ -1,6 +1,6 @@
 {
  "rule": "asserted",
- "description": "an assertion of the input",
+ "description": "a negated conjunction refuted by both conjuncts",
  "expect": {
   "scripts": {
    "and": "ACCEPT",
