@@ -1,0 +1,68 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Verify legacy Boolean iff and ite assertions in the Lean Arena</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Verify legacy Boolean iff and ite assertions in the Lean Arena</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/215">#215</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+Route legacy propositional `asserted / iff` and `asserted / ite` cut-outs to the Arena&#x27;s verified checker.
+Cover both positive and negated assertions without changing the normalizer, certificate format, or Lean checker.
+All four target cut-outs are accepted by `z3check`; the normalizer rejects each satisfiable mutant.
+
+## Motivation
+
+Native Z3 proofs already contain these assertion steps, and the existing verified route can check their isolated certificates. The Arena scheduler omitted both classes, so the report showed no verified coverage even though the scripts route accepted the positive fixtures.
+
+## Changes
+
+- **Arena scheduler:** Send isolated propositional iff and ite assertions through the existing verified route. It still matches asserted leaves to the exact input and checks the closing unit resolution with RUP.
+- **Arena tests:** `test_asserted__bool_iff` and `test_asserted__bool_ite` failed on the pinned base (`0d0ff73bc0`) with `not routed / not routed`; both original fixtures remain unchanged from that commit. Add `test_asserted__negated_iff` and `test_asserted__negated_ite`. All four require `z3check` acceptance for the named conclusion and rejection of its mutant.
+- **Arena report:** Regenerate round 206. Only the `asserted` row changed apart from timings.
+
+| Rule | Fixtures aimed at the rule before → after | Genuine cut-outs accepted by `z3check` before → after | Code paths still not covered by the new fixtures |
+|---|---:|---:|---|
+| `asserted` | 13 → 15 (7 → 9 not shared with another rule) | 22 → 30; `iff`: 0 → 2, `ite`: 0 → 2 | Nested operands and chained equality; non-propositional assertions and `xor` still have no verified route. |
+
+## Verification
+
+From `lean/python`:
+
+```sh
+Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_arena.TestLeanArena.test_asserted__bool_iff
+Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_arena.TestLeanArena.test_asserted__bool_ite
+Z3_LEAN_ARENA_JOBS=1 Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_arena.TestLeanArena.test_asserted__negated_iff test_proof_to_lean_arena.TestLeanArena.test_asserted__negated_ite
+python3 lean_arena.py run --jobs 1 --round 206 --note &#x27;Verify both polarities of legacy Boolean equivalence and conditional assertions&#x27;
+python3 lean_arena.py record
+Z3_LEAN_ARENA_JOBS=1 Z3_LEAN_SLOW_TESTS=1 python3 -m unittest test_proof_to_lean_arena
+```
+
+The pins passed in 1.631 s and 1.595 s; the two negated cases passed in 2.809 s combined. All 289 reported fixtures met their expectations, and no mutant was accepted. The full Arena module passed all 301 tests. The one pre-existing scripts `FAIL` in the report is unchanged.
+
+From the repository root:
+
+```sh
+./scripts/check_lean.sh
+python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;
+python3 -m unittest discover -s /Users/levnach/dev/lean-loop/z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;
+Z3_LEAN_ARENA_JOBS=1 python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean*.py&#x27;
+git --no-pager diff --check 8c6d3037c6...HEAD
+```
+
+The Lean build passed (102 jobs); the certificate suite passed 134 tests, the z3test proof suite passed 50, and the diff check passed.
+
+Full proof discovery ran 1,314 tests in 1,477.583 s with 62 default-tier skips, eight failure reports, and one error. The eight chained checks printed `Lean checks passed` before sandbox policy denied the cleanup executable `/Users/levnach/.claude/rm-guard/13404e8d86991e53308c16bde318192d/rm`. The publication error reports exit 126 from the same `--chain` path. This matches the failure pattern reported before the review fixes; a clean local run requires allowing that executable in the sandbox policy.
+
+CI runs the four Arena cases in `.github/workflows/lean-proofs.yml`, job **Lean proof checks (shard 1)**, step **Check native proofs in Lean**, through the **Lean Arena inference rule tests** gate in `scripts/ci_lean_proofs.sh`.
+
+## Review
+
+- **Minor — negated inputs were untested.** Added `negated-iff` and `negated-ite` fixtures because the classifier strips an outer `not`. Both named negative conclusions were accepted by `z3check` and both mutants were rejected because the mutated asserted leaf was not an original assertion. Regenerated the Arena report without editing the positive pins.
+- No blockers, majors, or nits were reported.
+
+## Risks and follow-ups
+
+This improves coverage of isolated propositional assertions only. It does not add whole-proof equivalence or conditional rewrites, verified `xor` assertions, or non-propositional legacy source support.
+
+Generated with GitHub Copilot.
+</pre></body></html>
