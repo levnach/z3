@@ -60,3 +60,26 @@ class LogReadingMemoryTests(unittest.TestCase):
         self.assertLessEqual(long - short, 512 * 1024,
                              f"128 vs 4096 links: {short:,} vs {long:,} peak traced bytes "
                              "before the first replay step")
+
+    def test_multiline_commands_and_quoted_symbols(self):
+        z3cert, _ = checker_modules()
+        source = "(declare-const |p;\n()| Bool) (assert |p;\n()|) (assert (not |p;\n()|))"
+        log = """; Ignore unmatched delimiters here: ) |
+(declare-fun |p;
+()| () Bool) (assume
+  |p;
+()|)
+(assume (not |p;
+()|))
+(infer rup) ; trailing comment"""
+        certificate, stats, done = z3cert.certificate(source, log)
+        self.assertTrue(done, stats)
+        derived, failed, obligations, summary = z3check(certificate)
+        self.assertEqual((derived, failed, obligations), (True, 0, 0), summary)
+
+    def test_rejects_incomplete_syntax_after_empty_clause(self):
+        z3cert, _ = checker_modules()
+        for tail, error in ((")", "unexpected"), ("(infer", "unterminated expression"),
+                            ("(assume |p", "unterminated quoted symbol")):
+            with self.subTest(tail=tail), self.assertRaisesRegex(ValueError, error):
+                z3cert.certificate("(assert false)", "(assume)\n" + tail)
