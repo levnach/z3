@@ -1,0 +1,5 @@
+{
+ "rule": "log bound",
+ "description": "Three separate upper-bound premises propagate a bound on the whole real sum.",
+ "expect": {"verified": {"Real, unit": "ACCEPT"}}
+}

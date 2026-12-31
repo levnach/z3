@@ -1,0 +1,5 @@
+{
+ "rule": "log bound",
+ "description": "A lower bound on a difference uses a lower bound on the subtracted variable to refute upper bounds on x.",
+ "expect": {"verified": {"Int, unit": "ACCEPT"}}
+}

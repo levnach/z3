@@ -1,0 +1,5 @@
+{
+ "rule": "log bound",
+ "description": "A non-strict real lower bound propagates positive weaker lower-bound atoms.",
+ "expect": {"verified": {"Real, unit": "ACCEPT"}}
+}

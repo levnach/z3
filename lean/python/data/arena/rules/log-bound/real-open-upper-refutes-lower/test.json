@@ -1,0 +1,5 @@
+{
+ "rule": "log bound",
+ "description": "A strict real upper bound refutes a closed lower bound at the same endpoint.",
+ "expect": {"verified": {"Real, unit": "ACCEPT"}}
+}
