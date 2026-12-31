@@ -133,7 +133,7 @@ parallel campaign, run by id it checks only that test's input.
 
 <!-- lean-rules:start -->
 
-Measured 2026-12-31 19:34 UTC on revision `e75e0231d` with Z3 5.5.0 and Lean 4.34.0.
+Measured 2026-12-31 20:18 UTC on revision `861f3907d` with Z3 5.5.0 and Lean 4.34.0.
 
 [![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](https://z3prover.github.io/coz3/lean-arena.html)
 
@@ -844,7 +844,7 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `log-inst/one-instance` | `log inst` | the instance P(3) of a universal formula | aimed | 0/1 | 0/1 | meets |
 | `log-bv/addition-carry-output` | `log bv` | the high sum-bit alias contains a carry forced by the low two bits | aimed | 0/2 | 0/2 | meets |
 | `log-bv/complement-bit-alias` | `log bv` | bit2bool of a complemented vector aliases the negated bit already installed by bit blasting | aimed | 0/1 | 0/1 | meets |
-| `log-bv/int-to-bv-parity` | `log bv` | integer-to-vector bridge defines the low output bit by parity and the vector value by modular reduction | aimed | 0/1 | 0/1 | meets |
+| `log-bv/int-to-bv-parity` | `log bv` | a parity contradiction triggers the integer-to-vector bridge; the sampled units give its weighted sum and modular reduction, not its per-bit definitions | aimed | 0/1 | 0/1 | meets |
 | `log-bv/one-bit-slices` | `log bv` | equal 1-bit slices of two 1-bit vectors that an uninterpreted function separates | aimed | 0/1 | 1/1 | 1 classes, meets |
 | `log-bv/signed-order` | `log bv` | signed comparator definitions relate the sign bits to a reversed strict bound | aimed | 0/1 | 0/1 | meets |
 | `log-bv/three-summand-parity` | `log bv` | an explicit low bit of a three-summand addition is linked to the nested parity circuit | aimed | 0/1 | 0/1 | meets |
@@ -873,7 +873,7 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `log-eq2bit/repeated-sign-bit` | `log eq2bit` | the same sign bit propagates into two different positions of the equal sign-extended vector | aimed | 0/1 | 0/1 | meets |
 | `log-eq2bit/shifted-bit-index` | `log eq2bit` | a zero-filled left-shift result relates input bit zero to output bit one | aimed | 0/1 | 0/1 | meets |
 | `log-eq2bit/xor-output-bit` | `log eq2bit` | the propagated agreement relates an XOR gate output to one of its input bits | aimed | 0/1 | 0/1 | meets |
-| `log-fpa/core-equality-non-nan` | `log fpa` | a core equality between symbolic floats is linked to their encoding and contradicts IEEE disequality outside NaN | aimed | 0/1 | 0/1 | meets |
+| `log-fpa/core-equality-non-nan` | `log fpa` | core equality of a symbolic float and a constructor is linked to their encoding and contradicts IEEE disequality outside NaN | aimed | 0/1 | 0/1 | meets |
 | `log-fpa/from-ieee-bits` | `log fpa` | the raw bit-vector to_fp conversion builds a sign, exponent and significand with a non-normal exponent | aimed | 0/1 | 0/1 | meets |
 | `log-fpa/infinity-numeral` | `log fpa` | activation ties a floating-point infinity numeral to its wrapper bits and reconstructed fp term | aimed | 0/1 | 0/1 | meets |
 | `log-fpa/predicate-under-application` | `log fpa` | a non-root classification predicate retains binary clauses linking it to its encoding | aimed | 0/2 | 0/2 | meets |
@@ -976,6 +976,6 @@ Rules Z3 used that no row lists: `th-lemma arith lp-integer-lattice` (2), `th-le
 | 206 | 2026-12-31 | `a246e7862` | 27 | 12 | 1 | 17 | 21 | 22 | 0 | Verify both polarities of legacy Boolean equivalence and conditional assertions |
 | 207 | 2026-12-31 | `630be731b` | 27 | 12 | 1 | 17 | 21 | 20 | 0 | Expand binder elimination, bit equality, and arithmetic bound suites |
 | 209 | 2026-12-31 | `de3738232` | 27 | 12 | 1 | 17 | 21 | 21 | 0 | Verify mixed Int/Real bound propagation by lowering to_real to the same numeric value |
-| 210 | 2026-12-31 | `e75e0231d` | 27 | 12 | 1 | 17 | 21 | 20 | 0 | Expand the log bv, log eq2bit, and log fpa emitter suites without checker changes |
+| 210 | 2026-12-31 | `861f3907d` | 27 | 12 | 1 | 17 | 21 | 20 | 0 | Expand the log bv, log eq2bit, and log fpa emitter suites without checker changes |
 
 <!-- lean-rules:end -->
