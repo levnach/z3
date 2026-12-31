@@ -1,0 +1,78 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Parse retained proof aliases once during dependency extraction</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Parse retained proof aliases once during dependency extraction</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/214">#214</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+- Index trimmed-log definitions during the span scan without building syntax trees.
+- Parse each retained term or proof-hint alias once for both reference discovery and emission.
+- On `gensys_brn805.smt2`, dependency extraction took 1.09 s before and 0.89 s after (18% less wall time). The same compiled checker derived the empty clause with 47,131 checked steps in both runs.
+
+## Motivation
+
+The dependency extractor rebuilt each retained alias&#x27;s S-expression to index its name, walk its body, and emit it. The canonical dependency-annotation fast path did not cover ordinary terms or proof hints, so large logs still incurred two redundant parses per retained alias.
+
+## Changes
+
+- **Extractor (`lean/python/proof_clause_log.py`):** Validate definition shape and index names in the span scanner. Reuse the retained alias&#x27;s parsed body for traversal and cache its rendering for source-order emission. Leave canonical numeric dependencies on the span fast path and preserve full parsing and numeric checks for noncanonical dependencies.
+- **Tests (`lean/python`):** The pinned `test_proof_to_lean_checker_dependency_extraction_cost.DependencyExtractionCostTests.test_retained_term_and_hint_aliases_have_one_parse_budget` failed on the base **after** compiled verification succeeded: it parsed 48,159 alias characters against a 20,066-character budget. It passes after the change and was not modified after pinning. `TestClauseLogDependencies.test_dependency_core_validates_even_unused_definitions` covers malformed definitions that the extractor would otherwise discard.
+- **Documentation:** Record the alias extraction change in `doc/lean-proof-plan.md`.
+
+## Verification
+
+Ran the following from the repository root, using one Lean-using command at a time:
+
+```sh
+(cd lean/python &amp;&amp; Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_checker_dependency_extraction_cost.DependencyExtractionCostTests.test_retained_term_and_hint_aliases_have_one_parse_budget)
+./scripts/check_lean.sh
+python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;
+python3 -m unittest discover -s /Users/levnach/dev/lean-loop/z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;
+Z3_LEAN_ARENA_JOBS=1 python3 -m unittest discover -v -s lean/python -p &#x27;test_proof_to_lean*.py&#x27;
+```
+
+The pin passed in 0.270 s; it failed on the cost assertion in 0.275 s with the base extractor. The Lean project check completed all 102 jobs, the certificate suite passed 134 tests, and the external proof-script suite passed 50 tests. Reconstruction ran 1,312 tests: 62 skips, eight failures (including subtests), and one error across five module-chain methods. This was not a clean suite pass: Lean reported success before the sandbox denied the `rm` cleanup wrapper, and the publishing case also received exit 126. Logs are in `integrator-*.log` in the iteration directory.
+
+```sh
+repo=$PWD
+z3test=/Users/levnach/dev/lean-loop/z3test
+state=/Users/levnach/dev/lean-loop/state/iter-205
+python3 &quot;$z3test/scripts/proofs/proof_matrix.py&quot; --z3 &quot;$repo/build/z3&quot; --z3-source &quot;$repo&quot; --benchmark-root &quot;$z3test&quot; --lean --cells legacy-proof-object --timeout 30 --lean-artifacts &quot;$state/integrator-boolean-artifacts&quot; --out &quot;$state/integrator-boolean-matrix.jsonl&quot; &quot;$z3test&quot;/regressions/proofs/lean/boolean_*.smt2 &quot;$z3test/regressions/proofs/lean/unit_resolution.smt2&quot;
+python3 &quot;$z3test/scripts/proofs/proof_matrix.py&quot; --z3 &quot;$repo/build/z3&quot; --z3-source &quot;$repo&quot; --benchmark-root &quot;$z3test&quot; --lean --cells smt-clause-log-nopp --timeout 30 --lean-artifacts &quot;$state/integrator-lra-artifacts&quot; --out &quot;$state/integrator-lra-matrix.jsonl&quot; &quot;$z3test&quot;/regressions/proofs/lean/lra_*.smt2
+```
+
+Lean verified 6/6 Boolean legacy-proof-object and 8/8 QF_LRA clause-log cases. No C++ changed.
+
+**Scale benchmark.** Ran `python3 &quot;$state/integrator_compare.py&quot;` from the root. The harness ran the following command serially from a scratch overlay on `a8d8114391` and `de01b2fb15`, substituting only `lean/python/proof_clause_log.py` and sharing the same Z3/Lean binaries:
+
+```sh
+python3 /Users/levnach/dev/lean-loop/state/iter-202/profile_extraction.py \
+  /Users/levnach/dev/lean-loop/z3test/regressions/smtlib-sample/QF_UF/non-incremental/QF_UF/QG-classification/qg5/gensys_brn805.smt2
+```
+
+Input: 45,839 B. Route: native clause log → native trim → Python dependency core → `z3cert.py` → compiled `z3check`. Both runs used a 120 s process-group deadline per stage and 110 s / 4,096 MB native Z3 caps. Neither generated Lean source.
+
+| Stage | Wall s, base → after | Peak RSS B, base → after | Output B (both) |
+| --- | ---: | ---: | ---: |
+| Solve / raw log | 3.07 → 3.16 | 120,389,632 → 120,389,632 | 35,803,357 |
+| Native trim / annotated log | 8.63 → 8.72 | 455,720,960 → 455,950,336 | 8,258,617 |
+| Dependency extraction / core | 1.09 → 0.89 | 142,508,032 → 140,607,488 | 8,039,957 |
+| Normalization / certificate | 2.16 → 2.15 | 244,121,600 → 244,137,984 | 5,692,867 |
+| Compiled check / verdict | 0.30 → 0.29 | 50,413,568 → 50,462,720 | 120 |
+| Profiled extraction / core | 4.36 → 3.22 | 154,615,808 → 150,224,896 | 8,039,957 |
+
+Profiling confirmed 84,942 → 28,314 generic parser calls for the 9,832 term definitions and 18,482 other `Proof` definitions, reading 4,280,778 → 1,426,926 B. Verification was unchanged: both runs derived the empty clause with 47,131 checked steps, zero failures, and zero obligations. This is an extraction-stage improvement, not a demonstrated end-to-end speedup.
+
+**CI:** In `lean-proofs.yml`, job **Lean proof checks (shard …)**, step **Check native proofs in Lean**, the **Lean reconstruction tests** check discovers the pinned test. In `ci.yml`, job **Python bindings (manylinux Centos AMD64) build**, step **Test Python wheel**, discovery of `test_proof_certificate.py` runs the malformed-definition test.
+
+## Review
+
+Approved. No blockers, majors, minors, or nits were reported. No post-review code changes were needed. The existing chain-cleanup failures were reproduced locally; they occur outside the extractor, after Lean succeeds. The parse-budget test measures generic parser work; if a second tree-building path is added in the future, extend the instrumentation to cover it.
+
+## Risks and follow-ups
+
+The shape scan must stay aligned with the normal parser on comments, quoted tokens, and nested expressions. Core selection remains untrusted: the checker still validates the retained steps independently. Native trim remains the largest stage and is the next place to profile.
+
+Generated with GitHub Copilot.
+</pre></body></html>

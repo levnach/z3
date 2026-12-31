@@ -1,0 +1,14 @@
+{
+  "number": 214,
+  "title": "Parse retained proof aliases once during dependency extraction",
+  "pr_url": "https://github.com/levnach/z3/pull/214",
+  "page": "https://levnach.github.io/z3/reports/pr-214.html",
+  "merge_sha": "",
+  "date": "2026-12-31T07:40:29Z",
+  "iteration": 205,
+  "summary": "HTML description of the pull request.",
+  "state": "OPEN",
+  "head_sha": "de01b2fb15455e4f67bea70ef7daba5df107e6b3",
+  "base_sha": "a8d81143911f5f2e954f421165a004f377876ff0",
+  "repository": "levnach/z3"
+}
