@@ -837,8 +837,8 @@
  },
  {
   "round": "207",
-  "timestamp": "2026-12-31T10:57:45.380194+00:00",
-  "revision": "f7cc58703c6b6b33f2ad33bbd55da6cc0d128b58",
+  "timestamp": "2026-12-31T11:36:12.719311+00:00",
+  "revision": "630be731bd019caac2ddfa5c60c7abed7f3cf64e",
   "counts": {
    "ACCEPT": 27,
    "PARTIAL": 12,
@@ -855,6 +855,6 @@
    "NO CASE": 10,
    "UNSOUND": 0
   },
-  "note": "Expand the elim-unused, log bit2eq, and log bound suites without checker changes"
+  "note": "Expand binder elimination, bit equality, and arithmetic bound suites"
  }
 ]

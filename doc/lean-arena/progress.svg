@@ -4,7 +4,7 @@
 <rect width="100%" height="100%" fill="#111827"/>
 <g font-family="sans-serif">
 <text x="24" y="34" font-size="24" fill="#e5e7eb">Lean Arena: Z3 inference rules checked in Lean</text>
-<text x="24" y="62" font-size="15" fill="#e5e7eb">Round 207: 78 inference rules, 57 with a unit test; 316 unit tests, 280 aimed at their rule, 36 with an input shared by several rules.</text>
+<text x="24" y="62" font-size="15" fill="#e5e7eb">Round 207: 78 inference rules, 57 with a unit test; 317 unit tests, 281 aimed at their rule, 36 with an input shared by several rules.</text>
 <text x="24" y="84" font-size="15" fill="#e5e7eb">Rules on the scripts route: 27 accept, 12 partial, 1 fail, 17 unsupported, 21 no case.</text>
 <text x="24" y="106" font-size="15" fill="#e5e7eb">Rules on the verified checker: 20 accept, 2 partial, 4 unsupported, 10 no case.</text>
 <g data-rule="rule"><title>rule: 
@@ -2455,7 +2455,7 @@ Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
     step (ForAll([x, y], Or(Not(x == y), Not(x == a), p(x, y)))) == (ForAll([x, y], Or(p(y, y), Not(y == a)))): unsupported, mutant unsupported
       quantified formulas: the Lean checker states quantifier-free formulas only</title><circle cx="988.1" cy="741.4" r="1.87" fill="#111827" fill-opacity="0"/><circle cx="988.1" cy="741.4" r="1.9" fill="#c084fc"/></g></a>
 <text x="24" y="806" font-size="17" fill="#e5e7eb">Clause log (sat.smt)</text>
-<text x="24" y="826" font-size="12" fill="#94a3b8">34 rules (24 tested), 99 tests (98 aimed); accept: scripts 16, verified 18/34</text>
+<text x="24" y="826" font-size="12" fill="#94a3b8">34 rules (24 tested), 100 tests (99 aimed); accept: scripts 16, verified 18/34</text>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-assume" target="_blank" aria-label="log assume: scripts ACCEPT, verified checker ACCEPT"><g data-rule="log assume"><title>log assume: an input clause, implied by an assertion
 Group: Clause log (sat.smt)
 Scripts: ACCEPT; verified checker: ACCEPT
@@ -4018,7 +4018,7 @@ Route: verified checker (z3check): ACCEPT
 Group: Clause log (sat.smt)
 Scripts: UNSUPPORTED; verified checker: PARTIAL
 Classes of its steps (scripts / verified, steps):
-  Bool, wide: UNSUPPORTED / PARTIAL, 20
+  Bool, wide: UNSUPPORTED / PARTIAL, 22
 Unit tests (scripts / verified):
   log-bit2eq/addition-carry-bit: UNSUPPORTED / UNSUPPORTED
   log-bit2eq/bitwise-equal-pair: UNSUPPORTED / ACCEPT
@@ -4029,6 +4029,7 @@ Unit tests (scripts / verified):
   log-bit2eq/fixed-and-slice-premises: UNSUPPORTED / UNSUPPORTED
   log-bit2eq/multi-bit-slice-premises: UNSUPPORTED / UNSUPPORTED
   log-bit2eq/sign-extension-repeated-literals: UNSUPPORTED / UNSUPPORTED
+  log-bit2eq/symbolic-shift-output-bits: UNSUPPORTED / UNSUPPORTED
   log-bit2eq/xor-output-bits: UNSUPPORTED / UNSUPPORTED</title><rect x="612.0" y="905.0" width="84" height="62" fill="#111827" fill-opacity="0"/><path d="M654.0 913.0a11 11 0 0 0 0 22 Z" fill="#c084fc"/><path d="M654.0 913.0a11 11 0 0 1 0 22 Z" fill="#fb923c"/><circle cx="654.0" cy="924.0" r="11" fill="none" stroke="#94a3b8" stroke-width="0.6"/><line x1="654.0" y1="913.0" x2="654.0" y2="935.0" stroke="#111827" stroke-width="0.8"/><text x="654.0" y="949.0" font-size="10" text-anchor="middle" fill="#e5e7eb">bit2eq</text></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/addition-carry-bit" target="_blank" aria-label="log-bit2eq/addition-carry-bit, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-bit2eq/addition-carry-bit scripts"><title>Unit test log-bit2eq/addition-carry-bit (rule log bit2eq)
 Input: lean/python/data/arena/rules/log-bit2eq/addition-carry-bit/input.smt2
@@ -4038,7 +4039,7 @@ Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
     step Or((bit2bool(a) == bit2bool(offset)) == And(bit2bool(a), bit2bool(offset)), (bit2bool(b) == bit2bool(offset)) : unsupported, mutant skipped
       unsupported sort: BitVec(2)
     step Or((bit2bool(a) == bit2bool(offset)) == And(bit2bool(a), bit2bool(offset)), (bit2bool(b) == bit2bool(offset)) : unsupported, mutant skipped
-      unsupported sort: BitVec(2)</title><circle cx="651.6" cy="908.7" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="651.6" cy="908.7" r="1.9" fill="#c084fc"/></g></a>
+      unsupported sort: BitVec(2)</title><circle cx="651.8" cy="908.7" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="651.8" cy="908.7" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/bitwise-equal-pair" target="_blank" aria-label="log-bit2eq/bitwise-equal-pair, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-bit2eq/bitwise-equal-pair scripts"><title>Unit test log-bit2eq/bitwise-equal-pair (rule log bit2eq)
 Input: lean/python/data/arena/rules/log-bit2eq/bitwise-equal-pair/input.smt2
 Exercises: two 2-bit vectors agree bit by bit but an uninterpreted function separates them
@@ -4047,7 +4048,7 @@ Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
     step Or(bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), a == b): unsupported, mutant skipped
       unsupported sort: BitVec(2)
     step Or(bit2bool(a), bit2bool(b), Not(bit2bool(a)), Not(bit2bool(b)), a == b): unsupported, mutant skipped
-      unsupported sort: BitVec(2)</title><circle cx="647.0" cy="910.2" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="647.0" cy="910.2" r="1.9" fill="#c084fc"/></g></a>
+      unsupported sort: BitVec(2)</title><circle cx="647.6" cy="909.9" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="647.6" cy="909.9" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/complement-polarity" target="_blank" aria-label="log-bit2eq/complement-polarity, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-bit2eq/complement-polarity scripts"><title>Unit test log-bit2eq/complement-polarity (rule log bit2eq)
 Input: lean/python/data/arena/rules/log-bit2eq/complement-polarity/input.smt2
 Exercises: Negated literals from bvnot match the opposite underlying bit assignments on the other vector.
@@ -4056,7 +4057,7 @@ Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
     step Or(bit2bool(b), Not(bit2bool(a)), bit2bool(b), Not(bit2bool(a)), b == ~a): unsupported, mutant skipped
       unsupported sort: BitVec(2)
     step Or(Not(bit2bool(b)), Not(Not(bit2bool(a))), bit2bool(b), Not(bit2bool(a)), b == ~a): unsupported, mutant skipped
-      unsupported sort: BitVec(2)</title><circle cx="643.0" cy="913.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="643.0" cy="913.0" r="1.9" fill="#c084fc"/></g></a>
+      unsupported sort: BitVec(2)</title><circle cx="643.8" cy="912.3" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="643.8" cy="912.3" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/concat-shared-literals" target="_blank" aria-label="log-bit2eq/concat-shared-literals, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-bit2eq/concat-shared-literals scripts"><title>Unit test log-bit2eq/concat-shared-literals (rule log bit2eq)
 Input: lean/python/data/arena/rules/log-bit2eq/concat-shared-literals/input.smt2
 Exercises: Equal concatenations omit the identical SAT literals for their shared symbolic prefix from the hint.
@@ -4065,7 +4066,7 @@ Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
     step Or(bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), Concat(prefix, a) == Concat(prefix, b)): unsupported, mutant skipped
       unsupported sort: BitVec(4)
     step Or(bit2bool(a), bit2bool(b), Not(bit2bool(a)), Not(bit2bool(b)), Concat(prefix, a) == Concat(prefix, b)): unsupported, mutant skipped
-      unsupported sort: BitVec(4)</title><circle cx="640.2" cy="917.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="640.2" cy="917.0" r="1.9" fill="#c084fc"/></g></a>
+      unsupported sort: BitVec(4)</title><circle cx="641.0" cy="915.6" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="641.0" cy="915.6" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/direct-disequality" target="_blank" aria-label="log-bit2eq/direct-disequality, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-bit2eq/direct-disequality scripts"><title>Unit test log-bit2eq/direct-disequality (rule log bit2eq)
 Input: lean/python/data/arena/rules/log-bit2eq/direct-disequality/input.smt2
 Exercises: The fixed equality conflicts with a direct vector disequality instead of an EUF application equality.
@@ -4074,7 +4075,7 @@ Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
     step Or(bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), a == b): unsupported, mutant skipped
       unsupported sort: BitVec(2)
     step Or(bit2bool(a), bit2bool(b), Not(bit2bool(a)), Not(bit2bool(b)), a == b): unsupported, mutant skipped
-      unsupported sort: BitVec(2)</title><circle cx="638.7" cy="921.6" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="638.7" cy="921.6" r="1.9" fill="#c084fc"/></g></a>
+      unsupported sort: BitVec(2)</title><circle cx="639.1" cy="919.6" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="639.1" cy="919.6" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/disjunctive-output-bits" target="_blank" aria-label="log-bit2eq/disjunctive-output-bits, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-bit2eq/disjunctive-output-bits scripts"><title>Unit test log-bit2eq/disjunctive-output-bits (rule log bit2eq)
 Input: lean/python/data/arena/rules/log-bit2eq/disjunctive-output-bits/input.smt2
 Exercises: The equality hint cites Boolean disjunction gates for output bits of bvor.
@@ -4083,7 +4084,7 @@ Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
     step Or(Or(bit2bool(a), bit2bool(mask)), Or(bit2bool(b), bit2bool(mask)), Or(bit2bool(a), bit2bool(mask)), Or(bit2b: unsupported, mutant skipped
       unsupported sort: BitVec(2)
     step Or(Or(bit2bool(a), bit2bool(mask)), Or(bit2bool(b), bit2bool(mask)), Not(Or(bit2bool(a), bit2bool(mask))), Not: unsupported, mutant skipped
-      unsupported sort: BitVec(2)</title><circle cx="638.7" cy="926.4" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="638.7" cy="926.4" r="1.9" fill="#c084fc"/></g></a>
+      unsupported sort: BitVec(2)</title><circle cx="638.5" cy="924.0" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="638.5" cy="924.0" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/fixed-and-slice-premises" target="_blank" aria-label="log-bit2eq/fixed-and-slice-premises, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-bit2eq/fixed-and-slice-premises scripts"><title>Unit test log-bit2eq/fixed-and-slice-premises (rule log bit2eq)
 Input: lean/python/data/arena/rules/log-bit2eq/fixed-and-slice-premises/input.smt2
 Exercises: Unit assignments fix the high bits before the agreeing low slices finish fixing both vectors.
@@ -4092,7 +4093,7 @@ Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
     step Or(Not(bit2bool(a)), Not(bit2bool(b)), bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), a == b): unsupported, mutant skipped
       unsupported sort: BitVec(3)
     step Or(Not(bit2bool(a)), Not(bit2bool(b)), bit2bool(a), bit2bool(b), Not(bit2bool(a)), Not(bit2bool(b)), a == b): unsupported, mutant skipped
-      unsupported sort: BitVec(3)</title><circle cx="640.2" cy="931.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="640.2" cy="931.0" r="1.9" fill="#c084fc"/></g></a>
+      unsupported sort: BitVec(3)</title><circle cx="639.1" cy="928.4" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="639.1" cy="928.4" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/multi-bit-slice-premises" target="_blank" aria-label="log-bit2eq/multi-bit-slice-premises, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-bit2eq/multi-bit-slice-premises scripts"><title>Unit test log-bit2eq/multi-bit-slice-premises (rule log bit2eq)
 Input: lean/python/data/arena/rules/log-bit2eq/multi-bit-slice-premises/input.smt2
 Exercises: Multi-bit slice equalities provide bit agreement through eq2bit instead of single-bit slice equalities.
@@ -4101,7 +4102,7 @@ Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
     step Or(bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), a =: unsupported, mutant skipped
       unsupported sort: BitVec(4)
     step Or(bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), Not(bit2bool(a)), Not(bit2boo: unsupported, mutant skipped
-      unsupported sort: BitVec(4)</title><circle cx="643.0" cy="935.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="643.0" cy="935.0" r="1.9" fill="#c084fc"/></g></a>
+      unsupported sort: BitVec(4)</title><circle cx="641.0" cy="932.4" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="641.0" cy="932.4" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/sign-extension-repeated-literals" target="_blank" aria-label="log-bit2eq/sign-extension-repeated-literals, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-bit2eq/sign-extension-repeated-literals scripts"><title>Unit test log-bit2eq/sign-extension-repeated-literals (rule log bit2eq)
 Input: lean/python/data/arena/rules/log-bit2eq/sign-extension-repeated-literals/input.smt2
 Exercises: The sign-extension equality hint repeats the distinct sign-bit pair for two positions.
@@ -4110,7 +4111,16 @@ Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
     step Or(bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), Concat(Extract(1, 1, a), a) =: unsupported, mutant skipped
       unsupported sort: BitVec(3)
     step Or(bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), Not(bit2bool(a)), Not(bit2bool(b)), Concat(Extract(1, 1: unsupported, mutant skipped
-      unsupported sort: BitVec(3)</title><circle cx="647.0" cy="937.8" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="647.0" cy="937.8" r="1.9" fill="#c084fc"/></g></a>
+      unsupported sort: BitVec(3)</title><circle cx="643.8" cy="935.7" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="643.8" cy="935.7" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/symbolic-shift-output-bits" target="_blank" aria-label="log-bit2eq/symbolic-shift-output-bits, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-bit2eq/symbolic-shift-output-bits scripts"><title>Unit test log-bit2eq/symbolic-shift-output-bits (rule log bit2eq)
+Input: lean/python/data/arena/rules/log-bit2eq/symbolic-shift-output-bits/input.smt2
+Exercises: A shared symbolic shift amount yields nested AND and ITE gates in the output-bit equality explanation.
+Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
+  Bool, wide: UNSUPPORTED
+    step Or(And(Not(bit2bool(m)), If(bit2bool(m), bit2bool(a), bit2bool(a))), And(Not(bit2bool(m)), If(bit2bool(m), bit: unsupported, mutant skipped
+      unsupported sort: BitVec(2)
+    step Or(Not(And(Not(bit2bool(m)), If(bit2bool(m), bit2bool(a), bit2bool(a)))), Not(And(Not(bit2bool(m)), If(bit2boo: unsupported, mutant skipped
+      unsupported sort: BitVec(2)</title><circle cx="647.6" cy="938.1" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="647.6" cy="938.1" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/xor-output-bits" target="_blank" aria-label="log-bit2eq/xor-output-bits, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-bit2eq/xor-output-bits scripts"><title>Unit test log-bit2eq/xor-output-bits (rule log bit2eq)
 Input: lean/python/data/arena/rules/log-bit2eq/xor-output-bits/input.smt2
 Exercises: The equality hint cites Boolean equivalence gates with the polarity of bvxor outputs.
@@ -4119,7 +4129,7 @@ Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
     step Or(Not(bit2bool(a) == bit2bool(mask)), Not(bit2bool(b) == bit2bool(mask)), Not(bit2bool(a) == bit2bool(mask)),: unsupported, mutant skipped
       unsupported sort: BitVec(2)
     step Or(Not(bit2bool(a) == bit2bool(mask)), Not(bit2bool(b) == bit2bool(mask)), Not(Not(bit2bool(a) == bit2bool(mas: unsupported, mutant skipped
-      unsupported sort: BitVec(2)</title><circle cx="651.6" cy="939.3" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="651.6" cy="939.3" r="1.9" fill="#c084fc"/></g></a>
+      unsupported sort: BitVec(2)</title><circle cx="651.8" cy="939.3" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="651.8" cy="939.3" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/addition-carry-bit" target="_blank" aria-label="log-bit2eq/addition-carry-bit, verified checker (z3check): UNSUPPORTED"><g data-rule="log-bit2eq/addition-carry-bit verified"><title>Unit test log-bit2eq/addition-carry-bit (rule log bit2eq)
 Input: lean/python/data/arena/rules/log-bit2eq/addition-carry-bit/input.smt2
 Exercises: Fixed sum equality cites a high-bit gate that depends on a carry from the low bit.
@@ -4128,14 +4138,14 @@ Route: verified checker (z3check): UNSUPPORTED
     step Or((bit2bool(a) == bit2bool(offset)) == And(bit2bool(a), bit2bool(offset)), (bit2bool(b) == bit2bool(offset)) : unsupported, mutant skipped
       unsupported operator: +
     step Or((bit2bool(a) == bit2bool(offset)) == And(bit2bool(a), bit2bool(offset)), (bit2bool(b) == bit2bool(offset)) : unsupported, mutant skipped
-      unsupported operator: +</title><circle cx="656.4" cy="908.7" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="656.4" cy="908.7" r="1.9" fill="#c084fc"/></g></a>
+      unsupported operator: +</title><circle cx="656.2" cy="908.7" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="656.2" cy="908.7" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/bitwise-equal-pair" target="_blank" aria-label="log-bit2eq/bitwise-equal-pair, verified checker (z3check): ACCEPT"><g data-rule="log-bit2eq/bitwise-equal-pair verified"><title>Unit test log-bit2eq/bitwise-equal-pair (rule log bit2eq)
 Input: lean/python/data/arena/rules/log-bit2eq/bitwise-equal-pair/input.smt2
 Exercises: two 2-bit vectors agree bit by bit but an uninterpreted function separates them
 Route: verified checker (z3check): ACCEPT
   Bool, wide: ACCEPT (expects ACCEPT)
     step Or(bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), a == b): accepted, mutant skipped
-    step Or(bit2bool(a), bit2bool(b), Not(bit2bool(a)), Not(bit2bool(b)), a == b): accepted, mutant skipped</title><circle cx="661.0" cy="910.2" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="661.0" cy="910.2" r="1.9" fill="#34d399"/></g></a>
+    step Or(bit2bool(a), bit2bool(b), Not(bit2bool(a)), Not(bit2bool(b)), a == b): accepted, mutant skipped</title><circle cx="660.4" cy="909.9" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="660.4" cy="909.9" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/complement-polarity" target="_blank" aria-label="log-bit2eq/complement-polarity, verified checker (z3check): UNSUPPORTED"><g data-rule="log-bit2eq/complement-polarity verified"><title>Unit test log-bit2eq/complement-polarity (rule log bit2eq)
 Input: lean/python/data/arena/rules/log-bit2eq/complement-polarity/input.smt2
 Exercises: Negated literals from bvnot match the opposite underlying bit assignments on the other vector.
@@ -4144,7 +4154,7 @@ Route: verified checker (z3check): UNSUPPORTED
     step Or(bit2bool(b), Not(bit2bool(a)), bit2bool(b), Not(bit2bool(a)), b == ~a): unsupported, mutant skipped
       unsupported operator: ~
     step Or(Not(bit2bool(b)), Not(Not(bit2bool(a))), bit2bool(b), Not(bit2bool(a)), b == ~a): unsupported, mutant skipped
-      unsupported operator: ~</title><circle cx="665.0" cy="913.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="665.0" cy="913.0" r="1.9" fill="#c084fc"/></g></a>
+      unsupported operator: ~</title><circle cx="664.2" cy="912.3" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="664.2" cy="912.3" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/concat-shared-literals" target="_blank" aria-label="log-bit2eq/concat-shared-literals, verified checker (z3check): UNSUPPORTED"><g data-rule="log-bit2eq/concat-shared-literals verified"><title>Unit test log-bit2eq/concat-shared-literals (rule log bit2eq)
 Input: lean/python/data/arena/rules/log-bit2eq/concat-shared-literals/input.smt2
 Exercises: Equal concatenations omit the identical SAT literals for their shared symbolic prefix from the hint.
@@ -4153,14 +4163,14 @@ Route: verified checker (z3check): UNSUPPORTED
     step Or(bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), Concat(prefix, a) == Concat(prefix, b)): unsupported, mutant skipped
       unsupported sort: BitVec(4)
     step Or(bit2bool(a), bit2bool(b), Not(bit2bool(a)), Not(bit2bool(b)), Concat(prefix, a) == Concat(prefix, b)): unsupported, mutant skipped
-      unsupported sort: BitVec(4)</title><circle cx="667.8" cy="917.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="667.8" cy="917.0" r="1.9" fill="#c084fc"/></g></a>
+      unsupported sort: BitVec(4)</title><circle cx="667.0" cy="915.6" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="667.0" cy="915.6" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/direct-disequality" target="_blank" aria-label="log-bit2eq/direct-disequality, verified checker (z3check): ACCEPT"><g data-rule="log-bit2eq/direct-disequality verified"><title>Unit test log-bit2eq/direct-disequality (rule log bit2eq)
 Input: lean/python/data/arena/rules/log-bit2eq/direct-disequality/input.smt2
 Exercises: The fixed equality conflicts with a direct vector disequality instead of an EUF application equality.
 Route: verified checker (z3check): ACCEPT
   Bool, wide: ACCEPT (expects ACCEPT)
     step Or(bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), a == b): accepted, mutant skipped
-    step Or(bit2bool(a), bit2bool(b), Not(bit2bool(a)), Not(bit2bool(b)), a == b): accepted, mutant skipped</title><circle cx="669.3" cy="921.6" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="669.3" cy="921.6" r="1.9" fill="#34d399"/></g></a>
+    step Or(bit2bool(a), bit2bool(b), Not(bit2bool(a)), Not(bit2bool(b)), a == b): accepted, mutant skipped</title><circle cx="668.9" cy="919.6" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="668.9" cy="919.6" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/disjunctive-output-bits" target="_blank" aria-label="log-bit2eq/disjunctive-output-bits, verified checker (z3check): UNSUPPORTED"><g data-rule="log-bit2eq/disjunctive-output-bits verified"><title>Unit test log-bit2eq/disjunctive-output-bits (rule log bit2eq)
 Input: lean/python/data/arena/rules/log-bit2eq/disjunctive-output-bits/input.smt2
 Exercises: The equality hint cites Boolean disjunction gates for output bits of bvor.
@@ -4169,7 +4179,7 @@ Route: verified checker (z3check): UNSUPPORTED
     step Or(Or(bit2bool(a), bit2bool(mask)), Or(bit2bool(b), bit2bool(mask)), Or(bit2bool(a), bit2bool(mask)), Or(bit2b: unsupported, mutant skipped
       unsupported operator: |
     step Or(Or(bit2bool(a), bit2bool(mask)), Or(bit2bool(b), bit2bool(mask)), Not(Or(bit2bool(a), bit2bool(mask))), Not: unsupported, mutant skipped
-      unsupported operator: |</title><circle cx="669.3" cy="926.4" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="669.3" cy="926.4" r="1.9" fill="#c084fc"/></g></a>
+      unsupported operator: |</title><circle cx="669.5" cy="924.0" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="669.5" cy="924.0" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/fixed-and-slice-premises" target="_blank" aria-label="log-bit2eq/fixed-and-slice-premises, verified checker (z3check): UNSUPPORTED"><g data-rule="log-bit2eq/fixed-and-slice-premises verified"><title>Unit test log-bit2eq/fixed-and-slice-premises (rule log bit2eq)
 Input: lean/python/data/arena/rules/log-bit2eq/fixed-and-slice-premises/input.smt2
 Exercises: Unit assignments fix the high bits before the agreeing low slices finish fixing both vectors.
@@ -4178,7 +4188,7 @@ Route: verified checker (z3check): UNSUPPORTED
     step Or(Not(bit2bool(a)), Not(bit2bool(b)), bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), a == b): unsupported, mutant skipped
       unsupported sort: BitVec(3)
     step Or(Not(bit2bool(a)), Not(bit2bool(b)), bit2bool(a), bit2bool(b), Not(bit2bool(a)), Not(bit2bool(b)), a == b): unsupported, mutant skipped
-      unsupported sort: BitVec(3)</title><circle cx="667.8" cy="931.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="667.8" cy="931.0" r="1.9" fill="#c084fc"/></g></a>
+      unsupported sort: BitVec(3)</title><circle cx="668.9" cy="928.4" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="668.9" cy="928.4" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/multi-bit-slice-premises" target="_blank" aria-label="log-bit2eq/multi-bit-slice-premises, verified checker (z3check): UNSUPPORTED"><g data-rule="log-bit2eq/multi-bit-slice-premises verified"><title>Unit test log-bit2eq/multi-bit-slice-premises (rule log bit2eq)
 Input: lean/python/data/arena/rules/log-bit2eq/multi-bit-slice-premises/input.smt2
 Exercises: Multi-bit slice equalities provide bit agreement through eq2bit instead of single-bit slice equalities.
@@ -4187,7 +4197,7 @@ Route: verified checker (z3check): UNSUPPORTED
     step Or(bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), a =: unsupported, mutant skipped
       unsupported sort: BitVec(4)
     step Or(bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), Not(bit2bool(a)), Not(bit2boo: unsupported, mutant skipped
-      unsupported sort: BitVec(4)</title><circle cx="665.0" cy="935.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="665.0" cy="935.0" r="1.9" fill="#c084fc"/></g></a>
+      unsupported sort: BitVec(4)</title><circle cx="667.0" cy="932.4" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="667.0" cy="932.4" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/sign-extension-repeated-literals" target="_blank" aria-label="log-bit2eq/sign-extension-repeated-literals, verified checker (z3check): UNSUPPORTED"><g data-rule="log-bit2eq/sign-extension-repeated-literals verified"><title>Unit test log-bit2eq/sign-extension-repeated-literals (rule log bit2eq)
 Input: lean/python/data/arena/rules/log-bit2eq/sign-extension-repeated-literals/input.smt2
 Exercises: The sign-extension equality hint repeats the distinct sign-bit pair for two positions.
@@ -4196,7 +4206,16 @@ Route: verified checker (z3check): UNSUPPORTED
     step Or(bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), Concat(Extract(1, 1, a), a) =: unsupported, mutant skipped
       unsupported operator: Extract
     step Or(bit2bool(a), bit2bool(b), bit2bool(a), bit2bool(b), Not(bit2bool(a)), Not(bit2bool(b)), Concat(Extract(1, 1: unsupported, mutant skipped
-      unsupported operator: Extract</title><circle cx="661.0" cy="937.8" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="661.0" cy="937.8" r="1.9" fill="#c084fc"/></g></a>
+      unsupported operator: Extract</title><circle cx="664.2" cy="935.7" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="664.2" cy="935.7" r="1.9" fill="#c084fc"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/symbolic-shift-output-bits" target="_blank" aria-label="log-bit2eq/symbolic-shift-output-bits, verified checker (z3check): UNSUPPORTED"><g data-rule="log-bit2eq/symbolic-shift-output-bits verified"><title>Unit test log-bit2eq/symbolic-shift-output-bits (rule log bit2eq)
+Input: lean/python/data/arena/rules/log-bit2eq/symbolic-shift-output-bits/input.smt2
+Exercises: A shared symbolic shift amount yields nested AND and ITE gates in the output-bit equality explanation.
+Route: verified checker (z3check): UNSUPPORTED
+  Bool, wide: UNSUPPORTED
+    step Or(And(Not(bit2bool(m)), If(bit2bool(m), bit2bool(a), bit2bool(a))), And(Not(bit2bool(m)), If(bit2bool(m), bit: unsupported, mutant skipped
+      unsupported operator: &lt;&lt;
+    step Or(Not(And(Not(bit2bool(m)), If(bit2bool(m), bit2bool(a), bit2bool(a)))), Not(And(Not(bit2bool(m)), If(bit2boo: unsupported, mutant skipped
+      unsupported operator: &lt;&lt;</title><circle cx="660.4" cy="938.1" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="660.4" cy="938.1" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-bit2eq/xor-output-bits" target="_blank" aria-label="log-bit2eq/xor-output-bits, verified checker (z3check): UNSUPPORTED"><g data-rule="log-bit2eq/xor-output-bits verified"><title>Unit test log-bit2eq/xor-output-bits (rule log bit2eq)
 Input: lean/python/data/arena/rules/log-bit2eq/xor-output-bits/input.smt2
 Exercises: The equality hint cites Boolean equivalence gates with the polarity of bvxor outputs.
@@ -4205,7 +4224,7 @@ Route: verified checker (z3check): UNSUPPORTED
     step Or(Not(bit2bool(a) == bit2bool(mask)), Not(bit2bool(b) == bit2bool(mask)), Not(bit2bool(a) == bit2bool(mask)),: unsupported, mutant skipped
       unsupported operator: ^
     step Or(Not(bit2bool(a) == bit2bool(mask)), Not(bit2bool(b) == bit2bool(mask)), Not(Not(bit2bool(a) == bit2bool(mas: unsupported, mutant skipped
-      unsupported operator: ^</title><circle cx="656.4" cy="939.3" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="656.4" cy="939.3" r="1.9" fill="#c084fc"/></g></a>
+      unsupported operator: ^</title><circle cx="656.2" cy="939.3" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="656.2" cy="939.3" r="1.9" fill="#c084fc"/></g></a>
 <g data-rule="log bit2ne"><title>log bit2ne: a differing bit gives different bit-vectors
 Group: Clause log (sat.smt)
 Scripts: NO CASE; verified checker: NO CASE

@@ -133,7 +133,7 @@ parallel campaign, run by id it checks only that test's input.
 
 <!-- lean-rules:start -->
 
-Measured 2026-12-31 10:57 UTC on revision `f7cc58703` with Z3 5.5.0 and Lean 4.34.0.
+Measured 2026-12-31 11:36 UTC on revision `630be731b` with Z3 5.5.0 and Lean 4.34.0.
 
 [![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](https://z3prover.github.io/coz3/lean-arena.html)
 
@@ -153,7 +153,7 @@ Each rule's unit tests are directories of their own, `lean/python/data/arena/rul
 
 Status: **ACCEPT**: every unit test of the rule checks and every mutant is rejected. **PARTIAL**: some unit tests check. **FAIL**: the route rejects them. **UNSUPPORTED**: the route does not handle the formulas or the rule yet (for example quantifiers, or bit-vectors and constant arrays in the verified checker). **NO CASE**: no test makes Z3 use the rule yet, a gap of the catalog. **UNSOUND**: a mutant was accepted. The verified checker reads clause logs and selected legacy proof steps. Verified statuses count only the instances sent to that route.
 
-Coverage of the catalog: 57 of 78 inference rules have a unit test (316 tests: 280 aimed at their rule, 36 with an input shared by several rules); the scripts accept 27 of the rules, the verified checker 20 of the 36 applicable rules.
+Coverage of the catalog: 57 of 78 inference rules have a unit test (317 tests: 281 aimed at their rule, 36 with an input shared by several rules); the scripts accept 27 of the rules, the verified checker 20 of the 36 applicable rules.
 
 Rules without a unit test (add one to `lean/python/data/arena/rules/SLUG/TEST/`): `goal` (`goal`), `iff-true` (`iff-true`), `iff-false` (`iff-false`), `distributivity` (`distributivity`), `intro-def` (`intro-def`), `apply-def` (`apply-def`), `hyper-res` (`hyper-res`), `rewrite*` (`rewrite-star`), `iff~` (`iff-oeq`), `pull-quant` (`pull-quant`), `push-quant` (`push-quant`), `log tseitin =>` (`log-tseitin-implies`), `log tseitin xor` (`log-tseitin-xor`), `log alldiff` (`log-alldiff`), `log bit2ne` (`log-bit2ne`), `log ne2bit` (`log-ne2bit`), `log bv2int` (`log-bv2int`), `log ff-pac` (`log-ff-pac`), `log smt` (`log-smt`), `log res` (`log-res`), `log cnf` (`log-cnf`).
 
@@ -442,7 +442,7 @@ Unit tests that do not meet their `test.json`: none.
 | `log datatype` | a datatype axiom: constructors, accessors, acyclicity | 0/2 | UNSUPPORTED | UNSUPPORTED | 0/5 (mutants rejected 0/0) | 0/5 (mutants rejected 0/0) | cyclic-list, tester-and-constructor |
 | `log inst` | an instance of a universal formula | 0/1 | UNSUPPORTED | UNSUPPORTED | 0/1 (mutants rejected 0/0) | 0/1 (mutants rejected 0/0) | one-instance |
 | `log bv` | a bit-vector lemma without a named hint | 0/1 | UNSUPPORTED | ACCEPT | 0/2 (mutants rejected 2/2) | 2/2 (mutants rejected 2/2) | one-bit-slices |
-| `log bit2eq` | equal bits give equal bit-vectors | 0/1 | UNSUPPORTED | PARTIAL | 0/20 (mutants rejected 0/0) | 4/20 (mutants rejected 0/0) | addition-carry-bit, bitwise-equal-pair, complement-polarity, concat-shared-literals, direct-disequality, disjunctive-output-bits, fixed-and-slice-premises, multi-bit-slice-premises, sign-extension-repeated-literals, xor-output-bits |
+| `log bit2eq` | equal bits give equal bit-vectors | 0/1 | UNSUPPORTED | PARTIAL | 0/22 (mutants rejected 0/0) | 4/22 (mutants rejected 0/0) | addition-carry-bit, bitwise-equal-pair, complement-polarity, concat-shared-literals, direct-disequality, disjunctive-output-bits, fixed-and-slice-premises, multi-bit-slice-premises, sign-extension-repeated-literals, symbolic-shift-output-bits, xor-output-bits |
 | `log bit2ne` | a differing bit gives different bit-vectors | - | NO CASE | NO CASE | - | - | - |
 | `log eq2bit` | equal bit-vectors have equal bits | 0/1 | UNSUPPORTED | UNSUPPORTED | 0/2 (mutants rejected 0/0) | 0/2 (mutants rejected 0/0) | overlapping-slices |
 | `log ne2bit` | different bit-vectors differ in a bit | - | NO CASE | NO CASE | - | - | - |
@@ -520,14 +520,14 @@ Unit tests that do not meet their `test.json`: none.
 | `log datatype` | Bool, unit | UNSUPPORTED | UNSUPPORTED | 4 | cyclic-list, tester-and-constructor |
 | `log inst` | Bool, wide | UNSUPPORTED | UNSUPPORTED | 1 | one-instance |
 | `log bv` | Bool, ternary | UNSUPPORTED | ACCEPT | 2 | one-bit-slices |
-| `log bit2eq` | Bool, wide | UNSUPPORTED | PARTIAL | 20 | addition-carry-bit, bitwise-equal-pair, complement-polarity, concat-shared-literals, direct-disequality, disjunctive-output-bits, fixed-and-slice-premises, multi-bit-slice-premises, sign-extension-repeated-literals, xor-output-bits |
+| `log bit2eq` | Bool, wide | UNSUPPORTED | PARTIAL | 22 | addition-carry-bit, bitwise-equal-pair, complement-polarity, concat-shared-literals, direct-disequality, disjunctive-output-bits, fixed-and-slice-premises, multi-bit-slice-premises, sign-extension-repeated-literals, symbolic-shift-output-bits, xor-output-bits |
 | `log eq2bit` | Bool, ternary | UNSUPPORTED | UNSUPPORTED | 2 | overlapping-slices |
 | `log fpa` | Bool, unit | UNSUPPORTED | UNSUPPORTED | 2 | symmetric-eq |
 
 </details>
 
 <details>
-<summary>316 unit tests</summary>
+<summary>317 unit tests</summary>
 
 One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of the rule's steps in the test's input that reach ACCEPT, of those observed. `test.json`: the classes it expects, and whether the test meets them.
 
@@ -846,6 +846,7 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `log-bit2eq/fixed-and-slice-premises` | `log bit2eq` | Unit assignments fix the high bits before the agreeing low slices finish fixing both vectors. | aimed | 0/1 | 0/1 | meets |
 | `log-bit2eq/multi-bit-slice-premises` | `log bit2eq` | Multi-bit slice equalities provide bit agreement through eq2bit instead of single-bit slice equalities. | aimed | 0/1 | 0/1 | meets |
 | `log-bit2eq/sign-extension-repeated-literals` | `log bit2eq` | The sign-extension equality hint repeats the distinct sign-bit pair for two positions. | aimed | 0/1 | 0/1 | meets |
+| `log-bit2eq/symbolic-shift-output-bits` | `log bit2eq` | A shared symbolic shift amount yields nested AND and ITE gates in the output-bit equality explanation. | aimed | 0/1 | 0/1 | meets |
 | `log-bit2eq/xor-output-bits` | `log bit2eq` | The equality hint cites Boolean equivalence gates with the polarity of bvxor outputs. | aimed | 0/1 | 0/1 | meets |
 | `log-eq2bit/overlapping-slices` | `log eq2bit` | an equality of 2-bit slices contradicts a disequality of one of their bits | aimed | 0/1 | 0/1 | meets |
 | `log-fpa/symmetric-eq` | `log fpa` | fp.eq is symmetric on non-NaN values | aimed | 0/1 | 0/1 | meets |
@@ -940,6 +941,6 @@ Rules Z3 used that no row lists: `th-lemma arith lp-integer-lattice` (2), `th-le
 | 203 | 2026-12-31 | `fc4632348` | 29 | 10 | 1 | 17 | 21 | 22 | 0 | Verify both polarities of legacy Boolean implication and conjunction assertions. |
 | 204 | 2026-12-31 | `260995bfc` | 27 | 12 | 1 | 17 | 21 | 22 | 0 | Expand legacy LP linear, commutativity, and DER fixtures; check native branch shapes without checker changes. |
 | 206 | 2026-12-31 | `a246e7862` | 27 | 12 | 1 | 17 | 21 | 22 | 0 | Verify both polarities of legacy Boolean equivalence and conditional assertions |
-| 207 | 2026-12-31 | `f7cc58703` | 27 | 12 | 1 | 17 | 21 | 20 | 0 | Expand the elim-unused, log bit2eq, and log bound suites without checker changes |
+| 207 | 2026-12-31 | `630be731b` | 27 | 12 | 1 | 17 | 21 | 20 | 0 | Expand binder elimination, bit equality, and arithmetic bound suites |
 
 <!-- lean-rules:end -->
