@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma arith lp-linear",
+ "description": "A Real row refutation exports a nonintegral multiplier for a lower-bound premise.",
+ "expect": {"scripts": {"Bool, empty": "ACCEPT"}}
+}

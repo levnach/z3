@@ -1,0 +1,5 @@
+{
+ "rule": "commutativity",
+ "description": "IEEE fp.eq lowering reaches swaps of sign, exponent and significand slice equalities.",
+ "expect": {}
+}

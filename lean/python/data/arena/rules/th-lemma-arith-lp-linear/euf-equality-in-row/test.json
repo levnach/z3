@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma arith lp-linear",
+ "description": "A Real refutation combines bounds on distinct affine terms linked by a shared equality.",
+ "expect": {"scripts": {"Bool, empty": "ACCEPT"}}
+}
