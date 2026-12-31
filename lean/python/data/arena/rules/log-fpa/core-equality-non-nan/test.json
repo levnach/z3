@@ -1,0 +1,5 @@
+{
+ "rule": "log fpa",
+ "description": "a core equality between symbolic floats is linked to their encoding and contradicts IEEE disequality outside NaN",
+ "expect": {}
+}

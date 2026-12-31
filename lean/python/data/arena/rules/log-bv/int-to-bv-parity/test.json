@@ -1,0 +1,5 @@
+{
+ "rule": "log bv",
+ "description": "integer-to-vector bridge defines the low output bit by parity and the vector value by modular reduction",
+ "expect": {}
+}

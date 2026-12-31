@@ -1,0 +1,6 @@
+(declare-const x (_ FloatingPoint 3 3))
+(declare-const y (_ FloatingPoint 3 3))
+(assert (= x y))
+(assert (not (fp.eq x y)))
+(assert (not (fp.isNaN x)))
+(check-sat)
