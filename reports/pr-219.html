@@ -1,0 +1,71 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Expand Arena suites for BV, eq2bit, and FPA hints</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Expand Arena suites for BV, eq2bit, and FPA hints</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/219">#219</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+Expand the Lean Arena emitter suites for `log bv`, `log eq2bit`, and `log fpa` from one to ten fixtures each.
+Exercise distinct bit-vector circuits, bit-propagation premises, and floating-point encoding paths.
+Refresh the round 210 report without changing Z3, either checker, the sampling policy, or resource limits.
+The new fixtures expand emitter coverage; none adds a Lean-accepted cut-out.
+
+## Motivation
+
+One fixture per rule did not show how varied these native clause-log hints are. In particular, the verified route accepted the single BV fixture, but that result did not extend to the other BV paths. The broader suite makes those gaps visible instead of treating a successful cut-out as coverage of the whole rule.
+
+| Rule | Aimed fixtures, before → after | Fully accepted fixtures, before → after (scripts; `z3check`) | Accepted cut-outs, before → after (scripts; `z3check`) | Paths still without dedicated coverage |
+| --- | ---: | --- | --- | --- |
+| `log bv` | 1 → 10 | 0 → 0; 1 → 1 | 0/2 → 0/21; 2/2 → 2/21 | Bit reconnection, constant bit projection, static disequality, dedicated carry/XOR3, division interpretation and zero splits, dedicated overflow, repetition, Ackermann lemmas, and delayed internalization (off by default). Per-bit Int-to-BV parity definitions are emitted but not sampled. |
+| `log eq2bit` | 1 → 10 | 0 → 0; 0 → 0 | 0/2 → 0/16; 0/2 → 0/16 | Standalone whole-vector equality, pure EUF congruence, transitive equality, and direct wider-slice disequality as propagation triggers. |
+| `log fpa` | 1 → 10 | 0 → 0; 0 → 0 | 0/2 → 0/27; 0/2 → 0/27 | Isolated rounding-mode equality (reached in `rounding-mode-range`), FP-to-FP and signed-BV-to-FP conversions, and additional non-root predicate/polarity shapes. |
+
+## Changes
+
+The 27 pinned tests already passed on the base solver and checkers. They are coverage additions, not failing regression tests. Fixture names below map to `test_proof_to_lean_arena.TestLeanArena.test_&lt;rule_slug&gt;__&lt;fixture_name&gt;`, with hyphens replaced by underscores.
+
+- **BV:** `addition-carry-output`, `complement-bit-alias`, `int-to-bv-parity`, `signed-order`, `three-summand-parity`, `unsigned-multiply-overflow`, `unsigned-order`, `unsigned-remainder-bound`, `unsigned-vector-to-int`.
+- **eq2bit:** `and-output-bit`, `complemented-operand`, `increment-carry`, `negated-summand`, `or-output-bit`, `read-over-write`, `repeated-sign-bit`, `shifted-bit-index`, `xor-output-bit`.
+- **FPA:** `core-equality-non-nan`, `from-ieee-bits`, `infinity-numeral`, `predicate-under-application`, `rounding-mode-range`, `to-ieee-bits`, `to-real-zero`, `to-signed-bv-negative`, `to-unsigned-bv-zero`.
+- **Reporting:** Regenerate the Arena JSON, Markdown and visual reports for round 210. The campaign grows from 317 to 344 fixtures. Existing fixture outcomes are unchanged; the larger BV sample moves its verified rule status from `ACCEPT` to `PARTIAL`.
+
+## Verification
+
+| Directory | Command | Result |
+| --- | --- | --- |
+| `lean/python` | `Z3_LEAN_ARENA_JOBS=1 Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v &lt;id&gt;` for each accepted pin | 27/27 individually passed; slowest 8.863 s wall time (`test_log_fpa__to_signed_bv_negative`). |
+| `lean/python` | `python3 lean_arena.py run --jobs 1 --round 210 --note &#x27;Expand the log bv, log eq2bit, and log fpa emitter suites without checker changes&#x27;` | All 344 fixtures met their expectations; no mutant was accepted. The existing scripts `log nla` failure and unlisted-rule counts were unchanged. |
+| `lean/python` | `python3 lean_arena.py record` | Passed; no expectations changed. |
+| `lean/python` | `Z3_LEAN_ARENA_JOBS=1 python3 -m unittest test_proof_to_lean_arena` | 356 passed. |
+| Repository root | `Z3_LEAN_ARENA_JOBS=1 python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;` | 134 passed. |
+| Repository root | `Z3_LEAN_ARENA_JOBS=1 python3 -m unittest discover -s /Users/levnach/dev/lean-loop/z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;` | 50 passed. |
+| Repository root | `Z3_LEAN_ARENA_JOBS=1 ./scripts/check_lean.sh` | Passed (102 build jobs). |
+| Repository root | `git --no-pager diff --check d7a0e4031b...HEAD` | Passed. |
+
+The broader reconstruction check could not run unfiltered in this sandbox. `Z3_LEAN_ARENA_JOBS=1 python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean_integration.py&#x27; -k &#x27;test_a_chain_is_rejected_with_any_module_lean_rejects&#x27; -v` reproduced exit 126 after Lean reported success: sandbox policy denied the cleanup executable at `/Users/levnach/.claude/rm-guard/13404e8d86991e53308c16bde318192d/rm`. A clean unfiltered local run requires allowing that executable in the sandbox policy.
+
+With `Z3_LEAN_ARENA_JOBS=1 python3 -u -` from the repository root, the runner used `unittest.defaultTestLoader.discover(&#x27;lean/python&#x27;, &#x27;test_proof_to_lean*.py&#x27;)` and `unittest.TextTestRunner(durations=5)`, omitting these five chain methods:
+
+- `test_a_chain_is_rejected_with_any_module_lean_rejects`
+- `test_a_split_certificate_is_published_with_the_modules_it_imports`
+- `test_certificates_split_into_modules_verify_as_chains`
+- `test_quasigroup_certificate_verifies_as_a_chain_of_modules`
+- `test_resolutions_through_the_helpers_verify_as_a_chain_of_modules`
+
+The filtered run passed: 1,371 tests in 1,594.418 s with 62 default-tier skips; slowest reported test body 87.833 s. No pinned test was omitted.
+
+CI runs the new fixtures in **Lean proofs → Lean proof checks (shard 1) → Check native proofs in Lean**, via the `Lean Arena inference rule tests` gate in `scripts/ci_lean_proofs.sh`.
+
+## Review
+
+- **Minor — FP core equality was not sampled:** Replace the second symbolic float with an FP constructor. The sampled pair now includes the core-equality encoding clause and one wrapper equation, not two wrapper equations. Confirmed in the expanded clause log.
+- **Minor — The sampler missed the negated-summand carry and Int-to-BV parity units:** Constrain the two low bits of the summand and contradict the forced high bit so that the nested carry is sampled. For Int-to-BV, widths 1, 2, 3, 4, 8, and 16 still filled both class slots with the weighted-sum and modular equations. The fixture keeps its parity trigger, but its description now explicitly excludes per-bit parity definitions from measured coverage. Changing how Arena selects cut-outs would be a separate change.
+- **Minor — Reachability notes were incomplete:** Correct the notes to record rounding-mode equality links in `rounding-mode-range`, reproducible tiny FP widening and signed-BV-to-FP emission probes, and delayed BV internalization being off by default and not selectable by Arena fixtures. No exhaustion is claimed.
+
+## Risks and follow-ups
+
+A fixture can meet its expectations while both routes report `UNSUPPORTED`. Arena samples at most two cut-outs per class per fixture, and the pins enforce rule occurrence, not the exact emitting branch. Future work can pin individual hint shapes and cover more of the conversion and propagation paths above without conflating emitter coverage with Lean acceptance.
+
+Generated with GitHub Copilot.
+</pre></body></html>
