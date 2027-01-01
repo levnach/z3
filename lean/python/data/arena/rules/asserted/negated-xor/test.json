@@ -1,0 +1,9 @@
+{
+ "rule": "asserted",
+ "description": "a negated exclusive or refuted by opposite truth values",
+ "expect": {
+  "verified": {
+   "xor": "ACCEPT"
+  }
+ }
+}
