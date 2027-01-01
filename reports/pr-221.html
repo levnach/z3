@@ -1,0 +1,72 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Verify closing Boolean unit resolutions in the Lean Arena</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Verify closing Boolean unit resolutions in the Lean Arena</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/221">#221</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+Route isolated legacy Boolean `unit-resolution` steps with one or two units and conclusion `false` to `z3check`.
+Reuse the existing source validation and reverse unit propagation (RUP) check for the empty clause.
+Verified coverage grows from four to eight cut-outs, with all eight mutants rejected.
+The Lean checker, certificate format, and scripts route are unchanged.
+
+## Motivation
+
+The Arena already verified the corresponding steps that conclude nonempty clauses, but never sent their closing counterparts to the compiled checker. A new Boolean one-unit fixture covers the gap that the existing integer equality fixture could not; the existing `clause-chain` input supplies the two-unit closure.
+
+| Rule | Aimed Arena fixtures, before → after | Fixtures accepted by Lean, before → after (aimed / all) | Verified paths still without a passing Arena test |
+| --- | ---: | --- | --- |
+| `unit-resolution` | 4 → 5 (6 → 7 including shared inputs) | Scripts: 3/5 → 4/6; `z3check`: 2/3 → 3/4 fixtures and 4/4 → 8/8 routed cut-outs | Arithmetic or quantified closures, closures with three or more units, and replay of side-unit derivations in a full legacy proof DAG |
+
+Fixture acceptance counts inputs with at least one accepted cut-out on the given route. Before counts are from the base branch&#x27;s round 210 report; after counts are from the regenerated round 212 report. The scripts route accepts the new Boolean fixture without a scripts implementation change.
+
+## Changes
+
+- **Arena routing:** Schedule `1 unit, to false` and `2 units, to false` through the existing propositional gate. The normalizer matches each premise to the isolated source and emits an empty-clause RUP step for `z3check`.
+- **Tests:** The pinned `test_unit_resolution__implication_to_unit` and `test_unit_resolution__clause_chain` failed at pin commit `3b9623718d`, before the routing change, because the corresponding verified class was absent. Both now pass without changing the pinned inputs, verified expectations, or mutants. Also record the two-unit closures in `bool-iff` and `mixed-polarity-propagation`, and check that an unrelated single unit is rejected even when the source is independently contradictory.
+- **Reporting:** Refresh round 212, including its revision and public coverage views, and document which closures reach the compiled checker.
+
+## Verification
+
+From `lean/python`, with `Z3_LEAN_ARENA_JOBS=1`:
+
+```sh
+Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_arena.TestLeanArena.test_unit_resolution__implication_to_unit
+Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_arena.TestLeanArena.test_unit_resolution__clause_chain
+Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_arena.LegacyCutOutTests
+python3 lean_arena.py run --jobs 1 --round 212 --note &#x27;Verify propositional legacy unit resolution to false with one or two units.&#x27;
+python3 lean_arena.py record
+```
+
+Both pinned tests passed individually (0.814 s and 1.349 s); all five cut-out tests passed. All 345 Arena fixture expectations were met, with no accepted mutants on either route. The regenerated results differ from the base only in the `unit-resolution` row when comparing rule data without timings.
+
+From the repository root:
+
+| Command | Result |
+| --- | --- |
+| `./scripts/check_lean.sh` | Passed; 102 build jobs. |
+| `python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;` | 134 passed. |
+| `python3 -m unittest discover -s scripts/tests -p &#x27;test_lean*.py&#x27;` | 18 passed. |
+| `Z3_LEAN_ARENA_JOBS=1 python3 -m unittest discover -s /Users/levnach/dev/lean-loop/z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;` | 50 passed. |
+| `Z3_LEAN_ARENA_JOBS=1 python3 -m unittest discover -s lean/python -p &#x27;lean_arena_tests.py&#x27;` | 347 passed. |
+| `Z3_LEAN_ARENA_JOBS=1 python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean*.py&#x27; --durations 5` | 1,379 tests; 62 default-tier skips, eight failures and one error. Slowest test: 87.497 s. |
+| `git --no-pager diff --check 1c48a65a76393abcbeef27b8c964355e5045437b...HEAD` | Clean. |
+
+All eight reconstruction failures printed `Lean checks passed` before the sandbox denied the local `rm-guard` executable used for `--chain` cleanup. The publication test errored with exit 126 from the same chained command. A clean local rerun requires allowing that executable in the sandbox policy. The two `proof_matrix.py --lean` cells were not rerun.
+
+CI runs the new Arena fixtures in **Lean proof checks (shard 1)**, step **Check native proofs in Lean**, as the **Lean Arena inference rule tests** gate in `.github/workflows/lean-proofs.yml`. The separate **Lean reconstruction tests** gate includes the direct negative case.
+
+## Review
+
+- **Minor — stale route description:** Corrected `LeanArena.md` to include one- and two-unit closures to `false`.
+- **Minor — incorrect measurement revision:** Reran and regenerated round 212 at `7e034da04a`, which contains the routing change and the review fixes; removed the stale attribution to the pin commit.
+- **Minor — overstated routing exclusion:** Clarified in the proof plan that nonpropositional closures cannot reach `z3check`, but the verified route can report an export refusal as `UNSUPPORTED`. The scheduling behavior was not changed.
+- **Nit — weak single-unit mutant:** Kept the pinned mutant intact and added a well-formed one-unit negative case that reaches the complement check instead of failing the arity guard.
+
+## Risks and follow-ups
+
+These checks verify individual cut-outs under their isolated source assumptions, not that the original proof DAG derived each side unit. Three-or-more-unit closures and nonpropositional legacy certificates remain outside this change.
+
+Generated with GitHub Copilot.
+</pre></body></html>
