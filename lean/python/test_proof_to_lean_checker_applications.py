@@ -143,6 +143,24 @@ class CheckerApplicationTests(unittest.TestCase):
                 else:
                     self.assertEqual(result["outcome"], "REJECTED", result)
 
+    def test_predicate_applications_keep_their_arguments(self):
+        declarations = """\
+(declare-fun R (Int) Bool)
+(declare-fun x () Int)
+(declare-fun y () Int)
+"""
+        for same_argument in (True, False):
+            with self.subTest(same_argument=same_argument):
+                other = "x" if same_argument else "y"
+                assumptions = f"(R x)", f"(not (R {other}))"
+                source = declarations + "".join(f"(assert {t})\n" for t in assumptions) + "(check-sat)\n"
+                log = declarations + "".join(f"(assume {t})\n" for t in assumptions) + "(infer rup)\n"
+                result = verified(source, log)
+                self.assertEqual(result["accepted"], same_argument, result["detail"])
+                self.assertIsNotNone(result["certificate"], result["detail"])
+                self.assertEqual(len(re.findall(r"(?m)^n \d+ fb \d+ \d+ ; R$", result["certificate"])),
+                                 1 if same_argument else 2)
+
     def certifies(self, assertions):
         source = source_of(assertions)
         log = clause_log(source)
@@ -219,12 +237,9 @@ OVERLOADS = {
 # A variable whose name holds the ` ; ` that separates an application from its function's name.
 SEPARATOR_NAMES = ["; x", "a ; b"]
 
-# Refused, not checked: a Bool-valued function. (A refutation that needs congruence was refused
-# here until the checker had a step for it, test_proof_to_lean_checker_congruence, and an
-# argument of an uninterpreted sort until the normalizer read sorts,
-# test_proof_to_lean_checker_sorts.)
+# Boolean-valued uninterpreted functions are supported, but Boolean array reads still are not.
 REFUSED = {
-    "(declare-fun P (Int) Bool) (declare-const x Int) (assert (P x)) (assert (not (P x)))": "unsupported sort",
+    "(declare-const A (Array Int Bool)) (assert (select A 0)) (assert (not (select A 0)))": "unsupported sort",
 }
 
 # What the soundness theorem says about applications, checked by Lean against Z3Checker.Proof:
