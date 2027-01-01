@@ -3,12 +3,12 @@
   "title": "Verify Tseitin equivalence clauses over predicates",
   "pr_url": "https://github.com/levnach/z3/pull/224",
   "page": "https://levnach.github.io/z3/reports/pr-224.html",
-  "merge_sha": "",
-  "date": "2027-01-01T08:36:46Z",
+  "merge_sha": "6867171b6b0d690c7a762a3e18d4660cf615335b",
+  "date": "2027-01-01T08:52:09Z",
   "iteration": 215,
   "summary": "HTML description of the pull request.",
-  "state": "OPEN",
-  "head_sha": "7186c23a103fa183bce6a25bb37e44e5c16baa3c",
+  "state": "MERGED",
+  "head_sha": "6867171b6b0d690c7a762a3e18d4660cf615335b",
   "base_sha": "282ec5bd72721a13117abc2f65ec9161c8e6d66b",
   "repository": "levnach/z3"
 }
