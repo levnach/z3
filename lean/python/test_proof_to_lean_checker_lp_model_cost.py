@@ -2,8 +2,10 @@
 
 import sys
 import unittest
+from fractions import Fraction
 
 import lean_arena
+import z3
 from test_proof_to_lean_checker_farkas_cost import checker_modules, z3check
 
 
@@ -31,6 +33,16 @@ class LPModelCostTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         lean_arena.build_z3check()
+
+    def test_lp_values_preserve_exact_values_and_subset_order(self):
+        z3cert, _ = checker_modules()
+        solver = z3cert.lp_solver(5, [
+            "(= y0 (/ (- 2.0) 3.0))", "(= y2 0.0)", "(= y3 (/ 4.0 7.0))", "(= y4 (- 5.0))",
+        ])
+        self.assertEqual(solver.check(), z3.sat)
+        values = z3cert.lp_values(solver.model(), [3, 1, 4, 0, 2])
+        self.assertEqual(values, [Fraction(4, 7), Fraction(0), Fraction(-5), Fraction(-2, 3), Fraction(0)])
+        self.assertTrue(all(isinstance(v, Fraction) for v in values))
 
     def test_sparse_farkas_model_does_not_use_one_query_per_multiplier(self):
         z3cert, _ = checker_modules()
