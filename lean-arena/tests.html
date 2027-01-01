@@ -10,12 +10,12 @@ pre { overflow-x: auto; padding: .5rem; border: 1px solid GrayText; border-radiu
 </style></head><body><main>
 <h1>Unit tests by inference rule</h1>
 <p>The catalog has 78 rules: 57 have a test, 29 are accepted in every test by at least one Lean checker,
-21 have no test. There are 430 tests; 174 show a step that no Lean checker fully accepts.
+21 have no test. There are 431 tests; 174 show a step that no Lean checker fully accepts.
 The goal is 10 tests aimed at each rule, or all its code paths if there are fewer.</p>
 <p>Each rule has a <a href="https://github.com/levnach/z3/tree/master/lean/python/data/arena/rules">directory</a> with one subdirectory per test: a small formula whose proof
 uses the rule. Open a rule to read its formulas; a test's name links to its directory on GitHub.</p>
 <h2>Assertions and lemmas</h2>
-<details id="asserted"><summary><code>asserted</code>: 15 tests, 9 aimed at it (goal 10); Lean scripts PARTIAL, verified checker ACCEPT</summary><p>an assertion of the input</p><p><a href="https://github.com/levnach/z3/tree/master/lean/python/data/arena/rules/asserted">Directory of this rule</a></p><ol><li id="asserted/bool-iff"><a href="https://github.com/levnach/z3/tree/master/lean/python/data/arena/rules/asserted/bool-iff">bool-iff</a> <b>accepted</b><br>a Boolean equivalence asserted with one side true and the other false<br><small>scripts: atom over Bool ACCEPT, iff ACCEPT; verified: atom over Bool ACCEPT, iff ACCEPT<br>Not aimed at this rule: same formula as def-axiom/bool-iff, unit-resolution/bool-iff.</small><pre>(declare-const p Bool) (declare-const q Bool)
+<details id="asserted"><summary><code>asserted</code>: 16 tests, 10 aimed at it; Lean scripts PARTIAL, verified checker ACCEPT</summary><p>an assertion of the input</p><p><a href="https://github.com/levnach/z3/tree/master/lean/python/data/arena/rules/asserted">Directory of this rule</a></p><ol><li id="asserted/bool-iff"><a href="https://github.com/levnach/z3/tree/master/lean/python/data/arena/rules/asserted/bool-iff">bool-iff</a> <b>accepted</b><br>a Boolean equivalence asserted with one side true and the other false<br><small>scripts: atom over Bool ACCEPT, iff ACCEPT; verified: atom over Bool ACCEPT, iff ACCEPT<br>Not aimed at this rule: same formula as def-axiom/bool-iff, unit-resolution/bool-iff.</small><pre>(declare-const p Bool) (declare-const q Bool)
 (assert (= p q))
 (assert p)
 (assert (not q))
@@ -27,7 +27,7 @@ uses the rule. Open a rule to read its formulas; a test's name links to its dire
 (assert (or p q))
 (assert (not p))
 (assert (not q))
-(check-sat)</pre></li><li id="asserted/bool-xor"><a href="https://github.com/levnach/z3/tree/master/lean/python/data/arena/rules/asserted/bool-xor">bool-xor</a> <b>accepted</b><br>an exclusive or asserted with both sides true<br><small>scripts: atom over Bool ACCEPT, xor ACCEPT; verified: atom over Bool ACCEPT<br>Not aimed at this rule: same formula as def-axiom/bool-xor.</small><pre>(declare-const p Bool) (declare-const q Bool)
+(check-sat)</pre></li><li id="asserted/bool-xor"><a href="https://github.com/levnach/z3/tree/master/lean/python/data/arena/rules/asserted/bool-xor">bool-xor</a> <b>accepted</b><br>an exclusive or asserted with both sides true<br><small>scripts: atom over Bool ACCEPT, xor ACCEPT; verified: atom over Bool ACCEPT, xor ACCEPT<br>Not aimed at this rule: same formula as def-axiom/bool-xor.</small><pre>(declare-const p Bool) (declare-const q Bool)
 (assert (xor p q))
 (assert p)
 (assert q)
@@ -64,6 +64,11 @@ uses the rule. Open a rule to read its formulas; a test's name links to its dire
 (assert (not (ite p q r)))
 (assert q)
 (assert r)
+(check-sat)</pre></li><li id="asserted/negated-xor"><a href="https://github.com/levnach/z3/tree/master/lean/python/data/arena/rules/asserted/negated-xor">negated-xor</a> <b>accepted</b><br>a negated exclusive or refuted by opposite truth values<br><small>scripts: atom over Bool ACCEPT, xor ACCEPT; verified: atom over Bool ACCEPT, xor ACCEPT</small><pre>(declare-const p Bool)
+(declare-const q Bool)
+(assert (not (xor p q)))
+(assert p)
+(assert (not q))
 (check-sat)</pre></li><li id="asserted/or-against-negated-prefix"><a href="https://github.com/levnach/z3/tree/master/lean/python/data/arena/rules/asserted/or-against-negated-prefix">or-against-negated-prefix</a> <b>accepted</b><br>a ternary disjunction refuted by a negated binary prefix and a negative Boolean unit<br><small>scripts: atom over Bool ACCEPT, or ACCEPT; verified: atom over Bool ACCEPT, or ACCEPT</small><pre>(declare-const p Bool)
 (declare-const q Bool)
 (declare-const r Bool)
