@@ -133,7 +133,7 @@ parallel campaign, run by id it checks only that test's input.
 
 <!-- lean-rules:start -->
 
-Measured 2027-01-01 00:14 UTC on revision `3b9623718` with Z3 5.5.0 and Lean 4.34.0.
+Measured 2027-01-01 00:54 UTC on revision `7e034da04` with Z3 5.5.0 and Lean 4.34.0.
 
 [![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](https://z3prover.github.io/coz3/lean-arena.html)
 
@@ -978,6 +978,6 @@ Rules Z3 used that no row lists: `th-lemma arith lp-integer-lattice` (2), `th-le
 | 207 | 2026-12-31 | `630be731b` | 27 | 12 | 1 | 17 | 21 | 20 | 0 | Expand binder elimination, bit equality, and arithmetic bound suites |
 | 209 | 2026-12-31 | `de3738232` | 27 | 12 | 1 | 17 | 21 | 21 | 0 | Verify mixed Int/Real bound propagation by lowering to_real to the same numeric value |
 | 210 | 2026-12-31 | `861f3907d` | 27 | 12 | 1 | 17 | 21 | 20 | 0 | Expand the log bv, log eq2bit, and log fpa emitter suites without checker changes |
-| 212 | 2027-01-01 | `3b9623718` | 27 | 12 | 1 | 17 | 21 | 20 | 0 | Verify propositional legacy unit resolution to false with one or two units. |
+| 212 | 2027-01-01 | `7e034da04` | 27 | 12 | 1 | 17 | 21 | 20 | 0 | Verify propositional legacy unit resolution to false with one or two units. |
 
 <!-- lean-rules:end -->
