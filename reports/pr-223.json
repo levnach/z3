@@ -1,0 +1,14 @@
+{
+  "number": 223,
+  "title": "Trace shared level-zero reasons once per native trim analysis",
+  "pr_url": "https://github.com/levnach/z3/pull/223",
+  "page": "https://levnach.github.io/z3/reports/pr-223.html",
+  "merge_sha": "",
+  "date": "2027-01-01T05:12:48Z",
+  "iteration": 214,
+  "summary": "HTML description of the pull request.",
+  "state": "OPEN",
+  "head_sha": "e3c93bd7e674a305da3086bb981bd10bf9546eb2",
+  "base_sha": "ab3a376e1e287750a8549c2d16d85d8816701fb6",
+  "repository": "levnach/z3"
+}

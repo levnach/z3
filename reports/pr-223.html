@@ -1,0 +1,71 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Trace shared level-zero reasons once per native trim analysis</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Trace shared level-zero reasons once per native trim analysis</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/223">#223</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+Native proof trimming now expands each level-zero reason at most once per conflict analysis.
+It preserves first-visit dependency order and starts fresh for each probe.
+The depth-12 diamond drops from 16,382 to 50 dependency visits without changing verification.
+
+## Motivation
+
+The trimmer already deduplicated emitted dependency IDs, but it still walked the same reason for every incoming path. A linear-size reason graph with repeated fan-in could therefore take exponential work to traverse. The reduced diamond logs isolate that cost; they do not require a wall-time threshold or a large solver input in CI.
+
+## Changes
+
+- **Native trimmer:** Record expanded level-zero variables in an analysis-local bit set. Keep probe propagation marking and the verbosity-3 incoming-edge diagnostic unchanged.
+- **Regression:** `test_proof_to_lean_checker_native_trim_cost.NativeTrimCostTests.test_shared_level_zero_reasons_are_traced_in_linear_work` failed before the change: both certificates verified, but the depth-12 log visited 16,382 dependencies against a bound of 372. The pin is unchanged from `8906317599`.
+- **Documentation:** Describe the cache lifetime and unchanged checker boundary in `doc/lean-proof-plan.md`.
+
+## Verification
+
+**Scale.** Compared the Release `build/z3` with a relink of the same build using the pre-change trimmer sources from `8906317599` (native sources identical to `ab3a376e1e`). Both runs used native trim → dependency-core extraction → `z3cert` normalization → compiled `z3check`, with no generated Lean source. The native trim command was `/usr/bin/time -lp &quot;$Z3_EXE&quot; -T:110 -memory:4096 -smt2 solver.proof.trim=true &quot;$raw&quot;` with `-v:3` added for the diamonds. The stage deadline was 120 seconds per process group. The diamond driver was run from `lean/python` with `PYTHONPATH=&quot;$PWD:$PYTHONPATH&quot; python3 &quot;$S/measure_diamonds.py&quot;`, first with `Z3_EXE=&quot;$S/scratch/z3-base&quot;` and then with the preset `Z3_EXE` pointing at `build/z3`.
+
+| Input | Dependency visits, before → after | Trim wall s, before → after | Trim peak RSS B, before → after | Raw / annotated / core / certificate B (unchanged) |
+| --- | ---: | ---: | ---: | ---: |
+| Generated depth-4 diamond | 62 → 18 | 0.00 → 0.00 | 33,570,816 → 33,423,360 | 570 / 1,167 / 1,167 / 573 |
+| Generated depth-12 diamond | 16,382 → 50 | 0.06 → 0.00 | 33,652,736 → 33,439,744 | 1,456 / 3,241 / 2,837 / 1,603 |
+| `gensys_brn805.smt2` (45,839 B) | Not traced in timed run | 9.29 → 8.73 | 464,732,160 → 467,386,368 | 35,803,357 / 8,258,617 / 8,039,957 / 5,686,954 |
+
+Wall times are rounded to hundredths. The full input is `$T/regressions/smtlib-sample/QF_UF/non-incremental/QF_UF/QG-classification/qg5/gensys_brn805.smt2`; the run used the `iter-208/profile_route.py` stage driver with the selected binary for both solve and trim. Its native trim retired 140.88 billion instructions in both runs, so the single wall-time sample is not evidence of a full-input speedup. On both binaries, `z3check` derived the empty clause with zero failures and obligations: 12 and 28 steps for the diamonds and 47,116 for the full input. The full annotated output and the 14 proof-fixture outputs also matched by SHA-256 prefix and byte length in the differential run.
+
+**Local commands and results.** Run from the repository root unless noted. `$S` is `/Users/levnach/dev/lean-loop/state/iter-214`, `$T` is `/Users/levnach/dev/lean-loop/z3test`, and `$input` is the full input above.
+
+| Command | Result |
+| --- | --- |
+| In `lean/python`: `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_checker_native_trim_cost.NativeTrimCostTests.test_shared_level_zero_reasons_are_traced_in_linear_work` | Passed in 0.205 s after rebuilding; with `Z3_EXE=&quot;$S/scratch/z3-base&quot;`, failed the work bound in 0.305 s after both checker verdicts passed. |
+| `ninja -C build z3 test-z3` and `build/test-z3 proof_replay` | Build and replay passed. |
+| `(unset Z3_LEAN_SKIP_BUILD; ./scripts/check_lean.sh)` | Passed, 102 build jobs. |
+| `Z3_SOURCE=&quot;$PWD&quot; python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;` | 134 passed. |
+| `Z3_SOURCE=&quot;$PWD&quot; python3 -m unittest discover -s &quot;$T/scripts/proofs&quot; -p &#x27;test_proof*.py&#x27;` | 50 passed. |
+| `Z3_LEAN_ARENA_JOBS=1 python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean*.py&#x27; --durations 10` | 1,407 tests in 1,521.207 s; 62 default-tier skips, 8 failures and 1 error as described below. Slowest test: 88.652 s. |
+| `PYTHONPATH=&quot;$PWD/lean/python:$S/scratch:$PYTHONPATH&quot; python3 &quot;$S/scratch/diff_real.py&quot; &quot;$input&quot; &quot;$T&quot;/regressions/proofs/lean/*.smt2` | 15/15 trim outputs matched between base and HEAD. |
+| `python3 &quot;$T/scripts/test_benchmarks.py&quot; &quot;$PWD/build/z3&quot; &quot;$fixtures&quot; smt2 4 60` | 961 SMT2 inputs passed; `$fixtures` was an unchanged, disposable copy of `$T/regressions/smt2`. |
+| `git --no-pager diff --check ab3a376e1e...HEAD` and `git status --porcelain=v1` | Clean. |
+
+Both proof-matrix commands ran with `Z3_SOURCE=&quot;$PWD&quot;`:
+
+```sh
+python3 &quot;$T/scripts/proofs/proof_matrix.py&quot; --z3 &quot;$PWD/build/z3&quot; --z3-source &quot;$PWD&quot; --benchmark-root &quot;$T&quot; --lean --cells legacy-proof-object --timeout 30 --lean-artifacts &quot;$S/integrator-matrix-boolean-artifacts&quot; --out &quot;$S/integrator-matrix-boolean.jsonl&quot; &quot;$T&quot;/regressions/proofs/lean/boolean_*.smt2 &quot;$T/regressions/proofs/lean/unit_resolution.smt2&quot;
+python3 &quot;$T/scripts/proofs/proof_matrix.py&quot; --z3 &quot;$PWD/build/z3&quot; --z3-source &quot;$PWD&quot; --benchmark-root &quot;$T&quot; --lean --cells smt-clause-log-nopp --timeout 30 --lean-artifacts &quot;$S/integrator-matrix-lra-artifacts&quot; --out &quot;$S/integrator-matrix-lra.jsonl&quot; &quot;$T&quot;/regressions/proofs/lean/lra_*.smt2
+```
+
+Lean verified 6/6 Boolean legacy-proof-object inputs and 8/8 LRA native clause-log inputs.
+
+Full discovery reproduced the known `--chain` cleanup issue. The eight failures printed `Lean checks passed.` before the sandbox denied execution of `/Users/levnach/.claude/rm-guard/13404e8d86991e53308c16bde318192d/rm`; the remaining error had the same exit 126 from `--chain`, with its output captured. A clean local rerun requires allowing that executable in the sandbox policy.
+
+**CI:** `.github/workflows/lean-proofs.yml`, job **Lean proof checks (shard …)**, step **Check native proofs in Lean**, picks up the pin through `test_proof_to_lean*.py` discovery (nightly or on demand).
+
+## Review
+
+No blockers, majors, minors, or nits; no post-review source edits. A level-zero variable&#x27;s assignment and reason are fixed during dependency traversal. A revisit could only reinsert existing IDs; skipping it leaves first-visit order intact. Probe-propagated variables still take the existing trail-marking branch. Resetting between analyses is necessary: the local differential reproduced changed trim output on `gensys_brn805.smt2` and two LRA fixtures with the reset removed.
+
+## Risks and follow-ups
+
+The guard relies on reasons remaining fixed during one analysis and does not cache across probes. Checker rules and the trust boundary are unchanged. Deep single-path recursion is unchanged; a worklist for that case and profiling the remaining backward trim cost are separate work.
+
+Generated with GitHub Copilot.
+</pre></body></html>
