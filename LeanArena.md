@@ -133,7 +133,7 @@ parallel campaign, run by id it checks only that test's input.
 
 <!-- lean-rules:start -->
 
-Measured 2027-01-01 07:16 UTC on revision `f1de46716` with Z3 5.5.0 and Lean 4.34.0.
+Measured 2027-01-01 08:05 UTC on revision `9add0d8d9` with Z3 5.5.0 and Lean 4.34.0.
 
 [![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](https://z3prover.github.io/coz3/lean-arena.html)
 
@@ -1009,6 +1009,6 @@ Rules Z3 used that no row lists: `th-lemma arith lp-integer-lattice` (2), `th-le
 | 210 | 2026-12-31 | `861f3907d` | 27 | 12 | 1 | 17 | 21 | 20 | 0 | Expand the log bv, log eq2bit, and log fpa emitter suites without checker changes |
 | 212 | 2027-01-01 | `7e034da04` | 27 | 12 | 1 | 17 | 21 | 20 | 0 | Verify propositional legacy unit resolution to false with one or two units. |
 | 213 | 2027-01-01 | `74ee3fb17` | 27 | 12 | 2 | 16 | 21 | 19 | 0 | Expand the log inst, log tseitin and, and log tseitin iff emitter suites without checker changes |
-| 215 | 2027-01-01 | `f1de46716` | 27 | 12 | 2 | 16 | 21 | 20 | 0 | Verify ternary Tseitin equivalence over Boolean-valued predicates |
+| 215 | 2027-01-01 | `9add0d8d9` | 27 | 12 | 2 | 16 | 21 | 20 | 0 | Verify ternary Tseitin equivalence over Boolean-valued predicates |
 
 <!-- lean-rules:end -->
