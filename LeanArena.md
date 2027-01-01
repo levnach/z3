@@ -88,9 +88,13 @@ every mutant.
 A step of the clause log is cut out the same way, as a small clause log: the
 input asserts the complements of the step's literals, the log assumes them,
 keeps the step with its own justification, and ends with the empty clause. A
-theory lemma also assumes the literals of its hint that the log leaves out of
-the clause (they are true before the search starts); a `rup` step assumes the
-fewest earlier clauses from which it still follows by unit propagation; an
+`tseitin` hint lists clause disjuncts, not premises: its cut-out keeps earlier
+live units that refute the omitted disjuncts, and assumes the complements of
+the target literals only after the inference. The original and mutant use the
+same earlier units. For other theory lemmas, the cut-out also assumes the
+literals of the hint that the log leaves out of the clause (they are true
+before the search starts). A `rup` step assumes the fewest earlier clauses
+from which it still follows by unit propagation; an
 input clause (`assume`) keeps the one assertion that implies it, or, where Z3
 left out the literals that its units refute and no single assertion implies
 what is left, assertions that imply it together, none of which can be left
