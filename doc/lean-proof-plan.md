@@ -8562,6 +8562,13 @@ existing Tseitin checks validate both ternary polarities over a predicate
 operand. Predicate-result congruence and Boolean-valued array operations
 remain outside this change.
 
+## 2027-01-01: order only the selected root reasons in CDCL hints
+
+The compiled normalizer records trail positions for level-zero
+implications and sorts only the reasons each RUP hint needs. Backjumps
+preserve those positions. On the 15-node startup benchmark, normalization
+took 3.35 → 3.09 s with unchanged certificate size and checker verdict.
+
 ## Completed first-milestone evidence
 
 - CMake/Ninja Release build with local Python bindings; full native build
