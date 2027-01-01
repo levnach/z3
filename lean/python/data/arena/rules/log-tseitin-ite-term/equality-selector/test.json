@@ -1,0 +1,9 @@
+{
+ "rule": "log tseitin ite-term",
+ "description": "an equality over the term ite supplies the selector of a Boolean ite",
+ "expect": {
+  "verified": {
+   "positive, binary": "ACCEPT"
+  }
+ }
+}

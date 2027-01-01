@@ -1,0 +1,9 @@
+{
+ "rule": "log tseitin ite-term",
+ "description": "the then branch of the outer ite is the result of a second term ite",
+ "expect": {
+  "verified": {
+   "positive, binary": "ACCEPT"
+  }
+ }
+}

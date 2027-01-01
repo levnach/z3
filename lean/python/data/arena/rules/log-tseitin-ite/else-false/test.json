@@ -1,0 +1,10 @@
+{
+ "rule": "log tseitin ite",
+ "description": "the selected else branch is false and forces the gate false",
+ "expect": {
+  "verified": {
+   "negative, ternary": "ACCEPT",
+   "positive, ternary": "ACCEPT"
+  }
+ }
+}

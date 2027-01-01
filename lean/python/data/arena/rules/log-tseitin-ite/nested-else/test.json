@@ -1,0 +1,10 @@
+{
+ "rule": "log tseitin ite",
+ "description": "the selected else operand is another Boolean ite",
+ "expect": {
+  "verified": {
+   "negative, ternary": "ACCEPT",
+   "positive, ternary": "ACCEPT"
+  }
+ }
+}

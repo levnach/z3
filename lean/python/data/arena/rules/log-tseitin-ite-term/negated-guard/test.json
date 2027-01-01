@@ -1,0 +1,9 @@
+{
+ "rule": "log tseitin ite-term",
+ "description": "rewriting a negated conjunction selector swaps the branches before term-ite emission",
+ "expect": {
+  "verified": {
+   "positive, binary": "ACCEPT"
+  }
+ }
+}
