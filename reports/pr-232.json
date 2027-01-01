@@ -1,0 +1,14 @@
+{
+  "number": 232,
+  "title": "Expand Lean Arena suites for quant-intro, refl, and arithmetic",
+  "pr_url": "https://github.com/levnach/z3/pull/232",
+  "page": "https://levnach.github.io/z3/reports/pr-232.html",
+  "merge_sha": "",
+  "date": "2027-01-01T20:31:50Z",
+  "iteration": 222,
+  "summary": "HTML description of the pull request.",
+  "state": "OPEN",
+  "head_sha": "f6d1451cd86d39874b7c728c87fb068da0049674",
+  "base_sha": "e3af87a33d97f7dc39468d043d466d280cde058c",
+  "repository": "levnach/z3"
+}

@@ -1,0 +1,57 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Expand Lean Arena suites for quant-intro, refl, and arithmetic</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Expand Lean Arena suites for quant-intro, refl, and arithmetic</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/232">#232</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+Add 28 Lean Arena fixtures for legacy `quant-intro`, `refl`, and unhinted `th-lemma arith`, growing the Arena from 431 to 459 fixtures.
+The fixtures exercise quantifier proof premises, NNF reflexivity, and arithmetic axioms that the previous suites did not target.
+The scripts route already accepts the two new floor cut-outs; the new quantifier and reflexivity fixtures test emission, not checker support.
+No solver, exporter, Lean checker, or resource limit changes.
+
+## Motivation
+
+The three suites had few inputs aimed at their rules. Distinct premises, NNF operand positions, and arithmetic axiom forms give future verification work concrete targets without conflating rule emission with Lean acceptance.
+
+| Rule | Aimed fixtures, before → after | Fixtures with ≥1 Lean-accepted cut-out, before → after | Code paths still without a dedicated test |
+| --- | ---: | ---: | --- |
+| `quant-intro` | 1 → 10 (2 → 11 total; `forall-instance` shares its input) | 0 → 0 | Pattern-inference retry and lifting after quantifier pulling, demodulation, arithmetic purification, and equality/equisatisfiability lifting in Horn normal form. |
+| `refl` | 1 → 11 (10 distinct paths after) | 0 → 0 | Direct implication/NOT, labels, variables, and NNF fallback/root recovery; reflexivity hidden below proof-bind, ordinary term equality proofs from the rewriter and SMT explanations, value propagation, and finite-field circuit fallbacks. |
+| Unhinted `th-lemma arith` | 1 → 10 | 1 → 3 | Fixed-modulus upper bound, symbolic quotient/remainder identity and zero dividend, finite remainder enumeration, integral round trip and `is_int`, power, other LRA bounds/reductions/nonlinear axioms, the older arithmetic solver, explanation premises, and tactic or proof-rebuilding emitters. |
+
+Acceptance counts are for the scripts route checked by Lean. Accepted cut-outs are `0/3 → 0/17` for `quant-intro`, `0/1 → 0/19` for `refl`, and `2/2 → 4/11` for arithmetic. All four accepted arithmetic cut-outs reject their mutants. None of the three rows is routed to `z3check`.
+
+## Changes
+
+All 27 original pins passed at the fixture-only commit `008be310c9`, before the Arena report update. They are suite additions, not failing regressions. The pinned IDs use `test_proof_to_lean_arena.TestLeanArena.` followed by the method names below (rule prefix plus suffix).
+
+- **Quantifier introduction (`test_quant_intro__`):** `exists_real_inequalities`, `forall_array_read_over_write`, `forall_bv_mask`, `forall_explicit_pattern_rewrite`, `forall_mixed_sort_ite`, `forall_multi_pattern`, `forall_nested_exists`, `forall_no_pattern_removal`, `negated_forall_constant_body`.
+- **Reflexivity (`test_refl__`):** `negative_and`, `negative_ite_branches`, `negative_nested_or`, `or_with_term_ite_equality`, `positive_bool_equality`, `positive_ite_quantified_guard`, `positive_nested_and`, `ternary_or`, `xor_via_negative_equality`. Add the unpinned `test_refl__positive_ite_ground_guard` for the missing guard path.
+- **Unhinted arithmetic (`test_th_lemma_arith__`):** `floor_lower`, `floor_upper`, `real_div_nonzero`, `rem_negative_divisor`, `rem_nonnegative_divisor`, `symbolic_div_product_bound`, `symbolic_mod_lower`, `symbolic_mod_negative_upper`, `symbolic_mod_positive_upper`.
+- **Arena reports:** Regenerate round 222 and the Markdown, HTML, and SVG reports. Arithmetic moves from `ACCEPT` to `PARTIAL` because seven additional cut-outs are unsupported, not because previously accepted proofs stopped verifying.
+
+## Verification
+
+- From `lean/python`: `Z3_LEAN_ARENA_JOBS=1 python3 lean_arena.py run --jobs 1 --round 222 --note &#x27;Expand quant-intro, refl, and unhinted arithmetic emitter suites&#x27;`, then `Z3_LEAN_ARENA_JOBS=1 python3 lean_arena.py record`. Both passed; all 459 fixtures met their expectations, no mutant was accepted, and `record` did not change the fixtures. `python3 lean_arena.py probe data/arena/rules/quant-intro/*/input.smt2 data/arena/rules/refl/*/input.smt2 data/arena/rules/th-lemma-arith/*/input.smt2` found the target rule in all 32 fixtures.
+- From each directory in `PINNED_TESTS.accepted.txt`: `Z3_LEAN_SLOW_TESTS=1 Z3_LEAN_ARENA_JOBS=1 python3 -m unittest -v &lt;id&gt;` for every listed ID, one process per ID. All 27 passed; the longest invocation took 0.984 s.
+- From the repository root: `Z3_LEAN_ARENA_JOBS=1 ./scripts/check_lean.sh` passed (102 build jobs).
+- From `lean/python`: `Z3_LEAN_ARENA_JOBS=1 python3 -m unittest test_proof_to_lean_arena lean_arena_tests` passed (933 tests).
+- From the repository root: `Z3_LEAN_ARENA_JOBS=1 python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;` passed (134 tests), and `Z3_LEAN_ARENA_JOBS=1 python3 -m unittest discover -s /Users/levnach/dev/lean-loop/z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;` passed (50 tests).
+- From the repository root: `Z3_LEAN_ARENA_JOBS=1 python3 -m unittest discover -f -s lean/python -p &#x27;test_proof_to_lean*.py&#x27;` stopped after 1,019 tests (24 skipped, one failure). Lean passed the certificate chain, but the sandbox denied the cleanup executable `/Users/levnach/.claude/rm-guard/13404e8d86991e53308c16bde318192d/rm`, causing exit 126. This reproduces the implementer&#x27;s environment blocker; a complete rerun requires allowing that path in the sandbox policy.
+
+CI discovers the fixtures in the `lean-proofs` job&#x27;s **Check native proofs in Lean** step (`.github/workflows/lean-proofs.yml`), via **Lean Arena inference rule tests** (`arena_tests` in `scripts/ci_lean_proofs.sh`, shard 1) and the `test_proof_to_lean*.py` reconstruction shards.
+
+## Review
+
+- **Major — duplicate reflexivity path.** Both binary OR inputs produce `refl` as premise 0 of `monotonicity`; NNF skips the untouched disjunct before looking inside it. Keep the pinned OR fixture but count its path once. The new ground-guard ite produces `refl` at zero-based `nnf-pos` premises 0, 1, and 3; the quantified-guard fixture produces it at 2 and 3.
+- **Minor — array fixture used the wrong rewrite.** Keep the pinned test ID and use a symbolic store index distinct from the index used to read the stored value. The bound proof now rewrites `select(store(a, i, select(a, 0)), i)` to `select(a, 0)` directly, under congruence for `U`, instead of eliminating a redundant store.
+- **Nit — `:no-pattern` description claimed a body rewrite.** Correct the description: the bodies are identical, and the bound `rewrite` is an identity proof for removal of the annotation. Trigger inference is a separate step.
+
+## Risks and follow-ups
+
+Emission-only fixtures assert rule occurrence, not exact native premise shapes or kernel acceptance. The reviewed shapes were inspected separately; adding fixture-level shape assertions would catch more targeted regressions. The fixed-modulus upper bound is reachable (`(= (mod x 3) y)` and `(&gt; y 2)`) but remains a candidate for a later pin. The two floor cut-outs are candidates for `z3check` parity.
+
+Generated with GitHub Copilot.
+</pre></body></html>
