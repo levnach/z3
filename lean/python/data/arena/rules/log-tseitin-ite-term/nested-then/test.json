@@ -1,6 +1,6 @@
 {
  "rule": "log tseitin ite-term",
- "description": "the sampled branch equalities define an inner term ite used in the outer then branch",
+ "description": "sample the inner and outer else-branch equalities when the outer then operand is itself an ite",
  "expect": {
   "scripts": {
    "positive, binary": "ACCEPT"
