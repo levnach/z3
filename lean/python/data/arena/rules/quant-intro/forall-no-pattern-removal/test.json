@@ -1,5 +1,5 @@
 {
  "rule": "quant-intro",
- "description": "Removing a no-pattern annotation lifts a body rewrite under a universal binder.",
+ "description": "Removing a no-pattern annotation leaves the universal body unchanged and binds an identity rewrite.",
  "expect": {}
 }
