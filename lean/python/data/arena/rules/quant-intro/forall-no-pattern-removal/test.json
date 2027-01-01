@@ -1,0 +1,5 @@
+{
+ "rule": "quant-intro",
+ "description": "Removing a no-pattern annotation lifts a body rewrite under a universal binder.",
+ "expect": {}
+}

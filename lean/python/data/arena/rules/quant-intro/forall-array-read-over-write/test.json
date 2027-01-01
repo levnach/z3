@@ -1,0 +1,5 @@
+{
+ "rule": "quant-intro",
+ "description": "An array binder lifts the simplification of a read at the index written back to the array.",
+ "expect": {}
+}
