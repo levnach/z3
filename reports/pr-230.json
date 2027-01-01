@@ -3,12 +3,12 @@
   "title": "Read Farkas LP multipliers in bulk",
   "pr_url": "https://github.com/levnach/z3/pull/230",
   "page": "https://levnach.github.io/z3/reports/pr-230.html",
-  "merge_sha": "",
-  "date": "2027-01-01T17:25:56Z",
+  "merge_sha": "736fe116ff89b99214b9a5c91ec27af6702a1dba",
+  "date": "2027-01-01T17:41:02Z",
   "iteration": 220,
   "summary": "HTML description of the pull request.",
-  "state": "OPEN",
-  "head_sha": "bb20a607a63e775958efdcddc5f7df95de7f082e",
-  "base_sha": "c27c0de1b30819ff963936efefe3049b77790578",
+  "state": "MERGED",
+  "head_sha": "736fe116ff89b99214b9a5c91ec27af6702a1dba",
+  "base_sha": "4d82cb10de2cf7b4648d7e49cbbd74a1ac9ad54a",
   "repository": "levnach/z3"
 }
