@@ -1,0 +1,72 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Verify unit-reduced Tseitin clauses for Boolean and integer ITEs</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Verify unit-reduced Tseitin clauses for Boolean and integer ITEs</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/227">#227</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+Verify native unit-reduced Tseitin clauses for Boolean and integer ITEs.
+The normalizer proves the full clause at the polarity logged in its hint, then proves the residual by reverse unit propagation (RUP).
+Arena cut-outs keep the earlier live units needed by the inference and add the negated target afterward.
+The compiled Lean checker, its trust boundary, native emitters, and the scripts implementation are unchanged.
+
+## Motivation
+
+Native `tseitin` hints list clause disjuncts, not premises to negate. When level-zero propagation removed disjuncts from a logged ITE clause, the verified route could not justify the residual. The old cut-outs could also contradict the negated target without the inference, masking whether the mutant actually tested that step.
+
+## Changes
+
+- **Normalizer:** Use the hint&#x27;s disjuncts as written. Justify the full clause with existing rules and check the residual by RUP from it and already-derived clauses.
+- **Arena:** Give originals and mutants the same earlier live units that refute omitted disjuncts. Add a harness regression covering named literals, unrelated units, deletions, and later units. The recorded round has two more accepted verified originals and 132 previously skipped Tseitin mutants rejected on each route; no mutant was accepted.
+- **Pinned regressions:** `TestLeanArena.test_log_tseitin_ite__units_first`, `TestLeanArena.test_log_tseitin_ite_term__guard_unit_first`, and `UnitTseitinTests.test_ite_unit_requires_the_logged_guard` all failed at the pinned baseline (`8c9a93a7cb`): the genuine reduced inferences stopped in the normalizer. The direct test&#x27;s two satisfiable guard-removal mutants were already rejected. The pinned tests were not edited after pinning.
+- **CI and docs:** Run all three pins and `TseitinCutOutTests` in CI; document how the Arena orders Tseitin premises and target assumptions.
+
+| Rule | Aimed Arena fixtures, before → after | Sampled cut-outs accepted by `z3check`, before → after | Remaining coverage gaps |
+| --- | ---: | ---: | --- |
+| `log tseitin ite` | 11 → 11 | 40/41 → 41/41 | No sampled positive unit or binary reduced clause. |
+| `log tseitin ite-term` | 11 → 11 | 16/21 → 17/21 | Only the selected then-branch integer unit is pinned; no reduced else-branch unit is pinned. Bit-vector and datatype binary cases are sampled but remain unsupported. |
+
+## Verification
+
+From `lean/python`, the three individual pinned commands passed in 0.825 s, 0.670 s, and 0.242 s respectively:
+
+```sh
+export Z3_LEAN_SLOW_TESTS=1 Z3_LEAN_ARENA_JOBS=1
+python3 -m unittest -v test_proof_to_lean_arena.TestLeanArena.test_log_tseitin_ite__units_first
+python3 -m unittest -v test_proof_to_lean_arena.TestLeanArena.test_log_tseitin_ite_term__guard_unit_first
+python3 -m unittest -v test_proof_to_lean_checker_unit_tseitin.UnitTseitinTests.test_ite_unit_requires_the_logged_guard
+python3 -m unittest -v \
+  test_proof_to_lean_arena.TestLeanArena.test_log_tseitin_ite__units_first \
+  test_proof_to_lean_arena.TestLeanArena.test_log_tseitin_ite_term__guard_unit_first \
+  test_proof_to_lean_checker_unit_tseitin.UnitTseitinTests.test_ite_unit_requires_the_logged_guard \
+  test_proof_to_lean_arena.TseitinCutOutTests
+```
+
+The combined selection passed all four tests in 1.382 s. CI runs that selection in **Ubuntu build - cmake - releaseClang** (`ubuntu-cmake`), step **Run the unit-reduced Tseitin proof tests**. The command was run locally, not on GitHub Actions.
+
+From the repository root:
+
+| Command | Result |
+| --- | --- |
+| `./scripts/check_lean.sh` | Passed; 102 build jobs. |
+| `python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;` | 134 passed in 28.159 s. |
+| `python3 -m unittest discover -s /Users/levnach/dev/lean-loop/z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;` | 50 passed in 17.495 s. |
+| `Z3_LEAN_ARENA_JOBS=1 python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean*.py&#x27;` | 1,442 tests in 1535.608 s; 62 default-tier skips, eight failures and one error, all in module-chain checks; no Arena or checker test failed. |
+| `git --no-pager diff --check 428789465c...HEAD` | Passed. |
+
+The full discovery reproduced the earlier module-chain cleanup issue. The eight failures printed `Lean checks passed` before the sandbox denied execution of `/Users/levnach/.claude/rm-guard/13404e8d86991e53308c16bde318192d/rm`; the remaining error was the same unchanged `check_lean.sh --chain` command exiting 126. A clean full-suite run requires allowing that executable in the sandbox policy.
+
+## Review
+
+- **Minor — Arena documentation:** Fixed the reference to distinguish Tseitin clause disjuncts from premise-bearing hints, explain selection of earlier live units, and place the negated target after the inference.
+- **Minor — CI coverage:** Added the dedicated serial `releaseClang` step after Lean toolchain setup. It runs the three unchanged pins and the cut-out regression.
+
+## Risks and follow-ups
+
+- The two fixtures are verified as isolated Tseitin inferences, not full refutations: both full logs still include an unsupported predicate-result `euf` lemma.
+- Isolation matches expanded text against earlier live units. Equivalent spellings such as a double negation can still miss a unit; this can reject a valid cut-out, not establish an invalid inference.
+- The new Tseitin mutants exercise rejection by the normalizer. They do not test mutating the compiled checker&#x27;s input directly.
+
+Generated with GitHub Copilot.
+</pre></body></html>
