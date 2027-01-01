@@ -1,0 +1,74 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Read Farkas LP multipliers in bulk</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Read Farkas LP multipliers in bulk</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/230">#230</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+Read each Farkas LP model once instead of evaluating each multiplier separately.  
+Preserve exact fractions, requested coefficient order, and zero completion.  
+Normalize the 15-node startup benchmark in 2.35 s instead of 3.01 s (22% less wall time).  
+The compiled Lean checker, certificate format, and verification limits are unchanged.
+
+## Motivation
+
+On wide linear-arithmetic conflicts, most multipliers are zero, but the normalizer still paid for a separate Python/Z3 evaluation and rational conversion at each position. The startup input spent more time reading these values than running any other stage of its certificate pipeline.
+
+## Changes
+
+- **Normalizer:** Parse the LP&#x27;s SMT-LIB model into exact `Fraction` values in one read, then return the requested positions. Both Farkas normalization and implicit-equality detection use this reader.
+- **Tests and CI:** The unchanged pin `LPModelCostTests.test_sparse_farkas_model_does_not_use_one_query_per_multiplier` failed before the change (515 model API reads, limit 32). It checks a 512-bound fixture with the compiled checker before asserting the cost bound. `LPModelCostTests.test_lp_values_preserve_exact_values_and_subset_order` covers signed fractions, integers, explicit and omitted zeros, and a reordered subset.
+- **Documentation:** Note that other inputs may select different valid certificates; byte identity is not a compatibility guarantee.
+
+## Verification
+
+From `lean/python`:
+
+```sh
+Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_checker_lp_model_cost.LPModelCostTests.test_sparse_farkas_model_does_not_use_one_query_per_multiplier
+Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_checker_lp_model_cost test_proof_to_lean_checker_farkas_cost test_proof_to_lean_checker_case_search_cost
+python3 -m unittest -v test_proof_to_lean_checker_case_search_cost.CaseSearchCostTests.test_sparse_level_zero_hints_do_not_scan_the_whole_trail test_proof_to_lean_checker_lp_model_cost
+python3 -m unittest -v test_proof_to_lean_checker_farkas_cost.LinearProgramTests
+```
+
+The pin passed in 0.342 s; all 16 cost and LP tests, including the slow cases, passed in 17.503 s. The two focused runs passed three tests each. CI runs the new module in `ubuntu-cmake` (`Ubuntu build - cmake - releaseClang`), step **Run the sparse CDCL and LP model proof cost tests**.
+
+From the repository root:
+
+| Command | Local result |
+| --- | --- |
+| `./scripts/check_lean.sh` | Passed (102 build jobs). |
+| `python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;` | 134 passed. |
+| `python3 -m unittest discover -s /Users/levnach/dev/lean-loop/z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;` | 50 passed. |
+| `Z3_LEAN_ARENA_JOBS=1 python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean*.py&#x27;` | 1,472 tests in 1,557.090 s; 62 default-tier skips, eight failures and one error. Same module-chain cases as the previous iteration: Lean reported success in the eight failures before sandbox-denied cleanup; the publication check returned exit 126. No Arena expectation or mutant check failed. |
+
+**Scale benchmark.** Ran `state/iter-208/profile_route.py` from the repository root via `runpy`, with `main` called on the same input for both runs:
+
+```sh
+input=/Users/levnach/dev/lean-loop/z3test/regressions/smtlib-sample/QF_LRA/non-incremental/QF_LRA/tta_startup/simple_startup_15nodes.synchro.base.smt2
+```
+
+The driver&#x27;s normalizer command was `python3 -B &lt;normalizer&gt; &quot;$input&quot; &lt;core&gt; &lt;certificate&gt;`. For the before run, only its script path (also used by the profiling stage) was replaced with a temporary copy from `git show c27c0de1b30819ff963936efefe3049b77790578:lean/checker/z3cert.py`; the after run used the branch version. The route was sat.smt logging → native trim → dependency-core extraction → Python normalization → compiled `z3check`. Both runs used the same binaries, 120 s process-group deadlines per stage, and native limits of 110 s and 4,096 MB. Input size was 180,181 B and generated Lean source was 0 B in both runs.
+
+| Stage | Wall s, before → after | Peak RSS B, before → after | Output B, both |
+| --- | ---: | ---: | ---: |
+| Solve / raw log | 0.27 → 0.27 | 62,521,344 → 62,013,440 | 2,292,362 |
+| Native trim / annotated log | 0.11 → 0.11 | 97,894,400 → 97,812,480 | 321,276 |
+| Extract / core | 0.10 → 0.10 | 39,845,888 → 40,026,112 | 302,062 |
+| Normalize / certificate | 3.01 → 2.35 | 176,947,200 → 170,328,064 | 1,772,869 |
+| Compiled check / verdict | 0.09 → 0.10 | 20,742,144 → 20,725,760 | 118 |
+
+The same checker derived the empty clause in both runs with 32,418 checked steps, zero failures, and one existing obligation. Separate `cProfile` runs measured 2.915 → 0.529 s cumulative in `lp_values` across the same 50 calls.
+
+## Review
+
+- **Nit — certificate output can vary:** Clarified the plan and implementation summary, without claiming a specific cause. Rechecked `cut_lemma_03_012` (141,952 → 141,923 B; 709 checked steps in both) and `mode_cntrl.base` (51,253 → 51,606 B; 1,565 → 1,573 checked steps). Both pairs derived the empty clause with zero failures and unchanged obligation counts (zero and one, respectively).
+- No blockers, majors, or minors were reported.
+
+## Risks and follow-ups
+
+The untrusted normalizer depends on Z3 printing exact SMT-LIB numerals for its internal LP constants. Unexpected syntax fails instead of approximating a coefficient; every emitted certificate is independently checked. The startup benchmark&#x27;s existing obligation remains. A clean rerun of the unrelated module-chain tests requires the sandbox policy to allow `/Users/levnach/.claude/rm-guard/13404e8d86991e53308c16bde318192d/rm`.
+
+Generated with GitHub Copilot.
+</pre></body></html>
