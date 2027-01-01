@@ -133,7 +133,7 @@ parallel campaign, run by id it checks only that test's input.
 
 <!-- lean-rules:start -->
 
-Measured 2027-01-01 02:35 UTC on revision `b4418f359` with Z3 5.5.0 and Lean 4.34.0.
+Measured 2027-01-01 03:21 UTC on revision `74ee3fb17` with Z3 5.5.0 and Lean 4.34.0.
 
 [![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](https://z3prover.github.io/coz3/lean-arena.html)
 
@@ -440,7 +440,7 @@ Unit tests that do not meet their `test.json`: none.
 | `log alldiff` | a lemma of distinct: two of its arguments are equal | - | NO CASE | NO CASE | - | - | - |
 | `log array` | an array axiom: read over write, extensionality | 1/4 | PARTIAL | ACCEPT | 5/9 (mutants rejected 9/9) | 9/9 (mutants rejected 9/9) | extensionality-after-write, extensionality-over-a-sort, select-at-either-index, select-of-stored-array |
 | `log datatype` | a datatype axiom: constructors, accessors, acyclicity | 0/2 | UNSUPPORTED | UNSUPPORTED | 0/5 (mutants rejected 0/0) | 0/5 (mutants rejected 0/0) | cyclic-list, tester-and-constructor |
-| `log inst` | an instance of a universal formula | 0/2 | FAIL | UNSUPPORTED | 0/11 (mutants rejected 3/3) | 0/11 (mutants rejected 3/3) | array-binding, boolean-witness, equality-trigger, mbqi-false-instance, mbqi-then-ematch, mixed-binders, negative-exists, nested-uf-equality, one-instance, real-bound |
+| `log inst` | an instance of a universal formula | 0/2 | FAIL | UNSUPPORTED | 0/11 (mutants rejected 2/2) | 0/11 (mutants rejected 2/2) | array-binding, boolean-witness, equality-trigger, mbqi-false-instance, mbqi-then-ematch, mixed-binders, negative-exists, nested-uf-equality, one-instance, real-bound |
 | `log bv` | a bit-vector lemma without a named hint | 0/4 | UNSUPPORTED | PARTIAL | 0/21 (mutants rejected 20/20) | 2/21 (mutants rejected 20/20) | addition-carry-output, complement-bit-alias, int-to-bv-parity, one-bit-slices, signed-order, three-summand-parity, unsigned-multiply-overflow, unsigned-order, unsigned-remainder-bound, unsigned-vector-to-int |
 | `log bit2eq` | equal bits give equal bit-vectors | 0/1 | UNSUPPORTED | PARTIAL | 0/22 (mutants rejected 0/0) | 4/22 (mutants rejected 0/0) | addition-carry-bit, bitwise-equal-pair, complement-polarity, concat-shared-literals, direct-disequality, disjunctive-output-bits, fixed-and-slice-premises, multi-bit-slice-premises, sign-extension-repeated-literals, symbolic-shift-output-bits, xor-output-bits |
 | `log bit2ne` | a differing bit gives different bit-vectors | - | NO CASE | NO CASE | - | - | - |
@@ -519,8 +519,8 @@ Unit tests that do not meet their `test.json`: none.
 | `log array` | Int, unit | ACCEPT | ACCEPT | 3 | extensionality-after-write, select-at-either-index, select-of-stored-array |
 | `log datatype` | Bool, binary | UNSUPPORTED | UNSUPPORTED | 1 | tester-and-constructor |
 | `log datatype` | Bool, unit | UNSUPPORTED | UNSUPPORTED | 4 | cyclic-list, tester-and-constructor |
-| `log inst` | Bool, unit, with applications | FAIL | UNSUPPORTED | 3 | equality-trigger, mbqi-then-ematch |
-| `log inst` | Bool, wide | UNSUPPORTED | UNSUPPORTED | 8 | array-binding, boolean-witness, mbqi-false-instance, mixed-binders, negative-exists, nested-uf-equality, one-instance, real-bound |
+| `log inst` | Bool, unit, with applications | FAIL | UNSUPPORTED | 2 | equality-trigger, mbqi-then-ematch |
+| `log inst` | Bool, wide | UNSUPPORTED | UNSUPPORTED | 9 | array-binding, boolean-witness, mbqi-false-instance, mbqi-then-ematch, mixed-binders, negative-exists, nested-uf-equality, one-instance, real-bound |
 | `log bv` | Bool, binary | UNSUPPORTED | UNSUPPORTED | 12 | addition-carry-output, complement-bit-alias, signed-order, unsigned-multiply-overflow, unsigned-order, unsigned-remainder-bound |
 | `log bv` | Bool, ternary | UNSUPPORTED | PARTIAL | 4 | addition-carry-output, one-bit-slices |
 | `log bv` | Bool, unit | UNSUPPORTED | UNSUPPORTED | 3 | three-summand-parity, unsigned-remainder-bound, unsigned-vector-to-int |
@@ -785,16 +785,16 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `log-tseitin-and/mixed-sort-operands` | `log tseitin and` | a false Real comparison forces a wide conjunction false alongside an Int comparison and a propositional atom | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `log-tseitin-and/negated-gate` | `log tseitin and` | a Boolean argument uses the negative polarity of a conjunction gate | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `log-tseitin-and/negative-child` | `log tseitin and` | the forward clause for the second operand retains a negative child literal | aimed | 2/2 | 2/2 | 4 classes, meets |
-| `log-tseitin-and/paired-congruence` | `log tseitin and` | two distinct gates with a shared false operand collapse separate application arguments by congruence | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-and/paired-congruence` | `log tseitin and` | two binary conjunction gates with a shared false operand make separate applications congruent | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `log-tseitin-and/term-ite-condition` | `log tseitin and` | the conjunction gate controls the branch of an integer-valued ite | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `log-tseitin-and/three-way-reverse` | `log tseitin and` | three true operands force the gate using the four-literal reverse clause | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `log-tseitin-and/under-predicate` | `log tseitin and` | the conjunction is an argument of P, so it is a term with its own Tseitin clauses | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `log-tseitin-or/under-predicate` | `log tseitin or` | the disjunction is an argument of P, so it is a term with its own Tseitin clauses | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `log-tseitin-not/under-predicate` | `log tseitin not` | the negation is an argument of P, so it is a term with its own Tseitin clauses | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `log-tseitin-iff/boolean-ite-else` | `log tseitin iff` | two true operands force the equivalence in the selected else branch of a Boolean ite | aimed | 2/2 | 2/2 | 4 classes, meets |
-| `log-tseitin-iff/chained-equality` | `log tseitin iff` | SMT-LIB chained Boolean equality expands to two binary equivalences with a shared middle operand | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-iff/chained-equality` | `log tseitin iff` | a root Boolean equality constrains a non-root equivalence gate | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `log-tseitin-iff/conjunct` | `log tseitin iff` | an equivalence gate supplies a true operand of a nested conjunction | aimed | 2/2 | 2/2 | 4 classes, meets |
-| `log-tseitin-iff/implication-antecedent` | `log tseitin iff` | two false operands make the equivalence true in a negative-polarity implication antecedent | aimed | 2/2 | 2/2 | 4 classes, meets |
+| `log-tseitin-iff/implication-antecedent` | `log tseitin iff` | two false operands make the equivalence true, falsifying its negation in a root disjunction | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `log-tseitin-iff/negated-equivalence` | `log tseitin iff` | a predicate argument takes the negated gate with false and true operands | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `log-tseitin-iff/nested-equivalence` | `log tseitin iff` | one equivalence gate serves as an operand of another equivalence | aimed | 2/2 | 2/2 | 4 classes, meets |
 | `log-tseitin-iff/predicate-operand` | `log tseitin iff` | the gate compares a predicate application over Int with a propositional operand | aimed | 2/2 | 0/2 | 2 classes, meets |
@@ -863,10 +863,10 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `log-datatype/cyclic-list` | `log datatype` | a list is not its own tail (acyclicity) | aimed | 0/1 | 0/1 | meets |
 | `log-datatype/tester-and-constructor` | `log datatype` | a cons is not nil | aimed | 0/2 | 0/2 | meets |
 | `log-inst/array-binding` | `log inst` | an array binding is substituted beneath store in the instantiated predicate argument | aimed | 0/1 | 0/1 | meets |
-| `log-inst/boolean-witness` | `log inst` | E-matching substitutes a Boolean Skolem constant introduced by a positive existential | aimed | 0/1 | 0/1 | meets |
+| `log-inst/boolean-witness` | `log inst` | a two-term E-matching pattern supplies one binding from each trigger | aimed | 0/1 | 0/1 | meets |
 | `log-inst/equality-trigger` | `log inst` | the trigger occurs in a ground equality and the conflict uses an equivalent predicate argument | aimed | 0/1 | 0/1 | meets |
 | `log-inst/mbqi-false-instance` | `log inst` | MBQI binds the bound itself and the substituted arithmetic body simplifies to false | aimed | 0/1 | 0/1 | meets |
-| `log-inst/mbqi-then-ematch` | `log inst` | MBQI creates a ground function application that E-matching reuses at generation one | aimed | 0/1 | 0/1 | meets |
+| `log-inst/mbqi-then-ematch` | `log inst` | a positive-value MBQI instance creates a ground application reused by a generation-one E-match for the nonpositive bound | aimed | 0/2 | 0/2 | meets |
 | `log-inst/mixed-binders` | `log inst` | an inferred trigger supplies two bindings of different sorts in binder order | aimed | 0/1 | 0/1 | meets |
 | `log-inst/negative-exists` | `log inst` | a negated existential becomes a universal with a negative predicate body | aimed | 0/1 | 0/1 | meets |
 | `log-inst/nested-uf-equality` | `log inst` | a nested function trigger instantiates an equality over an uninterpreted sort | aimed | 0/1 | 0/1 | meets |
@@ -1009,6 +1009,6 @@ Rules Z3 used that no row lists: `th-lemma arith lp-integer-lattice` (2), `th-le
 | 209 | 2026-12-31 | `de3738232` | 27 | 12 | 1 | 17 | 21 | 21 | 0 | Verify mixed Int/Real bound propagation by lowering to_real to the same numeric value |
 | 210 | 2026-12-31 | `861f3907d` | 27 | 12 | 1 | 17 | 21 | 20 | 0 | Expand the log bv, log eq2bit, and log fpa emitter suites without checker changes |
 | 212 | 2027-01-01 | `7e034da04` | 27 | 12 | 1 | 17 | 21 | 20 | 0 | Verify propositional legacy unit resolution to false with one or two units. |
-| 213 | 2027-01-01 | `b4418f359` | 27 | 12 | 2 | 16 | 21 | 19 | 0 | Expand the log inst, log tseitin and, and log tseitin iff emitter suites without checker changes |
+| 213 | 2027-01-01 | `74ee3fb17` | 27 | 12 | 2 | 16 | 21 | 19 | 0 | Expand the log inst, log tseitin and, and log tseitin iff emitter suites without checker changes |
 
 <!-- lean-rules:end -->

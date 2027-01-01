@@ -2917,7 +2917,7 @@ Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
     step Or(Not(a), b, And(a, Not(b))): accepted, mutant skipped</title><circle cx="218.7" cy="860.4" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="218.7" cy="860.4" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-tseitin-and/paired-congruence" target="_blank" aria-label="log-tseitin-and/paired-congruence, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="log-tseitin-and/paired-congruence scripts"><title>Unit test log-tseitin-and/paired-congruence (rule log tseitin and)
 Input: lean/python/data/arena/rules/log-tseitin-and/paired-congruence/input.smt2
-Exercises: two distinct gates with a shared false operand collapse separate application arguments by congruence
+Exercises: two binary conjunction gates with a shared false operand make separate applications congruent
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   negative, binary: ACCEPT (expects ACCEPT)
     step Or(a, Not(And(a, b))): accepted, mutant skipped
@@ -3008,7 +3008,7 @@ Route: verified checker (z3check): ACCEPT
     step Or(Not(a), b, And(a, Not(b))): accepted, mutant skipped</title><circle cx="249.3" cy="860.4" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="249.3" cy="860.4" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-tseitin-and/paired-congruence" target="_blank" aria-label="log-tseitin-and/paired-congruence, verified checker (z3check): ACCEPT"><g data-rule="log-tseitin-and/paired-congruence verified"><title>Unit test log-tseitin-and/paired-congruence (rule log tseitin and)
 Input: lean/python/data/arena/rules/log-tseitin-and/paired-congruence/input.smt2
-Exercises: two distinct gates with a shared false operand collapse separate application arguments by congruence
+Exercises: two binary conjunction gates with a shared false operand make separate applications congruent
 Route: verified checker (z3check): ACCEPT
   negative, binary: ACCEPT (expects ACCEPT)
     step Or(a, Not(And(a, b))): accepted, mutant skipped
@@ -3138,14 +3138,14 @@ Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
     step Or(Not(a), Not(b), a == b): accepted, mutant skipped</title><circle cx="651.6" cy="842.7" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="651.6" cy="842.7" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-tseitin-iff/chained-equality" target="_blank" aria-label="log-tseitin-iff/chained-equality, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="log-tseitin-iff/chained-equality scripts"><title>Unit test log-tseitin-iff/chained-equality (rule log tseitin iff)
 Input: lean/python/data/arena/rules/log-tseitin-iff/chained-equality/input.smt2
-Exercises: SMT-LIB chained Boolean equality expands to two binary equivalences with a shared middle operand
+Exercises: a root Boolean equality constrains a non-root equivalence gate
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   negative, ternary: ACCEPT (expects ACCEPT)
     step Or(Not(a), b, Not(a == b)): accepted, mutant skipped
     step Or(a, Not(b), Not(a == b)): accepted, mutant skipped
   positive, ternary: ACCEPT (expects ACCEPT)
     step Or(a, b, a == b): accepted, mutant skipped
-    step Or(b, c, b == c): accepted, mutant skipped</title><circle cx="647.0" cy="844.2" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="647.0" cy="844.2" r="1.9" fill="#34d399"/></g></a>
+    step Or(Not(a), Not(b), a == b): accepted, mutant skipped</title><circle cx="647.0" cy="844.2" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="647.0" cy="844.2" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-tseitin-iff/conjunct" target="_blank" aria-label="log-tseitin-iff/conjunct, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="log-tseitin-iff/conjunct scripts"><title>Unit test log-tseitin-iff/conjunct (rule log tseitin iff)
 Input: lean/python/data/arena/rules/log-tseitin-iff/conjunct/input.smt2
 Exercises: an equivalence gate supplies a true operand of a nested conjunction
@@ -3158,7 +3158,7 @@ Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
     step Or(Not(a), Not(b), a == b): accepted, mutant skipped</title><circle cx="643.0" cy="847.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="643.0" cy="847.0" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-tseitin-iff/implication-antecedent" target="_blank" aria-label="log-tseitin-iff/implication-antecedent, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="log-tseitin-iff/implication-antecedent scripts"><title>Unit test log-tseitin-iff/implication-antecedent (rule log tseitin iff)
 Input: lean/python/data/arena/rules/log-tseitin-iff/implication-antecedent/input.smt2
-Exercises: two false operands make the equivalence true in a negative-polarity implication antecedent
+Exercises: two false operands make the equivalence true, falsifying its negation in a root disjunction
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   negative, ternary: ACCEPT (expects ACCEPT)
     step Or(Not(a), b, Not(a == b)): accepted, mutant skipped
@@ -3238,14 +3238,14 @@ Route: verified checker (z3check): ACCEPT
     step Or(Not(a), Not(b), a == b): accepted, mutant skipped</title><circle cx="656.4" cy="842.7" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="656.4" cy="842.7" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-tseitin-iff/chained-equality" target="_blank" aria-label="log-tseitin-iff/chained-equality, verified checker (z3check): ACCEPT"><g data-rule="log-tseitin-iff/chained-equality verified"><title>Unit test log-tseitin-iff/chained-equality (rule log tseitin iff)
 Input: lean/python/data/arena/rules/log-tseitin-iff/chained-equality/input.smt2
-Exercises: SMT-LIB chained Boolean equality expands to two binary equivalences with a shared middle operand
+Exercises: a root Boolean equality constrains a non-root equivalence gate
 Route: verified checker (z3check): ACCEPT
   negative, ternary: ACCEPT (expects ACCEPT)
     step Or(Not(a), b, Not(a == b)): accepted, mutant skipped
     step Or(a, Not(b), Not(a == b)): accepted, mutant skipped
   positive, ternary: ACCEPT (expects ACCEPT)
     step Or(a, b, a == b): accepted, mutant skipped
-    step Or(b, c, b == c): accepted, mutant skipped</title><circle cx="661.0" cy="844.2" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="661.0" cy="844.2" r="1.9" fill="#34d399"/></g></a>
+    step Or(Not(a), Not(b), a == b): accepted, mutant skipped</title><circle cx="661.0" cy="844.2" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="661.0" cy="844.2" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-tseitin-iff/conjunct" target="_blank" aria-label="log-tseitin-iff/conjunct, verified checker (z3check): ACCEPT"><g data-rule="log-tseitin-iff/conjunct verified"><title>Unit test log-tseitin-iff/conjunct (rule log tseitin iff)
 Input: lean/python/data/arena/rules/log-tseitin-iff/conjunct/input.smt2
 Exercises: an equivalence gate supplies a true operand of a nested conjunction
@@ -3258,7 +3258,7 @@ Route: verified checker (z3check): ACCEPT
     step Or(Not(a), Not(b), a == b): accepted, mutant skipped</title><circle cx="665.0" cy="847.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="665.0" cy="847.0" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-tseitin-iff/implication-antecedent" target="_blank" aria-label="log-tseitin-iff/implication-antecedent, verified checker (z3check): ACCEPT"><g data-rule="log-tseitin-iff/implication-antecedent verified"><title>Unit test log-tseitin-iff/implication-antecedent (rule log tseitin iff)
 Input: lean/python/data/arena/rules/log-tseitin-iff/implication-antecedent/input.smt2
-Exercises: two false operands make the equivalence true in a negative-polarity implication antecedent
+Exercises: two false operands make the equivalence true, falsifying its negation in a root disjunction
 Route: verified checker (z3check): ACCEPT
   negative, ternary: ACCEPT (expects ACCEPT)
     step Or(Not(a), b, Not(a == b)): accepted, mutant skipped
@@ -4366,8 +4366,8 @@ Route: verified checker (z3check): UNSUPPORTED
 Group: Clause log (sat.smt)
 Scripts: FAIL; verified checker: UNSUPPORTED
 Classes of its steps (scripts / verified, steps):
-  Bool, unit, with applications: FAIL / UNSUPPORTED, 3
-  Bool, wide: UNSUPPORTED / UNSUPPORTED, 8
+  Bool, unit, with applications: FAIL / UNSUPPORTED, 2
+  Bool, wide: UNSUPPORTED / UNSUPPORTED, 9
 Unit tests (scripts / verified):
   log-inst/array-binding: UNSUPPORTED / UNSUPPORTED
   log-inst/boolean-witness: UNSUPPORTED / UNSUPPORTED
@@ -4388,10 +4388,10 @@ Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
       the entry lists no literals: Z3 writes the clause of log inst inside its hint</title><circle cx="483.6" cy="908.7" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="483.6" cy="908.7" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-inst/boolean-witness" target="_blank" aria-label="log-inst/boolean-witness, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-inst/boolean-witness scripts"><title>Unit test log-inst/boolean-witness (rule log inst)
 Input: lean/python/data/arena/rules/log-inst/boolean-witness/input.smt2
-Exercises: E-matching substitutes a Boolean Skolem constant introduced by a positive existential
+Exercises: a two-term E-matching pattern supplies one binding from each trigger
 Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
   Bool, wide: UNSUPPORTED
-    step (infer $34): unsupported, mutant unsupported
+    step (infer $38): unsupported, mutant unsupported
       the entry lists no literals: Z3 writes the clause of log inst inside its hint</title><circle cx="479.0" cy="910.2" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="479.0" cy="910.2" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-inst/equality-trigger" target="_blank" aria-label="log-inst/equality-trigger, scripts (proof_to_lean.py + Lean kernel): FAIL"><g data-rule="log-inst/equality-trigger scripts"><title>Unit test log-inst/equality-trigger (rule log inst)
 Input: lean/python/data/arena/rules/log-inst/equality-trigger/input.smt2
@@ -4409,13 +4409,14 @@ Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
       the entry lists no literals: Z3 writes the clause of log inst inside its hint</title><circle cx="472.2" cy="917.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="472.2" cy="917.0" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-inst/mbqi-then-ematch" target="_blank" aria-label="log-inst/mbqi-then-ematch, scripts (proof_to_lean.py + Lean kernel): FAIL"><g data-rule="log-inst/mbqi-then-ematch scripts"><title>Unit test log-inst/mbqi-then-ematch (rule log inst)
 Input: lean/python/data/arena/rules/log-inst/mbqi-then-ematch/input.smt2
-Exercises: MBQI creates a ground function application that E-matching reuses at generation one
+Exercises: a positive-value MBQI instance creates a ground application reused by a generation-one E-match for the nonpositive bound
 Route: scripts (proof_to_lean.py + Lean kernel): FAIL
   Bool, unit, with applications: FAIL
-    step Not(f(21238) &lt;= 21238): rejected, mutant rejected
+    step Not(f(0) &lt;= 0): rejected, mutant rejected
       only quantifier-free expressions are supported
-    step Not(-8365 &lt;= f(-8365)): rejected, mutant rejected
-      only quantifier-free expressions are supported</title><circle cx="470.7" cy="921.6" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="470.7" cy="921.6" r="1.9" fill="#f87171"/></g></a>
+  Bool, wide: UNSUPPORTED
+    step (infer $52): unsupported, mutant unsupported
+      the entry lists no literals: Z3 writes the clause of log inst inside its hint</title><circle cx="470.7" cy="921.6" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="470.7" cy="921.6" r="1.9" fill="#f87171"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-inst/mixed-binders" target="_blank" aria-label="log-inst/mixed-binders, scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED"><g data-rule="log-inst/mixed-binders scripts"><title>Unit test log-inst/mixed-binders (rule log inst)
 Input: lean/python/data/arena/rules/log-inst/mixed-binders/input.smt2
 Exercises: an inferred trigger supplies two bindings of different sorts in binder order
@@ -4460,10 +4461,10 @@ Route: verified checker (z3check): UNSUPPORTED
       the entry lists no literals: Z3 writes the clause of log inst inside its hint</title><circle cx="488.4" cy="908.7" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="488.4" cy="908.7" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-inst/boolean-witness" target="_blank" aria-label="log-inst/boolean-witness, verified checker (z3check): UNSUPPORTED"><g data-rule="log-inst/boolean-witness verified"><title>Unit test log-inst/boolean-witness (rule log inst)
 Input: lean/python/data/arena/rules/log-inst/boolean-witness/input.smt2
-Exercises: E-matching substitutes a Boolean Skolem constant introduced by a positive existential
+Exercises: a two-term E-matching pattern supplies one binding from each trigger
 Route: verified checker (z3check): UNSUPPORTED
   Bool, wide: UNSUPPORTED
-    step (infer $34): unsupported, mutant unsupported
+    step (infer $38): unsupported, mutant unsupported
       the entry lists no literals: Z3 writes the clause of log inst inside its hint</title><circle cx="493.0" cy="910.2" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="493.0" cy="910.2" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-inst/equality-trigger" target="_blank" aria-label="log-inst/equality-trigger, verified checker (z3check): UNSUPPORTED"><g data-rule="log-inst/equality-trigger verified"><title>Unit test log-inst/equality-trigger (rule log inst)
 Input: lean/python/data/arena/rules/log-inst/equality-trigger/input.smt2
@@ -4481,13 +4482,14 @@ Route: verified checker (z3check): UNSUPPORTED
       the entry lists no literals: Z3 writes the clause of log inst inside its hint</title><circle cx="499.8" cy="917.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="499.8" cy="917.0" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-inst/mbqi-then-ematch" target="_blank" aria-label="log-inst/mbqi-then-ematch, verified checker (z3check): UNSUPPORTED"><g data-rule="log-inst/mbqi-then-ematch verified"><title>Unit test log-inst/mbqi-then-ematch (rule log inst)
 Input: lean/python/data/arena/rules/log-inst/mbqi-then-ematch/input.smt2
-Exercises: MBQI creates a ground function application that E-matching reuses at generation one
+Exercises: a positive-value MBQI instance creates a ground application reused by a generation-one E-match for the nonpositive bound
 Route: verified checker (z3check): UNSUPPORTED
   Bool, unit, with applications: UNSUPPORTED
-    step Not(f(21238) &lt;= 21238): unsupported, mutant rejected
+    step Not(f(0) &lt;= 0): unsupported, mutant rejected
       unsupported term: a quantifier
-    step Not(-8365 &lt;= f(-8365)): unsupported, mutant rejected
-      unsupported term: a quantifier</title><circle cx="501.3" cy="921.6" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="501.3" cy="921.6" r="1.9" fill="#c084fc"/></g></a>
+  Bool, wide: UNSUPPORTED
+    step (infer $52): unsupported, mutant unsupported
+      the entry lists no literals: Z3 writes the clause of log inst inside its hint</title><circle cx="501.3" cy="921.6" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="501.3" cy="921.6" r="1.9" fill="#c084fc"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/arena/rules/log-inst/mixed-binders" target="_blank" aria-label="log-inst/mixed-binders, verified checker (z3check): UNSUPPORTED"><g data-rule="log-inst/mixed-binders verified"><title>Unit test log-inst/mixed-binders (rule log inst)
 Input: lean/python/data/arena/rules/log-inst/mixed-binders/input.smt2
 Exercises: an inferred trigger supplies two bindings of different sorts in binder order
