@@ -3,12 +3,12 @@
   "title": "Verify legacy Boolean XOR assertions in the Lean Arena",
   "pr_url": "https://github.com/levnach/z3/pull/231",
   "page": "https://levnach.github.io/z3/reports/pr-231.html",
-  "merge_sha": "",
-  "date": "2027-01-01T19:01:34Z",
+  "merge_sha": "958eacd6318537e8ad7996ac4e5299946d7f67c2",
+  "date": "2027-01-01T19:13:41Z",
   "iteration": 221,
   "summary": "HTML description of the pull request.",
-  "state": "OPEN",
-  "head_sha": "43853d7e2e0892d68176d06bb39c924b3612abe2",
+  "state": "MERGED",
+  "head_sha": "958eacd6318537e8ad7996ac4e5299946d7f67c2",
   "base_sha": "93eca5a13af82e77ee95ef1bbf94eba71da898af",
   "repository": "levnach/z3"
 }
