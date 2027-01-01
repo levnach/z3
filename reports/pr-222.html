@@ -1,0 +1,64 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Expand Arena suites for instantiation and Boolean Tseitin hints</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Expand Arena suites for instantiation and Boolean Tseitin hints</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/222">#222</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+Add 27 Lean Arena fixtures for native `log inst`, `log tseitin and`, and `log tseitin iff` hints.
+Exercise two-term E-matching, MBQI followed by E-matching, and Boolean gates in distinct contexts.
+Record round 213, including the remaining instantiation and Boolean-returning function gaps.
+No solver, exporter, checker, resource limit, or trust boundary changes.
+
+## Motivation
+
+One fixture per rule could show that a hint occurred, but not which inputs exercised it or where the two Lean routes differed. This suite separates emission from checker acceptance. The counts below compare round 212 with round 213; a fixture counts as accepted only if the route accepted **all** its sampled original steps.
+
+| Rule | Aimed fixtures, before → after | Scripts + Lean, before → after | Verified `z3check`, before → after | Paths still without an aimed test |
+| --- | ---: | ---: | ---: | --- |
+| `log inst` | 1 → 10 | 0 → 0 | 0 → 0 | Delayed or over-budget multipattern scheduling, multi-literal E-matching clauses, and the classic SMT clause-log overload. SAT-side Skolemization itself emits no `inst` hint. |
+| `log tseitin and` | 1 → 10 | 1 → 10 | 1 → 10 | Conjunction as an operand of a disjunction and the classic SMT `mk_and_cnstr` route. Root conjunction and cached reuse do not emit new Tseitin hints. |
+| `log tseitin iff` | 1 → 10 | 1 → 10 | 1 → 9 | The classic SMT `mk_iff_cnstr` route and a child equivalence under a signed root equivalence. A root equivalence by itself emits input clauses; `xor` is a separate rule. |
+
+## Changes
+
+The pins already passed on the base build. Their names and acceptance requirements are preserved. Below, each fixture name identifies its pinned test under `test_proof_to_lean_arena.TestLeanArena.test_&lt;rule&gt;__&lt;fixture&gt;`, with hyphens replaced by underscores.
+
+- **`log-inst`:** `array-binding`, `boolean-witness`, `equality-trigger`, `mbqi-false-instance`, `mbqi-then-ematch`, `mixed-binders`, `negative-exists`, `nested-uf-equality`, `real-bound`. These pin emission, not Lean acceptance.
+- **`log-tseitin-and`:** `boolean-ite-branch`, `disjunctive-child`, `iff-operand`, `mixed-sort-operands`, `negated-gate`, `negative-child`, `paired-congruence`, `term-ite-condition`, `three-way-reverse`. All nine require acceptance on both routes.
+- **`log-tseitin-iff`:** `boolean-ite-else`, `chained-equality`, `conjunct`, `implication-antecedent`, `negated-equivalence`, `nested-equivalence`, `predicate-operand`, `term-ite-condition`, `unequal-predicate-argument`. Eight require acceptance on both routes. `predicate-operand` requires scripts acceptance and exposes a verified normalization gap.
+- **Arena reporting:** Regenerate the round history, results, and HTML/SVG reports from the reviewed fixtures. Only the three targeted rules changed in fixture count or status; unlisted-rule counts were unchanged.
+
+## Verification
+
+Commands ran serially with `Z3_LEAN_ARENA_JOBS=1`, from the repository root unless noted.
+
+| Command | Result |
+| --- | --- |
+| `Z3_LEAN_SLOW_TESTS=1 Z3_LEAN_ARENA_JOBS=1 python3 -m unittest -v &lt;id&gt;` in `lean/python`, individually for each of the 27 accepted pin IDs above | All passed; slowest 2.1 s, `mbqi_then_ematch` 0.4 s. |
+| `python3 lean/python/lean_arena.py run --jobs 1 --round 213 --note &#x27;Expand the log inst, log tseitin and, and log tseitin iff emitter suites without checker changes&#x27;` | All 372 fixtures met their expectations; neither route accepted a mutant. |
+| `./scripts/check_lean.sh` | Passed (102 build jobs). |
+| `python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;` | 134 passed. |
+| `python3 -m unittest discover -s /Users/levnach/dev/lean-loop/z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;` | 50 passed. |
+| `python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean*.py&#x27;` | Ran 1,406 tests, including the Arena module, in 1,511.597 s: 62 skips, eight failures, one error. No Arena failures. |
+| `git --no-pager diff --check c9f52e9ee7..HEAD` | Passed. |
+
+The eight full-suite failures reported `Lean checks passed` before the sandbox denied execution of `/Users/levnach/.claude/rm-guard/13404e8d86991e53308c16bde318192d/rm` during chain cleanup. The certificate publication test also errored with `check_lean.sh --chain` exit 126. This reproduces the implementer&#x27;s result; the full suite is not green here.
+
+CI discovers these fixtures in **Lean proof checks (shard 1)**, step **Check native proofs in Lean** (`lean-proofs.yml`), through the `Lean Arena inference rule tests` gate in `scripts/ci_lean_proofs.sh`.
+
+## Review
+
+- **Major — `chained-equality`:** Replaced the lowered conjunction of binary gates with an inner equivalence constrained by a root equivalence. The expanded log shows two outer input clauses and four inner `log tseitin iff` clauses. Kept the pinned ID.
+- **Major — `boolean-witness`:** Replaced the preprocessed existential with an explicit two-term E-matching pattern. The expanded `log inst` hint retains the pattern and shows `(bind i j)` with `ematch`. Kept the pinned ID.
+- **Minor — `implication-antecedent`:** Wrote the effective root disjunction explicitly and corrected the description. The log has `(assume (not (= a b)) c)`; this is not `convert_implies` coverage. Kept the pinned ID.
+- **Minor — `mbqi-then-ematch`:** Used complementary bounds on `(f x)` against zero. The Arena now selects both the generation-zero MBQI and the generation-one E-match, in separate classes. The pinned test took 0.4 s instead of roughly 20 s before review.
+- **Minor — `paired-congruence`:** Retained the two-gate congruence case and clarified its description. It tests a different consumer of the conjunction hints, not a separate `convert_and` emission branch.
+
+## Risks and follow-ups
+
+The Arena samples cut-outs, so fixture counts are not counts of unique emitter branches or of whole certificates accepted. Per route, conjunction acceptance grew from 3/3 to 31/31 sampled originals; equivalence grew from 4/4 to 40/40 on scripts and 36/40 on `z3check`. Instantiation remains 0/11 on both routes: hint-carried clauses are unsupported, and explicit unit clauses encounter unsupported quantifier terms. Verified equivalence still rejects Boolean-returning UFs in normalization. The conjunction and equivalence mutant checks were skipped where the mutated claims still followed, not counted as rejections.
+
+Generated with GitHub Copilot.
+</pre></body></html>
