@@ -1,7 +1,7 @@
 (declare-const a Bool)
 (declare-const b Bool)
 (declare-const c Bool)
-(assert (=> (= a b) c))
+(assert (or (not (= a b)) c))
 (assert (not c))
 (assert (not a))
 (assert (not b))

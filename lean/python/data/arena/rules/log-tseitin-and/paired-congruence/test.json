@@ -1,6 +1,6 @@
 {
  "rule": "log tseitin and",
- "description": "two distinct gates with a shared false operand collapse separate application arguments by congruence",
+ "description": "two binary conjunction gates with a shared false operand make separate applications congruent",
  "expect": {
   "scripts": {
    "negative, binary": "ACCEPT",

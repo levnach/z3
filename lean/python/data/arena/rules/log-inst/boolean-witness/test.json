@@ -1,5 +1,5 @@
 {
  "rule": "log inst",
- "description": "E-matching substitutes a Boolean Skolem constant introduced by a positive existential",
+ "description": "a two-term E-matching pattern supplies one binding from each trigger",
  "expect": {}
 }

@@ -1,6 +1,6 @@
 {
  "rule": "log tseitin iff",
- "description": "two false operands make the equivalence true in a negative-polarity implication antecedent",
+ "description": "two false operands make the equivalence true, falsifying its negation in a root disjunction",
  "expect": {
   "scripts": {
    "negative, ternary": "ACCEPT",
