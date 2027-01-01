@@ -3,12 +3,12 @@
   "title": "Expand Arena suites for instantiation and Boolean Tseitin hints",
   "pr_url": "https://github.com/levnach/z3/pull/222",
   "page": "https://levnach.github.io/z3/reports/pr-222.html",
-  "merge_sha": "",
-  "date": "2027-01-01T03:49:33Z",
+  "merge_sha": "ab3a376e1e287750a8549c2d16d85d8816701fb6",
+  "date": "2027-01-01T04:04:57Z",
   "iteration": 213,
   "summary": "HTML description of the pull request.",
-  "state": "OPEN",
-  "head_sha": "6e9c09198b3012f4956e9410871c07af992b6dd4",
+  "state": "MERGED",
+  "head_sha": "ab3a376e1e287750a8549c2d16d85d8816701fb6",
   "base_sha": "c9f52e9ee710362e7a5d95fc3eac320564e9878d",
   "repository": "levnach/z3"
 }
