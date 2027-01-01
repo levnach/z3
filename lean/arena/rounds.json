@@ -969,8 +969,8 @@
  },
  {
   "round": "216",
-  "timestamp": "2027-01-01T09:01:26.528472+00:00",
-  "revision": "59f3d08861bb1a80a8fc7ce850d2faba621e3f43",
+  "timestamp": "2027-01-01T09:50:39.800071+00:00",
+  "revision": "7246cdf6af9768bcb9ea270b46b5782b0e090d81",
   "counts": {
    "ACCEPT": 26,
    "PARTIAL": 13,
@@ -980,13 +980,13 @@
    "UNSOUND": 0
   },
   "verified_counts": {
-   "ACCEPT": 19,
-   "PARTIAL": 3,
+   "ACCEPT": 18,
+   "PARTIAL": 4,
    "FAIL": 0,
    "UNSUPPORTED": 4,
    "NO CASE": 10,
    "UNSOUND": 0
   },
-  "note": "Expand the Boolean ITE, term ITE, and NOT Tseitin emitter suites without checker changes"
+  "note": "Expand ITE and NOT Tseitin suites and record unit-reduction gaps"
  }
 ]
