@@ -1,0 +1,10 @@
+{
+ "rule": "log tseitin or",
+ "description": "A true OR gate supplies the selected then branch of a Boolean ITE.",
+ "expect": {
+  "verified": {
+   "negative, ternary": "ACCEPT",
+   "positive, binary": "ACCEPT"
+  }
+ }
+}

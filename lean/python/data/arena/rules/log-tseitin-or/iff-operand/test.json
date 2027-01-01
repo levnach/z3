@@ -1,0 +1,10 @@
+{
+ "rule": "log tseitin or",
+ "description": "A root equivalence forces a three-input OR true despite all its operands being false.",
+ "expect": {
+  "verified": {
+   "negative, wide": "ACCEPT",
+   "positive, binary": "ACCEPT"
+  }
+ }
+}
