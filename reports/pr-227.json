@@ -3,12 +3,12 @@
   "title": "Verify unit-reduced Tseitin clauses for Boolean and integer ITEs",
   "pr_url": "https://github.com/levnach/z3/pull/227",
   "page": "https://levnach.github.io/z3/reports/pr-227.html",
-  "merge_sha": "",
-  "date": "2027-01-01T13:17:30Z",
+  "merge_sha": "8dfd24d36c1241af5274d60e2157990669832a06",
+  "date": "2027-01-01T13:32:40Z",
   "iteration": 218,
   "summary": "HTML description of the pull request.",
-  "state": "OPEN",
-  "head_sha": "90c26976e4726f1e214643cdd5baa34970154805",
+  "state": "MERGED",
+  "head_sha": "8dfd24d36c1241af5274d60e2157990669832a06",
   "base_sha": "428789465c2a4f9470f5d82910d04bfddcc6fe8a",
   "repository": "levnach/z3"
 }
