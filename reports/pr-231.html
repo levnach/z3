@@ -1,0 +1,64 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Verify legacy Boolean XOR assertions in the Lean Arena</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Verify legacy Boolean XOR assertions in the Lean Arena</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/231">#231</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+Route positive and negated propositional legacy XOR assertions to the Lean Arena&#x27;s verified checker.
+Reuse exact source-assertion matching and the existing checked closing RUP step; the checker, scripts route, and limits are unchanged.
+Pin both polarities and record their acceptance and mutant rejection in Arena round 221.
+
+## Motivation
+
+Z3 already emitted `asserted / xor` steps that the scripts route could check, but the Arena did not send them to `z3check`. This closes a legacy routing gap, not a whole-proof support or performance gap.
+
+## Changes
+
+- **Routing:** Add `xor` to the legacy `asserted` allowlist, retaining the propositional fragment guard.
+- **Fixtures:** `test_asserted__bool_xor` requires verified acceptance of the existing positive XOR cut-out; `test_asserted__negated_xor` adds a negated leaf refuted by opposite operand values. Both pins failed before the routing change because no XOR instance reached the verified route, not because Z3 omitted the step. Both now require the genuine cut-out to check and its mutant to be rejected.
+- **Reporting:** Record round 221 and document all seven propositional assertion classes on the verified route.
+
+| Rule | Arena fixtures before → after | Accepted by `z3check` before → after | Remaining verified coverage gaps |
+| --- | --- | --- | --- |
+| `asserted` | 15 → 16 (9 → 10 dedicated; 6 shared in both); XOR fixtures 1 → 2 | 11 → 12 fixtures with an accepted instance; 30/30 → 34/34 routed instances, including 0 → 2 XOR instances | No pinned n-ary or repeated-operand XOR. Int, Real, `distinct`, and quantified assertion fixtures remain outside this verified route. |
+
+The two XOR fixtures exercise opposite complement branches. The four newly accepted instances are the two XOR leaves and two Boolean atoms from the new fixture. All 34 verified assertion mutants were rejected in the recorded results. Comparing Arena results by instance and outcome found no other changes.
+
+## Verification
+
+From `lean/python`, ran both pins individually with the slow tier enabled:
+
+```sh
+Z3_LEAN_SLOW_TESTS=1 Z3_LEAN_ARENA_JOBS=1 python3 -m unittest -v test_proof_to_lean_arena.TestLeanArena.test_asserted__bool_xor
+Z3_LEAN_SLOW_TESTS=1 Z3_LEAN_ARENA_JOBS=1 python3 -m unittest -v test_proof_to_lean_arena.TestLeanArena.test_asserted__negated_xor
+Z3_LEAN_ARENA_JOBS=1 python3 -m unittest test_proof_to_lean_arena
+```
+
+The pins passed in 1.624 s and 1.606 s; all 444 Arena tests passed in 258.950 s. The baseline logs at pin commit `22a650fc93` show both pins failing with `expected ACCEPT, but the input has no step of this class`.
+
+From the repository root:
+
+| Command | Result |
+| --- | --- |
+| `./scripts/check_lean.sh` | Passed; 102 build jobs. |
+| `python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;` | All 134 passed. |
+| `python3 -m unittest discover -s /Users/levnach/dev/lean-loop/z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;` | All 50 passed. |
+| `Z3_LEAN_ARENA_JOBS=1 python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean*.py&#x27;` | Ran 1,473 tests with 62 default-tier skips, eight failures, and one error. The eight failures printed `Lean checks passed` before the sandbox denied the `--chain` cleanup executable `/Users/levnach/.claude/rm-guard/13404e8d86991e53308c16bde318192d/rm`; the publication error reported the same `--chain` exit status, 126. These are the same cases as the previous run and are outside the changed route. A clean rerun requires allowing that executable in the sandbox policy. |
+| `python3 /Users/levnach/dev/lean-loop/state/iter-221/scratch/cmp.py` | Compared the checked-in Arena results with the base; only the assertion outcomes described above changed. |
+| `git diff --check 93eca5a13af82e77ee95ef1bbf94eba71da898af...HEAD` | Passed. |
+
+CI runs both pins in `.github/workflows/lean-proofs.yml`, job **Lean proof checks (shard 1)**, step **Check native proofs in Lean**, through the gated **Lean Arena inference rule tests** check in `scripts/ci_lean_proofs.sh`.
+
+## Review
+
+- **Minor — stale legacy-route description:** Updated `LeanArena.md` to list all seven verified propositional assertion classes, including XOR. No blockers, major findings, or nits were reported.
+- **Suggestion — bind cut-outs to the original SMT input:** Out of scope. The Arena synthesizes a source for the isolated step from its conclusion, and the normalizer checks exact equality against that source. This is a cut-out check, not an independent check that the leaf occurs in the original fixture.
+
+## Risks and follow-ups
+
+The verified claim is limited to propositional assertion cut-outs and their closing refutations. This does not extend verification to legacy XOR rewrites, definitional axioms, or non-propositional assertions.
+
+Generated with GitHub Copilot.
+</pre></body></html>
