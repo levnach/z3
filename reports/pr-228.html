@@ -1,0 +1,57 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Expand Lean Arena coverage for OR gates and legacy inferences</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Expand Lean Arena coverage for OR gates and legacy inferences</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/228">#228</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+Add 28 Lean Arena fixtures for OR Tseitin clauses, negated-OR elimination, and quantifier instantiation.
+Record round 219, growing the Arena from 402 to 430 fixtures.
+The new fixtures expose existing acceptance and support gaps; they do not change certificate verification.
+
+## Motivation
+
+Each of these rules had just one fixture aimed at it. The new inputs distinguish gate reification from unit reduction, cover both polarities of negated-OR child selection, and retain quantifier instances with different bindings and simplification paths. Unsupported cut-outs still serve as emission tests rather than acceptance claims.
+
+## Changes
+
+- **OR Tseitin pins** (`test_log_tseitin_or__*`): `all_operands_false_first`, `array_index`, `boolean_ite_then`, `conjunct`, `constructor_field`, `iff_operand`, `negated_gate`, `negative_child`, `operand_unit_first`, `term_ite_selector`. Record scripts acceptance alongside the verified expectations.
+- **Negated-OR pins** (`test_not_or_elim__*`): `array_equality`, `conjunctive_child`, `exists_child`, `forall_child`, `last_of_four`, `negated_child`, `nested_or`, `real_bound`, `under_and`.
+- **Quantifier-instantiation pins** (`test_quant_inst__*`): `boolean_binder`, `drop_false_disjunct`, `existential_array_witness`, `flatten_instance`, `multi_pattern`, `negative_existential`, `nested_function_equality`, `rewrite_ground_product`, `three_mixed_binders`.
+- **Reporting:** Update the Arena JSON, Markdown, HTML, and SVG. All 28 pins passed on the base build before recording too (`PINNED_base.md`); none is a newly fixed failure.
+
+Counts below are aimed fixtures for which **all** cut-outs of the named rule were accepted, not whole proofs. The shared `quant-inst/forall-instance` fixture is excluded from the aimed counts.
+
+| Rule | Aimed, before → after | Accepted by scripts + Lean | Accepted by `z3check` | Code paths still without a fixture |
+| --- | ---: | ---: | ---: | --- |
+| `log tseitin or` | 1 → 11 | 1 → 11 | 1 → 11 | Signed OR literal returned under reified AND; classic SMT gate logging. Root and cache-hit paths do not emit this hint. |
+| `not-or-elim` | 1 → 10 | 1 → 8 | Not routed | Unwrap a negated compound to a positive conclusion; separate tactic-goal and simplifier-state paths. |
+| `quant-inst` | 1 → 10 | 0 → 0 | Not routed | Rewrite to an OR and flatten it; identifiable MBQI-only binding; macro expansion, demodulation, and EUF completion. Satisfied and true-instance exits do not emit this rule. |
+
+## Verification
+
+- From `lean/python`, ran `Z3_LEAN_ARENA_JOBS=1 Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v &lt;id&gt;` separately for each of the 28 IDs above (class `test_proof_to_lean_arena.TestLeanArena`). All passed; the longest took 1.724 s wall time.
+- `Z3_LEAN_ARENA_JOBS=1 ./scripts/check_lean.sh` — passed (102 build jobs).
+- `Z3_LEAN_ARENA_JOBS=1 python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;` — 134 passed.
+- `Z3_LEAN_ARENA_JOBS=1 python3 -m unittest discover -s /Users/levnach/dev/lean-loop/z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;` — 50 passed.
+- `Z3_LEAN_ARENA_JOBS=1 python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean*.py&#x27; -v` — all 443 Arena tests passed within the 1,470-test run. The full run exited 1 with 62 default-tier skips, eight chain-test failures, and one chain-publication error (exit 126). The failures show sandbox policy blocking `/Users/levnach/.claude/rm-guard/13404e8d86991e53308c16bde318192d/rm` during chain cleanup; the publication error is on the same `check_lean.sh --chain` route, with stderr captured by the caller. Those scripts and tests are unchanged. A clean rerun requires allowing that executable in the sandbox policy.
+- From `lean/python`, ran `python3 lean_arena.py probe data/arena/rules/log-tseitin-or/*/input.smt2 data/arena/rules/not-or-elim/*/input.smt2 data/arena/rules/quant-inst/*/input.smt2`. All 31 inputs emitted their target rule. Compared the base and head `results.json`: every existing cut-out verdict was unchanged, and neither route accepted a mutant. Rendering the SVG, HTML, and generated Markdown in memory reproduced the committed files.
+- `git --no-pager diff --check 8dfd24d36c..HEAD` — passed.
+
+The nightly and on-demand **Lean proofs** workflow runs the new fixtures in **Lean proof checks (shard 1)**, step **Check native proofs in Lean**, via the **Lean Arena inference rule tests** gate in `scripts/ci_lean_proofs.sh`. They are not part of the named Arena smoke tests in PR CI.
+
+## Review
+
+- **Minor — signed OR citation:** Corrected the path map. `negated-gate` emits separate EUF NOT clauses and does not take `convert_or`&#x27;s signed return. The review&#x27;s nested-AND example emitted OR clauses with no NOT gate; the signed path is now listed as untested.
+- **Minor — rewritten and flattened quantifier instance:** Listed the missing bridge. The review example&#x27;s `mp` consumes a raw three-disjunct instance and yields a flattened lemma with two ground disjuncts plus the negated quantifier.
+- **Minor — negative compound child:** Listed the missing unwrapping case. The review example yields a positive AND from `not-or-elim`, consumed by `and-elim`.
+
+No blockers or majors were reported. The review fixes are in the coverage map and this handoff; no pinned input or test expectation was changed during integration.
+
+## Risks and follow-ups
+
+The Arena checks isolated cut-outs, not whole proofs. The two quantified `not-or-elim` fixtures are unsupported on the scripts route, making the rule&#x27;s aggregate result partial without regressing any existing case. All `quant-inst` cut-outs remain unsupported, including the shared fixture. Add the three uncovered review shapes in a future suite round; keep checker support for legacy rules separate.
+
+Generated with GitHub Copilot.
+</pre></body></html>

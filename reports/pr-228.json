@@ -1,0 +1,14 @@
+{
+  "number": 228,
+  "title": "Expand Lean Arena coverage for OR gates and legacy inferences",
+  "pr_url": "https://github.com/levnach/z3/pull/228",
+  "page": "https://levnach.github.io/z3/reports/pr-228.html",
+  "merge_sha": "",
+  "date": "2027-01-01T14:52:09Z",
+  "iteration": 219,
+  "summary": "HTML description of the pull request.",
+  "state": "OPEN",
+  "head_sha": "0cc4152a1dc742ac4904be58fc8e00a92793b173",
+  "base_sha": "8dfd24d36c1241af5274d60e2157990669832a06",
+  "repository": "levnach/z3"
+}
