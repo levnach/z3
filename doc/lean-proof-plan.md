@@ -8543,7 +8543,9 @@ The Lean Arena now also sends propositional legacy `unit-resolution`
 cut-outs with one or two units and conclusion `false` to `z3check`.
 The existing normalizer matches each premise to the isolated source
 and emits a checked RUP step for the empty clause. Nonpropositional
-instances and closures with more than two units remain unrouted.
+closures do not reach `z3check`; the verified route can still report an
+exporter's refusal as `UNSUPPORTED`. Closures with more than two units
+remain unrouted.
 
 ## Completed first-milestone evidence
 

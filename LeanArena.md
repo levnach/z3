@@ -26,8 +26,8 @@ repository. This report has one row per proof rule and checks it on two routes:
   logs and selected legacy proof cut-outs into its certificate. On the legacy
   route it checks propositional `asserted` steps in the `atom over Bool` and
   `or` classes, and propositional `unit-resolution` steps with one or two
-  units and a nonempty conclusion. The resolution steps, including the
-  closing refutation, are checked by RUP.
+  units, whether they conclude a nonempty clause or `false`. The resolution
+  steps, including the closing refutation, are checked by RUP.
 
 ## How a rule is tested
 
