@@ -1,0 +1,14 @@
+{
+  "number": 233,
+  "title": "Cache signed CDCL theory classifications in proof normalization",
+  "pr_url": "https://github.com/levnach/z3/pull/233",
+  "page": "https://levnach.github.io/z3/reports/pr-233.html",
+  "merge_sha": "",
+  "date": "2027-01-01T21:49:37Z",
+  "iteration": 223,
+  "summary": "HTML description of the pull request.",
+  "state": "OPEN",
+  "head_sha": "3a35ff83c01d05067ccb3f1e3172d72cee12ae3b",
+  "base_sha": "ce2db656d695124e73123aa78c12a4f0a48d039f",
+  "repository": "levnach/z3"
+}
