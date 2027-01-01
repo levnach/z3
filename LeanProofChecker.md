@@ -11,10 +11,11 @@ has one row per proof rule and checks it on two routes:
   in Lean and compiled; `lean/checker/z3cert.py` (not trusted) turns clause
   logs and selected legacy proof cut-outs into its certificate. On the legacy
   route it checks propositional `asserted` steps in the `atom over Bool`,
-  `or`, `=>`, `and`, `iff`, `ite`, and `xor` classes, and propositional
-  `unit-resolution` steps with one or two units, whether they conclude a
-  nonempty clause or `false`. The resolution steps, including the closing
-  refutation, are checked by RUP.
+  `or`, `=>`, `and`, `iff`, `ite`, and `xor` classes, as well as `asserted`
+  steps in the `atom over Int` and `atom over Real` classes for supported
+  arithmetic inputs. It also checks propositional `unit-resolution` steps
+  with one or two units, whether they conclude a nonempty clause or `false`.
+  The resolution steps, including the closing refutation, are checked by RUP.
 
 ## How a rule is tested
 
