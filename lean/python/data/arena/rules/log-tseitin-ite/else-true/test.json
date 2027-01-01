@@ -1,6 +1,6 @@
 {
  "rule": "log tseitin ite",
- "description": "the selected else branch is true and forces the gate true",
+ "description": "a false conjunct selects the true else branch of an ite with a compound guard",
  "expect": {
   "scripts": {
    "negative, ternary": "ACCEPT",

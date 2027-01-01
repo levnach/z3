@@ -1,6 +1,6 @@
 {
  "rule": "log tseitin ite-term",
- "description": "the then branch of the outer ite is the result of a second term ite",
+ "description": "the sampled branch equalities define an inner term ite used in the outer then branch",
  "expect": {
   "scripts": {
    "positive, binary": "ACCEPT"

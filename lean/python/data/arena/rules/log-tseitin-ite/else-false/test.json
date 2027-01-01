@@ -1,6 +1,6 @@
 {
  "rule": "log tseitin ite",
- "description": "the selected else branch is false and forces the gate false",
+ "description": "an ite in a root disjunction is false because its selected else branch is false",
  "expect": {
   "scripts": {
    "negative, ternary": "ACCEPT",
