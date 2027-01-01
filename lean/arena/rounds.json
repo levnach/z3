@@ -1054,5 +1054,27 @@
    "UNSOUND": 0
   },
   "note": "Verify positive and negated legacy Boolean XOR assertions"
+ },
+ {
+  "round": "222",
+  "timestamp": "2027-01-01T19:23:04.862898+00:00",
+  "revision": "008be310c993cbd1be6dce4743884b3b9ee71f6a",
+  "counts": {
+   "ACCEPT": 24,
+   "PARTIAL": 15,
+   "FAIL": 2,
+   "UNSUPPORTED": 16,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 19,
+   "PARTIAL": 3,
+   "FAIL": 0,
+   "UNSUPPORTED": 4,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Expand quant-intro, refl, and unhinted arithmetic emitter suites"
  }
 ]
