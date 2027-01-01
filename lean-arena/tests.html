@@ -10,7 +10,7 @@ pre { overflow-x: auto; padding: .5rem; border: 1px solid GrayText; border-radiu
 </style></head><body><main>
 <h1>Unit tests by inference rule</h1>
 <p>The catalog has 78 rules: 57 have a test, 31 are accepted in every test by at least one Lean checker,
-21 have no test. There are 344 tests; 152 show a step that no Lean checker fully accepts.
+21 have no test. There are 345 tests; 152 show a step that no Lean checker fully accepts.
 The goal is 10 tests aimed at each rule, or all its code paths if there are fewer.</p>
 <p>Each rule has a <a href="https://github.com/levnach/z3/tree/master/lean/python/data/arena/rules">directory</a> with one subdirectory per test: a small formula whose proof
 uses the rule. Open a rule to read its formulas; a test's name links to its directory on GitHub.</p>
@@ -275,20 +275,23 @@ uses the rule. Open a rule to read its formulas; a test's name links to its dire
 (assert (= (+ x 1) 2))
 (assert (not (= x 1)))
 (check-sat)</pre></li></ol></details>
-<details id="unit-resolution"><summary><code>unit-resolution</code>: 6 tests, 4 aimed at it (goal 10); Lean scripts PARTIAL, verified checker ACCEPT</summary><p>resolves a clause with unit literals</p><p><a href="https://github.com/levnach/z3/tree/master/lean/python/data/arena/rules/unit-resolution">Directory of this rule</a></p><ol><li id="unit-resolution/bool-iff"><a href="https://github.com/levnach/z3/tree/master/lean/python/data/arena/rules/unit-resolution/bool-iff">bool-iff</a> <b>accepted</b><br>a Boolean equivalence asserted with one side true and the other false<br><small>scripts: 1 unit, to a clause ACCEPT, 2 units, to false ACCEPT; verified: 1 unit, to a clause ACCEPT<br>Not aimed at this rule: same formula as asserted/bool-iff, def-axiom/bool-iff.</small><pre>(declare-const p Bool) (declare-const q Bool)
+<details id="unit-resolution"><summary><code>unit-resolution</code>: 7 tests, 5 aimed at it (goal 10); Lean scripts PARTIAL, verified checker ACCEPT</summary><p>resolves a clause with unit literals</p><p><a href="https://github.com/levnach/z3/tree/master/lean/python/data/arena/rules/unit-resolution">Directory of this rule</a></p><ol><li id="unit-resolution/bool-iff"><a href="https://github.com/levnach/z3/tree/master/lean/python/data/arena/rules/unit-resolution/bool-iff">bool-iff</a> <b>accepted</b><br>a Boolean equivalence asserted with one side true and the other false<br><small>scripts: 1 unit, to a clause ACCEPT, 2 units, to false ACCEPT; verified: 1 unit, to a clause ACCEPT, 2 units, to false ACCEPT<br>Not aimed at this rule: same formula as asserted/bool-iff, def-axiom/bool-iff.</small><pre>(declare-const p Bool) (declare-const q Bool)
 (assert (= p q))
 (assert p)
 (assert (not q))
-(check-sat)</pre></li><li id="unit-resolution/clause-chain"><a href="https://github.com/levnach/z3/tree/master/lean/python/data/arena/rules/unit-resolution/clause-chain">clause-chain</a> <b>accepted</b><br>a ternary clause and a binary clause resolved with unit literals<br><small>scripts: 2 units, to a clause ACCEPT, 2 units, to false ACCEPT; verified: 2 units, to a clause ACCEPT</small><pre>(declare-const p Bool) (declare-const q Bool) (declare-const r Bool) (declare-const s Bool)
+(check-sat)</pre></li><li id="unit-resolution/clause-chain"><a href="https://github.com/levnach/z3/tree/master/lean/python/data/arena/rules/unit-resolution/clause-chain">clause-chain</a> <b>accepted</b><br>a ternary clause and a binary clause resolved with unit literals<br><small>scripts: 2 units, to a clause ACCEPT, 2 units, to false ACCEPT; verified: 2 units, to a clause ACCEPT, 2 units, to false ACCEPT</small><pre>(declare-const p Bool) (declare-const q Bool) (declare-const r Bool) (declare-const s Bool)
 (assert (or p q r))
 (assert (not p))
 (assert (not q))
 (assert (or (not r) s))
 (assert (not s))
+(check-sat)</pre></li><li id="unit-resolution/implication-to-unit"><a href="https://github.com/levnach/z3/tree/master/lean/python/data/arena/rules/unit-resolution/implication-to-unit">implication-to-unit</a> <b>accepted</b><br>an implication simplified to a positive unit refutes its asserted negation<br><small>scripts: 1 unit, to false ACCEPT; verified: 1 unit, to false ACCEPT</small><pre>(declare-const enabled Bool)
+(assert (not enabled))
+(assert (=&gt; true enabled))
 (check-sat)</pre></li><li id="unit-resolution/int-equality"><a href="https://github.com/levnach/z3/tree/master/lean/python/data/arena/rules/unit-resolution/int-equality">int-equality</a> <b>accepted</b><br>an equality and its negation over Int<br><small>scripts: 1 unit, to false ACCEPT<br>Not aimed at this rule: same formula as asserted/int-equality.</small><pre>(declare-const x Int) (declare-const y Int)
 (assert (= x y))
 (assert (not (= x y)))
-(check-sat)</pre></li><li id="unit-resolution/mixed-polarity-propagation"><a href="https://github.com/levnach/z3/tree/master/lean/python/data/arena/rules/unit-resolution/mixed-polarity-propagation">mixed-polarity-propagation</a> <b>accepted</b><br>a shared negative unit yields not p from a binary clause and, with a positive unit, not q from a ternary clause<br><small>scripts: 1 unit, to a clause ACCEPT, 2 units, to a clause ACCEPT, 2 units, to false ACCEPT; verified: 1 unit, to a clause ACCEPT, 2 units, to a clause ACCEPT</small><pre>(declare-const p Bool)
+(check-sat)</pre></li><li id="unit-resolution/mixed-polarity-propagation"><a href="https://github.com/levnach/z3/tree/master/lean/python/data/arena/rules/unit-resolution/mixed-polarity-propagation">mixed-polarity-propagation</a> <b>accepted</b><br>a shared negative unit yields not p from a binary clause and, with a positive unit, not q from a ternary clause<br><small>scripts: 1 unit, to a clause ACCEPT, 2 units, to a clause ACCEPT, 2 units, to false ACCEPT; verified: 1 unit, to a clause ACCEPT, 2 units, to a clause ACCEPT, 2 units, to false ACCEPT</small><pre>(declare-const p Bool)
 (declare-const q Bool)
 (declare-const r Bool)
 (declare-const s Bool)
