@@ -2,6 +2,9 @@
  "rule": "log tseitin or",
  "description": "An earlier true operand reduces the positive binary OR clause to a unit.",
  "expect": {
+  "scripts": {
+   "positive, unit": "ACCEPT"
+  },
   "verified": {
    "positive, unit": "ACCEPT"
   }
