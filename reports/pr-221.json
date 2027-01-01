@@ -3,12 +3,12 @@
   "title": "Verify closing Boolean unit resolutions in the Lean Arena",
   "pr_url": "https://github.com/levnach/z3/pull/221",
   "page": "https://levnach.github.io/z3/reports/pr-221.html",
-  "merge_sha": "",
-  "date": "2027-01-01T01:23:44Z",
+  "merge_sha": "e76f85a39c2fa0f49c0dae8d4a25ef7ba3208fa4",
+  "date": "2027-01-01T02:22:04Z",
   "iteration": 212,
   "summary": "HTML description of the pull request.",
-  "state": "OPEN",
-  "head_sha": "dedda762d1c880b052001c1e1918a1636e8b3446",
+  "state": "MERGED",
+  "head_sha": "e76f85a39c2fa0f49c0dae8d4a25ef7ba3208fa4",
   "base_sha": "1c48a65a76393abcbeef27b8c964355e5045437b",
   "repository": "levnach/z3"
 }
