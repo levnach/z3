@@ -1,0 +1,14 @@
+{
+  "number": 226,
+  "title": "Order sparse CDCL RUP reasons without scanning the trail",
+  "pr_url": "https://github.com/levnach/z3/pull/226",
+  "page": "https://levnach.github.io/z3/reports/pr-226.html",
+  "merge_sha": "",
+  "date": "2027-01-01T11:37:46Z",
+  "iteration": 217,
+  "summary": "HTML description of the pull request.",
+  "state": "OPEN",
+  "head_sha": "2f3a9fcf54b95df286efe9da48cbab64cf596fc2",
+  "base_sha": "353ad4d4f92cc3e8e5ca4f323be3f8894d99c5b7",
+  "repository": "levnach/z3"
+}

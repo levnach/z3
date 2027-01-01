@@ -1,0 +1,80 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Order sparse CDCL RUP reasons without scanning the trail</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Order sparse CDCL RUP reasons without scanning the trail</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/226">#226</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+Record trail positions for level-zero implications in the compiled certificate normalizer.
+Order only the root reasons a RUP hint needs, without scanning unrelated assignments.
+On the 15-node startup benchmark, median normalization fell from 3.17 s to 3.05 s.
+All six benchmark certificates were byte-identical and received the same checker verdict.
+
+## Motivation
+
+Each conflict already computes the dependency closure of its hint. Scanning the whole assignment trail just to order that closure made sparse hints increasingly expensive as unrelated root facts accumulated. With eight times as many independent conflicts and root facts, literal lookup growth fell from 34.82× to 8.03×.
+
+## Changes
+
+- **Normalizer:** Record positions when assigning reason-bearing root literals. Backjumps never remove or move those assignments. Sort the same dependency closure by recorded position and prepend its reasons to the unchanged conflict chain. The certificate format and verifier are unchanged.
+- **Regression and CI:** `CaseSearchCostTests.test_sparse_level_zero_hints_do_not_scan_the_whole_trail` in `test_proof_to_lean_checker_case_search_cost.py` checks both gadget sizes with `z3check` before enforcing the 16× bound. It failed before the normalizer change: 595,930 lookups exceeded the 273,824 bound. Run the unchanged pin in the release Clang job.
+- **Documentation:** Record the reduced pin&#x27;s deterministic before/after counts instead of a single timing pair.
+
+## Verification
+
+**Scale benchmark.** From the repository root:
+
+```sh
+python3 -B /Users/levnach/dev/lean-loop/state/iter-217/integrator_benchmark.py lean/python/data/QF_LRA_tta_startup_simple_startup_15nodes.smt2
+```
+
+The 180,181-byte input uses the compiled route: native `sat.smt` log → native trim → dependency extraction → Python normalization → compiled `z3check`. The harness alternates the pre-fix normalizer from `808bf2c504` and the current normalizer three times each, using fresh processes, identical `-T:110 -memory:4096` native limits, and a 120 s process-group deadline per stage. Wall time and peak RSS are medians of `/usr/bin/time -lp` readings per stage.
+
+| Stage | Wall s, before → after | Peak RSS bytes, before → after | Output bytes, both |
+| --- | ---: | ---: | ---: |
+| Solve / raw log | 0.28 → 0.27 | 62,324,736 → 62,341,120 | 2,292,362 |
+| Native trim / annotated log | 0.11 → 0.11 | 99,041,280 → 99,074,048 | 321,276 |
+| Extract / dependency core | 0.09 → 0.10 | 39,780,352 → 39,993,344 | 302,062 |
+| Normalize / certificate | 3.17 → 3.05 | 171,687,936 → 177,668,096 | 1,772,869 |
+| Compiled check / verdict | 0.10 → 0.09 | 20,742,144 → 20,742,144 | 118 |
+
+Normalization samples were 3.17/3.18/3.17 s before and 3.00/3.11/3.05 s after (3.8% lower median wall time, 3.5% higher median RSS). Every run produced the same certificate SHA-256 (`400d2d8ee0dcac93746458973ab0cc87177798241c4d2a63494088484872a18a`). `z3check` derived the empty clause with 32,418 steps, 0 failures, and the same one existing obligation. Neither version generated Lean text on this route.
+
+**Local checks.** Commands run from the repository root unless shown otherwise:
+
+```sh
+(cd lean/python &amp;&amp; Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_checker_case_search_cost.CaseSearchCostTests.test_sparse_level_zero_hints_do_not_scan_the_whole_trail)
+(cd lean/python &amp;&amp; Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_checker_case_search_cost)
+./scripts/check_lean.sh
+python3 -m unittest discover -s lean/python -p test_proof_certificate.py
+python3 -m unittest discover -s /Users/levnach/dev/lean-loop/z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;
+Z3_LEAN_ARENA_JOBS=1 python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean*.py&#x27; --durations 12
+```
+
+The pin passed in 0.241 s; the case-search module passed all 8 tests in 14.534 s. The Lean project check passed (102 jobs). The proof-certificate and z3test proof suites passed all 134 and 50 tests, respectively.
+
+The full Lean/Python discovery ran 1,440 tests in 1,555.745 s (62 default-tier skips; slowest test 87.444 s). It was not green: eight failures on the unchanged module-chain route printed `Lean checks passed` before the cleanup trap hit a sandbox denial for `/Users/levnach/.claude/rm-guard/13404e8d86991e53308c16bde318192d/rm`. The one error on that route was also `check_lean.sh --chain` exiting with status 126. A clean rerun requires sandbox policy to allow that executable.
+
+To confirm the pin against the pre-fix normalizer, ran from `lean/python`:
+
+```sh
+Z3_LEAN_SLOW_TESTS=1 python3 -B -c &#x27;import subprocess, sys, types, unittest; import test_proof_to_lean_checker_case_search_cost as pin; current, _ = pin.checker_modules(); base = types.ModuleType(&quot;z3cert&quot;); source = subprocess.check_output([&quot;git&quot;, &quot;show&quot;, &quot;808bf2c50404ece4363cc892e67677483e1e5b03:lean/checker/z3cert.py&quot;]); sys.modules[&quot;z3cert&quot;] = base; exec(compile(source, &quot;z3cert@808bf2c504&quot;, &quot;exec&quot;), base.__dict__); unittest.main(module=pin, argv=[&quot;unittest&quot;, &quot;-v&quot;, &quot;CaseSearchCostTests.test_sparse_level_zero_hints_do_not_scan_the_whole_trail&quot;])&#x27;
+```
+
+The pin failed on the lookup bound in 0.335 s, after both certificates passed the checker.
+
+The **CI** workflow&#x27;s **Ubuntu build - cmake - releaseClang** job runs the pin in **Run the sparse CDCL proof cost test**, after **Install the Lean toolchain for proof tests** provisions the repository-pinned toolchain. The hosted job was not run locally.
+
+## Review
+
+- **Minor — single-pair timing:** Replaced the timing in the proof plan with lookup counts and used three alternating fresh-process runs per version for the benchmark above.
+- **Minor — missing CI coverage:** Added a release Clang step that executes the exact pin using the compiled Lean checker.
+- **Nit — lookup counts missing beside the pin:** Documented both before/after counts and the bound in the proof plan rather than editing the pinned test module.
+
+## Risks and follow-ups
+
+The position map costs space proportional to the number of root implications. Sorting `k` selected reasons costs `O(k log k)`, so dense hints may gain less or regress. The legacy Lean scripts route and Arena inputs were not changed.
+
+Generated with GitHub Copilot.
+</pre></body></html>
