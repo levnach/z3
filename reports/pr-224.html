@@ -1,0 +1,73 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Verify Tseitin equivalence clauses over predicates</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Verify Tseitin equivalence clauses over predicates</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/224">#224</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+Encode Boolean-valued uninterpreted applications as formula nodes in the verified certificate.
+Preserve the function signature and argument nodes so Lean checks the clause over the actual application.
+Reuse the existing Tseitin rule for both ternary polarities without trusting the hint.
+Verified Arena acceptance for `log tseitin iff` rises from 36/40 to 40/40 cut-outs; scripts remain at 40/40.
+
+## Motivation
+
+The verified normalizer refused `(R x)` for `R : Int → Bool`, so the four Tseitin clauses for `(= (R x) a)` never reached `z3check`. They are propositional consequences of Boolean equivalence and do not require predicate-result congruence.
+
+## Changes
+
+- **Certificate and checker:** Emit `fb` for predicates, with a signature-specific function number and explicit argument node IDs. The Lean semantics interprets the predicate as true when the function returns `1` at those arguments. Lean and the Python reference checker use an opaque propositional key for the node, with no linear form. The Lean soundness proof covers this key; no inference rule or axiom was added.
+- **Pinned regressions:** `test_log_tseitin_iff__predicate_operand` and `test_tseitin_equivalence_over_a_predicate` both failed before the checker change at the Boolean result-sort guard (driver baseline `f1de467165`). The Arena pin now requires both ternary polarities; the companion pin checks a genuine negative clause and rejects a forged one over a satisfiable source. Neither pin was loosened.
+- **Additional coverage:** Check that different arguments produce distinct predicate applications and that contradictory assertions about the same application are accepted. Retain the refusal check for Boolean array reads, and refresh Arena round 215.
+
+## Verification
+
+From `lean/python`:
+
+| Command | Result |
+| --- | --- |
+| `Z3_LEAN_ARENA_JOBS=1 Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_arena.TestLeanArena.test_log_tseitin_iff__predicate_operand` | Passed in 1.959 s. |
+| `Z3_LEAN_ARENA_JOBS=1 Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_checker_applications.CheckerApplicationTests.test_tseitin_equivalence_over_a_predicate` | Passed in 0.189 s. |
+| `python3 -m unittest -v test_proof_to_lean_checker_applications` | 10 passed. |
+| `python3 -m unittest -v test_proof_to_lean_checker_input_reading_cost.InputReadingTests` | 4 passed. |
+| `python3 -m unittest test_proof_to_lean_checker_applications test_proof_to_lean_checker_input_reading_cost` | 18 passed, 1 default-tier skip. |
+| `Z3_LEAN_ARENA_JOBS=1 python3 -m unittest test_proof_to_lean_arena` | 384 passed. |
+| `python3 lean_arena.py run --jobs 1 --round 215 --note &#x27;Verify ternary Tseitin equivalence over Boolean-valued predicates&#x27;` and `python3 lean_arena.py record` | Only the four targeted cut-outs changed verdict, from unsupported to accepted; each ternary class is now 20/20 verified. No unmet expectations or accepted mutants. |
+
+From the repository root:
+
+| Command | Result |
+| --- | --- |
+| `./scripts/check_lean.sh` | Passed (102 jobs). |
+| `python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;` | 134 passed. |
+| `python3 -m unittest discover -s /Users/levnach/dev/lean-loop/z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;` | 50 passed. |
+| `Z3_LEAN_ARENA_JOBS=1 python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean*.py&#x27; --durations 10` | 1,409 tests in 1,524.609 s: 8 failures, 1 error, and 62 default-tier skips. Slowest measured case: 87.622 s. |
+| `git --no-pager diff --check 282ec5bd72721a13117abc2f65ec9161c8e6d66b..HEAD` | Passed. |
+
+The full discovery failures and error match the pre-existing chained-check cleanup issue. The affected Lean checks reported success where subprocess output was visible, but `check_lean.sh --chain` returned 126 when sandbox policy denied execution of `/Users/levnach/.claude/rm-guard/13404e8d86991e53308c16bde318192d/rm`. A clean local full-suite run requires allowing that executable in the sandbox policy.
+
+The Boolean legacy-proof matrix verified 6/6 inputs and the LRA clause-log matrix verified 8/8:
+
+```sh
+z3test=/Users/levnach/dev/lean-loop/z3test
+state=/Users/levnach/dev/lean-loop/state/iter-215
+python3 &quot;$z3test/scripts/proofs/proof_matrix.py&quot; --z3 &quot;$PWD/build/z3&quot; --z3-source &quot;$PWD&quot; --benchmark-root &quot;$z3test&quot; --lean --cells legacy-proof-object --timeout 30 --lean-artifacts &quot;$state/integrator-matrix-boolean-artifacts&quot; --out &quot;$state/integrator-matrix-boolean.jsonl&quot; &quot;$z3test&quot;/regressions/proofs/lean/boolean_*.smt2 &quot;$z3test/regressions/proofs/lean/unit_resolution.smt2&quot;
+python3 &quot;$z3test/scripts/proofs/proof_matrix.py&quot; --z3 &quot;$PWD/build/z3&quot; --z3-source &quot;$PWD&quot; --benchmark-root &quot;$z3test&quot; --lean --cells smt-clause-log-nopp --timeout 30 --lean-artifacts &quot;$state/integrator-matrix-lra-artifacts&quot; --out &quot;$state/integrator-matrix-lra.jsonl&quot; &quot;$z3test&quot;/regressions/proofs/lean/lra_*.smt2
+```
+
+CI: The **Lean proofs** workflow runs both pins in **Check native proofs in Lean**, in the **Lean proof checks (shard …)** job. Shard 1 runs the Arena pin through `lean_arena_tests.py`; the reconstruction shards discover the applications module through `test_proof_to_lean*.py`.
+
+## Review
+
+- **Nit (fixed):** Corrected the Boolean-argument test docstring and two related test docstrings that still described predicates or uninterpreted sorts as refused by the normalizer.
+- **Suggestion (deferred):** Boolean `distinct` is a pre-existing representation gap that can now also arise with predicate operands. It is not part of this Tseitin coverage change.
+- No blocker, major, or minor findings.
+
+## Risks and follow-ups
+
+- Predicate-result congruence and Boolean array operations remain unsupported. The checker still proves unsatisfiability of the normalized certificate graph, not the source-to-graph translation.
+- The Arena skips equivalence mutants that still follow from the cut-out assumptions. The companion pin uses a satisfiable forged case instead.
+
+Generated with GitHub Copilot.
+</pre></body></html>
