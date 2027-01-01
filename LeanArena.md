@@ -138,7 +138,7 @@ parallel campaign, run by id it checks only that test's input.
 
 <!-- lean-rules:start -->
 
-Measured 2027-01-01 19:23 UTC on revision `008be310c` with Z3 5.5.0 and Lean 4.34.0.
+Measured 2027-01-01 20:09 UTC on revision `34e31c3a9` with Z3 5.5.0 and Lean 4.34.0.
 
 [![Z3 proof rules checked in Lean](doc/lean-arena/progress.svg)](https://z3prover.github.io/coz3/lean-arena.html)
 
@@ -158,7 +158,7 @@ Each rule's unit tests are directories of their own, `lean/python/data/arena/rul
 
 Status: **ACCEPT**: every unit test of the rule checks and every mutant is rejected. **PARTIAL**: some unit tests check. **FAIL**: the route rejects them. **UNSUPPORTED**: the route does not handle the formulas or the rule yet (for example quantifiers, or bit-vectors and constant arrays in the verified checker). **NO CASE**: no test makes Z3 use the rule yet, a gap of the catalog. **UNSOUND**: a mutant was accepted. The verified checker reads clause logs and selected legacy proof steps. Verified statuses count only the instances sent to that route.
 
-Coverage of the catalog: 57 of 78 inference rules have a unit test (458 tests: 422 aimed at their rule, 36 with an input shared by several rules); the scripts accept 24 of the rules, the verified checker 19 of the 36 applicable rules.
+Coverage of the catalog: 57 of 78 inference rules have a unit test (459 tests: 423 aimed at their rule, 36 with an input shared by several rules); the scripts accept 24 of the rules, the verified checker 19 of the 36 applicable rules.
 
 Rules without a unit test (add one to `lean/python/data/arena/rules/SLUG/TEST/`): `goal` (`goal`), `iff-true` (`iff-true`), `iff-false` (`iff-false`), `distributivity` (`distributivity`), `intro-def` (`intro-def`), `apply-def` (`apply-def`), `hyper-res` (`hyper-res`), `rewrite*` (`rewrite-star`), `iff~` (`iff-oeq`), `pull-quant` (`pull-quant`), `push-quant` (`push-quant`), `log tseitin =>` (`log-tseitin-implies`), `log tseitin xor` (`log-tseitin-xor`), `log alldiff` (`log-alldiff`), `log bit2ne` (`log-bit2ne`), `log ne2bit` (`log-ne2bit`), `log bv2int` (`log-bv2int`), `log ff-pac` (`log-ff-pac`), `log smt` (`log-smt`), `log res` (`log-res`), `log cnf` (`log-cnf`).
 
@@ -260,7 +260,7 @@ Unit tests that do not meet their `test.json`: none.
 
 | Rule | What it proves | Classes accepted | Scripts | Verified checker | Unit tests, scripts | Unit tests, verified | Tests |
 |---|---|---:|---|---|---|---|---|
-| `refl` | t = t | 0/1 | UNSUPPORTED | N/A | 0/17 (mutants rejected 0/0) | - | negative-and, negative-ite-branches, negative-nested-or, or-exists, or-with-term-ite-equality, positive-bool-equality, positive-ite-quantified-guard, positive-nested-and, ternary-or, xor-via-negative-equality |
+| `refl` | t = t | 0/1 | UNSUPPORTED | N/A | 0/19 (mutants rejected 0/0) | - | negative-and, negative-ite-branches, negative-nested-or, or-exists, or-with-term-ite-equality, positive-bool-equality, positive-ite-ground-guard, positive-ite-quantified-guard, positive-nested-and, ternary-or, xor-via-negative-equality |
 | `symm` | from s = t, t = s | 2/2 | ACCEPT | N/A | 2/2 (mutants rejected 2/2) | - | int-function-congruence, predicate-congruence |
 | `trans` | from s = t and t = u, s = u | 1/2 | PARTIAL | N/A | 3/4 (mutants rejected 4/4) | - | iff-double-negation, nested-plus-zero, unit-times-sum |
 | `trans*` | transitivity along a chain of equalities | 1/1 | ACCEPT | N/A | 1/1 (mutants rejected 1/1) | - | int-chain |
@@ -271,7 +271,7 @@ Unit tests that do not meet their `test.json`: none.
 
 | Rule | Class | Scripts | Verified checker | Steps | Tests |
 |---|---|---|---|---:|---|
-| `refl` | equivalence | UNSUPPORTED | N/A | 17 | negative-and, negative-ite-branches, negative-nested-or, or-exists, or-with-term-ite-equality, positive-bool-equality, positive-ite-quantified-guard, positive-nested-and, ternary-or, xor-via-negative-equality |
+| `refl` | equivalence | UNSUPPORTED | N/A | 19 | negative-and, negative-ite-branches, negative-nested-or, or-exists, or-with-term-ite-equality, positive-bool-equality, positive-ite-ground-guard, positive-ite-quantified-guard, positive-nested-and, ternary-or, xor-via-negative-equality |
 | `symm` | equality over Int | ACCEPT | N/A | 1 | int-function-congruence |
 | `symm` | equivalence | ACCEPT | N/A | 1 | predicate-congruence |
 | `trans` | equality over Int | PARTIAL | N/A | 2 | nested-plus-zero, unit-times-sum |
@@ -552,7 +552,7 @@ Unit tests that do not meet their `test.json`: none.
 </details>
 
 <details>
-<summary>458 unit tests</summary>
+<summary>459 unit tests</summary>
 
 One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of the rule's steps in the test's input that reach ACCEPT, of those observed. `test.json`: the classes it expects, and whether the test meets them.
 
@@ -648,6 +648,7 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `refl/or-exists` | `refl` | A disjunction with an existential whose untouched disjunct is kept by refl during NNF. | aimed | 0/1 | - | meets |
 | `refl/or-with-term-ite-equality` | `refl` | NNF skips an entire ground Int equality containing a term ite while skolemizing its sibling. | aimed | 0/1 | - | meets |
 | `refl/positive-bool-equality` | `refl` | Positive Boolean equality with an existential uses reflexivity on both polarities of its ground operand. | aimed | 0/1 | - | meets |
+| `refl/positive-ite-ground-guard` | `refl` | NNF skips the ground guard in both polarities and the ground else branch while skolemizing the then branch. | aimed | 0/1 | - | meets |
 | `refl/positive-ite-quantified-guard` | `refl` | Positive ite NNF expands a quantified guard in both polarities and keeps both branches by reflexivity. | aimed | 0/1 | - | meets |
 | `refl/positive-nested-and` | `refl` | A conjunction nested under a disjunction keeps its positive ground conjunct during Skolemization. | aimed | 0/1 | - | meets |
 | `refl/ternary-or` | `refl` | Ternary disjunction congruence keeps two disjuncts by reflexivity while skolemizing the third. | aimed | 0/1 | - | meets |
@@ -767,14 +768,14 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `mp-oeq/quantified-disjunct` | `mp~` | A universal under a disjunction is used after the other disjunct is refuted. | aimed | 0/1 | - | meets |
 | `quant-intro/exists-double-negation` | `quant-intro` | An existential with a doubly negated body contradicted by a universal. | aimed | 0/2 | - | meets |
 | `quant-intro/exists-real-inequalities` | `quant-intro` | An existential over Real lifts conjunct congruence after its two strict inequalities normalize. | aimed | 0/1 | - | meets |
-| `quant-intro/forall-array-read-over-write` | `quant-intro` | An array binder lifts the simplification of a read at the index written back to the array. | aimed | 0/1 | - | meets |
+| `quant-intro/forall-array-read-over-write` | `quant-intro` | An array binder lifts the read-over-write rewrite at the same symbolic index. | aimed | 0/1 | - | meets |
 | `quant-intro/forall-bv-mask` | `quant-intro` | Under a bit-vector binder, an all-ones mask simplifies inside a predicate argument. | aimed | 0/1 | - | meets |
 | `quant-intro/forall-explicit-pattern-rewrite` | `quant-intro` | Rewriting addition by zero changes both the universal body and its explicit trigger. | aimed | 0/1 | - | meets |
 | `quant-intro/forall-instance` | `quant-intro` | A universal predicate contradicted by one ground instance. | shared with 4 | 0/1 | - | meets |
 | `quant-intro/forall-mixed-sort-ite` | `quant-intro` | An equal-branch ite rewrite is lifted under mixed Int and Bool binders before the Bool binder is dropped. | aimed | 0/1 | - | meets |
 | `quant-intro/forall-multi-pattern` | `quant-intro` | Pattern inference adds a two-term trigger covering two independent universally bound variables. | aimed | 0/1 | - | meets |
 | `quant-intro/forall-nested-exists` | `quant-intro` | An outer universal lifts the inner existential's quant-intro proof of double-negation elimination. | aimed | 0/1 | - | meets |
-| `quant-intro/forall-no-pattern-removal` | `quant-intro` | Removing a no-pattern annotation lifts a body rewrite under a universal binder. | aimed | 0/1 | - | meets |
+| `quant-intro/forall-no-pattern-removal` | `quant-intro` | Removing a no-pattern annotation leaves the universal body unchanged and binds an identity rewrite. | aimed | 0/1 | - | meets |
 | `quant-intro/negated-forall-constant-body` | `quant-intro` | A universal in negative position gets a constant true body before its binder is eliminated. | aimed | 0/1 | - | meets |
 | `proof-bind/exists-transitive-rewrite` | `proof-bind` | Bind a transitivity proof that rewrites an existential body to false before Skolemization. | aimed | 0/1 | - | meets |
 | `proof-bind/forall-arithmetic-congruence` | `proof-bind` | Bind the predicate congruence proof after folding constants in an integer argument. | aimed | 0/1 | - | meets |
@@ -1121,6 +1122,6 @@ Rules Z3 used that no row lists: `th-lemma arith lp-integer-lattice` (2), `th-le
 | 218 | 2027-01-01 | `d9683c5b1` | 26 | 13 | 2 | 16 | 21 | 19 | 0 | Verify unit-reduced Tseitin clauses from checked hints and prior units |
 | 219 | 2027-01-01 | `72353d8e4` | 25 | 14 | 2 | 16 | 21 | 19 | 0 | Expand OR Tseitin, negated-OR elimination, and quantifier-instantiation fixture suites; no checker changes |
 | 221 | 2027-01-01 | `aad9652b8` | 25 | 14 | 2 | 16 | 21 | 19 | 0 | Verify positive and negated legacy Boolean XOR assertions |
-| 222 | 2027-01-01 | `008be310c` | 24 | 15 | 2 | 16 | 21 | 19 | 0 | Expand quant-intro, refl, and unhinted arithmetic emitter suites |
+| 222 | 2027-01-01 | `34e31c3a9` | 24 | 15 | 2 | 16 | 21 | 19 | 0 | Expand quant-intro, refl, and unhinted arithmetic emitter suites |
 
 <!-- lean-rules:end -->
