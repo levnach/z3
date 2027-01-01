@@ -8585,6 +8585,8 @@ The compiled route's normalizer reads one exact SMT-LIB model per LP
 instead of evaluating each multiplier separately. On 15-node startup,
 normalization took 3.08 → 2.40 s with the same certificate size and
 checker verdict. The checker and certificate format are unchanged.
+Other inputs can produce different certificate bytes or step counts
+without changing the verdict.
 
 ## Completed first-milestone evidence
 
