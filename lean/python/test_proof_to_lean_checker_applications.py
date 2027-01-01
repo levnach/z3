@@ -29,6 +29,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import z3
+
 import lean_arena
 import proof_certificate
 import proof_clause_log
@@ -115,6 +117,31 @@ class CheckerApplicationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         lean_arena.build_z3check()
+
+    def test_tseitin_equivalence_over_a_predicate(self):
+        declarations = "(declare-fun R (Int) Bool)\n(declare-fun x () Int)\n(declare-fun a () Bool)\n"
+        header = declarations + """\
+(define-const $1 Bool (R x))
+(define-const $2 Bool (= $1 a))
+(declare-fun tseitin (Bool Bool Bool) Proof)
+(define-const $3 Proof (tseitin (not $2) a (not $1)))
+"""
+        # Assume only the negation of the claimed clause, not the hint's literals.
+        for valid, gate, claim in ((False, "(not $2)", "$2"), (True, "$2", "(not $2)")):
+            with self.subTest(valid=valid):
+                equality = gate.replace("$2", "(= (R x) a)")
+                source = declarations + f"(assert (R x))\n(assert (not a))\n(assert {equality})\n(check-sat)\n"
+                log = header + f"(assume $1)\n(assume (not a))\n(assume {gate})\n" \
+                    f"(infer (not $1) a {claim} $3)\n(infer rup)\n"
+                if not valid:
+                    solver = z3.Solver(ctx=z3.Context())
+                    solver.from_string(source)
+                    self.assertEqual(solver.check(), z3.sat)
+                result = lean_arena.check(("log-verified", source, log, not valid))
+                if valid:
+                    self.assertEqual((result["outcome"], result["by"]), ("ACCEPTED", "z3check"), result)
+                else:
+                    self.assertEqual(result["outcome"], "REJECTED", result)
 
     def certifies(self, assertions):
         source = source_of(assertions)
