@@ -1,0 +1,5 @@
+{
+ "rule": "log tseitin iff",
+ "description": "the gate compares a predicate application over Int with a propositional operand",
+ "expect": {}
+}

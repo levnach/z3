@@ -1,0 +1,5 @@
+{
+ "rule": "log inst",
+ "description": "MBQI creates a ground function application that E-matching reuses at generation one",
+ "expect": {}
+}

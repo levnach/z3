@@ -1,0 +1,5 @@
+{
+ "rule": "log tseitin and",
+ "description": "a false operand forces the gate false in a selected Boolean ite branch",
+ "expect": {"verified": {"negative, binary": "ACCEPT", "positive, ternary": "ACCEPT"}}
+}

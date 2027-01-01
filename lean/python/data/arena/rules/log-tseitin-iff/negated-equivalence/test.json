@@ -1,0 +1,5 @@
+{
+ "rule": "log tseitin iff",
+ "description": "a predicate argument takes the negated gate with false and true operands",
+ "expect": {"verified": {"negative, ternary": "ACCEPT", "positive, ternary": "ACCEPT"}}
+}

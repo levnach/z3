@@ -1,0 +1,5 @@
+{
+ "rule": "log tseitin and",
+ "description": "the conjunction gate controls the branch of an integer-valued ite",
+ "expect": {"verified": {"negative, binary": "ACCEPT", "positive, ternary": "ACCEPT"}}
+}

@@ -1,0 +1,5 @@
+{
+ "rule": "log tseitin iff",
+ "description": "true and false operands force a first-class equivalence argument false",
+ "expect": {"verified": {"negative, ternary": "ACCEPT", "positive, ternary": "ACCEPT"}}
+}

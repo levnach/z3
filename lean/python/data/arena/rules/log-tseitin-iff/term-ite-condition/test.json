@@ -1,0 +1,5 @@
+{
+ "rule": "log tseitin iff",
+ "description": "the false equivalence gate controls a non-Boolean ite and rules out its then value",
+ "expect": {"verified": {"negative, ternary": "ACCEPT", "positive, ternary": "ACCEPT"}}
+}

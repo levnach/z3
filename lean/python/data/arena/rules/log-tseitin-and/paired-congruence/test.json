@@ -1,0 +1,5 @@
+{
+ "rule": "log tseitin and",
+ "description": "two distinct gates with a shared false operand collapse separate application arguments by congruence",
+ "expect": {"verified": {"negative, binary": "ACCEPT", "positive, ternary": "ACCEPT"}}
+}

@@ -1,0 +1,5 @@
+{
+ "rule": "log tseitin and",
+ "description": "a false Real comparison forces a wide conjunction false alongside an Int comparison and a propositional atom",
+ "expect": {"verified": {"negative, binary": "ACCEPT", "positive, wide": "ACCEPT"}}
+}

@@ -1,0 +1,5 @@
+{
+ "rule": "log inst",
+ "description": "E-matching substitutes a Boolean Skolem constant introduced by a positive existential",
+ "expect": {}
+}

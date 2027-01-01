@@ -1,0 +1,5 @@
+{
+ "rule": "log tseitin and",
+ "description": "three true operands force the gate using the four-literal reverse clause",
+ "expect": {"verified": {"negative, binary": "ACCEPT", "positive, wide": "ACCEPT"}}
+}

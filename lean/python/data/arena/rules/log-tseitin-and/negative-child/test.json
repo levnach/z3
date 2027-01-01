@@ -1,0 +1,5 @@
+{
+ "rule": "log tseitin and",
+ "description": "the forward clause for the second operand retains a negative child literal",
+ "expect": {"verified": {"negative, binary": "ACCEPT", "positive, ternary": "ACCEPT"}}
+}
