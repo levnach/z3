@@ -1,0 +1,14 @@
+{
+  "number": 225,
+  "title": "Expand Arena coverage for ITE and NOT Tseitin hints",
+  "pr_url": "https://github.com/levnach/z3/pull/225",
+  "page": "https://levnach.github.io/z3/reports/pr-225.html",
+  "merge_sha": "",
+  "date": "2027-01-01T10:10:21Z",
+  "iteration": 216,
+  "summary": "HTML description of the pull request.",
+  "state": "OPEN",
+  "head_sha": "cb941d26b795e27eee1e072be4c6c625da2235a2",
+  "base_sha": "ee9dcc83b0055c074f7d4ef93999757c9c526775",
+  "repository": "levnach/z3"
+}

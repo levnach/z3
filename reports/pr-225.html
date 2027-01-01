@@ -1,0 +1,63 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Expand Arena coverage for ITE and NOT Tseitin hints</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Expand Arena coverage for ITE and NOT Tseitin hints</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/225">#225</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+- Grow the Boolean ITE, term ITE, and NOT Tseitin suites from one to eleven aimed fixtures each.
+- Cover Boolean ITE in a root disjunction, with a compound guard, and with a nested then operand.
+- Record the scripts route accepting unit-reduced ITE clauses that the verified normalizer rejects; both routes accept the unit-reduced NOT sample.
+- Regenerate Arena round 216 without changing the solver, checkers, or harness.
+
+## Motivation
+
+One fixture per rule did not show how these hints appear in different contexts or what happens when prior level-zero assignments shorten a logged clause. The original 27 pins passed before the change on the unchanged checker build. This PR adds coverage, not a checker fix.
+
+## Changes
+
+- **Boolean ITE** — pins (`log_tseitin_ite__` prefix): `both_branches_false`, `both_branches_true`, `else_false`, `else_true`, `iff_operand`, `nested_condition`, `nested_else`, `term_selector`, `then_false`. Diversify three pinned inputs and add `units-first`.
+- **Term ITE** — pins (`log_tseitin_ite_term__` prefix): `array_index`, `array_receiver`, `bitvector_extract`, `datatype_selector`, `equality_selector`, `negated_guard`, `nested_then`, `real_affine_bound`, `uf_argument`. Add `guard-unit-first`; clarify which equalities `nested-then` samples.
+- **NOT** — pins (`log_tseitin_not__` prefix): `array_index`, `array_store_value`, `constructor_field`, `false_predicate_operand`, `integer_bound`, `negated_conjunction`, `negated_disjunction`, `negated_ite`, `uf_disequality`. Retain both array-use pins and add `operand-unit-first`.
+- **Arena reporting** — preserve the pinned IDs and acceptance expectations, add scripts expectations for the 25 supported original pins, and regenerate JSON, Markdown, SVG, and HTML. Both ITE rules are now partial on the verified route.
+
+An accepted fixture below means every sampled cut-out for its target rule was accepted on that route; this is not a whole-certificate verdict.
+
+| Rule | Aimed fixtures, before → after | Fully accepted by scripts + Lean, before → after | Fully accepted by `z3check`, before → after | Paths still without a targeted test |
+| --- | ---: | ---: | ---: | --- |
+| `log tseitin ite` | 1 → 11 | 1 → 11 | 1 → 10 | Agreement clauses disabled via `ite_extra`; classic SMT gate logging; other level-zero reductions beyond the negative then unit. The plain `then-false` input still does not sample its selected then implication. |
+| `log tseitin ite-term` | 1 → 11 | 1 → 9 | 1 → 8 | Identical-branch unit axiom and constant-selector handling (simplified before logging); classic SMT term logging; reduced else equality and the outer nested then equality. |
+| `log tseitin not` | 1 → 11 | 1 → 11 | 1 → 11 | Standalone `convert_not` gate (probes use signed literals or simplify); classic SMT NOT logging; positive unit reduction. |
+
+## Verification
+
+Commands ran serially with `Z3_LEAN_ARENA_JOBS=1`. The CI job `lean-proofs` (displayed as “Lean proof checks (shard …)”) runs these fixtures in the “Lean Arena inference rule tests” check in `scripts/ci_lean_proofs.sh`, invoked by the “Check native proofs in Lean” workflow step.
+
+| Command | Local result |
+| --- | --- |
+| From `lean/python`, `python3 lean_arena.py run --jobs 1 --round 216 --note &#x27;Expand ITE and NOT Tseitin suites and record unit-reduction gaps&#x27;` | All 402 fixtures met their expectations; no mutant was accepted; unrelated rule verdicts and unlisted counts were unchanged. |
+| From `lean/python`, `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v &lt;id&gt;` for every pin above (full ID: `test_proof_to_lean_arena.TestLeanArena.test_&lt;prefix&gt;&lt;suffix&gt;`) | 27/27 individually passed, none skipped; slowest 2.105 s wall time. |
+| From `lean/python`, `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest test_proof_to_lean_arena` | 414 passed in 230.890 s. |
+| `python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;` | 134 passed in 28.614 s. |
+| `./scripts/check_lean.sh` | Passed; 102 build jobs. |
+| `python3 -m unittest discover -s /Users/levnach/dev/lean-loop/z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;` | 50 passed in 18.176 s. |
+| `python3 -m unittest discover -f -s lean/python -p &#x27;test_proof_to_lean*.py&#x27;` | Stopped at the first failure after 957 tests (24 skipped, 732.893 s). `test_a_chain_is_rejected_with_any_module_lean_rejects` reached “Lean checks passed,” but `check_lean.sh --chain` exited 126 because the sandbox denied cleanup via `/Users/levnach/.claude/rm-guard/13404e8d86991e53308c16bde318192d/rm`. Full discovery remains unverified; its sandbox policy needs to allow that executable for a clean rerun. |
+| `git diff --check ee9dcc83b..HEAD` | Passed. |
+
+## Review
+
+- **Major 1 — repeated Boolean ITE samples:** Kept `then-false` and changed `else-false`, `else-true`, and `both-branches-false` in place to exercise a root disjunction with a compound then operand, a compound guard, and a nested then operand, respectively. Inspected the resulting samples; the existing route expectations are unchanged.
+- **Major 2 — missing unit reductions:** Added Boolean and term ITE unit fixtures with explicit scripts acceptance. The regenerated Arena run confirmed that the verified normalizer rejects both cut-outs with `tseitin lemma not justified`. Corrected the path notes: the root gate does not emit a Tseitin hint, but a nested gate can.
+- **Minor 3 — vacuous ternary/binary ITE mutants:** Confirmed that `isolate_log` can assume a Tseitin clause literal alongside its complement. The report records skips, not rejections. Changing shared premise selection would alter existing fixtures outside these suites; track a separate harness fix rather than expanding this patch.
+- **Minor 4 — duplicate NOT array emitter:** Documented the shared alias path and corrected the array and datatype entry points. Kept both pinned downstream array uses and added the distinct unit-reduced NOT case, accepted by both routes.
+- **Minor 5 — `nested-then` description:** Corrected it to name the sampled inner and outer else equalities; the outer then equality is not sampled.
+- **Nit 6 — Boolean ITE citations:** Corrected the then-false, else-false, and else-true source references to `goal2sat.cpp:524`, `:525`, and `:527`, respectively.
+
+## Risks and follow-ups
+
+- Resolve verified normalization of the unit-reduced ITE clauses, preserve bit-vector widths and datatype declarations for the two unsupported term-ITE fixtures, and add coverage of the outer nested then equality.
+- Fix Tseitin cut-out premise selection before treating mutant checks as evidence for ITE coverage. The 40 Boolean ternary mutants and accepted term binary mutants were skipped; the scripts route accepted both unit-reduced ITE originals and rejected their mutants. Both routes rejected all 21 NOT mutants.
+
+Generated with GitHub Copilot.
+</pre></body></html>
