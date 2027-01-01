@@ -944,5 +944,27 @@
    "UNSOUND": 0
   },
   "note": "Expand the log inst, log tseitin and, and log tseitin iff emitter suites without checker changes"
+ },
+ {
+  "round": "215",
+  "timestamp": "2027-01-01T07:16:51.203845+00:00",
+  "revision": "f1de46716553b419cd16cc4864c2f41e422701c6",
+  "counts": {
+   "ACCEPT": 27,
+   "PARTIAL": 12,
+   "FAIL": 2,
+   "UNSUPPORTED": 16,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 20,
+   "PARTIAL": 2,
+   "FAIL": 0,
+   "UNSUPPORTED": 4,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Verify ternary Tseitin equivalence over Boolean-valued predicates"
  }
 ]
