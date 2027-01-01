@@ -966,5 +966,27 @@
    "UNSOUND": 0
   },
   "note": "Verify ternary Tseitin equivalence over Boolean-valued predicates"
+ },
+ {
+  "round": "216",
+  "timestamp": "2027-01-01T09:01:26.528472+00:00",
+  "revision": "59f3d08861bb1a80a8fc7ce850d2faba621e3f43",
+  "counts": {
+   "ACCEPT": 26,
+   "PARTIAL": 13,
+   "FAIL": 2,
+   "UNSUPPORTED": 16,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 19,
+   "PARTIAL": 3,
+   "FAIL": 0,
+   "UNSUPPORTED": 4,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Expand the Boolean ITE, term ITE, and NOT Tseitin emitter suites without checker changes"
  }
 ]

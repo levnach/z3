@@ -2,6 +2,10 @@
  "rule": "log tseitin ite",
  "description": "the selected then branch is false and forces the gate false",
  "expect": {
+  "scripts": {
+   "negative, ternary": "ACCEPT",
+   "positive, ternary": "ACCEPT"
+  },
   "verified": {
    "negative, ternary": "ACCEPT",
    "positive, ternary": "ACCEPT"

@@ -2,6 +2,10 @@
  "rule": "log tseitin ite",
  "description": "the condition is unknown, but both branches force the gate false",
  "expect": {
+  "scripts": {
+   "negative, ternary": "ACCEPT",
+   "positive, ternary": "ACCEPT"
+  },
   "verified": {
    "negative, ternary": "ACCEPT",
    "positive, ternary": "ACCEPT"
