@@ -8566,8 +8566,10 @@ remain outside this change.
 
 The compiled normalizer records trail positions for level-zero
 implications and sorts only the reasons each RUP hint needs. Backjumps
-preserve those positions. On the 15-node startup benchmark, normalization
-took 3.35 → 3.09 s with unchanged certificate size and checker verdict.
+preserve those positions. The sparse-reason case-search pin checks both
+refutations with `z3check` and caps lookup growth at 16x. At 64 and 512
+gadgets, the counts dropped from 17,114 / 595,930 (34.82x growth) to
+8,666 / 69,594 (8.03x).
 
 ## Completed first-milestone evidence
 
