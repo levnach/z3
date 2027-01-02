@@ -9,7 +9,7 @@ summary { cursor: pointer; padding: .25rem 0; } li { margin: .75rem 0; }
 pre { overflow-x: auto; padding: .5rem; border: 1px solid GrayText; border-radius: .25rem; }
 </style></head><body><main>
 <h1>Unit tests by inference rule</h1>
-<p>The catalog has 78 rules: 57 have a test, 27 are accepted in every test by at least one Lean checker,
+<p>The catalog has 78 rules: 57 have a test, 28 are accepted in every test by at least one Lean checker,
 21 have no test. There are 519 tests; 218 show a step that no Lean checker fully accepts.
 The goal is 10 tests aimed at each rule, or all its code paths if there are fewer.</p>
 <p>Each rule has a <a href="https://github.com/levnach/z3/tree/master/lean/python/data/proof_checker/rules">directory</a> with one subdirectory per test: a small formula whose proof
@@ -412,7 +412,7 @@ uses the rule. Open a rule to read its formulas; a test's name links to its dire
 (check-sat)</pre></li></ol></details>
 <details id="iff-true"><summary><code>iff-true</code>: 0 tests, 0 aimed at it (goal 10); Lean scripts NO CASE, verified checker N/A</summary><p>from p, p = true</p><p>No test yet.</p></details>
 <details id="iff-false"><summary><code>iff-false</code>: 0 tests, 0 aimed at it (goal 10); Lean scripts NO CASE, verified checker N/A</summary><p>from not p, p = false</p><p>No test yet.</p></details>
-<details id="commutativity"><summary><code>commutativity</code>: 12 tests, 12 aimed at it; Lean scripts PARTIAL, verified checker N/A</summary><p>swaps the arguments of a commutative operator</p><p><a href="https://github.com/levnach/z3/tree/master/lean/python/data/proof_checker/rules/commutativity">Directory of this rule</a></p><ol><li id="commutativity/swap-with-one-argument-proof"><a href="https://github.com/levnach/z3/tree/master/lean/python/data/proof_checker/rules/commutativity/swap-with-one-argument-proof">swap-with-one-argument-proof</a> <b>accepted</b><br>One changed argument requires unary-premise congruence before the swap.<br><small>scripts: = over Bool ACCEPT</small><pre>(declare-sort U 0)
+<details id="commutativity"><summary><code>commutativity</code>: 12 tests, 12 aimed at it; Lean scripts PARTIAL, verified checker ACCEPT</summary><p>swaps the arguments of a commutative operator</p><p><a href="https://github.com/levnach/z3/tree/master/lean/python/data/proof_checker/rules/commutativity">Directory of this rule</a></p><ol><li id="commutativity/swap-with-one-argument-proof"><a href="https://github.com/levnach/z3/tree/master/lean/python/data/proof_checker/rules/commutativity/swap-with-one-argument-proof">swap-with-one-argument-proof</a> <b>accepted</b><br>One changed argument requires unary-premise congruence before the swap.<br><small>scripts: = over Bool ACCEPT</small><pre>(declare-sort U 0)
 (declare-const x U)
 (declare-const y U)
 (declare-const z U)
@@ -461,7 +461,7 @@ uses the rule. Open a rule to read its formulas; a test's name links to its dire
 (declare-fun p (Bool) Bool)
 (assert (p (= a b)))
 (assert (not (p (= b a))))
-(check-sat)</pre></li><li id="commutativity/swapped-equality"><a href="https://github.com/levnach/z3/tree/master/lean/python/data/proof_checker/rules/commutativity/swapped-equality">swapped-equality</a> <b>accepted</b><br>an uninterpreted predicate applied to an Int equality and to its swap<br><small>scripts: = over Int ACCEPT</small><pre>(declare-const x Int) (declare-const y Int)
+(check-sat)</pre></li><li id="commutativity/swapped-equality"><a href="https://github.com/levnach/z3/tree/master/lean/python/data/proof_checker/rules/commutativity/swapped-equality">swapped-equality</a> <b>accepted</b><br>an uninterpreted predicate applied to an Int equality and to its swap<br><small>scripts: = over Int ACCEPT; verified: = over Int ACCEPT</small><pre>(declare-const x Int) (declare-const y Int)
 (declare-fun P (Bool) Bool)
 (assert (P (= x y)))
 (assert (not (P (= y x))))
@@ -470,7 +470,7 @@ uses the rule. Open a rule to read its formulas; a test's name links to its dire
 (declare-fun p (Bool) Bool)
 (assert (p (fp.eq x y)))
 (assert (not (p (fp.eq y x))))
-(check-sat)</pre></li><li id="commutativity/swapped-real-equality"><a href="https://github.com/levnach/z3/tree/master/lean/python/data/proof_checker/rules/commutativity/swapped-real-equality">swapped-real-equality</a> <b>accepted</b><br>Swap a binary Real equality used as a predicate argument.<br><small>scripts: = over Real ACCEPT</small><pre>(declare-const x Real)
+(check-sat)</pre></li><li id="commutativity/swapped-real-equality"><a href="https://github.com/levnach/z3/tree/master/lean/python/data/proof_checker/rules/commutativity/swapped-real-equality">swapped-real-equality</a> <b>accepted</b><br>Swap a binary Real equality used as a predicate argument.<br><small>scripts: = over Real ACCEPT; verified: = over Real ACCEPT</small><pre>(declare-const x Real)
 (declare-const y Real)
 (declare-fun p (Bool) Bool)
 (assert (p (= x y)))
