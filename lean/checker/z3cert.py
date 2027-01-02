@@ -2437,8 +2437,15 @@ def cdcl(norm, target, local, conflict_limit, theory_limit=0):
                     return v
 
     def attach(cid, first=0, second=1):
+        clause = clauses[cid]
+        if len(clause) == 2:
+            # Fixed implications share bucket order with movable watches.
+            a, b = clause
+            watches.setdefault(a, []).append((cid, b))
+            watches.setdefault(b, []).append((cid, a))
+            return
         # Reorder only the watch copy, not the clause used by conflict analysis and RUP.
-        c = list(clauses[cid])
+        c = list(clause)
         c[0], c[first] = c[first], c[0]
         if second == 0:
             second = first
@@ -2456,34 +2463,38 @@ def cdcl(norm, target, local, conflict_limit, theory_limit=0):
                 continue
             kept = 0
             for i, watch in enumerate(bucket):
-                cid, c, cursor = watch
-                other_pos = c[0] == false_lit
-                other = c[other_pos]
-                v = val(other)
-                if v is not True:
-                    # Resume where the last replacement stopped, wrapping to reconsider
-                    # literals that may have become unassigned on a backjump.
-                    end = len(c)
-                    j = cursor
-                    for _ in range(end - 2):
-                        if j == end:
-                            j = 2
-                        x = c[j]
-                        if val(x) is not False:
+                if len(watch) == 2:
+                    cid, other = watch
+                    v = val(other)
+                else:
+                    cid, c, j = watch
+                    other_pos = c[0] == false_lit
+                    other = c[other_pos]
+                    v = val(other)
+                    if v is not True:
+                        # Resume where the last replacement stopped, wrapping to reconsider
+                        # literals that may have become unassigned on a backjump.
+                        end = len(c)
+                        for _ in range(end - 2):
+                            if j == end:
+                                j = 2
+                            x = c[j]
+                            if val(x) is not False:
+                                break
+                            j += 1
+                        else:
+                            x = None
+                        if x is not None:
                             c[not other_pos], c[j] = x, false_lit
                             watch[2] = j + 1
                             watches.setdefault(x, []).append(watch)
-                            break
-                        j += 1
-                    else:
-                        if v is False:
-                            # Keep this watch and the entries not yet visited.
-                            del bucket[kept:i]
-                            return cid
-                        assign(other, cid)
-                        bucket[kept] = watch
-                        kept += 1
-                    continue
+                            continue
+                if v is False:
+                    # Keep this watch and the entries not yet visited.
+                    del bucket[kept:i]
+                    return cid
+                if v is None:
+                    assign(other, cid)
                 bucket[kept] = watch
                 kept += 1
             del bucket[kept:]
