@@ -8530,9 +8530,12 @@ without a new certificate rule or a fresh variable for the cast.
 
 ## 2026-12-31: watched propagation in the compiled normalizer's case search
 
-CDCL watches two literals per clause and resumes replacement scans from
-the previous position, wrapping to reconsider literals freed by
-backjumping. Clauses retain their original order for RUP reasons. On the
+CDCL watches two literals per clause. For clauses wider than two literals,
+it resumes replacement scans from the previous position, wrapping to
+reconsider literals freed by backjumping. Binary watches share the same
+buckets but store just the clause ID and the other literal: propagation
+checks for satisfaction, implication, or conflict without a replacement
+scan. Clauses retain their original order for RUP reasons. On the
 15-node startup benchmark, normalization took 3.62 → 3.15 s with zero
 checker failures and the same one existing obligation. The checker and
 certificate format are unchanged.
