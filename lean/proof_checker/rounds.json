@@ -1186,5 +1186,27 @@
    "UNSOUND": 0
   },
   "note": "Expand legacy array, transitivity, and true-axiom emitter suites; no checker changes"
+ },
+ {
+  "round": "229",
+  "timestamp": "2027-01-02T08:23:15.604156+00:00",
+  "revision": "b405e2b3409e88b0f1e456a321e31f98c1302ba6",
+  "counts": {
+   "ACCEPT": 23,
+   "PARTIAL": 16,
+   "FAIL": 2,
+   "UNSUPPORTED": 16,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 19,
+   "PARTIAL": 3,
+   "FAIL": 0,
+   "UNSUPPORTED": 4,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Skip replacement searches for binary CDCL watches"
  }
 ]

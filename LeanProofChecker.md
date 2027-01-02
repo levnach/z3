@@ -130,7 +130,7 @@ parallel campaign, run by id it checks only that test's input.
 
 <!-- lean-rules:start -->
 
-Measured 2027-01-02 06:33 UTC on revision `a1be81125` with Z3 5.5.0 and Lean 4.34.0.
+Measured 2027-01-02 08:23 UTC on revision `b405e2b34` with Z3 5.5.0 and Lean 4.34.0.
 
 [![Z3 proof rules checked in Lean](doc/lean-proof-checker/progress.svg)](https://z3prover.github.io/coz3/lean-proof-checker.html)
 
@@ -1189,5 +1189,6 @@ Rules Z3 used that no row lists: `th-lemma arith lp-integer-lattice` (2), `th-le
 | 226 | 2027-01-02 | `de0a445e1` | 24 | 15 | 2 | 16 | 21 | 19 | 0 | Partition CDCL arithmetic conflicts by shared linear variables; try small components first |
 | 227 | 2027-01-02 | `61de1a590` | 24 | 15 | 2 | 16 | 21 | 19 | 0 | Verify native binary Int distinct assertions using checked assumptions and RUP |
 | 228 | 2027-01-02 | `a1be81125` | 23 | 16 | 2 | 16 | 21 | 19 | 0 | Expand legacy array, transitivity, and true-axiom emitter suites; no checker changes |
+| 229 | 2027-01-02 | `b405e2b34` | 23 | 16 | 2 | 16 | 21 | 19 | 0 | Skip replacement searches for binary CDCL watches |
 
 <!-- lean-rules:end -->
