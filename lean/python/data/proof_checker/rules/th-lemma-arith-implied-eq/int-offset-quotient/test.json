@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma arith implied-eq",
+ "description": "A zero offset row propagates equality when one operand is an internalized Int quotient.",
+ "expect": {"scripts": {"Int, unit": "ACCEPT"}}
+}

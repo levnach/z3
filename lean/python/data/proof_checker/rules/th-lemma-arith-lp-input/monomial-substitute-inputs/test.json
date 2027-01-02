@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma arith lp-input",
+ "description": "LP evidence for a monomial substitution uses fixed-factor bounds and a strict product hypothesis.",
+ "expect": {"scripts": {"Real, unit": "ACCEPT"}}
+}

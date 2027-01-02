@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma arith lp-input",
+ "description": "Integral row bounds feed opposite integer tightenings after eliminating a variable fixed to zero.",
+ "expect": {"scripts": {"Int, unit": "ACCEPT"}}
+}
