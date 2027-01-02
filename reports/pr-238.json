@@ -3,12 +3,12 @@
   "title": "Expand legacy array, transitivity, and true-axiom proof tests",
   "pr_url": "https://github.com/levnach/z3/pull/238",
   "page": "https://levnach.github.io/z3/reports/pr-238.html",
-  "merge_sha": "",
-  "date": "2027-01-02T07:09:33Z",
+  "merge_sha": "4896d0040e506f1d2f5d2947b67496d793e0bc49",
+  "date": "2027-01-02T07:21:40Z",
   "iteration": 228,
   "summary": "HTML description of the pull request.",
-  "state": "OPEN",
-  "head_sha": "fb869c7dbefe3d5405bc8487900d707bd252343d",
+  "state": "MERGED",
+  "head_sha": "4896d0040e506f1d2f5d2947b67496d793e0bc49",
   "base_sha": "bf863b566f4edb4f1a9f8c83e9769e9b452b997d",
   "repository": "levnach/z3"
 }
