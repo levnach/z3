@@ -31,7 +31,7 @@ uses the rule. Open a rule to read its formulas; a test's name links to its dire
 (assert (xor p q))
 (assert p)
 (assert q)
-(check-sat)</pre></li><li id="asserted/distinct-pair"><a href="https://github.com/levnach/z3/tree/master/lean/python/data/proof_checker/rules/asserted/distinct-pair">distinct-pair</a> <b>accepted</b><br>a distinct of two Int constants asserted with their equality<br><small>scripts: atom over Int ACCEPT, distinct ACCEPT; verified: atom over Int ACCEPT</small><pre>(declare-const x Int) (declare-const y Int)
+(check-sat)</pre></li><li id="asserted/distinct-pair"><a href="https://github.com/levnach/z3/tree/master/lean/python/data/proof_checker/rules/asserted/distinct-pair">distinct-pair</a> <b>accepted</b><br>a distinct of two Int constants asserted with their equality<br><small>scripts: atom over Int ACCEPT, distinct ACCEPT; verified: atom over Int ACCEPT, distinct ACCEPT</small><pre>(declare-const x Int) (declare-const y Int)
 (assert (distinct x y))
 (assert (= x y))
 (check-sat)</pre></li><li id="asserted/exists-forall"><a href="https://github.com/levnach/z3/tree/master/lean/python/data/proof_checker/rules/asserted/exists-forall">exists-forall</a> <b>gap recorded, nothing asserted</b><br>an existential witness contradicting a universal negation<br><small>scripts: exists UNSUPPORTED, forall UNSUPPORTED</small><pre>(declare-fun P (Int) Bool)
