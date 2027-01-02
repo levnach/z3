@@ -89,7 +89,9 @@ out, and which have a model (a contradiction among the assertions would
 imply any clause). Both routes read the same small input and clause log.
 
 Within a rule, steps are split into classes by their shape. Each test checks
-up to two steps per class of its own input, so that it stands alone. The steps
+up to two steps per class of its own input by default, so that it stands alone.
+Small fixtures can set `sample_all` in `test.json` to check every distinct step
+of the aimed rule. The steps
 are real output of Z3, not hand-written proofs. A rule is only as well tested
 as its tests: one ACCEPT does not mean that every instance of the rule checks.
 For a specific conclusion, `verified_instances` in `test.json` can require

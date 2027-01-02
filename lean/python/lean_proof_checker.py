@@ -22,7 +22,7 @@ and no mutant is accepted) or PARTIAL (some step checks). `record` writes the ob
 PARTIAL statuses there; a gap is pinned by adding a class with ACCEPT. Whatever "expect" says, a
 test fails when its input misses its rule or a mutant is accepted.
 
-A test cuts the steps of its rule out of its input's proof, up to INSTANCES per class: a step's
+A test cuts the steps of its rule out of its input's proof, normally up to INSTANCES per class: a step's
 premises become assertions of a new SMT input, the input also asserts the negation of the step's
 conclusion, and the certificate is the step followed by one unit-resolution with that negation (a
 step that concludes false is the root itself). proof_to_lean reconstructs the certificate and Lean
@@ -1014,14 +1014,15 @@ def _log_steps(source):
     return entries, definitions, by_row, unlisted
 
 
-def _choose(candidates):
+def _choose(candidates, exhaustive=()):
     """The steps to test, chosen per test so that each test stands alone: up to INSTANCES per
-    class, the smallest, without repeating a step. candidates: (class, test, step, size)."""
+    class, the smallest, unless the fixture opts in to every distinct step.
+    candidates: (class, test, step, size)."""
     chosen, seen, picked = [], set(), Counter()
     for kind, test, step, size in sorted(candidates, key=lambda item: (item[1], item[0], item[3])):
         # step: (context, proof step) or (source, entries, definitions, index)
         text = step[1].sexpr() if hasattr(step[1], "sexpr") else step[-1]
-        if picked[test, kind] < INSTANCES and (test, text) not in seen:
+        if (test in exhaustive or picked[test, kind] < INSTANCES) and (test, text) not in seen:
             seen.add((test, text))
             picked[test, kind] += 1
             chosen.append((kind, test, step))
@@ -1074,7 +1075,8 @@ def plan(row, candidates):
     """The unit tests of a row: one entry per chosen step, mutant, and route."""
     jobs = []
     keep = row["kind"] in (z3.Z3_OP_PR_LEMMA, z3.Z3_OP_PR_HYPOTHESIS)
-    for index, (kind, case, step) in enumerate(_choose(candidates)):
+    exhaustive = {case for case, path in tests(row).items() if spec(path).get("sample_all")}
+    for index, (kind, case, step) in enumerate(_choose(candidates, exhaustive)):
         if row["group"] == CLAUSE_GROUP:
             source, entries, definitions, position = step
             explained = None
