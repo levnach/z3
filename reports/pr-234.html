@@ -1,0 +1,67 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Verify legacy Int and Real assertions in z3check</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Verify legacy Int and Real assertions in z3check</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/234">#234</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+Route legacy `asserted` cut-outs over Int and Real to the verified Lean checker.
+Match the proof DAG&#x27;s typed terms to assertions independently parsed from the original SMT-LIB source.
+Reuse checked assumptions and reverse unit propagation (RUP) to close the supplied proof; no new trusted rule is needed.
+
+## Motivation
+
+The scripts route already checked legacy Int and Real assertion instances, but the `z3check` route stopped at propositional inputs. The native proof already contains the assertions and unit-resolution steps; the coverage gap was getting those steps to the verified checker.
+
+| Rule | Arena fixtures before → after | Genuine cut-outs accepted by Lean before → after | Paths still without an acceptance fixture |
+| --- | --- | --- | --- |
+| `asserted` | 16 → 16 total; 12 → 15 with verified expectations (`int-equality`, `real-equality`, `distinct-pair`) | Scripts: 40/42 → 40/42; `z3check`: 34/34 → 39/39 (+3 Int, +2 Real) | Non-equality arithmetic atoms lack a verified acceptance fixture; `distinct`, quantifiers, and mixed arithmetic fragments are not routed by this change. |
+
+## Changes
+
+- **Planner and normalizer:** Route Int and Real `asserted` cut-outs in supported arithmetic inputs. Intern typed DAG terms and require both the full assertion table and each used `asserted` leaf to match the source. Keep the separate `unit-resolution` row&#x27;s routing unchanged.
+- **Tests and coverage report:** The unchanged pinned tests `test_asserted__int_equality` and `test_asserted__real_equality` failed before the implementation because the verified route had no instance of their classes. Add a direct test that accepts genuine DAGs and rejects equivalent but nonidentical assertion-table entries and leaves. Record the additional verified Int equality in `distinct-pair`, not its `distinct` step.
+- **Documentation:** Describe the arithmetic assertion classes in the report introduction and proof plan.
+
+## Verification
+
+From `lean/python`, with each Lean-using command run serially:
+
+```sh
+export Z3_LEAN_SLOW_TESTS=1 Z3_LEAN_PROOF_CHECKER_JOBS=1
+python3 -m unittest -v test_proof_to_lean_proof_checker.TestLeanProofChecker.test_asserted__int_equality
+python3 -m unittest -v test_proof_to_lean_proof_checker.TestLeanProofChecker.test_asserted__real_equality
+python3 -m unittest -v test_proof_to_lean_proof_checker.TestLeanProofChecker.test_asserted__distinct_pair
+python3 -m unittest -v test_proof_to_lean_proof_checker.LegacyCutOutTests
+python3 -m unittest test_proof_to_lean_proof_checker
+```
+
+The pins passed individually in 1.353 s and 1.271 s; `distinct-pair` passed in 1.300 s. All 6 direct legacy tests and all 473 checker-module tests passed. The driver’s baseline logs record both pins failing with `expected ACCEPT, but the input has no step of this class`.
+
+From the repository root:
+
+```sh
+./scripts/check_lean.sh
+python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;
+python3 -m unittest discover -s /Users/levnach/dev/lean-loop/z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;
+Z3_LEAN_PROOF_CHECKER_JOBS=1 python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean*.py&#x27; --durations 5
+```
+
+Lean built successfully (102 jobs); all 134 exporter tests and all 50 z3test proof tests passed. A serial in-memory rerun of the arena (`build_z3check()` then `campaign(1)`) matched the recorded route totals, with no expectation failures or unsound rows. The round records all five new genuine instances accepted and all five mutants rejected. Rendering the committed results reproduced the HTML and SVG.
+
+Broader discovery ran 1,503 tests in 1,611.238 s (slowest: 87.633 s), with 62 default-tier skips, 8 failures, and 1 error. These matched the prior module-chain results: eight subtests printed `Lean checks passed` before the sandbox denied cleanup via `/Users/levnach/.claude/rm-guard/13404e8d86991e53308c16bde318192d/rm`, and the publication test reported exit 126 from `check_lean.sh --chain`. No arena fixture failed.
+
+CI runs both pins and the direct arithmetic source-matching test in `ubuntu-cmake` (`Ubuntu build - cmake - releaseClang`), step **Run the unit-reduced Tseitin and legacy arithmetic assertion proof tests**.
+
+## Review
+
+- **Minor:** Updated the report&#x27;s hand-written route overview to include the Int and Real classes.
+- **Nit:** Updated the proof-plan entry to describe arithmetic atom classes, not only equality; equalities remain the pinned examples.
+
+## Risks and follow-ups
+
+Fragment classification only gates eligibility. The independently parsed source supplies the assumptions, and `z3check` still requires an obligation-free refutation. This does not route legacy arithmetic theory lemmas or legacy `distinct` steps. A dedicated inequality fixture would cover an enabled shape beyond equalities.
+
+Generated with GitHub Copilot.
+</pre></body></html>
