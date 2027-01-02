@@ -1,0 +1,69 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Expand Lean coverage of legacy arithmetic proof rules</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Expand Lean coverage of legacy arithmetic proof rules</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/235">#235</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+Expand the Lean Arena suites for legacy arithmetic bound, implied-equality, and LP-input proofs.
+Check the intended premises in small LP fixtures even when shorter steps share their class.
+Run the three suites in CI and refresh the Arena report.
+No solver, certificate exporter, Lean checker, or resource limits change.
+
+## Motivation
+
+The baseline Arena had only one unshared fixture aimed at each rule. Counting fixtures alone can overstate coverage: the default two-step sample could check plain bounds and miss the derived premise a fixture was written to exercise.
+
+| Legacy rule | Aimed fixtures, before → after (unshared) | Fixtures accepted by scripts + Lean, before → after | Cut-outs accepted by scripts + Lean, before → after | Paths still without a Lean test |
+| --- | ---: | ---: | ---: | --- |
+| `th-lemma arith bound` | 1 → 10 (1 → 10) | 1 → 10 | 2 → 11 | Fresh bound creation under `BP_REFINE`; integral-complement-specific premises; consequences requiring integer/nonlinear LP evidence rather than a tagged `bound` proof. |
+| `th-lemma arith implied-eq` | 1 → 11 (1 → 11) | 1 → 11 | 1 → 11 | Definition-bound discovery of equal fixed columns; nonzero fixed monomial products; shared-column row equalities; restart LIA equalities. |
+| `th-lemma arith lp-input` | 2 → 12 (1 → 11) | 2 → 12 | 4 → 32 | Context-only true inputs; the unmatched-input open-hypothesis branch has not been isolated from already-bound hypotheses; standalone LP propagation; the local Real-product input is native-shape coverage only and the exporter cannot certify it. |
+
+The shared LP-input fixture is `int-sum-bounds`. Counts are from Arena rounds 224 and 225. All three rules remain unrouted to `z3check` (N/A before and after).
+
+## Changes
+
+All 27 pins passed on the baseline with the pinned fixtures present. None was renamed, removed, or weakened; the SMT-LIB contents and acceptance expectations are unchanged. Names below are the fixture components of `TestLeanProofChecker.test_th_lemma_arith_&lt;rule&gt;__&lt;fixture&gt;` (`-` becomes `_`).
+
+- **Pinned `bound` fixtures:** `int-upper-refutes-lower`, `real-lower-positive`, `real-lower-refutes-upper`, `real-strict-lower-positive`, `real-strict-lower-refutes-upper`, `real-strict-upper-positive`, `real-strict-upper-refutes-lower`, `real-upper-positive`, `real-upper-refutes-lower`.
+- **Pinned `implied-eq` fixtures:** `int-fix-one-upper`, `int-fix-registered-upper`, `int-fix-zero-lower`, `int-offset-quotient`, `int-zero-factor`, `real-fix-fraction-lower`, `real-fix-one-lower`, `real-fix-zero-upper`, `real-offset`.
+- **Pinned `lp-input` fixtures:** `division-axiom-inputs`, `int-split-inputs`, `int-tightening-inputs`, `mixed-coercion`, `monomial-interval-inputs`, `monomial-substitute-inputs`, `real-equality-side`, `real-propagated-disjunct`, `term-ite-hypothesis`.
+- **New coverage and harness:** Add `int-unit-factor` for nonconstant NLA equality and `int-resolved-bound-bridge` for an Int input backed by a bridged unit-resolution premise. Check native premise shapes and opt four small LP fixtures into `sample_all`; other fixtures retain the existing sample limit.
+- **Reporting and CI:** Regenerate round 225 and run all 33 fixtures of the three aimed rules in CI.
+
+## Verification
+
+Tests using Lean were run serially. The `ubuntu-cmake` job (`Ubuntu build - cmake - releaseClang`) runs the new fixtures and all 27 pins in **Run the legacy arithmetic proof rule suites**. That selection was run locally; it is not a claim that GitHub Actions ran.
+
+| Command | Local result |
+| --- | --- |
+| From each pin&#x27;s listed directory: `Z3_LEAN_SLOW_TESTS=1 Z3_LEAN_PROOF_CHECKER_JOBS=1 python3 -m unittest -v &lt;id&gt;` for every entry in `PINNED_TESTS.accepted.txt` | 27/27 passed individually; longest wall time 5.62 s. |
+| From `lean/python`: `python3 lean_proof_checker.py run --jobs 1 --round 225 --note &#x27;Expand and check distinct legacy arithmetic proof paths&#x27;` and `python3 lean_proof_checker.py record` | All 488 fixtures met expectations; across both routes 974 mutants were rejected, 282 unsupported, and 88 skipped. None was accepted. No test expectations were raised. Outcomes outside the three scoped rules were unchanged from the base. |
+| From `lean/python`: `python3 lean_proof_checker.py probe data/proof_checker/rules/th-lemma-arith-{bound,implied-eq,lp-input}/*/input.smt2` | 33/33 emitted their aimed rule. A separate call to `isolate` confirmed that the local Real-product hypothesis is unsupported; its two fixed-factor inputs are exportable and accepted by Lean in the Arena run. |
+| From `lean/python`: `Z3_LEAN_PROOF_CHECKER_JOBS=1 python3 -m unittest test_proof_to_lean_proof_checker` | 502 passed in 280.025 s on the final commit. |
+| From the repository root: `./scripts/check_lean.sh` | Passed; 102 build jobs. |
+| `Z3_LEAN_PROOF_CHECKER_JOBS=1 python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;` | 134 passed. |
+| `Z3_LEAN_PROOF_CHECKER_JOBS=1 python3 -m unittest discover -s /Users/levnach/dev/lean-loop/z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;` | 50 passed. |
+| `Z3_LEAN_PROOF_CHECKER_JOBS=1 python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean*.py&#x27;` | 1,532 tests in 1,626.562 s, 62 default-tier skips, eight failure reports and one error. No Arena case failed. The eight reports show `Lean checks passed` followed by a sandbox denial executing `/Users/levnach/.claude/rm-guard/13404e8d86991e53308c16bde318192d/rm`; the publication test reports exit 126 from the same `check_lean.sh --chain` path. A clean full rerun requires allowing that executable in the sandbox policy. |
+| `git --no-pager diff --check 84c60e064b..HEAD` and `git status --short --branch` | No whitespace errors; clean branch. |
+
+The final focused run also passed the 33 CI fixtures, both fixture integrity tests, and the standalone planner regression (36 tests in 41.080 s).
+
+## Review
+
+1. **Major — quotient variant duplicates the Int offset path.** Agreed. Retained the pin as operand-shape coverage, not a separate emitter branch. Added `int-unit-factor`, which takes the nonconstant NLA equality path and checks that shape and its cut-out.
+2. **Major — tightening fixture overlaps the split fixture.** Agreed. The asserted inputs feed `lp-linear`, not the tightening directly. Corrected the description and added `int-resolved-bound-bridge`; its Farkas bridge wraps a unit-resolution premise and its cut-out is checked.
+3. **Major — shortest-step sampling misses named LP premises.** Added native-shape checks and made sampling exhaustive for the equality-side, term-ITE, propagated-disjunct, and new integer-bridge fixtures. The first two now check the triangle-derived inequality and both ITE-arm leaves respectively. Monomial substitution still checks its two supported fixed-factor inputs, asserts the native shape, and explicitly reports the separate Real-product premise as unsupported rather than claiming Lean coverage for it.
+4. **Minor — incomplete implied-equality path inventory.** Corrected `TESTS.md`: nonconstant NLA equality is covered; nonzero fixed products, shared-column equalities, definition-bound discovery, and restart LIA are not pinned by this change.
+5. **Minor — the Real disjunct and equality side share a binder branch.** They do, but their antecedents are different: arithmetic bound propagation versus an equality triangle. Both shapes and both derived cut-outs are now checked; they are not counted as separate binder branches.
+6. **Minor — the Int refutation description overstates complement coverage.** Removed the integral-complement claim. The fixture checks an upper bound refuting an existing lower-bound atom at the next integer.
+7. **Minor — the pins did not run in CI.** Added the `releaseClang` step above to run the three suites without depending on the loop driver.
+
+## Risks and follow-ups
+
+The Arena tests selected cut-outs rather than entire proofs; no suite is claimed exhausted. Verified routing of these legacy arithmetic rules and exporter support for nonlinear Real products remain follow-ups.
+
+Generated with GitHub Copilot.
+</pre></body></html>
