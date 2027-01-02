@@ -1,0 +1,59 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Verify legacy binary Int distinct assertions in z3check</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Verify legacy binary Int distinct assertions in z3check</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/237">#237</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+Route native legacy `asserted` leaves for positive binary Int `distinct` to the Lean-verified `z3check` path.
+Reuse exact source matching and checked assumptions and reverse unit propagation; neither the normalizer nor the checker changes.
+The round 227 report records one new verified acceptance, from 39 to 40 accepted `asserted` instances, with all 40 corresponding mutants rejected.
+
+## Motivation
+
+Z3 already retained `(distinct x y)` as a native proof leaf, and the scripts route checked its cut-out. The verified planner did not schedule it, even though the existing normalizer and compiled checker could already check the genuine cut-out. Routing closes that coverage gap without adding a proof rule or changing the certificate format.
+
+## Changes
+
+- **Planner:** Schedule the genuine and mutant legacy `asserted / distinct` cut-outs for positive binary Int conclusions within the existing arithmetic fragment gate. Leave scripts routing unchanged.
+- **Pinned regression and CI:** Require verified acceptance for `asserted/distinct-pair` in `TestLeanProofChecker.test_asserted__distinct_pair` and run it in CI. The pinned test failed before the planner change because no verified `distinct` step was scheduled; it now passes. The pinned SMT-LIB and expectation are unchanged from the pin commit.
+- **Reporting:** Record round 227 and clarify that class-level verified status counts only routed instances, whereas the Steps column counts all sampled instances.
+
+## Verification
+
+From `lean/python`:
+
+```sh
+Z3_LEAN_SLOW_TESTS=1 Z3_LEAN_PROOF_CHECKER_JOBS=1 python3 -m unittest -v test_proof_to_lean_proof_checker.TestLeanProofChecker.test_asserted__distinct_pair
+Z3_LEAN_PROOF_CHECKER_JOBS=1 python3 -m unittest -v test_proof_to_lean_proof_checker.LegacyCutOutTests.test_verified_arithmetic_assertions_match_exact_source_terms
+```
+
+The pin reproduced the missing verified class with the planner at the pinned baseline (`9f657b1f73`, 1.237 s) and passed on the branch (1.244 s). The existing exact-source matching control passed (0.211 s). The recorded results show that `z3check` accepted the new genuine instance with no obligations and that the normalizer rejected its mutant as not an original assertion.
+
+From the repository root:
+
+```sh
+./scripts/check_lean.sh
+python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;
+python3 -m unittest discover -s /Users/levnach/dev/lean-loop/z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;
+Z3_LEAN_PROOF_CHECKER_JOBS=1 python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean*.py&#x27; --durations 5
+git diff --check 9bc7b630dbac597fe5645290847fdc34e52ecb44...HEAD
+```
+
+Lean passed (102 build jobs), as did the certificate suite (134 tests), z3test proof-script suite (50 tests), and diff check.
+
+Lean/Python discovery ran 1,534 tests in 1,623.543 s, with 62 default-tier skips; the slowest measured test took 87.322 s. The Lean Proof Checker module passed within discovery. The broad run reproduced the eight module-chain failures and one publication error from the earlier run: the eight tests logged successful Lean checks followed by sandbox denial of `/Users/levnach/.claude/rm-guard/13404e8d86991e53308c16bde318192d/rm` during cleanup; the publication error reported `check_lean.sh --chain` exit status 126. None came from the changed planner.
+
+CI runs the pin in `ubuntu-cmake` (`releaseClang`), step **Run the unit-reduced Tseitin and legacy arithmetic assertion proof tests**.
+
+## Review
+
+- **Nit — class-wide interpretation of `distinct`:** Clarified the distinction between sampled steps and routed instances in `LeanProofChecker.md`. The class remains deliberately broader than the supported route: adding an unrouted instance could raise Steps without changing verified status. The current row has one sampled and one verified instance.
+
+## Risks and follow-ups
+
+This adds coverage for an isolated assertion, not for the full native proof. The associated `distinct` rewrite and modus ponens, other arities and sorts, and negated `distinct` are not included in the new route. No scripts-route or performance improvement is claimed.
+
+Generated with GitHub Copilot.
+</pre></body></html>

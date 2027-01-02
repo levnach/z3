@@ -1,0 +1,14 @@
+{
+  "number": 237,
+  "title": "Verify legacy binary Int distinct assertions in z3check",
+  "pr_url": "https://github.com/levnach/z3/pull/237",
+  "page": "https://levnach.github.io/z3/reports/pr-237.html",
+  "merge_sha": "",
+  "date": "2027-01-02T05:20:18Z",
+  "iteration": 227,
+  "summary": "HTML description of the pull request.",
+  "state": "OPEN",
+  "head_sha": "b9a65847057b165765b71b50063ebf61e4e925b9",
+  "base_sha": "9bc7b630dbac597fe5645290847fdc34e52ecb44",
+  "repository": "levnach/z3"
+}
