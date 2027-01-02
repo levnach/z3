@@ -3,12 +3,12 @@
   "title": "Expand Lean coverage of legacy arithmetic proof rules",
   "pr_url": "https://github.com/levnach/z3/pull/235",
   "page": "https://levnach.github.io/z3/reports/pr-235.html",
-  "merge_sha": "",
-  "date": "2027-01-02T02:06:55Z",
+  "merge_sha": "4db6b612b5a5b9a43285dce6f51e8f3a43499b59",
+  "date": "2027-01-02T02:19:00Z",
   "iteration": 225,
   "summary": "HTML description of the pull request.",
-  "state": "OPEN",
-  "head_sha": "294ed6fc296a73b29f606eb04b6f8e0d94119cb5",
+  "state": "MERGED",
+  "head_sha": "4db6b612b5a5b9a43285dce6f51e8f3a43499b59",
   "base_sha": "84c60e064b02544eb1208ff368d029e3a8d2e59e",
   "repository": "levnach/z3"
 }
