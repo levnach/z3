@@ -1,0 +1,14 @@
+{
+  "number": 240,
+  "title": "Verify legacy Int and Real equality swaps in z3check",
+  "pr_url": "https://github.com/levnach/z3/pull/240",
+  "page": "https://levnach.github.io/z3/reports/pr-240.html",
+  "merge_sha": "",
+  "date": "2027-01-02T11:28:40Z",
+  "iteration": 230,
+  "summary": "HTML description of the pull request.",
+  "state": "OPEN",
+  "head_sha": "c81abe5954bc9d02973e9d0629afaef7af7ef031",
+  "base_sha": "a10573b64d37cd479da1ac779a34b3d8df94a817",
+  "repository": "levnach/z3"
+}

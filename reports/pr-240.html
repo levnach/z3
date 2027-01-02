@@ -1,0 +1,58 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Verify legacy Int and Real equality swaps in z3check</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Verify legacy Int and Real equality swaps in z3check</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/240">#240</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+Route isolated native `commutativity` steps over Int and Real equality to `z3check`.
+Require a premise-free operand swap resolved against its exact negation from the source.
+Lower the refutation to a checked tautology, assumption, and empty-clause RUP step.
+The compiled Lean checker, certificate format, and scripts replay route are unchanged.
+
+## Motivation
+
+Z3 already emits both sorts of equality swap, and scripts replay already accepts the two cut-outs. The verified route did not schedule or normalize them, even though its existing tautology rule can check them.
+
+## Changes
+
+- **Routing and normalization:** Schedule the two equality classes in supported arithmetic fragments. Validate the typed rule declaration, reversed operands, and exact original asserted unit before emitting the three existing certificate steps.
+- **Tests and CI:** The pins `test_commutativity__swapped_equality` and `test_commutativity__swapped_real_equality` both failed before the checker change: the verified route did not run, while scripts replay already passed. The pinned inputs and expectations are unchanged since the pin commit. Add `test_verified_commutativity_checks_swap_and_exact_unit` to reject a mismatched source unit and a reflexive equivalence masquerading as a swap.
+- **Coverage report and docs:** The verified route goes from no routed cut-out to one accepted Int case and one accepted Real case, both without obligations. Both satisfiable mutants are rejected by the normalizer. The Arena&#x27;s verified tally goes from 19 to 20 accepted rules; scripts results are unchanged.
+
+## Verification
+
+Python checks used `Z3_LEAN_PROOF_CHECKER_JOBS=1`. The first four commands ran from `lean/python`; the remaining commands ran from the repository root.
+
+| Command | Result |
+|---|---|
+| `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_proof_checker.TestLeanProofChecker.test_commutativity__swapped_equality` | Passed in 0.878 s. |
+| `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_proof_checker.TestLeanProofChecker.test_commutativity__swapped_real_equality` | Passed in 0.824 s. |
+| `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_proof_checker.LegacyCutOutTests` | 7 passed. |
+| `python3 -m unittest test_proof_to_lean_proof_checker --durations 5` | 534 passed. |
+| `./scripts/check_lean.sh` | Passed, 102 build jobs. |
+| `python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;` | 134 passed. |
+| `python3 -m unittest discover -s /Users/levnach/dev/lean-loop/z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;` | 50 passed. |
+| `python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean*.py&#x27; --durations 10` | 1,567 run, 62 skipped, 8 failures and 1 error. The eight failing checks finished Lean verification before the sandbox blocked `rm-guard` during module-chain cleanup. Split certificate publication also exited 126. Slowest test: 87.305 s. |
+| `git diff --check a10573b64d...HEAD` | Passed. |
+
+With the same pinned expectations and the routing module loaded from `git show 3b95eae68afd5d40a9d4a466df506a6aeab481dd:lean/python/lean_proof_checker.py`, both pinned tests reproduced the pre-fix failure: `expected ACCEPT, but the input has no step of this class` on the verified route.
+
+From `lean/python`, `python3 lean_proof_checker.py probe data/proof_checker/rules/commutativity/swapped-equality/input.smt2 data/proof_checker/rules/commutativity/swapped-real-equality/input.smt2` found exactly one swap of the expected sort per input. The Arena CLI was also run with temporary report output and a temporary copy of the fixtures for recording: `lean_proof_checker.main([&#x27;run&#x27;, &#x27;--jobs&#x27;, &#x27;1&#x27;, &#x27;--round&#x27;, &#x27;230&#x27;, &#x27;--note&#x27;, &#x27;Verify legacy Int and Real equality commutativity&#x27;])` and `lean_proof_checker.main([&#x27;record&#x27;])`. All 519 fixtures met expectations; the rerun matched the committed rows apart from timings, no expectations were raised, and no mutant was accepted (998 rejected, 293 unsupported, 89 skipped).
+
+CI runs the two pins in `ubuntu-cmake` (`releaseClang`), step **Run the legacy proof rule suites**. The forged-proof regression runs in the same job, step **Run the Tseitin, legacy assertion, and commutativity proof tests**. Both steps&#x27; selectors passed locally with the slow tier enabled: 79 and 9 tests, respectively.
+
+## Review
+
+- **Minor — verified-route documentation:** Updated `LeanProofChecker.md` to describe the Int and Real swaps and the requirement for an exact negated source unit.
+- **Nit — CI step name:** Renamed the step to explicitly mention commutativity, so a forged-proof failure is reported under a relevant label.
+
+No blocker or major findings.
+
+## Risks and follow-ups
+
+This covers only an isolated swap followed by one closing resolution, not the original predicate context, other commutative operators or sorts, or downstream uses in a full legacy proof. The normalizer remains untrusted: the compiled checker must validate the emitted tautology and refutation. A clean run of the broad Python suite still requires a sandbox policy that permits the local module-chain cleanup executable.
+
+Generated with GitHub Copilot.
+</pre></body></html>
