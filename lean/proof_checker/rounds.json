@@ -1101,8 +1101,8 @@
  },
  {
   "round": "225",
-  "timestamp": "2027-01-02T00:33:46.919891+00:00",
-  "revision": "6137022db5000ee26d16e7e6fb07a27a066d1d93",
+  "timestamp": "2027-01-02T01:25:49.973193+00:00",
+  "revision": "e485e38cc70484097ee0cc031e44ed37f60a277d",
   "counts": {
    "ACCEPT": 24,
    "PARTIAL": 15,
@@ -1119,6 +1119,6 @@
    "NO CASE": 10,
    "UNSOUND": 0
   },
-  "note": "Expand legacy arithmetic bound, implied-equality, and LP input emitter suites; no checker changes"
+  "note": "Expand and check distinct legacy arithmetic proof paths"
  }
 ]

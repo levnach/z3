@@ -4,7 +4,7 @@
 <rect width="100%" height="100%" fill="#111827"/>
 <g font-family="sans-serif">
 <text x="24" y="34" font-size="24" fill="#e5e7eb">Lean Proof Checker: Z3 inference rules checked in Lean</text>
-<text x="24" y="62" font-size="15" fill="#e5e7eb">Round 225: 78 inference rules, 57 with a unit test; 486 unit tests, 450 aimed at their rule, 36 with an input shared by several rules.</text>
+<text x="24" y="62" font-size="15" fill="#e5e7eb">Round 225: 78 inference rules, 57 with a unit test; 488 unit tests, 452 aimed at their rule, 36 with an input shared by several rules.</text>
 <text x="24" y="84" font-size="15" fill="#e5e7eb">Rules on the scripts route: 24 accept, 15 partial, 2 fail, 16 unsupported, 21 no case.</text>
 <text x="24" y="106" font-size="15" fill="#e5e7eb">Rules on the verified checker: 19 accept, 3 partial, 4 unsupported, 10 no case.</text>
 <g data-rule="rule"><title>rule: 
@@ -1615,7 +1615,7 @@ No unit test makes Z3 use this rule yet: add one to lean/python/data/proof_check
 <text x="150.0" y="619.0" font-size="10" text-anchor="middle" fill="#e5e7eb">rewrite*</text>
 </g>
 <text x="444" y="542" font-size="17" fill="#e5e7eb">Theory lemmas</text>
-<text x="444" y="562" font-size="12" fill="#94a3b8">8 rules (8 tested), 62 tests (59 aimed); accept: scripts 5, verified n/a</text>
+<text x="444" y="562" font-size="12" fill="#94a3b8">8 rules (8 tested), 64 tests (61 aimed); accept: scripts 5, verified n/a</text>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-farkas" target="_blank" aria-label="th-lemma arith farkas: scripts ACCEPT, verified checker N/A"><g data-rule="th-lemma arith farkas"><title>th-lemma arith farkas: linear arithmetic conflict with Farkas coefficients
 Group: Theory lemmas
 Scripts: ACCEPT; verified checker: N/A
@@ -1681,7 +1681,7 @@ Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
     step x + -1*y &lt;= 0: accepted, mutant rejected</title><circle cx="567.6" cy="578.7" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="567.6" cy="578.7" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-bound/int-upper-refutes-lower" target="_blank" aria-label="th-lemma-arith-bound/int-upper-refutes-lower, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="th-lemma-arith-bound/int-upper-refutes-lower scripts"><title>Unit test th-lemma-arith-bound/int-upper-refutes-lower (rule th-lemma arith bound)
 Input: lean/python/data/proof_checker/rules/th-lemma-arith-bound/int-upper-refutes-lower/input.smt2
-Exercises: An Int upper LP bound refutes a lower-bound atom at the next integer, using the integral complement.
+Exercises: An Int upper LP bound refutes an existing lower-bound atom at the next integer.
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   Int, unit: ACCEPT (expects ACCEPT)
     step Not(x &gt;= 4): accepted, mutant rejected</title><circle cx="563.0" cy="580.2" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="563.0" cy="580.2" r="1.9" fill="#34d399"/></g></a>
@@ -1766,7 +1766,7 @@ Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
 Group: Theory lemmas
 Scripts: ACCEPT; verified checker: N/A
 Classes of its steps (scripts / verified, steps):
-  Int, unit: ACCEPT / N/A, 6
+  Int, unit: ACCEPT / N/A, 7
   Real, unit: ACCEPT / N/A, 4
 Unit tests (scripts / verified):
   th-lemma-arith-implied-eq/int-bounds-congruence: ACCEPT / -
@@ -1774,6 +1774,7 @@ Unit tests (scripts / verified):
   th-lemma-arith-implied-eq/int-fix-registered-upper: ACCEPT / -
   th-lemma-arith-implied-eq/int-fix-zero-lower: ACCEPT / -
   th-lemma-arith-implied-eq/int-offset-quotient: ACCEPT / -
+  th-lemma-arith-implied-eq/int-unit-factor: ACCEPT / -
   th-lemma-arith-implied-eq/int-zero-factor: ACCEPT / -
   th-lemma-arith-implied-eq/real-fix-fraction-lower: ACCEPT / -
   th-lemma-arith-implied-eq/real-fix-one-lower: ACCEPT / -
@@ -1784,61 +1785,67 @@ Input: lean/python/data/proof_checker/rules/th-lemma-arith-implied-eq/int-bounds
 Exercises: Opposite Int bounds imply an equality that congruence needs.
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   Int, unit: ACCEPT (expects ACCEPT)
-    step x == y: accepted, mutant rejected</title><circle cx="735.6" cy="578.7" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="735.6" cy="578.7" r="1.9" fill="#34d399"/></g></a>
+    step x == y: accepted, mutant rejected</title><circle cx="735.8" cy="578.7" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="735.8" cy="578.7" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-implied-eq/int-fix-one-upper" target="_blank" aria-label="th-lemma-arith-implied-eq/int-fix-one-upper, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="th-lemma-arith-implied-eq/int-fix-one-upper scripts"><title>Unit test th-lemma-arith-implied-eq/int-fix-one-upper (rule th-lemma arith implied-eq)
 Input: lean/python/data/proof_checker/rules/th-lemma-arith-implied-eq/int-fix-one-upper/input.smt2
 Exercises: The incoming Int upper bound fixes a column to the distinguished Int one.
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   Int, unit: ACCEPT (expects ACCEPT)
-    step x == 1: accepted, mutant rejected</title><circle cx="731.0" cy="580.2" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="731.0" cy="580.2" r="1.9" fill="#34d399"/></g></a>
+    step x == 1: accepted, mutant rejected</title><circle cx="731.6" cy="579.9" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="731.6" cy="579.9" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-implied-eq/int-fix-registered-upper" target="_blank" aria-label="th-lemma-arith-implied-eq/int-fix-registered-upper, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="th-lemma-arith-implied-eq/int-fix-registered-upper scripts"><title>Unit test th-lemma-arith-implied-eq/int-fix-registered-upper (rule th-lemma arith implied-eq)
 Input: lean/python/data/proof_checker/rules/th-lemma-arith-implied-eq/int-fix-registered-upper/input.smt2
 Exercises: The incoming upper bound fixes an Int column to a registered numeral other than zero or one.
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   Int, unit: ACCEPT (expects ACCEPT)
-    step x == 2: accepted, mutant rejected</title><circle cx="727.0" cy="583.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="727.0" cy="583.0" r="1.9" fill="#34d399"/></g></a>
+    step x == 2: accepted, mutant rejected</title><circle cx="727.8" cy="582.3" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="727.8" cy="582.3" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-implied-eq/int-fix-zero-lower" target="_blank" aria-label="th-lemma-arith-implied-eq/int-fix-zero-lower, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="th-lemma-arith-implied-eq/int-fix-zero-lower scripts"><title>Unit test th-lemma-arith-implied-eq/int-fix-zero-lower (rule th-lemma arith implied-eq)
 Input: lean/python/data/proof_checker/rules/th-lemma-arith-implied-eq/int-fix-zero-lower/input.smt2
 Exercises: The incoming Int lower bound meets the upper bound at zero and equates the column to Int zero.
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   Int, unit: ACCEPT (expects ACCEPT)
-    step x == 0: accepted, mutant rejected</title><circle cx="724.2" cy="587.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="724.2" cy="587.0" r="1.9" fill="#34d399"/></g></a>
+    step x == 0: accepted, mutant rejected</title><circle cx="725.0" cy="585.6" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="725.0" cy="585.6" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-implied-eq/int-offset-quotient" target="_blank" aria-label="th-lemma-arith-implied-eq/int-offset-quotient, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="th-lemma-arith-implied-eq/int-offset-quotient scripts"><title>Unit test th-lemma-arith-implied-eq/int-offset-quotient (rule th-lemma arith implied-eq)
 Input: lean/python/data/proof_checker/rules/th-lemma-arith-implied-eq/int-offset-quotient/input.smt2
-Exercises: A zero offset row propagates equality when one operand is an internalized Int quotient.
+Exercises: The ordinary Int zero-offset equality path also works with an internalized quotient operand.
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   Int, unit: ACCEPT (expects ACCEPT)
-    step x/2 == y: accepted, mutant rejected</title><circle cx="722.7" cy="591.6" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="722.7" cy="591.6" r="1.9" fill="#34d399"/></g></a>
+    step x/2 == y: accepted, mutant rejected</title><circle cx="723.1" cy="589.6" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="723.1" cy="589.6" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-implied-eq/int-unit-factor" target="_blank" aria-label="th-lemma-arith-implied-eq/int-unit-factor, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="th-lemma-arith-implied-eq/int-unit-factor scripts"><title>Unit test th-lemma-arith-implied-eq/int-unit-factor (rule th-lemma arith implied-eq)
+Input: lean/python/data/proof_checker/rules/th-lemma-arith-implied-eq/int-unit-factor/input.smt2
+Exercises: Fixing an Int factor to one lets NLA equate the product and the other, nonconstant factor.
+Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
+  Int, unit: ACCEPT (expects ACCEPT)
+    step x == y*x: accepted, mutant rejected</title><circle cx="722.5" cy="594.0" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="722.5" cy="594.0" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-implied-eq/int-zero-factor" target="_blank" aria-label="th-lemma-arith-implied-eq/int-zero-factor, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="th-lemma-arith-implied-eq/int-zero-factor scripts"><title>Unit test th-lemma-arith-implied-eq/int-zero-factor (rule th-lemma arith implied-eq)
 Input: lean/python/data/proof_checker/rules/th-lemma-arith-implied-eq/int-zero-factor/input.smt2
 Exercises: Nonlinear propagation equates an Int product to zero using bounds fixing one factor.
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   Int, unit: ACCEPT (expects ACCEPT)
-    step 0 == y*x: accepted, mutant rejected</title><circle cx="722.7" cy="596.4" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="722.7" cy="596.4" r="1.9" fill="#34d399"/></g></a>
+    step 0 == y*x: accepted, mutant rejected</title><circle cx="723.1" cy="598.4" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="723.1" cy="598.4" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-implied-eq/real-fix-fraction-lower" target="_blank" aria-label="th-lemma-arith-implied-eq/real-fix-fraction-lower, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="th-lemma-arith-implied-eq/real-fix-fraction-lower scripts"><title>Unit test th-lemma-arith-implied-eq/real-fix-fraction-lower (rule th-lemma arith implied-eq)
 Input: lean/python/data/proof_checker/rules/th-lemma-arith-implied-eq/real-fix-fraction-lower/input.smt2
 Exercises: The incoming lower bound fixes a Real column to a registered fractional numeral.
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   Real, unit: ACCEPT (expects ACCEPT)
-    step x == 3/2: accepted, mutant rejected</title><circle cx="724.2" cy="601.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="724.2" cy="601.0" r="1.9" fill="#34d399"/></g></a>
+    step x == 3/2: accepted, mutant rejected</title><circle cx="725.0" cy="602.4" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="725.0" cy="602.4" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-implied-eq/real-fix-one-lower" target="_blank" aria-label="th-lemma-arith-implied-eq/real-fix-one-lower, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="th-lemma-arith-implied-eq/real-fix-one-lower scripts"><title>Unit test th-lemma-arith-implied-eq/real-fix-one-lower (rule th-lemma arith implied-eq)
 Input: lean/python/data/proof_checker/rules/th-lemma-arith-implied-eq/real-fix-one-lower/input.smt2
 Exercises: The incoming Real lower bound fixes a column to the distinguished Real one.
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   Real, unit: ACCEPT (expects ACCEPT)
-    step x == 1: accepted, mutant rejected</title><circle cx="727.0" cy="605.0" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="727.0" cy="605.0" r="1.9" fill="#34d399"/></g></a>
+    step x == 1: accepted, mutant rejected</title><circle cx="727.8" cy="605.7" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="727.8" cy="605.7" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-implied-eq/real-fix-zero-upper" target="_blank" aria-label="th-lemma-arith-implied-eq/real-fix-zero-upper, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="th-lemma-arith-implied-eq/real-fix-zero-upper scripts"><title>Unit test th-lemma-arith-implied-eq/real-fix-zero-upper (rule th-lemma arith implied-eq)
 Input: lean/python/data/proof_checker/rules/th-lemma-arith-implied-eq/real-fix-zero-upper/input.smt2
 Exercises: The incoming Real upper bound meets the lower bound at zero and equates the column to Real zero.
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   Real, unit: ACCEPT (expects ACCEPT)
-    step x == 0: accepted, mutant rejected</title><circle cx="731.0" cy="607.8" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="731.0" cy="607.8" r="1.9" fill="#34d399"/></g></a>
+    step x == 0: accepted, mutant rejected</title><circle cx="731.6" cy="608.1" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="731.6" cy="608.1" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-implied-eq/real-offset" target="_blank" aria-label="th-lemma-arith-implied-eq/real-offset, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="th-lemma-arith-implied-eq/real-offset scripts"><title>Unit test th-lemma-arith-implied-eq/real-offset (rule th-lemma arith implied-eq)
 Input: lean/python/data/proof_checker/rules/th-lemma-arith-implied-eq/real-offset/input.smt2
 Exercises: A Real difference fixed to zero propagates equality to a predicate application.
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   Real, unit: ACCEPT (expects ACCEPT)
-    step x == y: accepted, mutant rejected</title><circle cx="735.6" cy="609.3" r="2.42" fill="#111827" fill-opacity="0"/><circle cx="735.6" cy="609.3" r="1.9" fill="#34d399"/></g></a>
+    step x == y: accepted, mutant rejected</title><circle cx="735.8" cy="609.3" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="735.8" cy="609.3" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith" target="_blank" aria-label="th-lemma arith: scripts PARTIAL, verified checker N/A"><g data-rule="th-lemma arith"><title>th-lemma arith: an arithmetic lemma without a hint
 Group: Theory lemmas
 Scripts: PARTIAL; verified checker: N/A
@@ -1928,10 +1935,11 @@ Route: scripts (proof_to_lean.py + Lean kernel): UNSUPPORTED
 Group: Theory lemmas
 Scripts: ACCEPT; verified checker: N/A
 Classes of its steps (scripts / verified, steps):
-  Int, unit: ACCEPT / N/A, 11
-  Real, unit: ACCEPT / N/A, 12
+  Int, unit: ACCEPT / N/A, 18
+  Real, unit: ACCEPT / N/A, 14
 Unit tests (scripts / verified):
   th-lemma-arith-lp-input/division-axiom-inputs: ACCEPT / -
+  th-lemma-arith-lp-input/int-resolved-bound-bridge: ACCEPT / -
   th-lemma-arith-lp-input/int-split-inputs: ACCEPT / -
   th-lemma-arith-lp-input/int-sum-bounds: ACCEPT / -; input shared with 2 other rules
   th-lemma-arith-lp-input/int-tightening-inputs: ACCEPT / -
@@ -1948,14 +1956,22 @@ Exercises: LP inputs bind to theory-derived bounds from the quotient/remainder i
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   Int, unit: ACCEPT (expects ACCEPT)
     step 1*x &lt;= 3: accepted, mutant rejected
-    step 1*(x%2) &gt;= 0: accepted, mutant rejected</title><circle cx="483.8" cy="644.7" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="483.8" cy="644.7" r="1.9" fill="#34d399"/></g></a>
+    step 1*(x%2) &gt;= 0: accepted, mutant rejected</title><circle cx="484.0" cy="644.6" r="2.02" fill="#111827" fill-opacity="0"/><circle cx="484.0" cy="644.6" r="1.9" fill="#34d399"/></g></a>
+<a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-lp-input/int-resolved-bound-bridge" target="_blank" aria-label="th-lemma-arith-lp-input/int-resolved-bound-bridge, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="th-lemma-arith-lp-input/int-resolved-bound-bridge scripts"><title>Unit test th-lemma-arith-lp-input/int-resolved-bound-bridge (rule th-lemma arith lp-input)
+Input: lean/python/data/proof_checker/rules/th-lemma-arith-lp-input/int-resolved-bound-bridge/input.smt2
+Exercises: An LP input binds a unit-resolved negated Int bound through the integer-bound bridge.
+Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
+  Int, unit: ACCEPT (expects ACCEPT)
+    step 1*y + 1*z &lt;= 1: accepted, mutant rejected
+    step 1*x + 1*z &gt;= 1: accepted, mutant rejected
+    step -1*y + 1*x &lt;= -1: accepted, mutant rejected</title><circle cx="480.1" cy="645.7" r="2.02" fill="#111827" fill-opacity="0"/><circle cx="480.1" cy="645.7" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-lp-input/int-split-inputs" target="_blank" aria-label="th-lemma-arith-lp-input/int-split-inputs, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="th-lemma-arith-lp-input/int-split-inputs scripts"><title>Unit test th-lemma-arith-lp-input/int-split-inputs (rule th-lemma arith lp-input)
 Input: lean/python/data/proof_checker/rules/th-lemma-arith-lp-input/int-split-inputs/input.smt2
 Exercises: LP conflict inputs bind to a learned Int split bound and to theory-propagated integral bounds.
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   Int, unit: ACCEPT (expects ACCEPT)
     step 1*x &lt;= 0: accepted, mutant rejected
-    step 1*y &lt;= 0: accepted, mutant rejected</title><circle cx="479.6" cy="645.9" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="479.6" cy="645.9" r="1.9" fill="#34d399"/></g></a>
+    step 1*y &lt;= 0: accepted, mutant rejected</title><circle cx="476.6" cy="647.7" r="2.02" fill="#111827" fill-opacity="0"/><circle cx="476.6" cy="647.7" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-lp-input/int-sum-bounds" target="_blank" aria-label="th-lemma-arith-lp-input/int-sum-bounds, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="th-lemma-arith-lp-input/int-sum-bounds scripts"><title>Unit test th-lemma-arith-lp-input/int-sum-bounds (rule th-lemma arith lp-input)
 Input: lean/python/data/proof_checker/rules/th-lemma-arith-lp-input/int-sum-bounds/input.smt2
 Exercises: A lower bound on an Int sum contradicts upper bounds on its summands.
@@ -1963,14 +1979,14 @@ Shared input, not aimed at this rule: also th-lemma-arith-farkas/int-sum-bounds,
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   Int, unit: ACCEPT (expects ACCEPT)
     step 1*x &lt;= 0: accepted, mutant rejected
-    step 1*y &lt;= 0: accepted, mutant rejected</title><circle cx="475.8" cy="648.3" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="475.8" cy="648.3" r="1.9" fill="#34d399"/></g></a>
+    step 1*y &lt;= 0: accepted, mutant rejected</title><circle cx="473.7" cy="650.6" r="2.02" fill="#111827" fill-opacity="0"/><circle cx="473.7" cy="650.6" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-lp-input/int-tightening-inputs" target="_blank" aria-label="th-lemma-arith-lp-input/int-tightening-inputs, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="th-lemma-arith-lp-input/int-tightening-inputs scripts"><title>Unit test th-lemma-arith-lp-input/int-tightening-inputs (rule th-lemma arith lp-input)
 Input: lean/python/data/proof_checker/rules/th-lemma-arith-lp-input/int-tightening-inputs/input.smt2
-Exercises: Integral row bounds feed opposite integer tightenings after eliminating a variable fixed to zero.
+Exercises: Asserted integral bounds feed LP linear steps whose results are consumed by integer tightenings.
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   Int, unit: ACCEPT (expects ACCEPT)
     step 1*y &gt;= 0: accepted, mutant rejected
-    step 1*y &lt;= 0: accepted, mutant rejected</title><circle cx="473.0" cy="651.6" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="473.0" cy="651.6" r="1.9" fill="#34d399"/></g></a>
+    step 1*y &lt;= 0: accepted, mutant rejected</title><circle cx="471.7" cy="654.1" r="2.02" fill="#111827" fill-opacity="0"/><circle cx="471.7" cy="654.1" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-lp-input/mixed-coercion" target="_blank" aria-label="th-lemma-arith-lp-input/mixed-coercion, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="th-lemma-arith-lp-input/mixed-coercion scripts"><title>Unit test th-lemma-arith-lp-input/mixed-coercion (rule th-lemma arith lp-input)
 Input: lean/python/data/proof_checker/rules/th-lemma-arith-lp-input/mixed-coercion/input.smt2
 Exercises: A mixed LP evidence context binds both a Real row containing to_real and a separate Int bound.
@@ -1979,49 +1995,55 @@ Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
     step 1*x &gt;= 1: accepted, mutant rejected
   Real, unit: ACCEPT (expects ACCEPT)
     step 1*r &gt;= 1: accepted, mutant rejected
-    step 1*ToReal(x) + 1*r &lt;= 3/2: accepted, mutant rejected</title><circle cx="471.1" cy="655.6" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="471.1" cy="655.6" r="1.9" fill="#34d399"/></g></a>
+    step 1*ToReal(x) + 1*r &lt;= 3/2: accepted, mutant rejected</title><circle cx="470.6" cy="658.0" r="2.02" fill="#111827" fill-opacity="0"/><circle cx="470.6" cy="658.0" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-lp-input/monomial-interval-inputs" target="_blank" aria-label="th-lemma-arith-lp-input/monomial-interval-inputs, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="th-lemma-arith-lp-input/monomial-interval-inputs scripts"><title>Unit test th-lemma-arith-lp-input/monomial-interval-inputs (rule th-lemma arith lp-input)
 Input: lean/python/data/proof_checker/rules/th-lemma-arith-lp-input/monomial-interval-inputs/input.smt2
 Exercises: The two Real factor bounds are LP inputs for monomial interval propagation.
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   Real, unit: ACCEPT (expects ACCEPT)
     step 1*y &gt;= 2: accepted, mutant rejected
-    step 1*x &gt;= 2: accepted, mutant rejected</title><circle cx="470.5" cy="660.0" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="470.5" cy="660.0" r="1.9" fill="#34d399"/></g></a>
+    step 1*x &gt;= 2: accepted, mutant rejected</title><circle cx="470.6" cy="662.0" r="2.02" fill="#111827" fill-opacity="0"/><circle cx="470.6" cy="662.0" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-lp-input/monomial-substitute-inputs" target="_blank" aria-label="th-lemma-arith-lp-input/monomial-substitute-inputs, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="th-lemma-arith-lp-input/monomial-substitute-inputs scripts"><title>Unit test th-lemma-arith-lp-input/monomial-substitute-inputs (rule th-lemma arith lp-input)
 Input: lean/python/data/proof_checker/rules/th-lemma-arith-lp-input/monomial-substitute-inputs/input.smt2
-Exercises: LP evidence for a monomial substitution uses fixed-factor bounds and a strict product hypothesis.
+Exercises: Lean checks the fixed-factor inputs to monomial substitution; the separate strict Real product hypothesis is unsupported by the exporter.
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   Real, unit: ACCEPT (expects ACCEPT)
     step 1*y &lt;= 0: accepted, mutant rejected
-    step 1*y &gt;= 0: accepted, mutant rejected</title><circle cx="471.1" cy="664.4" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="471.1" cy="664.4" r="1.9" fill="#34d399"/></g></a>
+    step 1*y &gt;= 0: accepted, mutant rejected</title><circle cx="471.7" cy="665.9" r="2.02" fill="#111827" fill-opacity="0"/><circle cx="471.7" cy="665.9" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-lp-input/real-equality-side" target="_blank" aria-label="th-lemma-arith-lp-input/real-equality-side, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="th-lemma-arith-lp-input/real-equality-side scripts"><title>Unit test th-lemma-arith-lp-input/real-equality-side (rule th-lemma arith lp-input)
 Input: lean/python/data/proof_checker/rules/th-lemma-arith-lp-input/real-equality-side/input.smt2
 Exercises: An LP input binds to a Real inequality obtained by unit resolution on an equality triangle.
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   Real, unit: ACCEPT (expects ACCEPT)
     step 1*y &lt;= 0: accepted, mutant rejected
-    step 1*y + 1*x &gt;= 2: accepted, mutant rejected</title><circle cx="473.0" cy="668.4" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="473.0" cy="668.4" r="1.9" fill="#34d399"/></g></a>
+    step 1*y + 1*x &gt;= 2: accepted, mutant rejected
+    step -1*y + 1*x &lt;= 0: accepted, mutant rejected</title><circle cx="473.7" cy="669.4" r="2.02" fill="#111827" fill-opacity="0"/><circle cx="473.7" cy="669.4" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-lp-input/real-propagated-disjunct" target="_blank" aria-label="th-lemma-arith-lp-input/real-propagated-disjunct, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="th-lemma-arith-lp-input/real-propagated-disjunct scripts"><title>Unit test th-lemma-arith-lp-input/real-propagated-disjunct (rule th-lemma arith lp-input)
 Input: lean/python/data/proof_checker/rules/th-lemma-arith-lp-input/real-propagated-disjunct/input.smt2
 Exercises: An LP input binds to the surviving Real bound in a Boolean disjunction after arithmetic refutes the other arm.
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   Real, unit: ACCEPT (expects ACCEPT)
     step 1*y &gt;= 1: accepted, mutant rejected
-    step 1*x &gt;= 4: accepted, mutant rejected</title><circle cx="475.8" cy="671.7" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="475.8" cy="671.7" r="1.9" fill="#34d399"/></g></a>
+    step 1*x &gt;= 4: accepted, mutant rejected
+    step 1*x + 1*y &lt;= 4: accepted, mutant rejected</title><circle cx="476.6" cy="672.3" r="2.02" fill="#111827" fill-opacity="0"/><circle cx="476.6" cy="672.3" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-lp-input/real-sum-bounds" target="_blank" aria-label="th-lemma-arith-lp-input/real-sum-bounds, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="th-lemma-arith-lp-input/real-sum-bounds scripts"><title>Unit test th-lemma-arith-lp-input/real-sum-bounds (rule th-lemma arith lp-input)
 Input: lean/python/data/proof_checker/rules/th-lemma-arith-lp-input/real-sum-bounds/input.smt2
 Exercises: An upper bound on a Real sum contradicts lower bounds on its summands.
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   Real, unit: ACCEPT (expects ACCEPT)
     step 1*b &gt; 0: accepted, mutant rejected
-    step 1*a &gt;= 1: accepted, mutant rejected</title><circle cx="479.6" cy="674.1" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="479.6" cy="674.1" r="1.9" fill="#34d399"/></g></a>
+    step 1*a &gt;= 1: accepted, mutant rejected</title><circle cx="480.1" cy="674.3" r="2.02" fill="#111827" fill-opacity="0"/><circle cx="480.1" cy="674.3" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-lp-input/term-ite-hypothesis" target="_blank" aria-label="th-lemma-arith-lp-input/term-ite-hypothesis, scripts (proof_to_lean.py + Lean kernel): ACCEPT"><g data-rule="th-lemma-arith-lp-input/term-ite-hypothesis scripts"><title>Unit test th-lemma-arith-lp-input/term-ite-hypothesis (rule th-lemma arith lp-input)
 Input: lean/python/data/proof_checker/rules/th-lemma-arith-lp-input/term-ite-hypothesis/input.smt2
 Exercises: A term-ite arm inequality is an LP input backed by a local hypothesis in one branch and a resolved axiom in the other.
 Route: scripts (proof_to_lean.py + Lean kernel): ACCEPT
   Int, unit: ACCEPT (expects ACCEPT)
     step 1*x &gt;= 1: accepted, mutant rejected
-    step 1*z &gt;= 0: accepted, mutant rejected</title><circle cx="483.8" cy="675.3" r="2.21" fill="#111827" fill-opacity="0"/><circle cx="483.8" cy="675.3" r="1.9" fill="#34d399"/></g></a>
+    step 1*z &gt;= 0: accepted, mutant rejected
+    step 1*y &gt;= 1: accepted, mutant rejected
+    step 1*z + 1*If(p, x, y) &lt;= 0: accepted, mutant rejected
+    step 1*y + -1*If(p, x, y) &lt;= 0: accepted, mutant rejected
+    step -1*If(p, x, y) + 1*x &lt;= 0: accepted, mutant rejected</title><circle cx="484.0" cy="675.4" r="2.02" fill="#111827" fill-opacity="0"/><circle cx="484.0" cy="675.4" r="1.9" fill="#34d399"/></g></a>
 <a href="https://github.com/Z3Prover/z3/tree/master/lean/python/data/proof_checker/rules/th-lemma-arith-lp-linear" target="_blank" aria-label="th-lemma arith lp-linear: scripts PARTIAL, verified checker N/A"><g data-rule="th-lemma arith lp-linear"><title>th-lemma arith lp-linear: a linear combination of the LP solver&#x27;s explanation
 Group: Theory lemmas
 Scripts: PARTIAL; verified checker: N/A
