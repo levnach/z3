@@ -1,0 +1,5 @@
+{
+ "rule": "th-lemma array",
+ "description": "For a two-element domain the stored array's default equals a read at the generated index.",
+ "expect": {}
+}
