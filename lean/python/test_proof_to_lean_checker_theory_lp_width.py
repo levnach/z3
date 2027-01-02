@@ -70,4 +70,8 @@ class TheoryLPWidthTests(unittest.TestCase):
                     self.assertEqual((derived, failed, obligations), (True, 0, 0), summary)
                 else:
                     # The other split branch still has a model (x = y = 2).
+                    keys = z3cert.Normalizer(graph, [], z3cert.Log(graph, "")).k
+                    literals = [l for [l] in clauses]
+                    premises = [(l, keys.kn[keys.lit_key(l)]) for l in literals]
+                    self.assertIsNone(z3cert.arithmetic_conflict(premises[1:], premises[:1]))
                     self.assertIsNone(result)
