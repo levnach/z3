@@ -94,6 +94,10 @@ Small fixtures can set `sample_all` in `test.json` to check every distinct step
 of the aimed rule. The steps
 are real output of Z3, not hand-written proofs. A rule is only as well tested
 as its tests: one ACCEPT does not mean that every instance of the rule checks.
+For legacy classes, the Steps column counts all sampled instances, but
+the verified status counts only routed instances. For example, the
+`asserted / distinct` class is not limited to the positive binary Int
+assertions eligible for this verified route.
 For a specific conclusion, `verified_instances` in `test.json` can require
 acceptance by `z3check` and rejection of its mutant on the verified route.
 
