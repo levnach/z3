@@ -1,0 +1,61 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Expand legacy array, transitivity, and true-axiom proof tests</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Expand legacy array, transitivity, and true-axiom proof tests</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/238">#238</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+Add 31 aimed SMT-LIB fixtures for the legacy `th-lemma array`, `trans*`, and `true-axiom` rules.
+Assert native proof shapes where checking the rule name alone would miss a regression.
+Run the three suites in pull-request CI and regenerate the round 228 coverage report.
+No solver, exporter, or checker implementation changes; all baseline fixture acceptance outcomes are unchanged.
+
+## Motivation
+
+Each of these rules had one aimed fixture in round 227. That was enough to detect a missing rule, but not to distinguish common producers, premise shapes, or consumers. The suite now records those differences without treating unsupported cut-outs as verified.
+
+| Rule | Aimed fixtures, before → after | Fixtures with ≥1 cut-out accepted by scripts + Lean, before → after | Accepted by `z3check`, before → after | Code paths still without an aimed test |
+| --- | ---: | ---: | ---: | --- |
+| `th-lemma array` | 1 → 17 | 0 → 0 | 0 → 0 (not routed) | Small-domain lambda default; overlap of stores propagating equality of constant-array values; finite-domain epsilon equality is no longer pinned separately from the unknown-domain case. |
+| `trans*` | 1 → 12 | 1 → 10 | 0 → 0 (not routed) | Direct chains on propositions and direct BitVec or Array endpoint disequalities: the probes closed via resolution, rewriting, or congruence instead. |
+| `true-axiom` | 1 → 5 | 1 → 5 | 0 → 0 (not routed) | Local theory-clause proof reconstruction (`smt.clause_proof`) and solver-pool auxiliary-assertion elimination, both outside the default Arena path. |
+
+## Changes
+
+- **Array fixtures:** Pin `th-lemma-array/{as-array-select,const-default,const-select,extensionality-pair,extensionality-witness,map-default,map-select-binary,store-default-infinite,store-default-singleton,store-default-small,store-default-unknown,store-read-other-coordinate,store-read-other-numeral,store-read-other-symbolic,store-read-pair}`. Add `lambda-congruence` and make `store-default-small` assert the finite diagonal equality.
+- **Transitivity fixtures:** Pin `trans-star/{array-read-argument,asserted-clause-link,bitvector-value-conflict,bool-argument,congruence-link,datatype-link,ite-link,nested-value-conflict,real-three-links,uf-fork}`. Add `arith-implied-link` and distinguish the two clause producers in the native proof tests.
+- **True-leaf fixtures:** Pin `true-axiom/{boolean-array-read,boolean-array-read-negative}`. Add `bitvector-wide-clause` and `real-floor-upper` and check that their unit-resolution steps actually consume the true leaf.
+- **CI and reporting:** Extend the existing legacy suite CI selector and regenerate the Markdown, HTML, SVG, and JSON reports. All 27 pinned tests passed before this suite change by design; they are coverage pins, not baseline-failing regressions.
+
+## Verification
+
+Commands used the local `build/z3`, `build/python` bindings, and checkout as `Z3_SOURCE`. Lean commands ran serially.
+
+| Command | Result |
+| --- | --- |
+| `./scripts/check_lean.sh` | Passed; 102 build jobs. |
+| From `lean/python`: `python3 lean_proof_checker.py probe data/proof_checker/rules/{th-lemma-array,trans-star,true-axiom}/*/input.smt2` | All 34 fixtures emitted their target rule. |
+| From `lean/python`: `python3 lean_proof_checker.py run --jobs 1 --round 228 --note &#x27;Expand legacy array, transitivity, and true-axiom emitter suites; no checker changes&#x27;` and `python3 lean_proof_checker.py record` | 519 fixtures met expectations; all 488 baseline fixture acceptance outcomes were unchanged; no mutant was accepted (996 rejected, 293 unsupported, 89 skipped). |
+| In each directory listed in `PINNED_TESTS.accepted.txt`: `Z3_LEAN_SLOW_TESTS=1 Z3_LEAN_PROOF_CHECKER_JOBS=1 python3 -m unittest -v &lt;id&gt;` | 27 passed individually, none skipped; slowest 1.353 s. |
+| From `lean/python`: `Z3_LEAN_SLOW_TESTS=1 Z3_LEAN_PROOF_CHECKER_JOBS=1 python3 -` with the workflow&#x27;s six-prefix `TestLeanProofChecker` selector | 67 passed in 45.182 s. The `ubuntu-cmake` job (`Ubuntu build - cmake - releaseClang`) runs this selector in **Run the legacy proof rule suites**. |
+| `python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;` | 134 passed. |
+| `Z3_LEAN_PROOF_CHECKER_JOBS=1 python3 -m unittest discover -s /Users/levnach/dev/lean-loop/z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;` | 50 passed. |
+| From `lean/python`: `Z3_LEAN_PROOF_CHECKER_JOBS=1 python3 -m unittest test_proof_to_lean_proof_checker` | 533 passed, including fixture integrity. |
+| `Z3_LEAN_PROOF_CHECKER_JOBS=1 python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean*.py&#x27; --durations 5` | 1,565 tests in 1,642.384 s; 62 default-tier skips, eight pre-existing chain cleanup failure reports, and one split-publication error from `check_lean.sh --chain` (exit 126). The cleanup failures show Lean succeeding before the sandbox denies `/Users/levnach/.claude/rm-guard/13404e8d86991e53308c16bde318192d/rm`. Slowest test: 87.363 s. |
+
+## Review
+
+- **Major — duplicate `trans*` path:** Count the ITE and asserted-disjunction fixtures as one transitivity path with different upstream proofs. Keep both pins, correct `def-axiom` terminology, assert each producer, and add a genuinely different arithmetic-implied premise.
+- **Major — premature `true-axiom` exhaustion:** Add the wide BitVec and negated Real consumers; narrow exhaustion to the default legacy route and document paths outside it. Both new cut-outs check in Lean.
+- **Minor — finite store fixture:** Pin the diagonal read equality instead of the shared epsilon-read equality. Keep the pinned ID and check the native shape; the unknown-domain fixture still covers the epsilon branch.
+- **Minor — lambda equality:** Add the lambda-congruence fixture and record `Bool, binary` as observed but unsupported. Keep small-domain lambda defaults as a separate gap.
+- **Minor — PR CI coverage:** Include all three suites in the existing `releaseClang` step and run its selector locally.
+- **Nit — empty fixture directory:** Move the discarded empty probe out of the fixture tree; the integrity test passes.
+
+## Risks and follow-ups
+
+These are sampled native proof cut-outs, not claims of whole-proof support. No array fixture is accepted, and BitVec or datatype evidence still leaves `trans*` partial on the scripts route. Start verified coverage with same-index read-over-store or a plain Int equality chain. A clean rerun of the unchanged module-chain tests needs sandbox permission to execute the cleanup path listed above.
+
+Generated with GitHub Copilot.
+</pre></body></html>
