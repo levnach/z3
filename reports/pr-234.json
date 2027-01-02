@@ -3,12 +3,12 @@
   "title": "Verify legacy Int and Real assertions in z3check",
   "pr_url": "https://github.com/levnach/z3/pull/234",
   "page": "https://levnach.github.io/z3/reports/pr-234.html",
-  "merge_sha": "",
-  "date": "2027-01-02T00:06:46Z",
+  "merge_sha": "84c60e064b02544eb1208ff368d029e3a8d2e59e",
+  "date": "2027-01-02T00:19:42Z",
   "iteration": 224,
   "summary": "HTML description of the pull request.",
-  "state": "OPEN",
-  "head_sha": "3f3255012b3a071498908fd993a11f8ee2334c28",
+  "state": "MERGED",
+  "head_sha": "84c60e064b02544eb1208ff368d029e3a8d2e59e",
   "base_sha": "4ccfb6aa60d9277288c2f3c8a0f945bc14bbfe57",
   "repository": "levnach/z3"
 }
