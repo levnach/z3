@@ -1071,11 +1071,10 @@ def collect(rows, selected=None):
     return candidates, missed, unlisted
 
 
-def plan(row, candidates):
+def plan(row, candidates, exhaustive=()):
     """The unit tests of a row: one entry per chosen step, mutant, and route."""
     jobs = []
     keep = row["kind"] in (z3.Z3_OP_PR_LEMMA, z3.Z3_OP_PR_HYPOTHESIS)
-    exhaustive = {case for case, path in tests(row).items() if spec(path).get("sample_all")}
     for index, (kind, case, step) in enumerate(_choose(candidates, exhaustive)):
         if row["group"] == CLAUSE_GROUP:
             source, entries, definitions, position = step
@@ -1188,7 +1187,14 @@ def campaign(jobs=4, keys=None, selected=None):
             and (selected is None or any(name.split("/")[0] == row["slug"] for name in selected))]
     candidates, missed, unlisted = collect(rows, selected)
     shared = shared_inputs()
-    entries = [entry for row in rows for entry in plan(row, candidates[row["key"]])]
+    fixtures = {
+        row["key"]: {name: spec(path) for name, path in tests(row).items()
+                     if selected is None or "%s/%s" % (row["slug"], name) in selected}
+        for row in rows
+    }
+    entries = [entry for row in rows
+               for entry in plan(row, candidates[row["key"]],
+                                 {name for name, test in fixtures[row["key"]].items() if test.get("sample_all")})]
     work = [entry for entry in entries if "job" in entry]
     # The first Lean check builds the Lean project; the workers then skip the build.
     first = next((entry for entry in work if entry["job"][0] == "proof"), None)
@@ -1229,9 +1235,7 @@ def campaign(jobs=4, keys=None, selected=None):
                                                   test.get("verified_instances", ()),
                                                   test.get("required_classes", ())),
                                 shared_with=shared.get("%s/%s" % (row["slug"], name), []))
-                           for name, path in tests(row).items()
-                           if selected is None or "%s/%s" % (row["slug"], name) in selected
-                           for test in [spec(path)]]
+                           for name, test in fixtures[row["key"]].items()]
         result["status"] = route_status(result, "scripts")
         result["verified"] = route_status(result, "verified")
         result["classes"] = classes(result)
