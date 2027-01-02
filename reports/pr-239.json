@@ -1,0 +1,14 @@
+{
+  "number": 239,
+  "title": "Skip replacement scans for binary CDCL watches",
+  "pr_url": "https://github.com/levnach/z3/pull/239",
+  "page": "https://levnach.github.io/z3/reports/pr-239.html",
+  "merge_sha": "",
+  "date": "2027-01-02T09:41:51Z",
+  "iteration": 229,
+  "summary": "HTML description of the pull request.",
+  "state": "OPEN",
+  "head_sha": "54497c0d6f9b4992a123348d5467ad2d191b46fe",
+  "base_sha": "4896d0040e506f1d2f5d2947b67496d793e0bc49",
+  "repository": "levnach/z3"
+}

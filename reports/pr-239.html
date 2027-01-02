@@ -1,0 +1,92 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Skip replacement scans for binary CDCL watches</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Skip replacement scans for binary CDCL watches</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/239">#239</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+- Store binary watches as fixed implications in the compiled certificate normalizer.
+- Preserve watch order and original clause IDs for conflicts and RUP hints.
+- Eliminate 582,898 empty scans on 15-node startup and reduce median normalization time from 1.98 s to 1.90 s.
+- The same compiled `z3check` receives byte-identical certificates before and after.
+
+## Motivation
+
+When a binary clause&#x27;s watched literal becomes false, the other literal already determines whether the clause is satisfied, unit, or conflicting. The generic watch path still set up a replacement scan even though there was no third literal. Binary clauses accounted for about 62% of replacement-scan entries on the 15-node startup benchmark.
+
+## Changes
+
+- **Normalizer:** Store binary entries as `(clause ID, other literal)` in the existing mixed watch buckets. Wider watches keep their replacement cursor; both paths share conflict, unit assignment, and bucket compaction. No changes to search limits, certificate rules, Lean, or C++.
+- **Regression and CI:** `test_proof_to_lean_checker_binary_watch_cost.BinaryWatchCostTests.test_binary_implications_do_not_search_for_replacement_watches` first requires compiled `z3check` to derive the empty clause without failures or obligations. The pinned test failed before the normalizer change at 1,026 empty scans; it now passes at zero. The Ubuntu build - cmake - releaseClang job (`ubuntu-cmake`, `releaseClang` matrix entry) runs it in **Run the sparse CDCL and LP proof cost tests**.
+- **Documentation:** Describe the two watch entry forms and refresh the round 229 arena report.
+
+## Verification
+
+### Before/after benchmark
+
+Route: native `sat.smt` clause-log solve → native trim → dependency core extraction → Python `z3cert.py` normalization → compiled `z3check`. Both variants used the same native binary, inputs, dependency cores, checker, and limits: `-T:110 -memory:4096` for native stages and 120 s per process group. Neither route generated Lean source (0 B).
+
+Inputs are relative to `/Users/levnach/dev/lean-loop/z3test/regressions/smtlib-sample/QF_LRA/non-incremental/QF_LRA`: `tta_startup/simple_startup_15nodes.synchro.base.smt2` (180,181 B) and `spider_benchmarks/current_frame.base.smt2` (22,349 B). Used the solve, trim, and extract commands from `state/iter-208/profile_route.py`, sharing their output across variants. The comparison commands, from the repository root, were:
+
+```sh
+git show c4bad25e2953cf946b584c845ec215c956b91d39:lean/checker/z3cert.py &gt; &quot;$SCRATCH/z3cert.py&quot;
+/usr/bin/time -lp python3 -B &quot;$NORMALIZER&quot; &quot;$INPUT&quot; &quot;$CORE&quot; &quot;$CERT&quot;
+/usr/bin/time -lp &quot;$PWD/lean/.lake/build/bin/z3check&quot; &quot;$CERT&quot;
+```
+
+`SCRATCH` was a temporary directory under `$TMPDIR`; `NORMALIZER` was `$SCRATCH/z3cert.py` before and `$PWD/lean/checker/z3cert.py` after. The driver ran normalization in three pairs, reversing order in the middle pair, and counted scan entries separately with `state/iter-229/profile_cdcl.py`&#x27;s `attribute` function.
+
+| Input / stage | Wall time (s), before → after | Peak RSS (B), before → after | Output (B), unchanged |
+| --- | ---: | ---: | ---: |
+| Startup / solve (shared) | 0.27 | 62,308,352 | 2,292,362 |
+| Startup / trim (shared) | 0.11 | 98,942,976 | 321,276 |
+| Startup / extract (shared) | 0.10 | 40,009,728 | 302,062 |
+| Startup / normalize (medians) | 1.98 → 1.90 | 145,981,440 → 148,897,792 | 2,090,422 |
+| Startup / compiled check | 0.11 → 0.12 | 22,446,080 → 22,429,696 | — |
+| `current_frame` / solve (shared) | 0.10 | 39,043,072 | 241,654 |
+| `current_frame` / trim (shared) | 0.03 | 40,075,264 | 137,535 |
+| `current_frame` / extract (shared) | 0.07 | 37,765,120 | 103,919 |
+| `current_frame` / normalize (medians) | 1.25 → 1.20 | 102,334,464 → 100,564,992 | 48,575 |
+| `current_frame` / compiled check | &lt;0.01 → &lt;0.01 | 6,193,152 → 6,176,768 | — |
+
+On startup, total replacement scans fell from 946,771 to 363,873 (empty scans: 582,898 → 0). On `current_frame`, total scans fell from 327,045 to 137,924 (empty scans: 189,121 → 0). Peak RSS varied between runs; this is a scan and wall-time improvement, not a general memory improvement.
+
+Certificates were byte-identical in all three pairs. `z3check` derived the empty clause in both variants: startup checked 38,000 steps with zero failures or obligations; `current_frame` checked 303 steps with zero failures and the same seven pre-existing obligations.
+
+### Tests
+
+Tests and the arena ran serially with `Z3_LEAN_PROOF_CHECKER_JOBS=1`. From `lean/python`:
+
+```sh
+Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_checker_binary_watch_cost.BinaryWatchCostTests.test_binary_implications_do_not_search_for_replacement_watches
+Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v --durations 5 test_proof_to_lean_checker_case_search_cost test_proof_to_lean_checker_binary_watch_cost test_proof_to_lean_checker_theory_lp_width test_proof_to_lean_checker_lp_model_cost
+python3 lean_proof_checker.py run --jobs 1 --round 229 --note &#x27;Skip replacement searches for binary CDCL watches&#x27;
+python3 lean_proof_checker.py record
+```
+
+The pin passed in 0.186 s. Running the same reviewed test with `z3cert.py` loaded from `c4bad25e29` failed only the expected cost assertion (1,026 scans in 0.189 s), after the checker assertions passed. All 14 targeted tests passed (13.839 s; slowest 8.917 s). The regenerated arena met expectations on all 519 fixture entries; compared with `4896d0040e`, only timing and run metadata changed. No fixture expectations changed.
+
+From the repository root:
+
+```sh
+./scripts/check_lean.sh
+python3 -m unittest discover --durations 5 -s lean/python -p &#x27;test_proof_certificate.py&#x27;
+python3 -m unittest discover --durations 5 -s /Users/levnach/dev/lean-loop/z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;
+python3 -m unittest discover --durations 10 -s lean/python -p &#x27;test_proof_to_lean*.py&#x27;
+```
+
+The Lean project check completed 102 build jobs. The certificate suite passed 134 tests (28.608 s) and the z3test proof suite passed 50 (18.213 s). Full Lean Python discovery ran 1,566 tests in 1,635.899 s (slowest test: 87.906 s), with 62 default-tier skips, eight failure reports, and one error. This reproduced the known scripts-route module-chain cleanup issue: Lean reported success before the sandbox denied execution of `/Users/levnach/.claude/rm-guard/13404e8d86991e53308c16bde318192d/rm`; the split-certificate publication test also returned exit status 126. These tests do not exercise the modified normalizer. A clean full-suite result requires a sandbox policy that permits that executable.
+
+## Review
+
+- **Blocker / major:** None reported. The binary path retains the original clause ID and checks the same other literal; a wider watch only moves to a non-false literal, so the current bucket&#x27;s conflict and compaction behavior is preserved.
+- **Minor:** Updated the proof plan&#x27;s watched-propagation section to distinguish fixed binary implications from wider movable watches.
+- **Nit:** Scoped `range(0)` counting to calls from `propagate_local`, so unrelated calls do not fail the pin. Confirmed the scoped assertion still fails on the base and passes on the patched normalizer.
+
+## Risks and follow-ups
+
+Binary and wider entries share buckets. Preserving entry order and reason IDs matters for conflict analysis and RUP hint generation. The checker and its trust boundary are unchanged. Wider scans, heap tuning, and the existing `current_frame` obligations are out of scope.
+
+Generated with GitHub Copilot.
+</pre></body></html>
