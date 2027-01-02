@@ -1,0 +1,63 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Partition CDCL arithmetic conflicts by shared variables</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root{color-scheme:light dark}body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;max-width:50rem;margin:2rem auto;padding:0 1rem;line-height:1.5}pre{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+</head><body><h1>Partition CDCL arithmetic conflicts by shared variables</h1>
+<p>Pull request <a href="https://github.com/levnach/z3/pull/236">#236</a>. Not merged. CI results are not inferred from local verification.</p>
+<p><em>This is an HTML copy of the pull request description. See the PR for the latest check status.</em></p>
+<pre>## Summary
+
+Group the compiled normalizer&#x27;s active arithmetic premises by shared linear variables.
+Try small components first so independent bounds do not widen a Farkas LP.
+Include every component touched by a disequality and require both split branches to refute.
+Leave certificate validation, the compiled checker, and search limits unchanged.
+
+## Motivation
+
+CDCL used to build one multiplier LP over all active arithmetic facts, even when most of them could not contribute to a contradiction. The pinned fixture had a three-premise conflict surrounded by 512 independent bounds: its certificate checked, but its LP used 515 columns against a limit of 64.
+
+## Changes
+
+- **Compiled normalizer:** Partition nonconstant arithmetic premises, skip feasible single-premise components, and map the Farkas multipliers back to the original signed literals. A split may join multiple components. The normalizer still re-derives each selected lemma before emitting it.
+- **Tests and CI:** The unchanged pin, `test_proof_to_lean_checker_theory_lp_width.TheoryLPWidthTests.test_disconnected_arithmetic_does_not_widen_conflict_lp`, failed before the change at the width assertion, not at the checker. Its sibling `test_disequality_split_can_join_plain_components` checks the emitted certificate in the forced case and checks that the search itself rejects a model-bearing split. The existing backjump test mocks the theory oracle rather than the LP implementation.
+
+## Verification
+
+Python verification used `Z3_LEAN_PROOF_CHECKER_JOBS=1` and the local `build/python` bindings. The `ubuntu-cmake` job&#x27;s `releaseClang` matrix entry runs both LP-width tests in **Run the sparse CDCL and LP proof cost tests**.
+
+| Directory | Command | Result |
+| --- | --- | --- |
+| `lean/python` | `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v test_proof_to_lean_checker_theory_lp_width.TheoryLPWidthTests.test_disconnected_arithmetic_does_not_widen_conflict_lp` | Passed in 0.201 s |
+| `lean/python` | `Z3_LEAN_SLOW_TESTS=1 python3 -m unittest -v --durations 5 test_proof_to_lean_checker_theory_lp_width test_proof_to_lean_checker_case_search_cost test_proof_to_lean_checker_equality_lemma_cost.EqualityLemmaCostTests.test_a_case_search_over_equalities_normalizes_within_its_solver_queries` | 12 passed; slowest 9.017 s |
+| Repository root | `./scripts/check_lean.sh` | Passed, 102 build jobs |
+| Repository root | `python3 -m unittest discover -s lean/python -p &#x27;test_proof_certificate.py&#x27;` | 134 passed |
+| Repository root | `python3 -m unittest discover -s /Users/levnach/dev/lean-loop/z3test/scripts/proofs -p &#x27;test_proof*.py&#x27;` | 50 passed |
+| Repository root | `python3 -m unittest discover -s lean/python -p &#x27;test_proof_to_lean*.py&#x27; --durations 10` | 1,534 run in 1,633.063 s; 62 skipped, 8 failures and 1 error, all on the unchanged module-chain route; slowest 87.766 s |
+| `lean/python` | `python3 lean_proof_checker.py report` | Regenerated without changing the arena report; comparing the recorded results with the base found only timing and round metadata changes |
+
+The module-chain checks reached `Lean checks passed` and then exited 126 when sandbox policy blocked `/Users/levnach/.claude/rm-guard/13404e8d86991e53308c16bde318192d/rm` during cleanup. A clean full-suite rerun requires allowing that executable in the sandbox policy. No failures were reported in the changed compiled-checker route.
+
+### Before/after benchmarks
+
+Base: `c499371c9e`. Both revisions used the same binaries, proof inputs, and limits. For the two files under `QF_LRA/non-incremental/QF_LRA` in the z3test SMT-LIB sample, the compiled route was native `sat.smt` clause logging, native proof trim, dependency-core extraction, Python normalization, and compiled `z3check`. The native limits were `-T:110 -memory:4096`; the profile runner gave each stage the same 120 s process-group deadline. The timed commands were `/usr/bin/time -lp python3 -B &quot;$NORMALIZER&quot; &quot;$INPUT&quot; &quot;$CORE&quot; &quot;$CERT&quot;` and `/usr/bin/time -lp lean/.lake/build/bin/z3check &quot;$CERT&quot;`, with `$NORMALIZER` pointing to the base or final `lean/checker/z3cert.py` and identical `$CORE` contents. The reduced run used `python3 /Users/levnach/dev/lean-loop/state/iter-226/profile_width.py` from the repository root: one CDCL theory attempt on the pinned 512-bound fixture followed by the same compiled checker, timed together with `/usr/bin/time -lp`.
+
+| Input and stage | Wall s, before → after | Peak RSS B, before → after | Certificate B, before → after |
+| --- | ---: | ---: | ---: |
+| `tta_startup/simple_startup_15nodes.synchro.base.smt2` (180,181 B), normalize | 2.39 → 2.15 | 176,308,224 → 162,824,192 | 1,772,869 → 2,090,422 |
+| 15-node startup, compiled check | 0.11 → 0.13 | 20,742,144 → 22,446,080 | 1,772,869 → 2,090,422 |
+| `spider_benchmarks/current_frame.base.smt2` (22,349 B), normalize | 2.94 → 1.35 | 103,333,888 → 102,744,064 | 48,575 → 48,575 |
+| Current frame, compiled check | &lt;0.01 → &lt;0.01 | 6,176,768 → 6,176,768 | 48,575 → 48,575 |
+| Pinned 512-bound fixture, normalize and check | 0.14 → 0.11 | 90,947,584 → 75,808,768 | 34,206 → 34,206 |
+
+No Lean source was emitted on these routes. The pinned fixture&#x27;s LP widths fell from `[515, 3]` to `[3, 3]`. All six certificates derived the empty clause with zero failed steps. The pinned fixture checked 518 steps with no obligations on both revisions; current frame checked 303 steps with seven existing obligations on both revisions. Startup checked 32,418 → 38,000 steps and left 1 → 0 obligations.
+
+## Review
+
+- **Minor — repeated feasible-component queries:** Confirmed the performance trade-off. A cold assignment with 512 feasible two-bound components took 0.016 s using one 1,024-column LP versus 0.201 s using 512 two-column LPs. This is not a correctness defect; the search remains bounded by the existing theory-round limit. Caching could avoid repeated queries but cannot help the cold case, so it is deferred rather than widening this change.
+- **Nit — satisfiable split control:** Fixed by calling `arithmetic_conflict` directly on the model-bearing fixture. From `lean/python`, `python3 /Users/levnach/dev/lean-loop/state/iter-226/scratch/survivor.py` confirmed that the one-branch mutant now fails at the new assertion with the false core `[9, 10, -8]`.
+
+## Risks and follow-ups
+
+Smallest-first search can select different valid lemmas, so certificate size and replay cost may change. A single connected component can still require a wide LP. Profile repeated feasible components before adding a cache; the seven existing current-frame obligations are separate work.
+
+Generated with GitHub Copilot.
+</pre></body></html>

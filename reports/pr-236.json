@@ -1,0 +1,14 @@
+{
+  "number": 236,
+  "title": "Partition CDCL arithmetic conflicts by shared variables",
+  "pr_url": "https://github.com/levnach/z3/pull/236",
+  "page": "https://levnach.github.io/z3/reports/pr-236.html",
+  "merge_sha": "",
+  "date": "2027-01-02T03:49:57Z",
+  "iteration": 226,
+  "summary": "HTML description of the pull request.",
+  "state": "OPEN",
+  "head_sha": "b1074bab420c29ae412c7788b458d3a5cf939eef",
+  "base_sha": "c499371c9e53a743fe0a499906dac77e7b10f429",
+  "repository": "levnach/z3"
+}
