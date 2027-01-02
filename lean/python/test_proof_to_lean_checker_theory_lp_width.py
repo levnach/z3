@@ -50,3 +50,24 @@ class TheoryLPWidthTests(unittest.TestCase):
         # the whole disconnected frame to one LP.
         width = max((call.args[0] for call in lp_solver.call_args_list), default=0)
         self.assertLessEqual(width, 64, f"theory search built an LP with {width} multiplier columns")
+
+    def test_disequality_split_can_join_plain_components(self):
+        z3cert, _ = checker_modules()
+        for forced in (True, False):
+            with self.subTest(forced=forced):
+                graph = z3cert.Graph()
+                one, two, five = [graph.node("k", [str(i)], "Real") for i in (1, 2, 5)]
+                x, y = [graph.constant(name, "Real") for name in ("x", "y")]
+                total = graph.node("+", [x, graph.node("*", ["2", y], "Real")], "Real")
+                eq = graph.node("=", [total, five], "Bool") + 1
+                clauses = [[-eq], [graph.node("=", [y, two], "Bool") + 1],
+                           [graph.node(">=", [x, one], "Bool") + 1],
+                           [graph.node(">=", [one if forced else two, x], "Bool") + 1]]
+                result, _, certificate = clause_search_certificate(z3cert, graph, clauses, theory_limit=1)
+                if forced:
+                    self.assertIsNotNone(result)
+                    derived, failed, obligations, summary = z3check(certificate)
+                    self.assertEqual((derived, failed, obligations), (True, 0, 0), summary)
+                else:
+                    # The other split branch still has a model (x = y = 2).
+                    self.assertIsNone(result)
