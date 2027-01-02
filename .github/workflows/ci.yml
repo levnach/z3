@@ -380,7 +380,7 @@ jobs:
             test_proof_to_lean_checker_theory_lp_width \
             test_proof_to_lean_checker_lp_model_cost
 
-      - name: Run the unit-reduced Tseitin and legacy arithmetic assertion proof tests
+      - name: Run the Tseitin, legacy assertion, and commutativity proof tests
         if: matrix.name == 'releaseClang'
         working-directory: lean/python
         env:
