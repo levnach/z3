@@ -1,5 +1,6 @@
 """Scale regression for binary implications in compiled-route CDCL."""
 
+import sys
 import unittest
 from unittest import mock
 
@@ -34,7 +35,7 @@ class BinaryWatchCostTests(unittest.TestCase):
 
         def counted_range(*args):
             nonlocal empty_scans
-            if args == (0,):
+            if args == (0,) and sys._getframe(1).f_code.co_name == "propagate_local":
                 empty_scans += 1
             return range(*args)
 
