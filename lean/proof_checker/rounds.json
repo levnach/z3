@@ -1208,5 +1208,27 @@
    "UNSOUND": 0
   },
   "note": "Skip replacement searches for binary CDCL watches"
+ },
+ {
+  "round": "230",
+  "timestamp": "2027-01-02T10:01:45.948780+00:00",
+  "revision": "b0f51547d16678e3ca349b9e6c973ebf5649e471",
+  "counts": {
+   "ACCEPT": 23,
+   "PARTIAL": 16,
+   "FAIL": 2,
+   "UNSUPPORTED": 16,
+   "NO CASE": 21,
+   "UNSOUND": 0
+  },
+  "verified_counts": {
+   "ACCEPT": 20,
+   "PARTIAL": 3,
+   "FAIL": 0,
+   "UNSUPPORTED": 4,
+   "NO CASE": 10,
+   "UNSOUND": 0
+  },
+  "note": "Verify legacy Int and Real equality commutativity"
  }
 ]
