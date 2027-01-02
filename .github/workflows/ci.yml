@@ -380,7 +380,7 @@ jobs:
             test_proof_to_lean_checker_theory_lp_width \
             test_proof_to_lean_checker_lp_model_cost
 
-      - name: Run the unit-reduced Tseitin and legacy arithmetic assertion proof tests
+      - name: Run the Tseitin, legacy assertion, and commutativity proof tests
         if: matrix.name == 'releaseClang'
         working-directory: lean/python
         env:
@@ -396,6 +396,7 @@ jobs:
             test_proof_to_lean_proof_checker.TestLeanProofChecker.test_asserted__real_equality \
             test_proof_to_lean_proof_checker.TestLeanProofChecker.test_asserted__distinct_pair \
             test_proof_to_lean_proof_checker.LegacyCutOutTests.test_verified_arithmetic_assertions_match_exact_source_terms \
+            test_proof_to_lean_proof_checker.LegacyCutOutTests.test_verified_commutativity_checks_swap_and_exact_unit \
             test_proof_to_lean_checker_unit_tseitin.UnitTseitinTests.test_ite_unit_requires_the_logged_guard \
             test_proof_to_lean_proof_checker.TseitinCutOutTests
 
@@ -412,7 +413,8 @@ jobs:
           import unittest
           from test_proof_to_lean_proof_checker import TestLeanProofChecker
 
-          rules = ("th_lemma_arith_bound", "th_lemma_arith_implied_eq", "th_lemma_arith_lp_input",
+          rules = ("commutativity", "th_lemma_arith_bound", "th_lemma_arith_implied_eq",
+                   "th_lemma_arith_lp_input",
                    "th_lemma_array", "trans_star", "true_axiom")
           prefixes = tuple(f"test_{rule}__" for rule in rules)
           loader = unittest.defaultTestLoader

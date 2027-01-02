@@ -4,6 +4,9 @@
  "expect": {
   "scripts": {
    "= over Int": "ACCEPT"
+  },
+  "verified": {
+   "= over Int": "ACCEPT"
   }
  }
 }

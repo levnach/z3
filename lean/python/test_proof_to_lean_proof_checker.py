@@ -153,6 +153,31 @@ class LegacyCutOutTests(unittest.TestCase):
                     else:
                         self.assertEqual((result["by"], result["outcome"]), ("z3check", "ACCEPTED"), result)
 
+    def test_verified_commutativity_checks_swap_and_exact_unit(self):
+        source = """(declare-const x Int) (declare-const y Int)
+(assert (not (= (= x y) (= y x))))
+(assert (not (= (= x y) (= x y))))
+(check-sat)
+"""
+        context = z3.Context()
+        builder = DagBuilder()
+        parsed = z3.parse_smt2_string(source, ctx=context)
+        assertions = [builder.expression(a) for a in parsed]
+        asserted = builder.rule(z3.Z3_OP_PR_ASSERTED, "asserted", 0)
+        commutativity = builder.rule(z3.Z3_OP_PR_COMMUTATIVITY, "commutativity", 0)
+        resolve = builder.rule(z3.Z3_OP_PR_UNIT_RESOLUTION, "unit-resolution", 2)
+        false = builder.expression(z3.BoolVal(False, ctx=context))
+        unit = builder.node(asserted, [assertions[1]])
+        for conclusion, error in ((0, "does not match the negated source unit"),
+                                  (1, "is not an Int or Real equality swap")):
+            with self.subTest(conclusion=conclusion):
+                leaf = builder.node(commutativity, [builder.expression(parsed[conclusion].arg(0))])
+                root = builder.node(resolve, [leaf, unit, false])
+                proof = builder.certificate(source, "qf_lia", assertions, root, compact=True)
+                result = lean_proof_checker.check(("proof-verified", source, proof, False))
+                self.assertEqual((result["by"], result["outcome"]), ("normalizer", "REJECTED"), result)
+                self.assertIn(error, result["detail"])
+
     def test_verified_route_checks_the_given_resolution_premises(self):
         source = """(declare-const p Bool) (declare-const q Bool) (declare-const r Bool)
 (assert (or p q)) (assert (not p)) (assert (not q)) (assert r) (assert (not r)) (check-sat)

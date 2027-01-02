@@ -11,11 +11,13 @@ has one row per proof rule and checks it on two routes:
   in Lean and compiled; `lean/checker/z3cert.py` (not trusted) turns clause
   logs and selected legacy proof cut-outs into its certificate. On the legacy
   route it checks propositional `asserted` steps in the `atom over Bool`,
-  `or`, `=>`, `and`, `iff`, `ite`, and `xor` classes, as well as `asserted`
-  steps in the `atom over Int` and `atom over Real` classes for supported
-  arithmetic inputs. It also checks propositional `unit-resolution` steps
-  with one or two units, whether they conclude a nonempty clause or `false`.
-  The resolution steps, including the closing refutation, are checked by RUP.
+  `or`, `=>`, `and`, `iff`, `ite`, and `xor` classes, and selected `asserted`
+  steps over Int and Real for supported arithmetic inputs. It checks
+  propositional `unit-resolution` steps with one or two units, whether they
+  conclude a nonempty clause or `false`. It also checks premise-free
+  `commutativity` steps that swap Int or Real equality operands and are
+  resolved against the exact negated swap from the source. The resolution
+  steps, including the closing refutation, are checked by RUP.
 
 ## How a rule is tested
 
@@ -130,7 +132,7 @@ parallel campaign, run by id it checks only that test's input.
 
 <!-- lean-rules:start -->
 
-Measured 2027-01-02 09:13 UTC on revision `f8b739538` with Z3 5.5.0 and Lean 4.34.0.
+Measured 2027-01-02 10:01 UTC on revision `b0f51547d` with Z3 5.5.0 and Lean 4.34.0.
 
 [![Z3 proof rules checked in Lean](doc/lean-proof-checker/progress.svg)](https://z3prover.github.io/coz3/lean-proof-checker.html)
 
@@ -140,17 +142,17 @@ Each rule's unit tests are directories of their own, `lean/python/data/proof_che
 
 | Status | Scripts | Verified checker |
 |---|---:|---:|
-| ACCEPT | 23 | 19 |
+| ACCEPT | 23 | 20 |
 | PARTIAL | 16 | 3 |
 | FAIL | 2 | 0 |
 | UNSUPPORTED | 16 | 4 |
 | NO CASE | 21 | 10 |
 | UNSOUND | 0 | 0 |
-| not applicable | 0 | 42 |
+| not applicable | 0 | 41 |
 
 Status: **ACCEPT**: every unit test of the rule checks and every mutant is rejected. **PARTIAL**: some unit tests check. **FAIL**: the route rejects them. **UNSUPPORTED**: the route does not handle the formulas or the rule yet (for example quantifiers, or bit-vectors and constant arrays in the verified checker). **NO CASE**: no test makes Z3 use the rule yet, a gap of the catalog. **UNSOUND**: a mutant was accepted. The verified checker reads clause logs and selected legacy proof steps. Verified statuses count only the instances sent to that route.
 
-Coverage of the catalog: 57 of 78 inference rules have a unit test (519 tests: 483 aimed at their rule, 36 with an input shared by several rules); the scripts accept 23 of the rules, the verified checker 19 of the 36 applicable rules.
+Coverage of the catalog: 57 of 78 inference rules have a unit test (519 tests: 483 aimed at their rule, 36 with an input shared by several rules); the scripts accept 23 of the rules, the verified checker 20 of the 37 applicable rules.
 
 Rules without a unit test (add one to `lean/python/data/proof_checker/rules/SLUG/TEST/`): `goal` (`goal`), `iff-true` (`iff-true`), `iff-false` (`iff-false`), `distributivity` (`distributivity`), `intro-def` (`intro-def`), `apply-def` (`apply-def`), `hyper-res` (`hyper-res`), `rewrite*` (`rewrite-star`), `iff~` (`iff-oeq`), `pull-quant` (`pull-quant`), `push-quant` (`push-quant`), `log tseitin =>` (`log-tseitin-implies`), `log tseitin xor` (`log-tseitin-xor`), `log alldiff` (`log-alldiff`), `log bit2ne` (`log-bit2ne`), `log ne2bit` (`log-ne2bit`), `log bv2int` (`log-bv2int`), `log ff-pac` (`log-ff-pac`), `log smt` (`log-smt`), `log res` (`log-res`), `log cnf` (`log-cnf`).
 
@@ -204,7 +206,7 @@ Unit tests that do not meet their `test.json`: none.
 | `def-axiom` | a Tseitin clause of a Boolean connective | 7/7 | ACCEPT | N/A | 8/8 (mutants rejected 8/8) | - | bool-iff, bool-ite, bool-xor, distinct-triple, ite-term-argument, or-of-and |
 | `iff-true` | from p, p = true | - | NO CASE | N/A | - | - | - |
 | `iff-false` | from not p, p = false | - | NO CASE | N/A | - | - | - |
-| `commutativity` | swaps the arguments of a commutative operator | 2/5 | PARTIAL | N/A | 6/13 (mutants rejected 8/8) | - | swap-with-one-argument-proof, swap-with-second-argument-proof, swap-with-two-argument-proofs, swapped-array-equality, swapped-array-extensionality-index, swapped-bitvector-equality, swapped-datatype-equality, swapped-equality, swapped-fp-comparison, swapped-real-equality, swapped-set-intersection, swapped-set-union |
+| `commutativity` | swaps the arguments of a commutative operator | 2/5 | PARTIAL | ACCEPT | 6/13 (mutants rejected 8/8) | 2/2 (mutants rejected 2/2) | swap-with-one-argument-proof, swap-with-second-argument-proof, swap-with-two-argument-proofs, swapped-array-equality, swapped-array-extensionality-index, swapped-bitvector-equality, swapped-datatype-equality, swapped-equality, swapped-fp-comparison, swapped-real-equality, swapped-set-intersection, swapped-set-union |
 | `distributivity` | distributes one operator over another | - | NO CASE | N/A | - | - | - |
 | `intro-def` | introduces a name for a term | - | NO CASE | N/A | - | - | - |
 | `apply-def` | replaces a term by its introduced name | - | NO CASE | N/A | - | - | - |
@@ -241,8 +243,8 @@ Unit tests that do not meet their `test.json`: none.
 | `def-axiom` | or gate, positive | ACCEPT | N/A | 1 | or-of-and |
 | `def-axiom` | other | ACCEPT | N/A | 1 | ite-term-argument |
 | `commutativity` | = over Bool | PARTIAL | N/A | 8 | swap-with-one-argument-proof, swap-with-second-argument-proof, swap-with-two-argument-proofs, swapped-array-equality, swapped-bitvector-equality, swapped-datatype-equality, swapped-fp-comparison |
-| `commutativity` | = over Int | ACCEPT | N/A | 1 | swapped-equality |
-| `commutativity` | = over Real | ACCEPT | N/A | 1 | swapped-real-equality |
+| `commutativity` | = over Int | ACCEPT | ACCEPT | 1 | swapped-equality |
+| `commutativity` | = over Real | ACCEPT | ACCEPT | 1 | swapped-real-equality |
 | `commutativity` | array-ext | UNSUPPORTED | N/A | 1 | swapped-array-extensionality-index |
 | `commutativity` | map | FAIL | N/A | 2 | swapped-set-intersection, swapped-set-union |
 
@@ -641,9 +643,9 @@ One row per test directory `SLUG/TEST`. Scripts and verified checker: classes of
 | `commutativity/swapped-array-extensionality-index` | `commutativity` | Swapping the arrays preserves their indexed extensionality witness, a non-Boolean result. | aimed | 0/1 | - | meets |
 | `commutativity/swapped-bitvector-equality` | `commutativity` | Swap equality between whole bit-vector operands. | aimed | 0/1 | - | meets |
 | `commutativity/swapped-datatype-equality` | `commutativity` | Swap equality on an algebraic datatype before choosing any constructor. | aimed | 0/1 | - | meets |
-| `commutativity/swapped-equality` | `commutativity` | an uninterpreted predicate applied to an Int equality and to its swap | aimed | 1/1 | - | 1 classes, meets |
+| `commutativity/swapped-equality` | `commutativity` | an uninterpreted predicate applied to an Int equality and to its swap | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `commutativity/swapped-fp-comparison` | `commutativity` | Bit-vector equality swap variant: fp.eq lowering supplies the slice equalities; the swaps are not floating-point steps. | aimed | 0/1 | - | meets |
-| `commutativity/swapped-real-equality` | `commutativity` | Swap a binary Real equality used as a predicate argument. | aimed | 1/1 | - | 1 classes, meets |
+| `commutativity/swapped-real-equality` | `commutativity` | Swap a binary Real equality used as a predicate argument. | aimed | 1/1 | 1/1 | 2 classes, meets |
 | `commutativity/swapped-set-intersection` | `commutativity` | Swap the arrays of a set intersection lowered to a binary map of Boolean and. | aimed | 0/1 | - | meets |
 | `commutativity/swapped-set-union` | `commutativity` | Swap the arrays of a set union lowered to a binary map of Boolean or. | aimed | 0/1 | - | meets |
 | `refl/negative-and` | `refl` | Negative NNF of a conjunction uses reflexivity on the complemented ground conjunct. | aimed | 0/1 | - | meets |
@@ -1190,5 +1192,6 @@ Rules Z3 used that no row lists: `th-lemma arith lp-integer-lattice` (2), `th-le
 | 227 | 2027-01-02 | `61de1a590` | 24 | 15 | 2 | 16 | 21 | 19 | 0 | Verify native binary Int distinct assertions using checked assumptions and RUP |
 | 228 | 2027-01-02 | `a1be81125` | 23 | 16 | 2 | 16 | 21 | 19 | 0 | Expand legacy array, transitivity, and true-axiom emitter suites; no checker changes |
 | 229 | 2027-01-02 | `f8b739538` | 23 | 16 | 2 | 16 | 21 | 19 | 0 | Skip replacement searches for binary CDCL watches |
+| 230 | 2027-01-02 | `b0f51547d` | 23 | 16 | 2 | 16 | 21 | 20 | 0 | Verify legacy Int and Real equality commutativity |
 
 <!-- lean-rules:end -->

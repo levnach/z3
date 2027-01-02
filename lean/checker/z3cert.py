@@ -3463,7 +3463,7 @@ def certificate_header(graph, assertions):
 
 
 def legacy_certificate(source, proof):
-    """Lower propositional or linear arithmetic assertions and unit resolutions to a/r steps.
+    """Lower selected asserted, unit-resolution, and equality commutativity steps.
 
     Only the source contributes assertions. Intern the proof's term DAG alongside
     an independently encoded source so that an asserted leaf must name the exact
@@ -3557,14 +3557,33 @@ def legacy_certificate(source, proof):
         stats = {"a": 1}
     else:
         chain, first = [], root
-        while decl["kind"] != z3.Z3_OP_PR_ASSERTED:
+        while decl["kind"] not in (z3.Z3_OP_PR_ASSERTED, z3.Z3_OP_PR_COMMUTATIVITY):
             if len(args) < 3:
                 raise ValueError("unsupported legacy proof step: %s" % decl["name"])
             first, *units, conclusion = step(first, z3.Z3_OP_PR_UNIT_RESOLUTION, "unit-resolution", len(args) - 1)
             chain.append((units, terms.get(conclusion)))
             decl, args = read(first)
-        if chain[0][1] != false:
+        if not chain or chain[0][1] != false:
             raise ValueError("legacy unit-resolution root does not conclude false")
+        if decl["kind"] == z3.Z3_OP_PR_COMMUTATIVITY:
+            term, = step(first, z3.Z3_OP_PR_COMMUTATIVITY, "commutativity", 0)
+            if len(chain) != 1 or len(chain[0][0]) != 1:
+                raise ValueError("unsupported legacy commutativity refutation shape")
+            a = assumed(chain[0][0][0])
+            negation = parsed[a]
+            if not z3.is_not(negation) or builder.expression(negation.arg(0)) != terms.get(term):
+                raise ValueError("legacy commutativity conclusion does not match the negated source unit")
+            formula = negation.arg(0)
+            if not z3.is_eq(formula):
+                raise ValueError("legacy commutativity conclusion is not an equality swap")
+            left, right = formula.children()
+            if not (z3.is_eq(left) and z3.is_eq(right)
+                    and (z3.is_int(left.arg(0)) or z3.is_real(left.arg(0)))
+                    and left.arg(0).eq(right.arg(1)) and left.arg(1).eq(right.arg(0))):
+                raise ValueError("legacy commutativity conclusion is not an Int or Real equality swap")
+            lit = literal(memo[formula.get_id()])
+            steps = ["t 0 %d" % lit, "a 1 %d %d" % (a, -lit), "r 2 ; 0 1"]
+            return "\n".join(certificate_header(graph, assertions) + steps) + "\n", {"t": 1, "a": 1, "r": 1}, True
         a = assumed(first)
         # Flatten only positive disjunctions of the main premise. A disjunction
         # supplied as a unit (e.g. to refute its negation) is one signed formula.

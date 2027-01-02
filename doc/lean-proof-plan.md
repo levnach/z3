@@ -8631,6 +8631,15 @@ cut-out to `z3check`. It uses the existing exact source matching and
 checked assumption and RUP steps. This does not cover the `distinct`
 rewrite or the subsequent modus ponens in the full proof.
 
+## 2027-01-02: verified legacy Int and Real equality commutativity
+
+The Lean Proof Checker routes premise-free `commutativity` cut-outs
+over Int and Real equality to `z3check`. The normalizer matches the
+claimed operand swap against its exact negated source unit, then emits
+the existing tautology, assumption, and RUP steps. This does not cover
+other commutative operators or the consumers of these steps in a full
+legacy proof.
+
 ## Completed first-milestone evidence
 
 - CMake/Ninja Release build with local Python bindings; full native build

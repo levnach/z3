@@ -1,5 +1,8 @@
 {
  "rule": "commutativity",
  "description": "Swap a binary Real equality used as a predicate argument.",
- "expect": {"scripts": {"= over Real": "ACCEPT"}}
+ "expect": {
+  "scripts": {"= over Real": "ACCEPT"},
+  "verified": {"= over Real": "ACCEPT"}
+ }
 }
