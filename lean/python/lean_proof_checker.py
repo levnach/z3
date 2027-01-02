@@ -30,7 +30,7 @@ checks it, so only that step is checked; the steps that derived its premises are
 keeps its whole subproof, because its hypotheses are only meaningful inside it; the hypothesis row
 is checked through the same subproofs. A clause-log step is cut out the same way, as a small clause
 log, and checked on two routes: the scripts and the verified checker z3check. The verified
-route also reads selected asserted and unit-resolution cut-outs of the legacy proof object.
+route also reads selected asserted, unit-resolution, and commutativity cut-outs of the legacy proof object.
 
 Each instance also has a mutant: the same step claiming the negation of its conclusion (or, for a
 step that concludes false, missing its last premise), kept only when Z3 confirms the claim does not
@@ -1106,7 +1106,9 @@ def plan(row, candidates, exhaustive=()):
             or (kind == "distinct" and z3.is_distinct(conclusion) and conclusion.num_args() == 2
                 and z3.is_int(conclusion.arg(0)))
         )
-        fragments = ("qf_lia", "qf_lra") if arithmetic_asserted else ("propositional",)
+        equality_swap = row["kind"] == z3.Z3_OP_PR_COMMUTATIVITY and kind in ("= over Int", "= over Real")
+        arithmetic = arithmetic_asserted or equality_swap
+        fragments = ("qf_lia", "qf_lra") if arithmetic else ("propositional",)
         verified = (
             row["kind"] == z3.Z3_OP_PR_ASSERTED and kind in ("atom over Bool", "or", "=>", "and", "iff", "ite", "xor")
         ) or (
@@ -1131,7 +1133,7 @@ def plan(row, candidates, exhaustive=()):
                 entry["result"] = dict(outcome="UNSUPPORTED" if not mutant else "REJECTED",
                                        by="exporter", detail=str(error)[:300])
             jobs.append(dict(entry, route="scripts"))
-            if (verified or arithmetic_asserted) and (certificate is None or certificate["fragment"] in fragments):
+            if (verified or arithmetic) and (certificate is None or certificate["fragment"] in fragments):
                 checked = dict(entry, route="verified")
                 if "job" in checked:
                     checked["job"] = ("proof-verified", source, certificate, mutant)
